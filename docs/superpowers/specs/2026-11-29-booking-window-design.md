@@ -19,7 +19,7 @@ grows with the window (365 days = 13 month grids, 500+ day cells). It is bounded
 | How the owner picks | Presets 7, 15, 30, 60, 90, 180 days plus "Outro" with a free number field (1..365). Default 30 (today's behaviour). |
 | Who is limited | Everyone: customers, owner and professionals, booking and rescheduling. One rule: "a agenda fica aberta por N dias". |
 | Where | Owner "Dados e horários" (`app/(owner)/shop.tsx`), a section "Agenda aberta". |
-| Lowering the window | Appointments already booked beyond the new window are kept; the rule applies to new bookings and reschedules. |
+| Lowering the window | Appointments already booked beyond the new window are kept (nothing is cancelled automatically); the rule applies to new bookings and reschedules. Before saving a lower value, the owner sees a warning with how many appointments fall beyond it. |
 | Calendar cost | Render only the visible month and its neighbours; the other pages are empty placeholders of the same width until they get close. |
 
 ## Design
@@ -43,13 +43,23 @@ grows with the window (365 days = 13 month grids, 500+ day cells). It is bounded
 - **Screen**: in "Dados e horários", a section "Agenda aberta" with chips 7 / 15 / 30 / 60 / 90 / 180 and "Outro". "Outro" reveals a
   numeric field (1..365, validated, same input style as the screen's other fields). A line below follows the choice:
   "Clientes e equipe podem marcar até N dias à frente." Saved with the rest of the screen.
+- **Warning when lowering**: when the new value is lower than the saved one, the screen first asks the server how many active
+  appointments (`scheduled`/`confirmed`) of the shop start after `local_today + new value` (new owner-only read function, returns a count
+  and the cut-off date). If the count is above zero, a floating pop-up (standard pattern: X top-right, tap outside closes) says
+  "Há N agendamentos depois de DD/MM. Eles continuam marcados. Só novos agendamentos ficam limitados a X dias." with "Salvar" and
+  "Voltar". Count zero or a higher value saves straight away.
+- **Existing appointments beyond the window**: stay in every agenda, keep their notifications and reminder e-mail, can be cancelled as
+  usual. A reschedule must pick a date inside the window; the reschedule calendar opens on the current month and the screen still shows
+  the appointment's current date and time.
 
 ## Testing (TDD)
 
 - pgTAP: customer, owner and professional booking and reschedule rejected one day beyond the window and accepted on the last day;
-  existing appointments beyond a lowered window untouched; recurrence materialization not cut by a small window; only the owner can
+  existing appointments beyond a lowered window untouched and still cancellable; the count function (owner only, counts only
+  scheduled/confirmed of that shop after the cut-off); recurrence materialization not cut by a small window; only the owner can
   change the value; check constraint (0 and 366 rejected); default 30.
-- Jest: the selector (presets, "Outro", validation, helper line); `MonthCalendar` honouring a given window and rendering only the
+- Jest: the selector (presets, "Outro", validation, helper line); the lowering warning (shown with count > 0, skipped with 0 or when
+  raising, "Voltar" keeps the old value); `MonthCalendar` honouring a given window and rendering only the
   visible month and its neighbours; booking screens passing the shop's value.
 - Playwright web: owner sets 7 days; the customer calendar and the owner calendar both disable day 8; with 365 days the calendar
   navigates to the last month.
