@@ -115,6 +115,7 @@ export default function NotificationsScreen() {
                             names: item.params.professionalNames,
                             label: recurrenceLabel(t, item.params.intervalWeeks ?? 1),
                             serviceName: item.params.serviceName,
+                            packageName: item.params.packageName,
                           })}
                         </Text>
                       </View>

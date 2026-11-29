@@ -305,6 +305,8 @@ export const es: DeepStringRecord<typeof en> = {
     appointment_cancelled: { body: "{{serviceName}} · {{date}}", title: "Cita cancelada" },
     appointment_confirmed: { body: "{{serviceName}} con {{professionalName}} · {{date}}", title: "Cita confirmada" },
     appointment_rescheduled: { body: "{{serviceName}} · ahora {{date}}", title: "Cita reprogramada" },
+    package_activated: { body: "{{packageName}}", title: "Paquete activado" },
+    package_ended: { body: "{{packageName}}", title: "Paquete finalizado" },
     payout_due: { body: "{{names}}", title: "Hoy toca pagar a profesionales" },
     payout_paid: { body: "{{amount}} · {{date}}", title: "Pago recibido" },
     recurrence_cancel_accepted: { body: "{{serviceName}} · {{label}}", title: "Plan cancelado" },

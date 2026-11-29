@@ -126,6 +126,19 @@ const EXTENDED: Record<string, Record<Locale, ExtendedTemplate>> = {
   },
 };
 
+const PACKAGE_EVENTS: Record<string, Record<Locale, { title: string; body: (name: string) => string }>> = {
+  "package.activated": {
+    en: { body: (n) => (n ? `Your package ${n} is active.` : "Your package is active."), title: "Package activated" },
+    es: { body: (n) => (n ? `Tu paquete ${n} está activo.` : "Tu paquete está activo."), title: "Paquete activado" },
+    pt: { body: (n) => (n ? `Seu pacote ${n} está ativo.` : "Seu pacote está ativo."), title: "Pacote ativado" },
+  },
+  "package.ended": {
+    en: { body: (n) => (n ? `Your package ${n} was ended by the business.` : "Your package was ended by the business."), title: "Package ended" },
+    es: { body: (n) => (n ? `Tu paquete ${n} fue finalizado por el negocio.` : "Tu paquete fue finalizado por el negocio."), title: "Paquete finalizado" },
+    pt: { body: (n) => (n ? `Seu pacote ${n} foi encerrado pelo estabelecimento.` : "Seu pacote foi encerrado pelo estabelecimento."), title: "Pacote encerrado" },
+  },
+};
+
 const MONEY_LOCALE_TAG = LOCALE_TAG;
 
 function formatMoney(cents: unknown, locale: Locale) {
@@ -184,6 +197,14 @@ export function buildMessage(
 
   if (eventType === "payout.paid") {
     return { body: `${formatMoney(payload.amount_cents, language)} · ${formatDate(payload.paid_on, language)}`, title: PAYOUT_TITLES[eventType][language] };
+  }
+
+  const packageEvent = PACKAGE_EVENTS[eventType];
+
+  if (packageEvent) {
+    const template = packageEvent[language];
+
+    return { body: template.body(typeof payload.package_name === "string" ? payload.package_name : ""), title: template.title };
   }
 
   const extended = EXTENDED[eventType];

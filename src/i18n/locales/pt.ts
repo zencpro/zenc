@@ -305,6 +305,8 @@ export const pt: DeepStringRecord<typeof en> = {
     appointment_cancelled: { body: "{{serviceName}} · {{date}}", title: "Agendamento cancelado" },
     appointment_confirmed: { body: "{{serviceName}} com {{professionalName}} · {{date}}", title: "Agendamento confirmado" },
     appointment_rescheduled: { body: "{{serviceName}} · agora {{date}}", title: "Agendamento remarcado" },
+    package_activated: { body: "{{packageName}}", title: "Pacote ativado" },
+    package_ended: { body: "{{packageName}}", title: "Pacote encerrado" },
     payout_due: { body: "{{names}}", title: "Hoje é dia de repasse" },
     payout_paid: { body: "{{amount}} · {{date}}", title: "Repasse recebido" },
     recurrence_cancel_accepted: { body: "{{serviceName}} · {{label}}", title: "Plano cancelado" },

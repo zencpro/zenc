@@ -306,6 +306,8 @@ export const en = {
     appointment_cancelled: { body: "{{serviceName}} · {{date}}", title: "Appointment cancelled" },
     appointment_confirmed: { body: "{{serviceName}} with {{professionalName}} · {{date}}", title: "Appointment confirmed" },
     appointment_rescheduled: { body: "{{serviceName}} · now {{date}}", title: "Appointment rescheduled" },
+    package_activated: { body: "{{packageName}}", title: "Package activated" },
+    package_ended: { body: "{{packageName}}", title: "Package ended" },
     payout_due: { body: "{{names}}", title: "Payout day" },
     payout_paid: { body: "{{amount}} · {{date}}", title: "Payout received" },
     recurrence_cancel_accepted: { body: "{{serviceName}} · {{label}}", title: "Plan cancelled" },
