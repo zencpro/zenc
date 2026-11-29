@@ -9,6 +9,8 @@ const S1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 const S2 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
 const PK1 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
 const PK2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2";
+const CP1 = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1";
+const slotStart = new Date(Date.now() + 3 * 60 * 60 * 1000);
 
 async function signInAsOwner(page: Page) {
   await page.addInitScript(({ id }) => {
@@ -31,7 +33,19 @@ const catalogue = [
   { active: false, description: null, id: PK2, items: [{ price_cents: 5000, quantity: 1, service_id: S1, service_name: "Corte" }], name: "Pacote antigo", normal_cents: 5000, price_cents: 5000, validity_days: null },
 ];
 
-export async function mockOwnerPackages(page: Page, calls: { saves: unknown[]; active: unknown[] } = { active: [], saves: [] }) {
+type Calls = { active: unknown[]; books: unknown[]; ends: unknown[]; lists: unknown[]; paid: unknown[]; saves: unknown[]; sells: unknown[] };
+export const newCalls = (): Calls => ({ active: [], books: [], ends: [], lists: [], paid: [], saves: [], sells: [] });
+
+const soldRow = (paidAt: string | null, status = "active") => ({
+  activated_at: "2026-12-01T10:00:00Z", customer_id: "c1", customer_name: "Ana Customer", expires_on: "2027-01-30", id: CP1,
+  items: [{ booked: 1, completed: 1, item_id: "i1", quantity: 1, remaining: 0, service_id: S1, service_name: "Corte" }, { booked: 0, completed: 0, item_id: "i2", quantity: 2, remaining: 2, service_id: S2, service_name: "Coloração" }],
+  name: "Pacote Noiva", no_show_count: 1, package_id: PK1, paid_at: paidAt, price_cents: 15000, remaining_total: 2, status, total_units: 3,
+});
+
+export async function mockOwnerPackages(page: Page, calls: Partial<Calls> = {}) {
+  const c = { ...newCalls(), ...calls };
+  const state = { paidAt: null as string | null, status: "active" };
+
   await page.route("**/rest/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
@@ -40,18 +54,63 @@ export async function mockOwnerPackages(page: Page, calls: { saves: unknown[]; a
     if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
     if (path.endsWith("/rpc/list_packages")) return json(route, catalogue);
     if (path.endsWith("/rpc/save_package")) {
-      calls.saves.push(route.request().postDataJSON());
+      c.saves.push(route.request().postDataJSON());
 
       return json(route, PK1);
     }
     if (path.endsWith("/rpc/set_package_active")) {
-      calls.active.push(route.request().postDataJSON());
+      c.active.push(route.request().postDataJSON());
 
       return json(route, null);
     }
-    if (path.endsWith("/rpc/list_owner_professionals")) return json(route, []);
+    if (path.endsWith("/rpc/list_customer_packages")) {
+      c.lists.push(route.request().postDataJSON());
+
+      return json(route, [soldRow(state.paidAt, state.status)]);
+    }
+    if (path.endsWith("/rpc/get_customer_package")) {
+      return json(route, {
+        ...soldRow(state.paidAt, state.status), validity_days: 60,
+        appointments: [{ id: "a1", price_cents: 5000, professional_id: "b1", professional_name: "Bruno Professional", service_id: S1, service_name: "Corte", starts_at: "2026-12-03T13:00:00Z", status: "completed" }],
+      });
+    }
+    if (path.endsWith("/rpc/sell_package")) {
+      c.sells.push(route.request().postDataJSON());
+
+      return json(route, [soldRow(null)]);
+    }
+    if (path.endsWith("/rpc/book_package_item")) {
+      c.books.push(route.request().postDataJSON());
+
+      return json(route, [{ id: "appt-new" }]);
+    }
+    if (path.endsWith("/rpc/set_package_paid")) {
+      const body = route.request().postDataJSON() as { target_paid: boolean };
+
+      c.paid.push(body);
+      state.paidAt = body.target_paid ? "2026-12-02T10:00:00Z" : null;
+
+      return json(route, [soldRow(state.paidAt)]);
+    }
+    if (path.endsWith("/rpc/end_package")) {
+      c.ends.push(route.request().postDataJSON());
+      state.status = "ended";
+
+      return json(route, [soldRow(state.paidAt, "ended")]);
+    }
+    if (path.endsWith("/rpc/list_owner_professionals")) return json(route, [{ active: true, archived_at: null, id: "b1", name: "Bruno Professional", shop_id: shop, user_id: null }]);
+    if (path.endsWith("/customers")) return json(route, [{ active: true, archived_at: null, email: "ana@x.com", full_name: "Ana Customer", id: "c1", phone: null, shop_id: shop, user_id: null }]);
     if (path.endsWith("/services") && method === "GET") return json(route, services);
-    if (path.endsWith("/professional_services") && method === "GET") return json(route, []);
+    if (path.endsWith("/professional_services") && method === "GET") {
+      return json(route, [
+        { active: true, archived_at: null, duration_override_minutes: null, id: "bs1", price_override_cents: null, professional_id: "b1", service_id: S1, shop_id: shop },
+        { active: true, archived_at: null, duration_override_minutes: null, id: "bs2", price_override_cents: null, professional_id: "b1", service_id: S2, shop_id: shop },
+      ]);
+    }
+    if (path.endsWith("/rpc/get_available_slots")) {
+      return json(route, [{ ends_at: new Date(slotStart.getTime() + 30 * 60 * 1000).toISOString(), local_date: "2026-12-04", local_time: "10:30:00", starts_at: slotStart.toISOString() }]);
+    }
+    if (path.endsWith("/rpc/list_owner_agenda") || path.endsWith("/rpc/list_owner_agenda_overrides")) return json(route, []);
     await route.abort();
   });
 }
@@ -82,7 +141,7 @@ test("Manage has a Packages entry right below Recurrence plans; the list shows w
 });
 
 test("the owner creates a package: services with quantities, total price, validity", async ({ page }) => {
-  const calls = { active: [] as unknown[], saves: [] as unknown[] };
+  const calls = newCalls();
 
   await signInAsOwner(page);
   await mockOwnerPackages(page, calls);
@@ -117,7 +176,7 @@ test("the owner creates a package: services with quantities, total price, validi
 });
 
 test("'no expiry' clears the validity; editing loads the package; an inactive package can be activated", async ({ page }) => {
-  const calls = { active: [] as unknown[], saves: [] as unknown[] };
+  const calls = newCalls();
 
   await signInAsOwner(page);
   await mockOwnerPackages(page, calls);
@@ -131,4 +190,104 @@ test("'no expiry' clears the validity; editing loads the package; an inactive pa
   await page.getByTestId("package-toggle").click();
   await expect.poll(() => calls.active.length).toBe(1);
   expect(calls.active[0]).toEqual({ target_active: true, target_package_id: PK2 });
+});
+
+
+test("the Vendidos tab lists the sold packages with status, payment, what is left and no-shows, and filters by status", async ({ page }) => {
+  const calls = newCalls();
+
+  await signInAsOwner(page);
+  await mockOwnerPackages(page, calls);
+
+  await page.goto("/packages");
+  await page.getByTestId("packages-tab-sold").click();
+  const card = page.getByTestId(`sold-package-${CP1}`);
+
+  await expect(card).toContainText("Pacote Noiva");
+  await expect(card).toContainText("Ana Customer");
+  await expect(page.getByTestId(`sold-status-${CP1}`)).toHaveText("Active");
+  await expect(page.getByTestId(`sold-paid-${CP1}`)).toHaveText("To pay");
+  await expect(card).toContainText("2 services left");
+  await expect(page.getByTestId(`sold-noshows-${CP1}`)).toHaveText("1 no-show");
+  expect(calls.lists[0]).toMatchObject({ p_status: null, p_shop_id: shop });
+  await page.getByTestId("sold-filter-completed").click();
+  await expect.poll(() => calls.lists.length).toBeGreaterThan(1);
+  expect(calls.lists[calls.lists.length - 1]).toMatchObject({ p_status: "completed" });
+});
+
+test("the owner sells a package: customer, package, first service, professional, date, time, review", async ({ page }) => {
+  const calls = newCalls();
+
+  await signInAsOwner(page);
+  await mockOwnerPackages(page, calls);
+
+  await page.goto("/packages");
+  await page.getByTestId("packages-tab-sold").click();
+  await page.getByTestId("packages-sell").click();
+  await expect(page).toHaveURL(/\/package-sell/);
+  await page.getByTestId("option-c1").click();
+  await expect(page.getByTestId("option-" + PK1)).toContainText("Pacote Noiva");
+  await expect(page.getByTestId("option-" + PK2)).toHaveCount(0);
+  await page.getByTestId("option-" + PK1).click();
+  await page.getByTestId("option-" + S1).click();
+  await page.getByTestId("option-bs1").click();
+  await page.getByTestId("package-sell-continue-date").click();
+  await page.getByRole("button", { name: "10:30" }).click();
+  await page.getByTestId("package-sell-continue-time").click();
+  const summary = page.getByTestId("package-sell-summary");
+
+  await expect(summary).toContainText("Ana Customer");
+  await expect(summary).toContainText("Pacote Noiva");
+  await expect(summary).toContainText("R$ 150,00");
+  await expect(summary).toContainText("Corte");
+  await expect(summary).toContainText("Bruno Professional");
+  await page.getByTestId("package-sell-confirm").click();
+
+  await expect(page).toHaveURL(/\/package-detail/);
+  expect(calls.sells).toEqual([{ target_customer_id: "c1", target_notes: null, target_package_id: PK1, target_professional_service_id: "bs1", target_starts_at: slotStart.toISOString() }]);
+});
+
+test("the sold package: progress, appointments, book next, mark paid and unmark, end with a confirmation", async ({ page }) => {
+  const calls = newCalls();
+
+  await signInAsOwner(page);
+  await mockOwnerPackages(page, calls);
+
+  await page.goto(`/package-detail?id=${CP1}`);
+  await expect(page.getByTestId("detail-status")).toHaveText("Active");
+  await expect(page.getByTestId(`progress-count-${S1}`)).toHaveText("1/1");
+  await expect(page.getByTestId(`progress-count-${S2}`)).toHaveText("0/2");
+  await expect(page.getByTestId("package-appointment-a1")).toContainText("Corte · Bruno Professional");
+
+  await page.getByTestId("package-toggle-paid").click();
+  await expect(page.getByTestId("package-toggle-paid")).toHaveText("Unmark paid");
+  await expect(page.getByTestId("detail-paid")).toHaveText("Paid");
+  expect(calls.paid).toEqual([{ target_customer_package_id: CP1, target_paid: true }]);
+  await page.getByTestId("package-toggle-paid").click();
+  await expect(page.getByTestId("package-toggle-paid")).toHaveText("Mark as paid");
+
+  // book next: only the service with units left (Coloração), then the usual steps
+  await page.getByTestId("package-book-next").click();
+  await expect(page).toHaveURL(/\/package-book/);
+  await expect(page.getByTestId("option-" + S1)).toHaveCount(0);
+  await page.getByTestId("option-" + S2).click();
+  await page.getByTestId("option-bs2").click();
+  await page.getByTestId("package-book-continue-date").click();
+  await page.getByRole("button", { name: "10:30" }).click();
+  await page.getByTestId("package-book-continue-time").click();
+  await page.getByTestId("package-book-confirm").click();
+  await expect(page).toHaveURL(/\/package-detail/);
+  expect(calls.books).toEqual([{ target_customer_package_id: CP1, target_notes: null, target_professional_service_id: "bs2", target_starts_at: slotStart.toISOString() }]);
+
+  // ending asks first and says what is lost
+  await page.getByTestId("package-end").click();
+  await expect(page.getByTestId("confirm-dialog")).toContainText("open services will be lost");
+  await page.getByTestId("confirm-dialog").getByRole("button", { name: "Cancel" }).click();
+  expect(calls.ends).toEqual([]);
+  await page.getByTestId("package-end").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
+  await expect.poll(() => calls.ends.length).toBe(1);
+  expect(calls.ends[0]).toEqual({ target_customer_package_id: CP1 });
+  await expect(page.getByTestId("detail-status")).toHaveText("Ended");
+  await expect(page.getByTestId("package-end")).toHaveCount(0);
 });
