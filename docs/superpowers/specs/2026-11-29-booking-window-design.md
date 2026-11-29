@@ -1,51 +1,60 @@
 # Booking window per business
 
-Status: design approved in chat on 2026-11-29.
+Status: design approved in chat on 2026-11-29 (revised the same day: one window for everyone).
 
 ## Problem
 
-Customers can book up to 30 days ahead, fixed for every business. That is a client-only constant
+Bookings can be made up to 30 days ahead, fixed for every business. That is a client-only constant
 (`BOOKING_DAYS_AHEAD = 30` in `src/lib/dates/month-calendar.ts`, used by `MonthCalendar` and `RescheduleFlow`); the database does not
-limit how far ahead a customer can book, so a direct API call can book any future date. The owner wants to choose how far ahead the
-agenda is open to customers.
+limit how far ahead an appointment can be booked, so a direct API call can book any future date. The owner wants to choose how far ahead
+the agenda is open.
+
+`MonthCalendar` builds one page per month from today to today + window and renders all of them side by side in a strip, so the cost
+grows with the window (365 days = 13 month grids, 500+ day cells). It is bounded, not infinite: arrows and swipe stop at the last month.
 
 ## Decisions (the user's)
 
 | Topic | Decision |
 |---|---|
 | How the owner picks | Presets 7, 15, 30, 60, 90, 180 days plus "Outro" with a free number field (1..365). Default 30 (today's behaviour). |
-| Who is limited | Customers only (booking and rescheduling). Owner and professionals can book beyond it (for example a return in 4 months). |
-| Where | Owner "Dados e horários" (`app/(owner)/shop.tsx`), a section "Agenda aberta para clientes". |
+| Who is limited | Everyone: customers, owner and professionals, booking and rescheduling. One rule: "a agenda fica aberta por N dias". |
+| Where | Owner "Dados e horários" (`app/(owner)/shop.tsx`), a section "Agenda aberta". |
 | Lowering the window | Appointments already booked beyond the new window are kept; the rule applies to new bookings and reschedules. |
+| Calendar cost | Render only the visible month and its neighbours; the other pages are empty placeholders of the same width until they get close. |
 
 ## Design
 
 - **Data**: `shops.booking_window_days smallint not null default 30`, check `between 1 and 365`. Only the owner can change it, through the
-  same path the owner already uses to save "Dados e horários" (read that screen's save function and extend it; do not open a new
-  update path). Readable wherever the customer already reads the shop for booking.
-- **Server rule**: the customer-facing functions reject a date after `local_today + booking_window_days` (local date in the shop's
+  same path the owner already uses to save "Dados e horários" (read that screen's save function and extend it; do not open a new update
+  path). Readable wherever customers, owner and professionals already read the shop for booking.
+- **Server rule**: every booking and reschedule function rejects a date after `local_today + booking_window_days` (local date in the shop's
   timezone, as the existing functions compute it) with a new domain error mapped in `src/lib/errors/domain-errors.ts` to
-  "Esta data ainda não está aberta para agendamento" (pt-BR, en, es). This covers `book_appointment` and `reschedule_appointment` when
-  the caller is the customer. Owner and professional paths (`book_appointment_internal` callers for staff, `professional_book_new_customer`,
-  owner/professional reschedule) are not limited. Check each function's current latest definition before changing it.
+  "Esta data ainda não está aberta para agendamento" (pt-BR, en, es). Covers `book_appointment`, `book_appointment_internal` (so the owner
+  and professional paths that use it), `professional_book_new_customer` and `reschedule_appointment`; check each function's latest
+  definition before changing it, and any other staff booking path found on the way.
+- **Not limited**: plan (recurrence) materialization keeps its own 90-day horizon and is not cut by the window; resolving a recurrence
+  conflict follows the recurrence rules. Package item bookings (feature in progress on `feat-service-packages`) must satisfy both this
+  window and the package validity: if this lands before packages Part B, Part B uses the same check; if after, add it there.
 - **App**:
-  - Customer booking calendar and customer reschedule use the shop's `booking_window_days` instead of the constant.
-  - Staff calendars (owner and professional booking/rescheduling) allow 365 days ahead.
-  - `BOOKING_DAYS_AHEAD` stays only as the default (30) where no shop value is loaded yet.
-- **Screen**: in "Dados e horários", a section "Agenda aberta para clientes" with chips 7 / 15 / 30 / 60 / 90 / 180 and "Outro". "Outro"
-  reveals a numeric field (1..365, validated, same input style as the screen's other fields). A line below follows the choice:
-  "Clientes podem marcar até N dias à frente." Saved with the rest of the screen.
-- **Packages** (feature in progress on `feat-service-packages`): a customer booking a package item must satisfy both this window and the
-  package validity. If this lands before packages Part B, Part B uses the same check; if after, add it there.
+  - Every booking and reschedule calendar (customer, owner, professional) uses the shop's `booking_window_days` instead of the constant.
+  - `BOOKING_DAYS_AHEAD` stays only as the fallback (30) while the shop value is not loaded.
+  - `MonthCalendar`: render the grid only for the visible month and the ones right before and after it; the rest of the strip keeps
+    placeholders of the same width so swipe and the arrows keep working unchanged.
+- **Screen**: in "Dados e horários", a section "Agenda aberta" with chips 7 / 15 / 30 / 60 / 90 / 180 and "Outro". "Outro" reveals a
+  numeric field (1..365, validated, same input style as the screen's other fields). A line below follows the choice:
+  "Clientes e equipe podem marcar até N dias à frente." Saved with the rest of the screen.
 
 ## Testing (TDD)
 
-- pgTAP: customer booking and customer reschedule rejected one day beyond the window and accepted on the last day; owner and professional
-  bookings beyond the window accepted; only the owner can change the value; check constraint (0 and 366 rejected); default 30.
-- Jest: the selector (presets, "Outro", validation, helper line); `MonthCalendar` honouring a given window; customer screens passing the
-  shop's value.
-- Playwright web: owner sets 7 days; the customer calendar disables day 8; owner calendar still allows it.
+- pgTAP: customer, owner and professional booking and reschedule rejected one day beyond the window and accepted on the last day;
+  existing appointments beyond a lowered window untouched; recurrence materialization not cut by a small window; only the owner can
+  change the value; check constraint (0 and 366 rejected); default 30.
+- Jest: the selector (presets, "Outro", validation, helper line); `MonthCalendar` honouring a given window and rendering only the
+  visible month and its neighbours; booking screens passing the shop's value.
+- Playwright web: owner sets 7 days; the customer calendar and the owner calendar both disable day 8; with 365 days the calendar
+  navigates to the last month.
 
 ## Out of scope
 
-A minimum notice (for example "no bookings for today"), per-professional windows, opening the agenda on a fixed calendar date.
+A minimum notice (for example "no bookings for today"), per-professional windows, opening the agenda on a fixed calendar date,
+jumping straight to a month.
