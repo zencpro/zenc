@@ -212,7 +212,7 @@ export async function listMyProfessionalServices(
       active: boolean;
       professional_service_id: string;
       duration_minutes: number;
-      price_cents: number;
+      price_cents: number | null;
       service_id: string;
       service_name: string;
     };
@@ -235,7 +235,7 @@ export async function listMyServiceOptions(supabase: Pick<SupabaseClient, "rpc">
   return (data ?? []).map((row: unknown) => {
     const r = row as {
       description: string | null; duration_minutes: number; enabled: boolean; is_standard: boolean;
-      price_cents: number; service_id: string; service_name: string;
+      price_cents: number | null; service_id: string; service_name: string;
     };
 
     return {

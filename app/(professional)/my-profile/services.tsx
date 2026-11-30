@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { EmptyState } from "../../../src/components/domain/EmptyState";
-import { formatPriceBRL } from "../../../src/components/domain/ServiceCard";
+import { priceText } from "../../../src/features/services/price-text";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../../src/components/domain/Toast";
@@ -54,7 +54,7 @@ export default function ProfessionalServicesScreen() {
                   <View className="flex-1 gap-1">
                     <Text className="text-base font-sans-semibold text-ink">{service.serviceName}</Text>
                     <Text className="text-sm font-sans text-neutral-600" style={{ fontVariant: ["tabular-nums"] }}>
-                      {t("professional.profile.serviceLine", { duration: service.durationMinutes, price: formatPriceBRL(service.priceCents) })}
+                      {t("professional.profile.serviceLine", { duration: service.durationMinutes, price: priceText(t, service.priceCents) })}
                     </Text>
                     <Text className="text-xs font-sans text-neutral-600">
                       {service.isStandard ? t("professional.myServices.standardHint") : t("professional.myServices.optionalHint")}

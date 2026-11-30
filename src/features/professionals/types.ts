@@ -36,7 +36,8 @@ export type MyProfessionalService = {
   active: boolean;
   professionalServiceId: string;
   durationMinutes: number;
-  priceCents: number;
+  // null: a price on request (agreed with each customer).
+  priceCents: number | null;
   serviceId: string;
   serviceName: string;
 };
@@ -46,7 +47,7 @@ export type MyServiceOption = {
   durationMinutes: number;
   enabled: boolean;
   isStandard: boolean;
-  priceCents: number;
+  priceCents: number | null;
   serviceId: string;
   serviceName: string;
 };
