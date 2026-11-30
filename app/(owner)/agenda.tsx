@@ -26,6 +26,10 @@ import { shouldAskPackagePaid } from "../../src/features/packages/rules";
 import { quickActions } from "../../src/features/appointments/agenda-actions";
 import { parseAgendaTarget } from "../../src/features/appointments/agenda-target";
 import { agendaNavKeys } from "../../src/features/appointments/agenda-nav";
+import { awaitingPrice, priceOnRequestWhatsappUrl } from "../../src/features/appointments/price-on-request";
+import { PricePrompt } from "../../src/features/appointments/PricePrompt";
+import { usePriceAgreement } from "../../src/features/appointments/use-price-agreement";
+import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { useLanguage } from "../../src/i18n/use-language";
 import { errorMessage } from "../../src/i18n/errors";
@@ -61,6 +65,7 @@ export default function OwnerAgendaScreen() {
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
+  const shopName = useCurrentShop().shop?.name ?? "";
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   // Coming back from the new-appointment steps after a successful booking: confirm it here, once.
   useEffect(() => {
@@ -106,6 +111,8 @@ export default function OwnerAgendaScreen() {
       void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
     },
   });
+  const agreement = usePriceAgreement(t, [["owner-agenda"]], () => setOpenId(null));
+  const pricing = (appointment: (typeof appointments)[number]) => ({ durationMinutes: appointment.serviceDurationMinutesSnapshot, id: appointment.id, priceCents: appointment.servicePriceCentsSnapshot, serviceName: appointment.serviceNameSnapshot });
   const completeInput = (appointment: (typeof appointments)[number]) => ({
     ask: shouldAskPackagePaid(appointment, "owner") && appointment.customerPackageId ? { id: appointment.customerPackageId, name: appointment.packageName ?? "" } : undefined,
     id: appointment.id,
@@ -169,11 +176,12 @@ export default function OwnerAgendaScreen() {
                 <AgendaCard
                   actions={quickActions({ canConfirm: true, endsAt: appointment.endsAt, now: new Date(), status: appointment.status })}
                   appointmentId={appointment.id}
+                  awaitingPrice={awaitingPrice(appointment)}
                   busy={busy}
                   customerName={appointment.customerName}
                   key={appointment.id}
                   onComplete={() => update.mutate(completeInput(appointment))}
-                  onConfirm={() => update.mutate({ id: appointment.id, status: "confirmed" })}
+                  onConfirm={() => (awaitingPrice(appointment) ? agreement.open(pricing(appointment), true) : update.mutate({ id: appointment.id, status: "confirmed" }))}
                   onNoShow={() => update.mutate({ id: appointment.id, status: "no_show" })}
                   onOpen={() => setOpenId(appointment.id)}
                   packageName={appointment.packageName}
@@ -206,6 +214,7 @@ export default function OwnerAgendaScreen() {
                 notes: openAppointment.notes ?? null,
                 packageName: openAppointment.packageName,
                 priceCents: openAppointment.servicePriceCentsSnapshot,
+                priceOnRequest: openAppointment.priceOnRequest,
                 serviceName: openAppointment.serviceNameSnapshot,
                 status: openAppointment.status,
                 timeLabel: openStart.localTime,
@@ -213,6 +222,8 @@ export default function OwnerAgendaScreen() {
               busy={busy}
               onCancel={() => update.mutate({ id: openAppointment?.id ?? "", status: "cancelled" })}
               onClose={() => setOpenId(null)}
+              onCorrectPrice={() => openAppointment && agreement.open(pricing(openAppointment), false)}
+              priceMessageUrl={openAppointment && openStart && awaitingPrice(openAppointment) ? priceOnRequestWhatsappUrl(t, { business: shopName, customerName: openAppointment.customerName, date: formatDateNumeric(openStart.localDate, language), phone: openAppointment.customerPhone, service: openAppointment.serviceNameSnapshot, time: openStart.localTime }) : null}
               onOpenCustomer={() => {
                 const customerId = openAppointment?.customerId;
                 setOpenId(null);
@@ -220,6 +231,7 @@ export default function OwnerAgendaScreen() {
               }}
               testPrefix="owner"
             />
+            <PricePrompt appointment={agreement.target?.appointment ?? null} busy={agreement.busy} confirm={agreement.target?.confirm ?? true} error={agreement.error} onClose={agreement.close} onSubmit={agreement.submit} />
             <PackagePaidPrompt busy={paid.isPending} onLater={() => setAskPaid(null)} onYes={() => askPaid && paid.mutate(askPaid.id)} packageName={askPaid?.name ?? ""} visible={askPaid !== null} />
 
             {offset > 0 || appointments.length >= PAGE_SIZE ? (

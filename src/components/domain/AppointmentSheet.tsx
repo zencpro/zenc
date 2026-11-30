@@ -20,7 +20,8 @@ export type SheetAppointment = {
   id: string;
   notes: string | null;
   packageName?: string | null;
-  priceCents: number;
+  priceCents: number | null;
+  priceOnRequest?: boolean;
   serviceName: string;
   status: AppointmentStatus;
   timeLabel: string;
@@ -31,13 +32,16 @@ export type AppointmentSheetProps = {
   busy: boolean;
   onCancel: () => void;
   onClose: () => void;
+  onCorrectPrice?: () => void;
   onMove?: () => void;
   onOpenCustomer?: () => void;
+  // The pre-filled WhatsApp link to agree the price of a price-on-request appointment that has none yet.
+  priceMessageUrl?: string | null;
   remindUrl?: string | null;
   testPrefix: "professional" | "owner";
 };
 
-export function AppointmentSheet({ appointment, busy, onCancel, onClose, onMove, onOpenCustomer, remindUrl, testPrefix }: AppointmentSheetProps) {
+export function AppointmentSheet({ appointment, busy, onCancel, onClose, onCorrectPrice, onMove, onOpenCustomer, priceMessageUrl, remindUrl, testPrefix }: AppointmentSheetProps) {
   const colors = useColors();
   const { t } = useTranslation();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
@@ -79,7 +83,7 @@ export function AppointmentSheet({ appointment, busy, onCancel, onClose, onMove,
           )}
 
           <View className="gap-1">
-            <Text className="text-base font-sans-medium text-ink">{appointment.serviceName} · {formatPriceBRL(appointment.priceCents)}</Text>
+            <Text className="text-base font-sans-medium text-ink">{appointment.serviceName} · {appointment.priceCents === null ? t("common.priceOnRequest") : formatPriceBRL(appointment.priceCents)}</Text>
             {appointment.packageName ? <Text className="text-sm font-sans text-accent" testID={`${testPrefix}-appt-package-${id}`}>{appointment.packageName}</Text> : null}
             {appointment.professionalName ? <Text className="text-sm font-sans text-neutral-600">{t("agendaCard.professional")}: {appointment.professionalName}</Text> : null}
             {appointment.notes ? <Text className="text-sm font-sans text-neutral-600">{t("agendaCard.notes")}: {appointment.notes}</Text> : null}
@@ -89,12 +93,18 @@ export function AppointmentSheet({ appointment, busy, onCancel, onClose, onMove,
             <ContactLink icon={MessageCircle} testID={`${testPrefix}-appt-whatsapp-${id}`} url={whatsappUrl(appointment.customerPhone)}>{t("professional.clients.whatsapp")}</ContactLink>
             <ContactLink icon={Phone} testID={`${testPrefix}-appt-call-${id}`} url={telUrl(appointment.customerPhone)}>{t("professional.clients.call")}</ContactLink>
           </View>
+          {appointment.priceCents === null && priceMessageUrl ? (
+            <View className="flex-row">
+              <ContactLink icon={MessageCircle} testID={`${testPrefix}-appt-whatsapp-price-${id}`} url={priceMessageUrl}>{t("professional.agenda.priceWhatsapp")}</ContactLink>
+            </View>
+          ) : null}
           {remindUrl ? (
             <View className="flex-row">
               <ContactLink icon={MessageCircle} testID={`${testPrefix}-remind-${id}`} url={remindUrl}>{t("professional.agenda.remind")}</ContactLink>
             </View>
           ) : null}
 
+          {open && appointment.priceOnRequest && appointment.priceCents !== null && onCorrectPrice ? <Button disabled={busy} label={t("professional.agenda.correctPrice")} onPress={onCorrectPrice} testID={`${testPrefix}-correct-price-${id}`} variant="outline" /> : null}
           {open && onMove ? <Button disabled={busy} label={t("professional.agenda.moveAppointment")} onPress={onMove} testID={`${testPrefix}-move-${id}`} variant="outline" /> : null}
           {open ? (
             <Button

@@ -37,6 +37,10 @@ import { whatsappUrl } from "../../features/clients/format";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../features/professionals/api";
 import { getMyProfessionalReport } from "../../features/reports/api";
 import { errorMessage } from "../../i18n/errors";
+import { awaitingPrice, priceOnRequestWhatsappUrl } from "./price-on-request";
+import { PricePrompt } from "./PricePrompt";
+import { usePriceAgreement } from "./use-price-agreement";
+import { useCurrentShop } from "../shops/CurrentShopProvider";
 import { useLanguage } from "../../i18n/use-language";
 import { buildCalendarStripDays } from "../../lib/dates/calendar-strip-days";
 import { formatDateNumeric } from "../../lib/i18n/format";
@@ -206,6 +210,9 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     },
   });
 
+  const agreement = usePriceAgreement(t, [["professional-agenda"], ["owner-agenda"]], () => setOpenId(null));
+  const shopName = useCurrentShop().shop?.name ?? "";
+  const pricing = (appointment: ProfessionalAgendaAppointment) => ({ durationMinutes: appointment.serviceDurationMinutesSnapshot, id: appointment.id, priceCents: appointment.servicePriceCentsSnapshot, serviceName: appointment.serviceNameSnapshot });
   const busy = setStatus.isPending || book.isPending || cancel.isPending;
 
   const renderAppointment = (appointment: ProfessionalAgendaAppointment, withDate = false) => {
@@ -216,6 +223,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
       <AgendaCard
         actions={actions}
         appointmentId={appointment.id}
+        awaitingPrice={awaitingPrice(appointment)}
         busy={busy}
         customerName={appointment.customerName}
         key={appointment.id}
@@ -224,7 +232,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
           id: appointment.id,
           status: "completed",
         })}
-        onConfirm={() => setStatus.mutate({ id: appointment.id, status: "confirmed" })}
+        onConfirm={() => (awaitingPrice(appointment) ? agreement.open(pricing(appointment), true) : setStatus.mutate({ id: appointment.id, status: "confirmed" }))}
         onNoShow={() => setStatus.mutate({ id: appointment.id, status: "no_show" })}
         onOpen={() => setOpenId(appointment.id)}
         packageName={appointment.packageName}
@@ -296,6 +304,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
             )}
           </View>
 
+          <PricePrompt appointment={agreement.target?.appointment ?? null} busy={agreement.busy} confirm={agreement.target?.confirm ?? true} error={agreement.error} onClose={agreement.close} onSubmit={agreement.submit} />
           <AppointmentSheet
             appointment={openAppointment && openStart ? {
               customerName: openAppointment.customerName,
@@ -305,6 +314,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
               notes: openAppointment.notes ?? null,
               packageName: openAppointment.packageName,
               priceCents: openAppointment.servicePriceCentsSnapshot,
+              priceOnRequest: openAppointment.priceOnRequest,
               serviceName: openAppointment.serviceNameSnapshot,
               status: openAppointment.status,
               timeLabel: openStart.localTime,
@@ -312,6 +322,8 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
             busy={busy}
             onCancel={() => cancel.mutate(openAppointment?.id ?? "")}
             onClose={() => setOpenId(null)}
+            onCorrectPrice={() => openAppointment && agreement.open(pricing(openAppointment), false)}
+            priceMessageUrl={openAppointment && openStart && awaitingPrice(openAppointment) ? priceOnRequestWhatsappUrl(t, { business: shopName, customerName: openAppointment.customerName, date: formatDateNumeric(openStart.localDate, language), phone: openAppointment.customerPhone, service: openAppointment.serviceNameSnapshot, time: openStart.localTime }) : null}
             onMove={mode === "owner" ? undefined : () => {
               if (!openAppointment) return;
               setOpenId(null);
