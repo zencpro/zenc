@@ -27,5 +27,11 @@ export function useBookingWindow(supabase: Pick<SupabaseClient, "rpc">, shopId: 
     return "warn";
   };
 
-  return { check, dismiss: () => setWarning(null), setValue, value, warning };
+  // "Voltar": drop the warning and the unsaved choice; the saved window stays as it was.
+  const reset = () => {
+    setWarning(null);
+    setValue(saved);
+  };
+
+  return { check, dismiss: () => setWarning(null), reset, setValue, value, warning };
 }

@@ -37,6 +37,15 @@ describe("useBookingWindow", () => {
     expect(result.current.value).toBe(7);
   });
 
+  it("reset goes back to the saved value (what 'Voltar' does)", async () => {
+    const { result } = await renderHook(() => useBookingWindow(supabaseWith(2) as never, "s1", 30));
+
+    await act(async () => result.current.setValue(7));
+    await act(async () => result.current.reset());
+    expect(result.current.value).toBe(30);
+    expect(result.current.warning).toBeNull();
+  });
+
   it("an invalid number blocks saving", async () => {
     const { result } = await renderHook(() => useBookingWindow(supabaseWith(0) as never, "s1", 30));
 

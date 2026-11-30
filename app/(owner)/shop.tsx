@@ -60,6 +60,7 @@ export default function OwnerShopScreen() {
   const latestCep = useRef("");
   const bookingWindow = useBookingWindow(supabase, shop?.id ?? "", shop?.bookingWindowDays ?? DEFAULT_BOOKING_WINDOW_DAYS);
   const pendingPeriods = useRef<ShopPeriod[] | null>(null);
+  const [windowKey, setWindowKey] = useState(0);
   const [days, setDays] = useState<Record<number, DayDraft>>({});
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -268,7 +269,7 @@ export default function OwnerShopScreen() {
                 </Card>
               );
             })}
-            <BookingWindowSection key={shop?.bookingWindowDays} onChange={bookingWindow.setValue} saved={shop?.bookingWindowDays ?? DEFAULT_BOOKING_WINDOW_DAYS} />
+            <BookingWindowSection key={`${shop?.bookingWindowDays}-${windowKey}`} onChange={bookingWindow.setValue} saved={shop?.bookingWindowDays ?? DEFAULT_BOOKING_WINDOW_DAYS} />
             <ClosedDatesCard busy={closeShop.isPending || reopen.isPending} dates={closure.data?.dates ?? []} disabled={!closure.data} onClose={(date) => closeShop.mutate(date)} onReopen={(date) => reopen.mutate(date)} today={today} />
             <Button disabled={isSaving} label={t("owner.shop.save")} onPress={() => void save()} testID="shop-save" />
             <ConfirmDialog
@@ -277,7 +278,7 @@ export default function OwnerShopScreen() {
               cancelLabel={t("owner.shop.window.warningBack")}
               confirmLabel={t("owner.shop.window.warningSave")}
               confirmVariant="dark"
-              onCancel={bookingWindow.dismiss}
+              onCancel={() => { bookingWindow.reset(); setWindowKey((key) => key + 1); }}
               onConfirm={() => void confirmLowering()}
               title={t("owner.shop.window.warningTitle")}
               visible={bookingWindow.warning !== null}
