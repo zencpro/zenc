@@ -639,6 +639,46 @@ create trigger services_price_on_request_guard
   for each row
   execute function public.guard_price_on_request_flag();
 
+-- A professional's own price is ignored for a price-on-request service: it is cleared when the flag goes on and never stored while it is on,
+-- so every list that resolves a service's price shows "no price" (null) for it.
+create function public.clear_price_override_for_price_on_request()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  if new.price_override_cents is not null and exists (select 1 from public.services s where s.id = new.service_id and s.price_on_request) then
+    new.price_override_cents := null;
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger professional_services_price_on_request
+  before insert or update of price_override_cents on public.professional_services
+  for each row
+  execute function public.clear_price_override_for_price_on_request();
+
+create function public.clear_overrides_when_price_on_request()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  update public.professional_services set price_override_cents = null where service_id = new.id and price_override_cents is not null;
+
+  return new;
+end;
+$$;
+
+create trigger services_clear_overrides
+  after update of price_on_request on public.services
+  for each row
+  when (new.price_on_request and not old.price_on_request)
+  execute function public.clear_overrides_when_price_on_request();
+
 -- ---------------------------------------------------------------- reads and notifications carry the flag
 drop function public.list_owner_agenda(uuid, date, date, integer, integer);
 CREATE FUNCTION public.list_owner_agenda(target_shop_id uuid, range_start date, range_end date, page_limit integer DEFAULT 100, page_offset integer DEFAULT 0)

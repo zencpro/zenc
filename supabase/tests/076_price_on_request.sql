@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(45);
+select plan(48);
 
 -- ---------------------------------------------------------------- fixtures
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at)
@@ -45,6 +45,14 @@ select is((select price_on_request from public.services where name = 'Svc A'), f
 select throws_ok($$ insert into public.services (shop_id, name, duration_minutes, price_cents) values ('fd200000-0000-0000-0000-000000000001', 'No price', 30, null) $$, '23514', null, 'a null price needs the flag');
 select lives_ok($$ insert into public.services (shop_id, name, duration_minutes, price_cents, price_on_request) values ('fd200000-0000-0000-0000-000000000001', 'Quote', 30, null, true) $$, 'and is fine with it');
 select throws_ok($$ insert into public.services (shop_id, name, duration_minutes, price_cents) values ('fd200000-0000-0000-0000-000000000001', 'Negative', 30, -1) $$, '23514', null, 'a negative price is still rejected');
+
+select is((select price_override_cents from public.professional_services where id = 'fd600000-0000-0000-0000-000000000002'), null, 'the professional''s own price is cleared for a price-on-request service');
+update public.professional_services set price_override_cents = 1234 where id = 'fd600000-0000-0000-0000-000000000002';
+select is((select price_override_cents from public.professional_services where id = 'fd600000-0000-0000-0000-000000000002'), null, 'and cannot be set while the flag is on');
+update public.professional_services set price_override_cents = 1234 where id = 'fd600000-0000-0000-0000-000000000001';
+update public.services set price_on_request = true, price_cents = null where id = 'fd500000-0000-0000-0000-000000000001';
+select is((select price_override_cents from public.professional_services where id = 'fd600000-0000-0000-0000-000000000001'), null, 'switching the flag on clears the existing overrides');
+update public.services set price_on_request = false, price_cents = 5000 where id = 'fd500000-0000-0000-0000-000000000001';
 
 -- ---------------------------------------------------------------- the customer books it
 set local role authenticated;
