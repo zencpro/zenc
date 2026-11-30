@@ -16,6 +16,8 @@ update public.profiles set role = 'professional' where user_id = 'fa000000-0000-
 insert into public.shops (id, name, slug, owner_user_id) values
   ('fa100000-0000-0000-0000-000000000001', 'T70 A', 't70-a', 'fa000000-0000-0000-0000-000000000001'),
   ('fa100000-0000-0000-0000-000000000002', 'T70 B', 't70-b', 'fa000000-0000-0000-0000-000000000005');
+-- The packages tests book up to 90 days ahead: open the agenda that far (the booking window defaults to 30 days).
+update public.shops set booking_window_days = 365 where id = 'fa100000-0000-0000-0000-000000000001';
 insert into public.professionals (id, shop_id, name, user_id) values ('fa300000-0000-0000-0000-000000000001', 'fa100000-0000-0000-0000-000000000001', 'Ana', 'fa000000-0000-0000-0000-000000000002');
 insert into public.customers (id, shop_id, user_id, full_name, email) values ('fa200000-0000-0000-0000-000000000001', 'fa100000-0000-0000-0000-000000000001', 'fa000000-0000-0000-0000-000000000004', 'Customer', 't70-c@example.com');
 insert into public.services (id, shop_id, name, duration_minutes, price_cents) values
