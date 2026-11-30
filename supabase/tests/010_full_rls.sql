@@ -42,8 +42,8 @@ select is((select count(*)::int from public.list_owner_agenda('a1000000-0000-000
 select is((select count(*)::int from public.list_owner_recurrence_conflicts('a1000000-0000-0000-0000-000000000001')), 1, 'owner can read recurrence conflicts through the RPC');
 
 reset role;
-select ok(has_function_privilege('anon', 'public.book_appointment(uuid,uuid,timestamptz,public.appointment_source,text)', 'execute') = false, 'anonymous cannot execute booking');
-select ok(has_function_privilege('authenticated', 'public.book_appointment(uuid,uuid,timestamptz,public.appointment_source,text)', 'execute'), 'authenticated can execute booking RPC');
+select ok(has_function_privilege('anon', 'public.book_appointment(uuid,uuid,timestamptz,public.appointment_source,text,integer,integer)', 'execute') = false, 'anonymous cannot execute booking');
+select ok(has_function_privilege('authenticated', 'public.book_appointment(uuid,uuid,timestamptz,public.appointment_source,text,integer,integer)', 'execute'), 'authenticated can execute booking RPC');
 select ok(has_function_privilege('authenticated', 'public.ensure_recurrence_window(uuid,date)', 'execute'), 'authenticated can execute recurrence RPC');
 select ok(has_function_privilege('anon', 'public.ensure_recurrence_window(uuid,date)', 'execute') = false, 'anonymous cannot execute recurrence RPC');
 
