@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
@@ -19,13 +20,16 @@ import { createScheduleOverride, deleteScheduleOverride, listOwnerScheduleOverri
 import { addressFromColumns, EMPTY_ADDRESS } from "../../src/features/shops/address";
 import type { ShopAddress } from "../../src/features/shops/address";
 import { lookupCep, mergeCepResult } from "../../src/features/shops/cep";
+import { BookingWindowSection } from "../../src/features/shops/BookingWindowSection";
+import { useBookingWindow } from "../../src/features/shops/use-booking-window";
 import { ClosedDatesCard } from "../../src/features/shops/ClosedDatesCard";
 import { closedDates, copyDayToOthers } from "../../src/features/shops/day-tools";
-import { listShopHours, saveShopHours, updateShopContact } from "../../src/features/shops/api";
+import { DEFAULT_BOOKING_WINDOW_DAYS, listShopHours, saveShopHours, updateShopContact } from "../../src/features/shops/api";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
 import { draftToPeriods, periodsToDraft, weekdayLabel } from "../../src/features/shops/hours";
 import type { DayDraft, ShopPeriod } from "../../src/features/shops/hours";
 import { errorMessage } from "../../src/i18n/errors";
+import { formatDateNumeric } from "../../src/lib/i18n/format";
 import { useLanguage } from "../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { phoneDigits } from "../../src/features/account/phone";
@@ -54,6 +58,8 @@ export default function OwnerShopScreen() {
   const [contact, setContact] = useState<{ address: ShopAddress; phone: string; whatsapp: string }>({ address: EMPTY_ADDRESS, phone: "", whatsapp: "" });
   const numberRef = useRef<ComponentRef<typeof TextInput>>(null);
   const latestCep = useRef("");
+  const bookingWindow = useBookingWindow(supabase, shop?.id ?? "", shop?.bookingWindowDays ?? DEFAULT_BOOKING_WINDOW_DAYS);
+  const pendingPeriods = useRef<ShopPeriod[] | null>(null);
   const [days, setDays] = useState<Record<number, DayDraft>>({});
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -118,14 +124,37 @@ export default function OwnerShopScreen() {
       }
       periods.push(...result.periods.map((period) => ({ ...period, weekday })));
     }
+    if (bookingWindow.value === null) {
+      setFeedback({ message: t("owner.shop.window.invalid"), variant: "error" });
+      return;
+    }
+    // Lowering the window asks first when appointments lie beyond it; the save then continues from the pop-up.
+    pendingPeriods.current = periods;
     setIsSaving(true);
     try {
-      await saveShopHours(supabase, periods);
-      if (shop) await updateShopContact(supabase, shop.id, contact);
-      await queryClient.invalidateQueries({ queryKey: ["current-shop"] });
-      await queryClient.invalidateQueries({ queryKey: ["shop-hours"] });
-      setFeedback({ message: t("owner.shop.saved"), variant: "success" });
-      returnToSetup();
+      if ((await bookingWindow.check()) === "warn") return;
+      await persist(periods);
+    } catch (error) {
+      setFeedback({ message: errorMessage(error, t, t("owner.shop.saveError")), variant: "error" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const persist = async (periods: ShopPeriod[]) => {
+    await saveShopHours(supabase, periods);
+    if (shop) await updateShopContact(supabase, shop.id, { ...contact, bookingWindowDays: bookingWindow.value ?? undefined });
+    await queryClient.invalidateQueries({ queryKey: ["current-shop"] });
+    await queryClient.invalidateQueries({ queryKey: ["shop-hours"] });
+    setFeedback({ message: t("owner.shop.saved"), variant: "success" });
+    returnToSetup();
+  };
+
+  const confirmLowering = async () => {
+    bookingWindow.dismiss();
+    setIsSaving(true);
+    try {
+      await persist(pendingPeriods.current ?? []);
     } catch (error) {
       setFeedback({ message: errorMessage(error, t, t("owner.shop.saveError")), variant: "error" });
     } finally {
@@ -239,8 +268,20 @@ export default function OwnerShopScreen() {
                 </Card>
               );
             })}
+            <BookingWindowSection key={shop?.bookingWindowDays} onChange={bookingWindow.setValue} saved={shop?.bookingWindowDays ?? DEFAULT_BOOKING_WINDOW_DAYS} />
             <ClosedDatesCard busy={closeShop.isPending || reopen.isPending} dates={closure.data?.dates ?? []} disabled={!closure.data} onClose={(date) => closeShop.mutate(date)} onReopen={(date) => reopen.mutate(date)} today={today} />
             <Button disabled={isSaving} label={t("owner.shop.save")} onPress={() => void save()} testID="shop-save" />
+            <ConfirmDialog
+              body={bookingWindow.warning ? t("owner.shop.window.warningBody", { count: bookingWindow.warning.count, date: formatDateNumeric(bookingWindow.warning.cutoff, language), days: bookingWindow.warning.days }) : ""}
+              busy={isSaving}
+              cancelLabel={t("owner.shop.window.warningBack")}
+              confirmLabel={t("owner.shop.window.warningSave")}
+              confirmVariant="dark"
+              onCancel={bookingWindow.dismiss}
+              onConfirm={() => void confirmLowering()}
+              title={t("owner.shop.window.warningTitle")}
+              visible={bookingWindow.warning !== null}
+            />
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
