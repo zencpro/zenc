@@ -44,6 +44,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/me/privacy": "/profile",
   "/me/about": "/profile",
   "/me/recurrence": "/profile",
+  "/me/packages": "/profile",
 
   // professional
   "/clients/[id]": "/clients",

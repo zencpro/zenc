@@ -31,6 +31,16 @@ describe("customer profile", () => {
     expect(order.indexOf("install-card")).toBeLessThan(order.indexOf("profile-avatar"));
   });
 
+  it("offers Packages right below Plans", async () => {
+    const view = await show();
+    const order = JSON.stringify(view.toJSON());
+
+    expect(order.indexOf("menu-recurrence")).toBeGreaterThan(-1);
+    expect(order.indexOf("menu-packages")).toBeGreaterThan(order.indexOf("menu-recurrence"));
+    expect(order.indexOf("menu-packages")).toBeLessThan(order.indexOf("menu-settings"));
+    expect(view.getByTestId("menu-packages")).toHaveTextContent("Packages");
+  });
+
   it("no longer offers sign out (it lives in Settings)", async () => {
     const view = await show();
 

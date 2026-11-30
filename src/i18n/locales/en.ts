@@ -303,6 +303,17 @@ export const en = {
     },
   },
   packages: {
+    customer: {
+      book: "Book",
+      emptyCatalogue: "This business has no packages yet.",
+      emptyMine: "You have no packages yet.",
+      history: "History",
+      loadError: "Unable to load the packages.",
+      mine: "My packages",
+      offers: "Packages from this business",
+      request: "Request package",
+      title: "Packages",
+    },
     clientEmpty: "No packages sold to this client yet.",
     clientTitle: "Client packages",
     nothingLeft: "nothing left open",
@@ -356,7 +367,7 @@ export const en = {
       sendLink: "Send confirmation link",
       title: "My data",
     },
-    menu: { about: "About", account: "My data", privacy: "Privacy and data", recurrence: "Plans", security: "Security", settings: "Settings" },
+    menu: { about: "About", account: "My data", privacy: "Privacy and data", recurrence: "Plans", packages: "Packages", security: "Security", settings: "Settings" },
     privacy: { title: "Privacy and data" },
     security: {
       changed: "Password changed.",

@@ -302,6 +302,17 @@ export const es: DeepStringRecord<typeof en> = {
     },
   },
   packages: {
+    customer: {
+      book: "Reservar",
+      emptyCatalogue: "El establecimiento aún no tiene paquetes.",
+      emptyMine: "Aún no tienes paquetes.",
+      history: "Historial",
+      loadError: "No se pudieron cargar los paquetes.",
+      mine: "Mis paquetes",
+      offers: "Paquetes del establecimiento",
+      request: "Solicitar paquete",
+      title: "Paquetes",
+    },
     clientEmpty: "Ningún paquete vendido a este cliente.",
     clientTitle: "Paquetes del cliente",
     nothingLeft: "nada pendiente",
@@ -355,7 +366,7 @@ export const es: DeepStringRecord<typeof en> = {
       sendLink: "Enviar enlace de confirmación",
       title: "Mis datos",
     },
-    menu: { about: "Acerca de", account: "Mis datos", privacy: "Privacidad y datos", recurrence: "Planes", security: "Seguridad", settings: "Configuración" },
+    menu: { about: "Acerca de", account: "Mis datos", privacy: "Privacidad y datos", recurrence: "Planes", packages: "Paquetes", security: "Seguridad", settings: "Configuración" },
     privacy: { title: "Privacidad y datos" },
     security: {
       changed: "Contraseña cambiada.",

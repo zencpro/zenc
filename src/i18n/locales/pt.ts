@@ -302,6 +302,17 @@ export const pt: DeepStringRecord<typeof en> = {
     },
   },
   packages: {
+    customer: {
+      book: "Marcar",
+      emptyCatalogue: "O estabelecimento ainda não tem pacotes.",
+      emptyMine: "Você ainda não tem pacotes.",
+      history: "Histórico",
+      loadError: "Não foi possível carregar os pacotes.",
+      mine: "Meus pacotes",
+      offers: "Pacotes do estabelecimento",
+      request: "Solicitar pacote",
+      title: "Pacotes",
+    },
     clientEmpty: "Nenhum pacote vendido para este cliente.",
     clientTitle: "Pacotes do cliente",
     nothingLeft: "nada em aberto",
@@ -355,7 +366,7 @@ export const pt: DeepStringRecord<typeof en> = {
       sendLink: "Enviar link de confirmação",
       title: "Meus dados",
     },
-    menu: { about: "Sobre", account: "Meus dados", privacy: "Privacidade e dados", recurrence: "Planos", security: "Segurança", settings: "Configurações" },
+    menu: { about: "Sobre", account: "Meus dados", privacy: "Privacidade e dados", recurrence: "Planos", packages: "Pacotes", security: "Segurança", settings: "Configurações" },
     privacy: { title: "Privacidade e dados" },
     security: {
       changed: "Senha alterada.",
