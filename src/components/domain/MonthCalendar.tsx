@@ -194,7 +194,8 @@ export function MonthCalendar({ maxDaysAhead = BOOKING_DAYS_AHEAD, onSelectDate,
                   style={{ width }}
                   testID={`month-page-${month}`}
                 >
-                  <MonthGrid active={pageIndex === index} month={month} {...gridProps} />
+                  {/* Only the visible month and its neighbours get a grid: a wide window would otherwise render hundreds of day cells. */}
+                  {Math.abs(pageIndex - index) <= 1 ? <MonthGrid active={pageIndex === index} month={month} {...gridProps} /> : null}
                 </View>
               ))}
             </Animated.View>

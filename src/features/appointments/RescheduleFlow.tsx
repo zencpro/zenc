@@ -13,8 +13,8 @@ import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { addLocalDays } from "../../lib/dates/calendar-strip-days";
-import { BOOKING_DAYS_AHEAD } from "../../lib/dates/month-calendar";
 import { formatDateNumeric } from "../../lib/i18n/format";
+import { useBookingWindowDays } from "../availability/booking-window";
 import { DateStep, TimeStep } from "../availability/steps";
 
 export type RescheduleFlowProps = {
@@ -53,9 +53,10 @@ export function RescheduleFlow({ professionalId, professionalServiceId, current,
   const language = useLanguage();
   const queryClient = useQueryClient();
   const today = formatInstantInShopTime(new Date()).localDate;
+  const windowDays = useBookingWindowDays();
   const [trail, setTrail] = useState<Step[]>(["date"]);
   const step = trail[trail.length - 1];
-  const [localDate, setLocalDate] = useState(initialDate && initialDate > today && initialDate <= addLocalDays(today, BOOKING_DAYS_AHEAD) ? initialDate : today);
+  const [localDate, setLocalDate] = useState(initialDate && initialDate > today && initialDate <= addLocalDays(today, windowDays) ? initialDate : today);
   const [startsAt, setStartsAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
