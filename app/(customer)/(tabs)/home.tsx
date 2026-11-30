@@ -15,6 +15,9 @@ import { Button } from "../../../src/components/ui/Button";
 import { listMyAppointments } from "../../../src/features/appointments/lifecycle";
 import { useAppointmentCards } from "../../../src/features/appointments/use-appointment-cards";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
+import { HomePackageCard } from "../../../src/features/packages/customer/HomePackageCard";
+import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
+import { useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
 import { useShopInfo } from "../../../src/features/shops/use-shop-info";
 import { listMyCustomers } from "../../../src/features/customers/api";
 import { useRefresh } from "../../../src/lib/use-refresh";
@@ -38,10 +41,12 @@ export default function CustomerHomeScreen() {
   const customers = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyCustomers(supabase, shopId), queryKey: ["my-customers", shopId] });
   const upcoming = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyAppointments(supabase, shopId), queryKey: ["my-appointments", shopId, "upcoming"] });
   const toCardProps = useAppointmentCards(upcoming.data ?? []);
+  const packages = useMyPackages();
+  const currentPackages = (packages.data ?? []).filter(isCurrentPackage);
   const next = upcoming.data?.[0];
   const profile = useMyProfile();
   const { hours, shop } = useShopInfo();
-  const refresh = useRefresh([upcoming.refetch, customers.refetch]);
+  const refresh = useRefresh([upcoming.refetch, customers.refetch, packages.refetch]);
   const firstName = profile.data?.nickname || customers.data?.[0]?.fullName.split(" ")[0];
 
   return (
@@ -55,6 +60,7 @@ export default function CustomerHomeScreen() {
             {upcoming.error ? <ErrorRetry message={t("home.loadError")} onRetry={() => void upcoming.refetch()} testID="home-retry" /> : null}
             {!upcoming.isLoading && !upcoming.error && !next ? <EmptyState title={t("home.empty")} /> : null}
             {next ? <AppointmentCard {...toCardProps(next)} onPress={() => router.push("/appointments")} testID="home-next-appointment" /> : null}
+            {currentPackages.map((sold) => <HomePackageCard key={sold.id} onPress={() => router.push(`/me/package?id=${sold.id}` as never)} sold={sold} />)}
             <Button label={t("home.bookCta")} onPress={() => router.push("/book")} size="lg" />
             {shop ? <ShopInfoCard hours={hours} shop={shop} /> : null}
           </View>
