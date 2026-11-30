@@ -103,8 +103,8 @@ describe("MonthCalendar", () => {
 // month pages with the finger. The strip's translateX is 0 on the first month and -PAGE on the second.
 const PAGE = 300;
 
-async function renderMeasured() {
-  const view = await renderCalendar();
+async function renderMeasured(onSelectDate = jest.fn()) {
+  const view = await renderCalendar(onSelectDate);
 
   await act(async () => {
     fireEvent(view.getByTestId("month-calendar-viewport"), "layout", { nativeEvent: { layout: { height: 300, width: PAGE, x: 0, y: 0 } } });
@@ -280,6 +280,58 @@ describe("MonthCalendar swipe", () => {
 
       return rendered;
     })();
+
+    await fireEvent.press(view.getByTestId("month-calendar-day-2026-09-30"));
+
+    expect(onSelectDate).toHaveBeenCalledWith("2026-09-30");
+  });
+});
+
+// With a mouse the browser sends a click whenever the button goes down and up on the same element, and the strip follows the pointer, so a day that was
+// under the pointer when the drag started is under it again when it ends: the swipe would select that day.
+describe("a swipe that starts on a day", () => {
+  it("does not select a day when the pointer comes back up on it", async () => {
+    const onSelectDate = jest.fn();
+    const view = await renderMeasured(onSelectDate);
+
+    await drag(-120);
+    expect(view.getByTestId("month-calendar-title")).toHaveTextContent("October 2026");
+    // the click the browser sends after the drag
+    await fireEvent.press(view.getByTestId("month-calendar-day-2026-10-05"));
+
+    expect(onSelectDate).not.toHaveBeenCalled();
+  });
+
+  it("does not explain an unavailable day either", async () => {
+    const view = await render(React.createElement(GestureHandlerRootView, { style: { flex: 1 } }, React.createElement(MonthCalendar, { onSelectDate: jest.fn(), selectedDate: "2026-09-28", today: "2026-09-28", unavailableDates: ["2026-10-05"] })));
+
+    await act(async () => {
+      fireEvent(view.getByTestId("month-calendar-viewport"), "layout", { nativeEvent: { layout: { height: 300, width: PAGE, x: 0, y: 0 } } });
+    });
+    await drag(-120);
+    await fireEvent.press(view.getByTestId("month-calendar-day-2026-10-05"));
+
+    expect(view.queryByTestId("month-calendar-unavailable-message")).toBeNull();
+  });
+
+  it("selects again on the next plain tap", async () => {
+    const onSelectDate = jest.fn();
+    const view = await renderMeasured(onSelectDate);
+
+    await drag(-120);
+    await fireEvent.press(view.getByTestId("month-calendar-day-2026-10-05"));
+    // the next touch begins and never becomes a pan
+    await act(async () => {
+      (getByGestureTestId("month-swipe") as unknown as { handlers: { onBegin: (event: unknown) => void } }).handlers.onBegin({});
+    });
+    await fireEvent.press(view.getByTestId("month-calendar-day-2026-10-05"));
+
+    expect(onSelectDate).toHaveBeenCalledWith("2026-10-05");
+  });
+
+  it("a tap that never became a swipe selects", async () => {
+    const onSelectDate = jest.fn();
+    const view = await renderMeasured(onSelectDate);
 
     await fireEvent.press(view.getByTestId("month-calendar-day-2026-09-30"));
 
