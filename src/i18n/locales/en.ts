@@ -1157,6 +1157,7 @@ export const en = {
       PACKAGE_FORBIDDEN: "Only the business owner can do this.",
       PACKAGE_REQUEST_DUPLICATE: "You already requested this package and are waiting for the business to confirm it.",
       SHOP_NOT_READY: "This business is not open for bookings yet.",
+      BOOKING_WINDOW_CLOSED: "This date is not open for booking yet.",
       SHOP_SETUP_INCOMPLETE: "Finish the required steps before opening your agenda.",
       SERVICE_STANDARD_LOCKED: "This service is standard and cannot be turned off.",
       COMPENSATION_INVALID: "Enter a valid commission or chair rental.",

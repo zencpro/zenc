@@ -54,7 +54,8 @@ export type DomainErrorCode =
   | "PACKAGE_ITEM_EXHAUSTED"
   | "PACKAGE_EXPIRED"
   | "PACKAGE_FORBIDDEN"
-  | "PACKAGE_REQUEST_DUPLICATE";
+  | "PACKAGE_REQUEST_DUPLICATE"
+  | "BOOKING_WINDOW_CLOSED";
 
 export class DomainError extends Error {
   constructor(
@@ -183,6 +184,8 @@ export function toDomainError(error: { code?: string; message?: string }): Domai
       return new DomainError("PACKAGE_FORBIDDEN", "Only the business owner can do this.");
     case "P0052":
       return new DomainError("PACKAGE_REQUEST_DUPLICATE", "You already requested this package.");
+    case "P0053":
+      return new DomainError("BOOKING_WINDOW_CLOSED", "This date is not open for booking yet.");
     case "P0029":
       return new DomainError("REPORT_FORBIDDEN", "Only the shop owner can see this report.");
     default:

@@ -5,7 +5,7 @@ import { Linking } from "react-native";
 import { ShopContactButtons, ShopInfoCard } from "../../src/components/domain/ShopInfoCard";
 import i18n from "../../src/i18n";
 
-const shop = { address_cep: null, address_city: "Recife", address_city_ibge: null, address_complement: null, address_district: null, address_number: "10", address_state: "PE", address_street: "Rua A", id: "s1", name: "Shop", ready: true, phone: "(11) 3000-0000", slug: "alfa", whatsapp: "(11) 99999-0000" };
+const shop = { address_cep: null, address_city: "Recife", address_city_ibge: null, address_complement: null, address_district: null, address_number: "10", address_state: "PE", address_street: "Rua A", bookingWindowDays: 30, id: "s1", name: "Shop", ready: true, phone: "(11) 3000-0000", slug: "alfa", whatsapp: "(11) 99999-0000" };
 const hours = [
   { end: "12:00", start: "09:00", weekday: 1 },
   { end: "18:00", start: "13:00", weekday: 1 },

@@ -1156,6 +1156,7 @@ export const pt: DeepStringRecord<typeof en> = {
       PACKAGE_FORBIDDEN: "Só o dono do estabelecimento pode fazer isto.",
       PACKAGE_REQUEST_DUPLICATE: "Você já pediu este pacote e está aguardando a confirmação do estabelecimento.",
       SHOP_NOT_READY: "Este estabelecimento ainda não está aberto para agendamentos.",
+      BOOKING_WINDOW_CLOSED: "Esta data ainda não está aberta para agendamento.",
       SHOP_SETUP_INCOMPLETE: "Conclua as etapas obrigatórias antes de abrir sua agenda.",
       SERVICE_STANDARD_LOCKED: "Este serviço é padrão e não pode ser desligado.",
       COMPENSATION_INVALID: "Informe uma comissão ou aluguel de cadeira válidos.",
