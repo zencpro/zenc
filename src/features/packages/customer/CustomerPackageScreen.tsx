@@ -1,0 +1,41 @@
+import { useQuery } from "@tanstack/react-query";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { ScrollView, View } from "react-native";
+
+import { EmptyState } from "../../../components/domain/EmptyState";
+import { ScreenHeader } from "../../../components/domain/ScreenHeader";
+import { SkeletonBlock } from "../../../components/domain/SkeletonLoader";
+import { Screen } from "../../../components/ui/Screen";
+import { errorMessage } from "../../../i18n/errors";
+import { useBack } from "../../../lib/navigation/use-back";
+import { pullToRefresh, useRefreshAll } from "../../../lib/use-refresh";
+import { useSupabaseSession } from "../../../providers/AppProviders";
+import { getCustomerPackage } from "../api";
+import { PackageDetail } from "../PackageDetail";
+
+// My package: progress per item, its appointments, the validity, and "Marcar" on every item that still has something open. No payment information.
+export function CustomerPackageScreen() {
+  const { t } = useTranslation();
+  const back = useBack();
+  const router = useRouter();
+  const pull = useRefreshAll();
+  const { supabase } = useSupabaseSession();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
+
+  return (
+    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} refreshControl={pullToRefresh(pull)}>
+        <View className="items-center p-5">
+          <View className="w-full max-w-[420px] gap-4">
+            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.package")} />
+            {detail.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
+            {detail.error ? <EmptyState title={errorMessage(detail.error, t, t("owner.packages.notFound"))} /> : null}
+            {detail.data ? <PackageDetail detail={detail.data} onBookItem={(item) => router.push(`/me/package-book?id=${detail.data.id}&serviceId=${item.serviceId}` as never)} role="customer" /> : null}
+          </View>
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}

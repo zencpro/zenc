@@ -11,15 +11,16 @@ import { formatDateNumeric } from "../../lib/i18n/format";
 import { remainingServicesText } from "./format";
 import { PackageStatusBadge, PaidBadge } from "./PackageStatusBadge";
 import { canBookNext, canEnd } from "./rules";
-import type { SoldPackageDetail } from "./types";
+import type { PackageItemProgress, SoldPackageDetail } from "./types";
 
 export type PackageRole = "customer" | "owner" | "professional";
 
 // The sold package as one screen body: status, progress per item, the package's appointments and the actions each role may take.
 // Owner: mark paid / unpaid and end. Owner and professional: book the next item. Customer (Part B): book the next item only, no payment.
-export function PackageDetail({ busy = false, detail, onBookNext, onEnd, onTogglePaid, role }: {
+export function PackageDetail({ busy = false, detail, onBookItem, onBookNext, onEnd, onTogglePaid, role }: {
   busy?: boolean;
   detail: SoldPackageDetail;
+  onBookItem?: (item: PackageItemProgress) => void;
   onBookNext?: () => void;
   onEnd?: () => void;
   onTogglePaid?: () => void;
@@ -48,9 +49,12 @@ export function PackageDetail({ busy = false, detail, onBookNext, onEnd, onToggl
 
       <View className="gap-2" testID="package-progress">
         {detail.items.map((item) => (
-          <View className="flex-row items-center justify-between rounded-2xl bg-neutral-50 px-4 py-3" key={item.itemId} testID={`progress-${item.serviceId}`}>
+          <View className="flex-row items-center justify-between gap-3 rounded-2xl bg-neutral-50 px-4 py-3" key={item.itemId} testID={`progress-${item.serviceId}`}>
             <Text className="flex-1 text-base font-sans-medium text-ink">{item.serviceName}</Text>
             <Text className="text-base font-sans-semibold text-ink" testID={`progress-count-${item.serviceId}`}>{item.completed}/{item.quantity}</Text>
+            {onBookItem && detail.status === "active" && item.remaining > 0 ? (
+              <Button disabled={busy} label={t("packages.customer.book")} onPress={() => onBookItem(item)} size="sm" testID={`package-book-item-${item.serviceId}`} variant="outline" />
+            ) : null}
           </View>
         ))}
       </View>
