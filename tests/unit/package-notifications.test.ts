@@ -53,3 +53,17 @@ describe("package notifications in the inbox", () => {
     expect(inboxRoute("package_ended", "customer")).toBe("/appointments");
   });
 });
+
+describe("a price-on-request booking in the inbox", () => {
+  it("uses its own text only for an awaiting-confirmation notice with the flag, in every language", () => {
+    expect(inboxText("appointment_awaiting_confirmation", true)).toEqual({ bodyKey: "notifications.appointment_awaiting_price.body", titleKey: "notifications.appointment_awaiting_price.title" });
+    expect(inboxText("appointment_awaiting_confirmation", false).titleKey).toBe("notifications.appointment_awaiting_confirmation.title");
+    expect(inboxText("appointment_booked", true).titleKey).toBe("notifications.appointment_booked.title");
+    for (const resource of [pt, en, es]) {
+      const entry = (resource.notifications as unknown as Record<string, { body: string; title: string }>).appointment_awaiting_price;
+
+      expect(entry.title.length).toBeGreaterThan(3);
+      expect(entry.body).toContain("{{serviceName}}");
+    }
+  });
+});

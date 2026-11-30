@@ -97,7 +97,7 @@ export default function NotificationsScreen() {
             {items.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(items.error, t, t("notifications.loadError"))}</Text> : null}
             {items.data && items.data.length === 0 ? <EmptyState title={t("notifications.empty")} /> : null}
             {(items.data ?? []).map((item) => {
-              const text = inboxText(item.kind);
+              const text = inboxText(item.kind, item.params.priceOnRequest);
 
               return (
                 <Pressable accessibilityRole="button" delayLongPress={450} key={item.id} onLongPress={() => setTarget(item)} onPress={() => open(item)} testID={`notification-${item.id}`}>

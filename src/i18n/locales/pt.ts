@@ -334,6 +334,7 @@ export const pt: DeepStringRecord<typeof en> = {
     remaining_other: "faltam {{count}} serviços",
   },
   notifications: {
+    appointment_awaiting_price: { body: "{{serviceName}}, {{customerName}}, {{date}}. Combine o valor pelo WhatsApp e confirme.", title: "Novo agendamento a combinar" },
     appointment_awaiting_confirmation: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Aguardando confirmação" },
     appointment_booked: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Novo agendamento" },
     appointment_cancelled: { body: "{{serviceName}} · {{date}}", title: "Agendamento cancelado" },

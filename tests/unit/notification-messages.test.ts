@@ -178,3 +178,23 @@ describe("withShopName", () => {
     expect(withShopName(staff, "Studio Bella")).toEqual({ body: `Aguardando confirmação: ${staff.body}`, title: "Studio Bella" });
   });
 });
+
+describe("a price-on-request booking", () => {
+  it.each([
+    ["pt", "Novo agendamento a combinar", "Combine o valor pelo WhatsApp e confirme."],
+    ["en", "New appointment, price on request", "Agree the price on WhatsApp and confirm."],
+    ["es", "Nueva cita a convenir", "Acuerda el valor por WhatsApp y confirma."],
+  ])("the staff push in %s says so", (locale, title, hint) => {
+    const message = buildMessage("staff.awaiting_confirmation", locale, { customer_name: "Ana", price_on_request: true, service_name: "Tranças", starts_at: "2026-08-17T12:00:00Z" });
+
+    expect(message.title).toBe(title);
+    expect(message.body).toContain("Tranças");
+    expect(message.body).toContain("Ana");
+    expect(message.body).toContain("09:00");
+    expect(message.body).toContain(hint);
+  });
+
+  it("an ordinary awaiting-confirmation push is unchanged", () => {
+    expect(buildMessage("staff.awaiting_confirmation", "pt", { customer_name: "Ana", service_name: "Corte", starts_at: "2026-08-17T12:00:00Z" }).title).toBe("Aguardando confirmação");
+  });
+});

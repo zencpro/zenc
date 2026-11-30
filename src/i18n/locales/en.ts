@@ -335,6 +335,7 @@ export const en = {
     remaining_other: "{{count}} services left",
   },
   notifications: {
+    appointment_awaiting_price: { body: "{{serviceName}}, {{customerName}}, {{date}}. Agree the price on WhatsApp and confirm.", title: "New appointment, price on request" },
     appointment_awaiting_confirmation: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Awaiting confirmation" },
     appointment_booked: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "New appointment" },
     appointment_cancelled: { body: "{{serviceName}} · {{date}}", title: "Appointment cancelled" },
