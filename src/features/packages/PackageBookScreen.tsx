@@ -1,0 +1,72 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+
+import { EmptyState } from "../../components/domain/EmptyState";
+import { ScreenHeader } from "../../components/domain/ScreenHeader";
+import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
+import { Screen } from "../../components/ui/Screen";
+import { bookPackageItem, getCustomerPackage } from "./api";
+import { PackageBookingSteps } from "./BookingSteps";
+import { bookableChoices } from "./rules";
+import type { BookingChoice } from "./rules";
+import { errorMessage } from "../../i18n/errors";
+import { useBack } from "../../lib/navigation/use-back";
+import { useSupabaseSession } from "../../providers/AppProviders";
+
+// "Agendar próximo" (owner and professional): book an open item of a sold package with the usual steps. `choices` are the professional
+// services the caller may book (the owner: all; a professional: their own).
+export function PackageBookScreen({ choices, choicesError, choicesLoading, detailPath }: { choices: BookingChoice[]; choicesError: unknown; choicesLoading: boolean; detailPath: string }) {
+  const { t } = useTranslation();
+  const back = useBack();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { supabase } = useSupabaseSession();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
+  const options = detail.data ? bookableChoices(detail.data, choices) : [];
+
+  return (
+    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
+        <View className="items-center p-5">
+          <View className="w-full max-w-[420px] gap-4">
+            {detail.isLoading || choicesLoading ? (
+              <>
+                <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.bookNext")} />
+                <SkeletonBlock height={96} width={320} />
+              </>
+            ) : null}
+            {detail.error || choicesError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(detail.error ?? choicesError, t, t("owner.packages.bookNextError"))}</Text> : null}
+            {detail.data && !choicesLoading && options.length === 0 ? (
+              <>
+                <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.bookNext")} />
+                <EmptyState title={t("packages.nothingLeft")} />
+              </>
+            ) : null}
+            {detail.data && options.length > 0 ? (
+              <PackageBookingSteps
+                choices={options}
+                confirmLabel={t("owner.packages.bookNext")}
+                errorFallback={t("owner.packages.bookNextError")}
+                onConfirm={async (booking) => {
+                  await bookPackageItem(supabase, { customerPackageId: detail.data.id, notes: booking.notes, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
+                  void queryClient.invalidateQueries({ queryKey: ["package-detail", detail.data.id] });
+                  void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
+                  void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
+                  void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+                  router.replace({ params: { id: detail.data.id }, pathname: detailPath as never });
+                }}
+                onExit={back}
+                summary={[[t("owner.packages.customerLabel"), detail.data.customerName], [t("packages.summaryPackage"), detail.data.name]]}
+                testIDPrefix="package-book"
+              />
+            ) : null}
+          </View>
+        </View>
+      </KeyboardAwareScrollView>
+    </Screen>
+  );
+}

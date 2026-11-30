@@ -301,6 +301,8 @@ export const en = {
     },
   },
   packages: {
+    clientEmpty: "No packages sold to this client yet.",
+    clientTitle: "Client packages",
     nothingLeft: "nothing left open",
     summaryPackage: "Package",
     paid: "Paid",

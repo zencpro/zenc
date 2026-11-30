@@ -300,6 +300,8 @@ export const pt: DeepStringRecord<typeof en> = {
     },
   },
   packages: {
+    clientEmpty: "Nenhum pacote vendido para este cliente.",
+    clientTitle: "Pacotes do cliente",
     nothingLeft: "nada em aberto",
     summaryPackage: "Pacote",
     paid: "Pago",
