@@ -55,7 +55,10 @@ export type DomainErrorCode =
   | "PACKAGE_EXPIRED"
   | "PACKAGE_FORBIDDEN"
   | "PACKAGE_REQUEST_DUPLICATE"
-  | "BOOKING_WINDOW_CLOSED";
+  | "BOOKING_WINDOW_CLOSED"
+  | "APPOINTMENT_PRICE_REQUIRED"
+  | "APPOINTMENT_DURATION_UNAVAILABLE"
+  | "SERVICE_PRICE_LOCKED";
 
 export class DomainError extends Error {
   constructor(
@@ -184,6 +187,12 @@ export function toDomainError(error: { code?: string; message?: string }): Domai
       return new DomainError("PACKAGE_FORBIDDEN", "Only the business owner can do this.");
     case "P0052":
       return new DomainError("PACKAGE_REQUEST_DUPLICATE", "You already requested this package.");
+    case "P0054":
+      return new DomainError("APPOINTMENT_PRICE_REQUIRED", "Set the agreed price first.");
+    case "P0055":
+      return new DomainError("APPOINTMENT_DURATION_UNAVAILABLE", "That length does not fit the agenda.");
+    case "P0056":
+      return new DomainError("SERVICE_PRICE_LOCKED", "This service is in a plan or package and cannot have its price on request.");
     case "P0053":
       return new DomainError("BOOKING_WINDOW_CLOSED", "This date is not open for booking yet.");
     case "P0029":

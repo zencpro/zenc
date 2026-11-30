@@ -1,6 +1,9 @@
 export type AppointmentSource = "customer" | "owner" | "recurrence" | "professional";
 
 export type BookingInput = {
+  // Price on request, booked by the business: the agreed price (required there) and, optionally, another duration.
+  agreedPriceCents?: number | null;
+  durationMinutes?: number | null;
   professionalServiceId: string;
   customerId: string;
   notes?: string | null;
@@ -21,7 +24,8 @@ export type AppointmentRow = {
   service_duration_minutes_snapshot: number;
   service_id: string;
   service_name_snapshot: string;
-  service_price_cents_snapshot: number;
+  price_on_request?: boolean;
+  service_price_cents_snapshot: number | null;
   shop_id: string;
   source: AppointmentSource;
   starts_at: string;
@@ -42,7 +46,9 @@ export type Appointment = {
   serviceDurationMinutesSnapshot: number;
   serviceId: string;
   serviceNameSnapshot: string;
-  servicePriceCentsSnapshot: number;
+  // A price on request has no price until the business agrees it with the customer.
+  priceOnRequest: boolean;
+  servicePriceCentsSnapshot: number | null;
   shopId: string;
   source: AppointmentSource;
   startsAt: string;
