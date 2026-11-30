@@ -54,6 +54,7 @@ describe("customer packages screen", () => {
     expect(screen.getByTestId("sold-package-a")).toHaveTextContent(/Válido até 15\/02\/2027/);
     expect(screen.getByText("Histórico")).toBeTruthy();
     for (const id of ["c", "d", "e"]) expect(screen.getByTestId(`sold-package-${id}`)).toBeTruthy();
+    expect(screen.queryByText("Ana")).toBeNull();
     expect(screen.queryByText("A pagar")).toBeNull();
     expect(screen.queryByText("Pago")).toBeNull();
     fireEvent.press(screen.getByTestId("sold-package-a"));

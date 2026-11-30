@@ -72,6 +72,7 @@ export function PackageRequestScreen() {
                 }}
                 onExit={back}
                 reviewNote={t("packages.customer.reviewNote")}
+                reviewTitle={t("packages.customer.reviewTitleRequest")}
                 summary={[[t("packages.summaryPackage"), pkg.name], [t("packages.customer.total"), formatPriceBRL(pkg.priceCents)]]}
                 testIDPrefix="package-request"
               />

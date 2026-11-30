@@ -50,6 +50,7 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
               <PackageBookingSteps
                 choices={options}
                 initialServiceId={serviceId || undefined}
+                reviewTitle={hideCustomer ? t("packages.customer.reviewTitleBook") : undefined}
                 confirmLabel={t("owner.packages.bookNext")}
                 errorFallback={t("owner.packages.bookNextError")}
                 onConfirm={async (booking) => {

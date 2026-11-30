@@ -316,6 +316,8 @@ export const en = {
       package: "My package",
       requestError: "Unable to request the package.",
       reviewNote: "The business confirms the package and the first service.",
+      reviewTitleBook: "Review and book",
+      reviewTitleRequest: "Review and request",
       total: "Package price",
       title: "Packages",
     },

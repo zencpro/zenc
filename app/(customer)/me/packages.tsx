@@ -41,11 +41,11 @@ export default function CustomerPackagesScreen() {
             {mine.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
             {mine.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(mine.error, t, t("packages.customer.loadError"))}</Text> : null}
             {mine.data?.length === 0 ? <EmptyState title={t("packages.customer.emptyMine")} /> : null}
-            {current.map((sold) => <SoldPackageCard key={sold.id} onPress={() => open(sold.id)} showPayment={false} sold={sold} />)}
+            {current.map((sold) => <SoldPackageCard key={sold.id} onPress={() => open(sold.id)} showCustomer={false} showPayment={false} sold={sold} />)}
             {history.length > 0 ? (
               <>
                 <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("packages.customer.history")}</Text>
-                {history.map((sold) => <SoldPackageCard key={sold.id} onPress={() => open(sold.id)} showPayment={false} sold={sold} />)}
+                {history.map((sold) => <SoldPackageCard key={sold.id} onPress={() => open(sold.id)} showCustomer={false} showPayment={false} sold={sold} />)}
               </>
             ) : null}
           </View>

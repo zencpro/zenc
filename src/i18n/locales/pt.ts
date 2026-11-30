@@ -315,6 +315,8 @@ export const pt: DeepStringRecord<typeof en> = {
       package: "Meu pacote",
       requestError: "Não foi possível solicitar o pacote.",
       reviewNote: "O estabelecimento confirma o pacote e o primeiro serviço.",
+      reviewTitleBook: "Revisar e marcar",
+      reviewTitleRequest: "Revisar e solicitar",
       total: "Valor do pacote",
       title: "Pacotes",
     },

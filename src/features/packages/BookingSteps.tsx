@@ -23,7 +23,7 @@ export type PackageBooking = { notes: string; professionalServiceId: string; sta
 // The booking steps of a package service, shared by selling a package, "Agendar próximo" and (customer side) requesting a package:
 // service > professional > date > time > review. `choices` are the professional services that can be booked; `summary` rows (customer, package...)
 // come first in the review. A failed `onConfirm` (the time may have been taken) shows why and returns to the times.
-export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, onConfirm, onExit, reviewNote, summary = [], testIDPrefix }: {
+export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, onConfirm, onExit, reviewNote, reviewTitle, summary = [], testIDPrefix }: {
   choices: BookingChoice[];
   confirmLabel: string;
   errorFallback: string;
@@ -31,6 +31,7 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
   onConfirm: (booking: PackageBooking) => Promise<void>;
   onExit: () => void;
   reviewNote?: string;
+  reviewTitle?: string;
   summary?: Array<[string, string]>;
   testIDPrefix: string;
 }) {
@@ -76,7 +77,7 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
 
   return (
     <>
-      <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={t(`owner.packages.sellTitles.${step}`)} />
+      <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={step === "review" && reviewTitle ? reviewTitle : t(`owner.packages.sellTitles.${step}`)} />
       <StepBar
         canSelect={(key) => trail.includes(key as Step)}
         currentKey={step}
