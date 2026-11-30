@@ -105,6 +105,7 @@ export default function PackageFormScreen() {
                   error={errors.name === "required" ? t("owner.packages.nameRequired") : errors.name === "tooLong" ? t("owner.packages.nameTooLong") : undefined}
                   label={t("owner.packages.name")}
                   onChangeText={(value) => setName(value.slice(0, 80))}
+                  placeholder={t("examples.packageName")}
                   testID="package-name"
                   value={name}
                 />
@@ -114,6 +115,7 @@ export default function PackageFormScreen() {
                   label={t("owner.packages.description")}
                   multiline
                   onChangeText={setDescription}
+                  placeholder={t("examples.packageDescription")}
                   testID="package-description"
                   value={description}
                 />

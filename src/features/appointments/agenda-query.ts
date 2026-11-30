@@ -2,11 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { DomainError, toDomainError } from "../../lib/errors/domain-errors";
 import { toAppointment } from "./api";
+import { toAgendaPackage } from "./package-fields";
+import type { AgendaPackage, PackageRowFields } from "./package-fields";
 import type { Appointment, AppointmentRow } from "./types";
 
 type AgendaSupabaseClient = Pick<SupabaseClient, "rpc">;
 
-type OwnerAgendaRow = AppointmentRow & {
+type OwnerAgendaRow = AppointmentRow & PackageRowFields & {
   professional_name: string;
   customer_name: string;
   customer_phone?: string | null;
@@ -20,7 +22,7 @@ export type OwnerAgendaInput = {
   shopId: string;
 };
 
-export type OwnerAgendaAppointment = Appointment & {
+export type OwnerAgendaAppointment = Appointment & AgendaPackage & {
   professionalName: string;
   customerName: string;
   customerPhone: string | null;
@@ -68,6 +70,7 @@ export async function listOwnerAgenda(
       professionalName: agendaRow.professional_name,
       customerName: agendaRow.customer_name,
       customerPhone: agendaRow.customer_phone ?? null,
+      ...toAgendaPackage(agendaRow),
     };
   });
 }

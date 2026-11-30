@@ -1,3 +1,4 @@
+import type { AgendaPackage } from "../appointments/package-fields";
 import type { PackageStatus, SoldPackage } from "./types";
 
 // A professional service the business can book into a package (who does which service).
@@ -18,3 +19,7 @@ export function bookableChoices(sold: Pick<SoldPackage, "items">, choices: Booki
 
   return choices.filter((choice) => open.has(choice.serviceId));
 }
+
+// "Pacote pago?" is asked of the owner, once: when the first appointment of a package that is not paid yet is completed.
+export const shouldAskPackagePaid = (appointment: AgendaPackage, role: "customer" | "owner" | "professional") =>
+  role === "owner" && appointment.customerPackageId !== null && !appointment.packagePaid && appointment.packageCompletedBefore === 0;

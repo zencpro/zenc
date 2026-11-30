@@ -16,6 +16,8 @@ export type AgendaCardProps = {
   onConfirm: () => void;
   onNoShow: () => void;
   onOpen: () => void;
+  // The package this appointment belongs to, shown as a tag.
+  packageName?: string | null;
   status: AppointmentStatus;
   subtitle?: string;
   testPrefix: "professional" | "owner";
@@ -23,7 +25,7 @@ export type AgendaCardProps = {
 };
 
 // Only what the day needs at a glance; tapping the top part opens the details pop-up.
-export function AgendaCard({ actions, appointmentId, busy, customerName, onComplete, onConfirm, onNoShow, onOpen, status, subtitle, testPrefix, timeLabel }: AgendaCardProps) {
+export function AgendaCard({ actions, appointmentId, busy, customerName, onComplete, onConfirm, onNoShow, onOpen, packageName, status, subtitle, testPrefix, timeLabel }: AgendaCardProps) {
   const { t } = useTranslation();
   const hasActions = actions.confirm || actions.complete || actions.noShow;
 
@@ -37,6 +39,11 @@ export function AgendaCard({ actions, appointmentId, busy, customerName, onCompl
           </View>
           <Text className="text-base font-sans-medium text-ink">{customerName}</Text>
           {subtitle ? <Text className="text-sm font-sans text-neutral-600">{subtitle}</Text> : null}
+          {packageName ? (
+            <View className="flex-row self-start rounded-full bg-accent/10 px-3 py-1" testID={`${testPrefix}-package-tag-${appointmentId}`}>
+              <Text className="text-xs font-sans-semibold text-accent">{packageName}</Text>
+            </View>
+          ) : null}
         </Pressable>
         {hasActions ? (
           <View className="flex-row flex-wrap gap-2">

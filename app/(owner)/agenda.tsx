@@ -20,6 +20,9 @@ import { RefreshableScrollView } from "../../src/components/ui/RefreshableScroll
 import { listOwnerAgenda, listOwnerAgendaOverrides } from "../../src/features/appointments/agenda-query";
 import { cancelAppointment } from "../../src/features/appointments/lifecycle";
 import { setOwnerAppointmentStatus } from "../../src/features/appointments/owner-api";
+import { setPackagePaid } from "../../src/features/packages/api";
+import { PackagePaidPrompt } from "../../src/features/packages/PackagePaidPrompt";
+import { shouldAskPackagePaid } from "../../src/features/packages/rules";
 import { quickActions } from "../../src/features/appointments/agenda-actions";
 import { parseAgendaTarget } from "../../src/features/appointments/agenda-target";
 import { agendaNavKeys } from "../../src/features/appointments/agenda-nav";
@@ -82,14 +85,31 @@ export default function OwnerAgendaScreen() {
     queryKey: ["owner-agenda", shopId, range.start, range.end, offset],
   });
 
+  // "Pacote pago?": asked once, when the first appointment of an unpaid package is completed.
+  const [askPaid, setAskPaid] = useState<{ id: string; name: string } | null>(null);
   const update = useMutation({
-    mutationFn: (input: { id: string; status: "completed" | "confirmed" | "no_show" | "cancelled" }) =>
+    mutationFn: (input: { id: string; status: "completed" | "confirmed" | "no_show" | "cancelled"; ask?: { id: string; name: string } }) =>
       input.status === "cancelled" ? cancelAppointment(supabase, input.id) : setOwnerAppointmentStatus(supabase, input.id, input.status),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.agenda.updateError")), variant: "error" }),
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       setOpenId(null);
+      if (input.ask) setAskPaid(input.ask);
       void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
     },
+  });
+  const paid = useMutation({
+    mutationFn: (id: string) => setPackagePaid(supabase, id, true),
+    onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.packages.saveError")), variant: "error" }),
+    onSettled: () => setAskPaid(null),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+      void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
+    },
+  });
+  const completeInput = (appointment: (typeof appointments)[number]) => ({
+    ask: shouldAskPackagePaid(appointment, "owner") && appointment.customerPackageId ? { id: appointment.customerPackageId, name: appointment.packageName ?? "" } : undefined,
+    id: appointment.id,
+    status: "completed" as const,
   });
 
   const selectView = (nextView: AgendaView) => {
@@ -152,10 +172,11 @@ export default function OwnerAgendaScreen() {
                   busy={busy}
                   customerName={appointment.customerName}
                   key={appointment.id}
-                  onComplete={() => update.mutate({ id: appointment.id, status: "completed" })}
+                  onComplete={() => update.mutate(completeInput(appointment))}
                   onConfirm={() => update.mutate({ id: appointment.id, status: "confirmed" })}
                   onNoShow={() => update.mutate({ id: appointment.id, status: "no_show" })}
                   onOpen={() => setOpenId(appointment.id)}
+                  packageName={appointment.packageName}
                   status={appointment.status}
                   subtitle={appointment.professionalName}
                   testPrefix="owner"
@@ -183,6 +204,7 @@ export default function OwnerAgendaScreen() {
                 dateLabel: formatDateNumeric(openStart.localDate, language),
                 id: openAppointment.id,
                 notes: openAppointment.notes ?? null,
+                packageName: openAppointment.packageName,
                 priceCents: openAppointment.servicePriceCentsSnapshot,
                 serviceName: openAppointment.serviceNameSnapshot,
                 status: openAppointment.status,
@@ -198,6 +220,7 @@ export default function OwnerAgendaScreen() {
               }}
               testPrefix="owner"
             />
+            <PackagePaidPrompt busy={paid.isPending} onLater={() => setAskPaid(null)} onYes={() => askPaid && paid.mutate(askPaid.id)} packageName={askPaid?.name ?? ""} visible={askPaid !== null} />
 
             {offset > 0 || appointments.length >= PAGE_SIZE ? (
               <View className="flex-row justify-between gap-2">

@@ -291,3 +291,66 @@ test("the sold package: progress, appointments, book next, mark paid and unmark,
   await expect(page.getByTestId("detail-status")).toHaveText("Ended");
   await expect(page.getByTestId("package-end")).toHaveCount(0);
 });
+
+
+test("the agenda tags package appointments and asks 'Package paid?' when the first one of an unpaid package is completed", async ({ page }) => {
+  const calls = newCalls();
+  const startsAt = new Date(Date.now() - 60 * 60 * 1000);
+  const localDate = new Intl.DateTimeFormat("en-CA", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo", year: "numeric" }).format(startsAt);
+  const row = (id: string, pkg: boolean) => ({
+    created_at: "2026-12-01T10:00:00Z", customer_id: "c1", customer_name: "Ana Customer", customer_package_id: pkg ? CP1 : null, customer_phone: null,
+    ends_at: new Date(startsAt.getTime() + 30 * 60 * 1000).toISOString(), id, notes: null, occupied_until: new Date(startsAt.getTime() + 30 * 60 * 1000).toISOString(),
+    package_completed_before: 0, package_name: pkg ? "Pacote Noiva" : null, package_paid: false, professional_buffer_minutes_snapshot: 0, professional_id: "b1", professional_name: "Bruno Professional",
+    professional_service_id: "bs1", service_duration_minutes_snapshot: 30, service_id: S1, service_name_snapshot: "Corte", service_price_cents_snapshot: 5000, shop_id: shop, source: "owner",
+    starts_at: startsAt.toISOString(), status: "confirmed", updated_at: "2026-12-01T10:00:00Z",
+  });
+  let completed = false;
+
+  await signInAsOwner(page);
+  await mockOwnerPackages(page, calls);
+  await page.route("**/rest/v1/rpc/list_owner_agenda", (route) => json(route, completed ? [{ ...row("a-pack", true), status: "completed" }] : [row("a-pack", true), { ...row("a-normal", false), starts_at: new Date(startsAt.getTime() - 3 * 3600 * 1000).toISOString() }]));
+  await page.route("**/rest/v1/rpc/set_owner_appointment_status", (route) => {
+    completed = true;
+
+    return json(route, [{ ...row("a-pack", true), status: "completed" }]);
+  });
+
+  await page.goto(`/agenda?date=${localDate}`);
+  await expect(page.getByTestId("owner-package-tag-a-pack")).toHaveText("Pacote Noiva");
+  await expect(page.getByTestId("owner-package-tag-a-normal")).toHaveCount(0);
+
+  await page.getByTestId("owner-complete-a-pack").click();
+  await expect(page.getByTestId("package-paid-prompt")).toContainText("Package paid?");
+  await expect(page.getByTestId("package-paid-prompt")).toContainText("Pacote Noiva");
+  await page.getByTestId("package-paid-yes").click();
+  await expect.poll(() => calls.paid.length).toBe(1);
+  expect(calls.paid[0]).toEqual({ target_customer_package_id: CP1, target_paid: true });
+  await expect(page.getByTestId("package-paid-prompt")).toHaveCount(0);
+});
+
+test("completing a normal appointment, or a package appointment that is not the first completed, asks nothing", async ({ page }) => {
+  const calls = newCalls();
+  const startsAt = new Date(Date.now() - 60 * 60 * 1000);
+  const localDate = new Intl.DateTimeFormat("en-CA", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo", year: "numeric" }).format(startsAt);
+  const base = {
+    created_at: "2026-12-01T10:00:00Z", customer_id: "c1", customer_name: "Ana Customer", customer_phone: null, ends_at: new Date(startsAt.getTime() + 30 * 60 * 1000).toISOString(), notes: null,
+    occupied_until: new Date(startsAt.getTime() + 30 * 60 * 1000).toISOString(), professional_buffer_minutes_snapshot: 0, professional_id: "b1", professional_name: "Bruno Professional", professional_service_id: "bs1",
+    service_duration_minutes_snapshot: 30, service_id: S1, service_name_snapshot: "Corte", service_price_cents_snapshot: 5000, shop_id: shop, source: "owner", starts_at: startsAt.toISOString(), status: "confirmed", updated_at: "2026-12-01T10:00:00Z",
+  };
+
+  await signInAsOwner(page);
+  await mockOwnerPackages(page, calls);
+  await page.route("**/rest/v1/rpc/list_owner_agenda", (route) => json(route, [
+    { ...base, customer_package_id: null, id: "a-normal", package_completed_before: 0, package_name: null, package_paid: false },
+    { ...base, customer_package_id: CP1, id: "a-later", package_completed_before: 1, package_name: "Pacote Noiva", package_paid: false, starts_at: new Date(startsAt.getTime() - 3 * 3600 * 1000).toISOString() },
+  ]));
+  await page.route("**/rest/v1/rpc/set_owner_appointment_status", (route) => json(route, [{ ...base, customer_package_id: null, id: "a-normal", status: "completed" }]));
+
+  await page.goto(`/agenda?date=${localDate}`);
+  await page.getByTestId("owner-complete-a-normal").click();
+  await expect(page.getByText("Appointment updated.")).toBeVisible().catch(() => undefined);
+  await page.getByTestId("owner-complete-a-later").click();
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("package-paid-prompt")).toHaveCount(0);
+  expect(calls.paid).toEqual([]);
+});

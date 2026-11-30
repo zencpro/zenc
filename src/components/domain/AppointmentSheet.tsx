@@ -19,6 +19,7 @@ export type SheetAppointment = {
   dateLabel: string;
   id: string;
   notes: string | null;
+  packageName?: string | null;
   priceCents: number;
   serviceName: string;
   status: AppointmentStatus;
@@ -79,6 +80,7 @@ export function AppointmentSheet({ appointment, busy, onCancel, onClose, onMove,
 
           <View className="gap-1">
             <Text className="text-base font-sans-medium text-ink">{appointment.serviceName} · {formatPriceBRL(appointment.priceCents)}</Text>
+            {appointment.packageName ? <Text className="text-sm font-sans text-accent" testID={`${testPrefix}-appt-package-${id}`}>{appointment.packageName}</Text> : null}
             {appointment.professionalName ? <Text className="text-sm font-sans text-neutral-600">{t("agendaCard.professional")}: {appointment.professionalName}</Text> : null}
             {appointment.notes ? <Text className="text-sm font-sans text-neutral-600">{t("agendaCard.notes")}: {appointment.notes}</Text> : null}
           </View>
