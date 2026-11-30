@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { priceText } from "./price-text";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
-import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { Button } from "../../components/ui/Button";
 import { IntegerInput, MoneyInput } from "../../components/ui/MaskedInputs";
 import { errorMessage } from "../../i18n/errors";
@@ -66,7 +66,7 @@ export function ServiceAssignments({ professionalServices, professionals, onFeed
       {professionals.map((professional) => {
         const assignment = professionalServices.find((item) => item.professionalId === professional.id && item.serviceId === service.id) ?? null;
         const offered = assignment?.active ?? false;
-        const effectivePrice = formatPriceBRL(assignment?.priceOverrideCents ?? service.priceCents);
+        const effectivePrice = priceText(t, assignment?.priceOverrideCents ?? service.priceCents, service.priceOnRequest);
         const effectiveMinutes = assignment?.durationOverrideMinutes ?? service.durationMinutes;
 
         return (
@@ -93,7 +93,7 @@ export function ServiceAssignments({ professionalServices, professionals, onFeed
             </View>
             {overrideId !== null && overrideId === assignment?.id ? (
               <View className="gap-2">
-                <MoneyInput label={t("owner.services.overridePrice")} onChangeValue={setOverridePrice} testID="override-price" value={overridePrice} />
+                {service.priceOnRequest ? null : <MoneyInput label={t("owner.services.overridePrice")} onChangeValue={setOverridePrice} testID="override-price" value={overridePrice} />}
                 <IntegerInput label={t("owner.services.overrideDuration")} maxDigits={4} onChangeValue={setOverrideDuration} placeholder={t("examples.minutes")} testID="override-duration" value={overrideDuration} />
                 <Text className="text-xs font-sans text-neutral-500">{t("owner.services.overrideHint")}</Text>
                 <View className="flex-row gap-2">

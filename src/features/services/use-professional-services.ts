@@ -7,14 +7,15 @@ type Row = {
   duration_override_minutes: number | null;
   id: string;
   price_override_cents: number | null;
-  services: { duration_minutes: number; name: string; price_cents: number } | null;
+  services: { duration_minutes: number; name: string; price_cents: number | null; price_on_request?: boolean } | null;
 };
 
 export type ProfessionalServiceOption = {
   professionalServiceId: string;
   durationMinutes: number;
   name: string | null;
-  priceCents: number;
+  priceCents: number | null;
+  priceOnRequest: boolean;
 };
 
 export function useProfessionalServices(professionalId: string) {
@@ -25,7 +26,7 @@ export function useProfessionalServices(professionalId: string) {
     queryFn: async (): Promise<ProfessionalServiceOption[]> => {
       const { data, error } = await supabase
         .from("professional_services")
-        .select("id, duration_override_minutes, price_override_cents, services(name, duration_minutes, price_cents)")
+        .select("id, duration_override_minutes, price_override_cents, services(name, duration_minutes, price_cents, price_on_request)")
         .eq("professional_id", professionalId)
         .order("id");
       if (error) throw error;
@@ -34,9 +35,11 @@ export function useProfessionalServices(professionalId: string) {
         ...resolveEffectiveServiceFields({
           durationMinutes: row.services?.duration_minutes ?? 0,
           durationOverrideMinutes: row.duration_override_minutes,
-          priceCents: row.services?.price_cents ?? 0,
+          priceCents: row.services?.price_cents ?? null,
+          priceOnRequest: row.services?.price_on_request ?? false,
           priceOverrideCents: row.price_override_cents,
         }),
+        priceOnRequest: row.services?.price_on_request ?? false,
         professionalServiceId: row.id,
         name: row.services?.name ?? null,
       }));

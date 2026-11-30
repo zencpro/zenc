@@ -34,6 +34,7 @@ export const en = {
   notificationsSwitch: { installHint: "On iPhone, add Zenc to your Home Screen first.", label: "Notifications", offHint: "Off for this device.", onHint: "On for this device." },
   agendaCard: { professional: "Professional", close: "Close", customer: "Customer", notes: "Notes" },
   common: {
+    priceOnRequest: "On request",
     activate: "Activate",
     allDay: "all day",
     appName: "Zenc",
@@ -167,6 +168,7 @@ export const en = {
     noTimes: "No times available this day",
   },
   book: {
+    priceOnRequestNotice: "The business will contact you on WhatsApp to agree the price. Your time is held, waiting for confirmation.",
     dateUnavailable: "Unavailable on this date",
     summary: { professional: "Professional", date: "Date", duration: "Duration", price: "Price", service: "Service", time: "Time" },
     professionalTitle: "Choose your professional",
@@ -835,6 +837,9 @@ export const en = {
       add: "Add service",
       descriptionLabel: "Description (optional)",
       durationLabel: "Duration in minutes",
+      estimatedDurationLabel: "Estimated duration in minutes",
+      priceOnRequestLabel: "Price on request",
+      priceOnRequestHint: "The customer books a time and you agree the price on WhatsApp before confirming.",
       loadError: "Unable to load services.",
       nameLabel: "Service name",
       save: "Save service",

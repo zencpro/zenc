@@ -6,7 +6,9 @@ export type Service = {
   id: string;
   isStandard: boolean;
   name: string;
-  priceCents: number;
+  // Price on request ("a combinar"): there is no price; the business agrees it with the customer at confirmation.
+  priceCents: number | null;
+  priceOnRequest: boolean;
   shopId: string;
 };
 
@@ -14,7 +16,8 @@ export type ServiceInput = {
   description?: string | null;
   durationMinutes: number;
   name: string;
-  priceCents: number;
+  priceCents: number | null;
+  priceOnRequest?: boolean;
   shopId: string;
 };
 
@@ -43,7 +46,8 @@ export type ResolvedService = {
   professionalName: string;
   professionalServiceId: string;
   durationMinutes: number;
-  priceCents: number;
+  priceCents: number | null;
+  priceOnRequest: boolean;
   serviceId: string;
   serviceName: string;
   shopId: string;
@@ -57,7 +61,8 @@ export type ServiceRow = {
   id: string;
   is_standard: boolean;
   name: string;
-  price_cents: number;
+  price_cents: number | null;
+  price_on_request?: boolean;
   shop_id: string;
 };
 
@@ -78,7 +83,8 @@ export type ResolvedServiceRow = {
   professional_name: string;
   professional_service_id: string;
   duration_minutes: number;
-  price_cents: number;
+  price_cents: number | null;
+  price_on_request?: boolean;
   service_id: string;
   service_name: string;
   shop_id: string;

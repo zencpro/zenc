@@ -42,7 +42,8 @@ export default function PackageFormScreen() {
   const { catalog } = useOwnerServiceCatalog();
   const packages = useQuery({ enabled: shopId !== null, queryFn: () => listPackages(supabase, shopId ?? ""), queryKey: ["owner-packages", shopId] });
   const existing = id ? packages.data?.find((candidate) => candidate.id === id) ?? null : null;
-  const services = (catalog.data?.services ?? []).filter((service) => service.active);
+  // A service whose price is agreed per customer cannot be sold in a package.
+  const services = (catalog.data?.services ?? []).filter((service) => service.active && !service.priceOnRequest).map((service) => ({ ...service, priceCents: service.priceCents ?? 0 }));
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [priceText, setPriceText] = useState("");

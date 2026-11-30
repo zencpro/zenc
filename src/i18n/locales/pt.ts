@@ -33,6 +33,7 @@ export const pt: DeepStringRecord<typeof en> = {
   notificationsSwitch: { installHint: "No iPhone, adicione o Zenc à Tela de Início primeiro.", label: "Notificações", offHint: "Desativadas neste aparelho.", onHint: "Ativadas neste aparelho." },
   agendaCard: { professional: "Profissional", close: "Fechar", customer: "Cliente", notes: "Observações" },
   common: {
+    priceOnRequest: "A combinar",
     activate: "Ativar",
     allDay: "dia inteiro",
     appName: "Zenc",
@@ -166,6 +167,7 @@ export const pt: DeepStringRecord<typeof en> = {
     noTimes: "Nenhum horário disponível neste dia",
   },
   book: {
+    priceOnRequestNotice: "O estabelecimento vai falar com você pelo WhatsApp para combinar o valor. Seu horário fica guardado, aguardando confirmação.",
     dateUnavailable: "Indisponível nesta data",
     summary: { professional: "Profissional", date: "Data", duration: "Duração", price: "Preço", service: "Serviço", time: "Horário" },
     professionalTitle: "Escolha seu profissional",
@@ -834,6 +836,9 @@ export const pt: DeepStringRecord<typeof en> = {
       add: "Adicionar serviço",
       descriptionLabel: "Descrição (opcional)",
       durationLabel: "Duração em minutos",
+      estimatedDurationLabel: "Duração estimada em minutos",
+      priceOnRequestLabel: "Preço a combinar",
+      priceOnRequestHint: "O cliente marca o horário e vocês combinam o valor pelo WhatsApp antes de confirmar.",
       loadError: "Não foi possível carregar os serviços.",
       nameLabel: "Nome do serviço",
       save: "Salvar serviço",

@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { priceText } from "../../services/price-text";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
-import { formatPriceBRL } from "../../../components/domain/ServiceCard";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { IntegerInput, MoneyInput } from "../../../components/ui/MaskedInputs";
@@ -81,7 +81,7 @@ export function ProfessionalServicesEditor({ professional, onFeedback }: { profe
               <Text className="text-base font-sans-semibold text-ink">{service.name}</Text>
               <Text className="text-sm font-sans text-neutral-600">
                 {offered
-                  ? t("owner.services.assignmentSummary", { minutes: assignment?.durationOverrideMinutes ?? service.durationMinutes, price: formatPriceBRL(assignment?.priceOverrideCents ?? service.priceCents) })
+                  ? t("owner.services.assignmentSummary", { minutes: assignment?.durationOverrideMinutes ?? service.durationMinutes, price: priceText(t, assignment?.priceOverrideCents ?? service.priceCents, service.priceOnRequest) })
                   : t("owner.services.notOffered")}
               </Text>
               <View className="flex-row flex-wrap gap-2">
@@ -102,7 +102,7 @@ export function ProfessionalServicesEditor({ professional, onFeedback }: { profe
               </View>
               {overrideId !== null && overrideId === assignment?.id ? (
                 <View className="gap-2">
-                  <MoneyInput label={t("owner.services.overridePrice")} onChangeValue={setOverridePrice} testID="professional-override-price" value={overridePrice} />
+                  {service.priceOnRequest ? null : <MoneyInput label={t("owner.services.overridePrice")} onChangeValue={setOverridePrice} testID="professional-override-price" value={overridePrice} />}
                   <IntegerInput label={t("owner.services.overrideDuration")} maxDigits={4} onChangeValue={setOverrideDuration} placeholder={t("examples.minutes")} testID="professional-override-duration" value={overrideDuration} />
                   <Text className="text-xs font-sans text-neutral-500">{t("owner.services.overrideHint")}</Text>
                   <View className="flex-row gap-2">
