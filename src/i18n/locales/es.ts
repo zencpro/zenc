@@ -1088,6 +1088,7 @@ export const es: DeepStringRecord<typeof en> = {
       remindMessage: "Hola {{name}}, te recordamos tu cita de {{service}} el {{date}} a las {{time}}. ¡Te esperamos!",
       priceOnRequestMessage: "¡Hola, {{name}}! Te escribimos de {{business}}, sobre tu cita de {{service}} el {{date}} a las {{time}}. ¿Seguimos con tu evaluación? Tu horario queda guardado, esperando confirmación.",
       priceTag: "A convenir",
+      agreedPriceHint: "Servicio a convenir: indica el valor acordado con el cliente.",
       setPriceAndConfirm: "Definir valor y confirmar",
       correctPrice: "Corregir valor",
       priceLabel: "Valor acordado (R$)",

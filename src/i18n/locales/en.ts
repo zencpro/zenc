@@ -1089,6 +1089,7 @@ export const en = {
       remindMessage: "Hi {{name}}, this is a reminder of your {{service}} appointment on {{date}} at {{time}}. See you then!",
       priceOnRequestMessage: "Hi {{name}}! This is {{business}}, about your {{service}} appointment on {{date}} at {{time}}. Shall we go ahead with your assessment? Your time is held, waiting for confirmation.",
       priceTag: "On request",
+      agreedPriceHint: "Price on request: enter the price agreed with the customer.",
       setPriceAndConfirm: "Set price and confirm",
       correctPrice: "Correct price",
       priceLabel: "Agreed price (R$)",

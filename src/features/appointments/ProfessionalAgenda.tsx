@@ -191,10 +191,10 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   });
 
   const book = useMutation({
-    mutationFn: (input: { professionalServiceId: string; customer: ProfessionalCustomerInput | { id: string } }) => {
+    mutationFn: (input: { agreedPriceCents?: number; durationMinutes?: number | null; professionalServiceId: string; customer: ProfessionalCustomerInput | { id: string } }) => {
       if (!bookingSlot) throw new Error("No slot selected.");
 
-      return bookAsProfessional(supabase, { professionalServiceId: input.professionalServiceId, customer: input.customer, startsAt: bookingSlot.startsAt });
+      return bookAsProfessional(supabase, { agreedPriceCents: input.agreedPriceCents, customer: input.customer, durationMinutes: input.durationMinutes, professionalServiceId: input.professionalServiceId, startsAt: bookingSlot.startsAt });
     },
     onError: (error) => {
       fail(error, t("professional.agenda.bookError"));

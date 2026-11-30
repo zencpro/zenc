@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -13,6 +13,8 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Input } from "../../src/components/ui/Input";
 import { Screen } from "../../src/components/ui/Screen";
+import { AgreedPriceFields } from "../../src/features/appointments/AgreedPriceFields";
+import { parseAgreedPrice } from "../../src/features/appointments/agreed-price";
 import { bookOwnerAppointment } from "../../src/features/appointments/owner-api";
 import { DateStep, TimeStep } from "../../src/features/availability/steps";
 import { listOwnerProfessionals } from "../../src/features/professionals/api";
@@ -47,6 +49,8 @@ export default function OwnerAppointmentFormScreen() {
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [localDate, setLocalDate] = useState(today);
   const [notes, setNotes] = useState("");
+  const [agreedPrice, setAgreedPrice] = useState("");
+  const [agreedDuration, setAgreedDuration] = useState("");
   const [search, setSearch] = useState("");
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [selectedProfessionalServiceId, setSelectedProfessionalServiceId] = useState<string | null>(null);
@@ -122,13 +126,21 @@ export default function OwnerAppointmentFormScreen() {
   const customers = (catalog.data?.customers ?? []).filter((customer) => !term || customer.fullName.toLowerCase().includes(term) || (customer.email ?? "").toLowerCase().includes(term));
   const customer = catalog.data?.customers.find((candidate) => candidate.id === selectedCustomerId) ?? null;
   const choice = choices.find((candidate) => candidate.professionalService.id === selectedProfessionalServiceId) ?? null;
+  const onRequest = choice?.service?.priceOnRequest ?? false;
+  const estimate = choice?.professionalService.durationOverrideMinutes ?? choice?.service?.durationMinutes ?? 30;
+  // A price-on-request service takes the agreed price (and a duration, starting as the estimate) right here: the business is already talking to the customer.
+  const agreed = onRequest ? parseAgreedPrice(agreedPrice, agreedDuration, estimate) : null;
+  useEffect(() => {
+    setAgreedPrice("");
+    setAgreedDuration(String(estimate));
+  }, [selectedProfessionalServiceId]);
   const chosen = selectedStartsAt ? formatInstantInShopTime(new Date(selectedStartsAt)) : null;
 
   const create = useMutation({
     mutationFn: () => {
       if (!selectedProfessionalServiceId || !selectedCustomerId || !selectedStartsAt) throw new Error("INCOMPLETE");
 
-      return bookOwnerAppointment(supabase, { professionalServiceId: selectedProfessionalServiceId, customerId: selectedCustomerId, notes: notes.trim() || null, startsAt: selectedStartsAt });
+      return bookOwnerAppointment(supabase, { professionalServiceId: selectedProfessionalServiceId, customerId: selectedCustomerId, notes: notes.trim() || null, startsAt: selectedStartsAt, ...(agreed ? { agreedPriceCents: agreed.agreedPriceCents, durationMinutes: agreed.durationMinutes } : {}) });
     },
     onError: (error) => {
       // The time may have been taken: go back to the times so the next pick is valid, then show why it failed.
@@ -230,8 +242,9 @@ export default function OwnerAppointmentFormScreen() {
                     </View>
                   ))}
                 </View>
+                {onRequest ? <AgreedPriceFields duration={agreedDuration} onDuration={setAgreedDuration} onPrice={setAgreedPrice} price={agreedPrice} testPrefix="owner-form" /> : null}
                 <Input label={t("book.notes")} multiline onChangeText={setNotes} placeholder={t("examples.notes")} testID="owner-form-notes" value={notes} />
-                <Button disabled={!selectedStartsAt || create.isPending} label={t("owner.appointmentForm.create")} onPress={() => create.mutate()} size="lg" testID="owner-form-create" />
+                <Button disabled={!selectedStartsAt || create.isPending || (onRequest && agreed === null)} label={t("owner.appointmentForm.create")} onPress={() => create.mutate()} size="lg" testID="owner-form-create" />
               </>
             ) : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
