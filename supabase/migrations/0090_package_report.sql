@@ -89,7 +89,7 @@ begin
       select jsonb_build_object(
         'count', count(*)::int,
         'paid_cents', coalesce(sum(cp.price_cents), 0)::int,
-        'items', coalesce(jsonb_agg(jsonb_build_object('id', cp.id, 'name', cp.name, 'customer_name', c.full_name, 'price_cents', cp.price_cents, 'paid_at', cp.paid_at) order by cp.paid_at, cp.id), '[]'::jsonb)
+        'items', coalesce(jsonb_agg(jsonb_build_object('id', cp.id, 'name', cp.name, 'customer_name', c.full_name, 'price_cents', cp.price_cents, 'paid_at', cp.paid_at, 'paid_on', (cp.paid_at at time zone sh.timezone)::date) order by cp.paid_at, cp.id), '[]'::jsonb)
       )
       from public.customer_packages cp
       join public.customers c on c.id = cp.customer_id and c.shop_id = cp.shop_id

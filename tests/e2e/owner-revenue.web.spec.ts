@@ -265,3 +265,27 @@ test("an overpaid balance stays inside the card", async ({ page }) => {
   const cardBox = (await card.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
 });
+
+test("packages paid in the period show as their own line, in the revenue, in the services chart and in the CSV", async ({ page }) => {
+  const paidOn = new Date().toISOString().slice(0, 10);
+  const withPackages = { ...report, packages: { count: 1, items: [{ customer_name: "Ana Customer", id: "cp1", name: "Pacote Noiva", paid_on: paidOn, price_cents: 20000 }], paid_cents: 20000 } };
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page);
+  await page.route("**/rest/v1/rpc/get_shop_report", (route) => route.fulfill({ body: JSON.stringify(withPackages), contentType: "application/json", status: 200 }));
+
+  await page.goto("/revenue");
+  await expect(page.getByTestId("stat-packages")).toContainText("R$ 200,00");
+  await expect(page.getByTestId("stat-packages")).toContainText("1 paid in the period");
+  // 16000 of services + 20000 of packages; the shop keeps all of it minus the professionals' shares (9400)
+  await expect(page.getByTestId("stat-revenue")).toContainText("R$ 360,00");
+  await expect(page.getByTestId("stat-shop-income")).toContainText("R$ 266,00");
+  await expect(page.getByTestId("donut-services")).toContainText("Packages");
+
+  const download = page.waitForEvent("download");
+  await page.getByTestId("report-export").click();
+  const content = (await readFile((await (await download).path())!, "utf8")).replace("﻿", "");
+
+  expect(content).toContain("Package;Customer;Paid on;Revenue");
+  expect(content).toContain(`Pacote Noiva;Ana Customer;${paidOn};200,00`);
+});

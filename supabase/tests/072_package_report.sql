@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(13);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at)
 values
@@ -59,6 +59,7 @@ select set_config('t72.report', public.get_shop_report(current_date - 2, current
 select is((current_setting('t72.report')::jsonb -> 'packages' ->> 'paid_cents')::int, 10000, 'a package paid in the period counts its total');
 select is((current_setting('t72.report')::jsonb -> 'packages' -> 'items' -> 0 ->> 'name') || '/' || (current_setting('t72.report')::jsonb -> 'packages' -> 'items' -> 0 ->> 'customer_name'), 'Noiva/Customer', 'with the package and customer listed');
 select is((select sum((d ->> 'gross_cents')::int)::int from jsonb_array_elements(current_setting('t72.report')::jsonb -> 'days') d), 3000, 'the daily revenue is unchanged (no double count)');
+select is(current_setting('t72.report')::jsonb -> 'packages' -> 'items' -> 0 ->> 'paid_on', (select (now() at time zone s.timezone)::date::text from public.shops s where s.id = 'fc100000-0000-0000-0000-000000000001'), 'each listed package carries its paid date in the shop timezone');
 
 -- paid long ago: another period
 reset role;
