@@ -1,6 +1,6 @@
 # Booking type step and stepped professional booking
 
-Date: 2026-11-30. Status: approved design (approach A), not planned yet.
+Date: 2026-11-30. Status: approved design (approach A); planned 2026-12-01.
 
 ## Problem
 
@@ -116,6 +116,5 @@ Opens the existing `ManualRecurrenceFlow`, unchanged.
 
 ## Delivery
 
-- One PR, branched from the top of the open stack (`feat-price-on-request`), because it builds on packages and price on request.
-- Rebase onto main after #126-#130 merge.
-- Worker queue: after the #126 fixes and the CSV export fix. Not started until the user finishes the current test checklist and says so.
+- One PR from `main`. The stack it was waiting for (#126-#134: packages, booking window, price on request, the fixes) is already merged, so there is nothing to rebase.
+- Plan: `docs/superpowers/plans/2026-12-01-booking-type-step.md`.
