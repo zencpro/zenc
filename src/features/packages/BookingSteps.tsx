@@ -5,7 +5,6 @@ import { Text, View } from "react-native";
 import { RadioBlock } from "../../components/domain/RadioBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { StepBar } from "../../components/domain/StepBar";
-import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { errorMessage } from "../../i18n/errors";
@@ -22,7 +21,8 @@ export type PackageBooking = { notes: string; professionalServiceId: string; sta
 
 // The booking steps of a package service, shared by selling a package, "Agendar próximo" and (customer side) requesting a package:
 // service > professional > date > time > review. `choices` are the professional services that can be booked; `summary` rows (customer, package...)
-// come first in the review. A failed `onConfirm` (the time may have been taken) shows why and returns to the times.
+// come first in the review. A failed `onConfirm` (the time may have been taken) returns to the times and shows why at the top, where it is seen
+// without scrolling, until another time is chosen.
 export function PackageBookingSteps({ choices, confirmLabel, errorFallback, onConfirm, onExit, summary = [], testIDPrefix }: {
   choices: BookingChoice[];
   confirmLabel: string;
@@ -83,6 +83,8 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, onCo
         steps={FLOW.map((key) => ({ key, label: t(`owner.packages.sellSteps.${key}`) }))}
       />
 
+      {feedback ? <Text accessibilityRole="alert" className="rounded-2xl bg-danger-500 p-4 text-sm font-sans-medium text-white" testID={`${testIDPrefix}-error`}>{feedback}</Text> : null}
+
       {step === "service" ? (
         <RadioBlock
           items={services.map((option) => ({
@@ -119,7 +121,7 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, onCo
       {step === "date" ? <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setStartsAt(null); }} onContinue={() => go("time")} professionalId={choice?.professionalId} testID={`${testIDPrefix}-continue-date`} today={today} /> : null}
 
       {step === "time" && choice ? (
-        <TimeStep localDate={localDate} onContinue={() => go("review")} onSelect={setStartsAt} professionalId={choice.professionalId} professionalServiceId={choice.professionalServiceId} startsAt={startsAt} testID={`${testIDPrefix}-continue-time`} />
+        <TimeStep localDate={localDate} onContinue={() => go("review")} onSelect={(value) => { setFeedback(null); setStartsAt(value); }} professionalId={choice.professionalId} professionalServiceId={choice.professionalServiceId} startsAt={startsAt} testID={`${testIDPrefix}-continue-time`} />
       ) : null}
 
       {step === "review" ? (
@@ -142,7 +144,6 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, onCo
           <Button disabled={!startsAt || busy} label={confirmLabel} onPress={() => void confirm()} size="lg" testID={`${testIDPrefix}-confirm`} />
         </>
       ) : null}
-      <Toast message={feedback ?? ""} onDismiss={() => setFeedback(null)} variant="error" visible={feedback !== null} />
     </>
   );
 }
