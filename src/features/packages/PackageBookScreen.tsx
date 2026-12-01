@@ -10,7 +10,8 @@ import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Screen } from "../../components/ui/Screen";
 import { bookPackageItem, getCustomerPackage } from "./api";
 import { PackageBookingSteps } from "./BookingSteps";
-import { bookableChoices } from "./rules";
+import { NoProfessionalHint } from "./NoProfessionalHint";
+import { bookableChoices, unservedOpenItems } from "./rules";
 import type { BookingChoice } from "./rules";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
@@ -27,6 +28,9 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
   const { id, serviceId } = useLocalSearchParams<{ id?: string; serviceId?: string }>();
   const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
   const options = (detail.data ? bookableChoices(detail.data, choices) : []).filter((choice) => !serviceId || choice.serviceId === serviceId);
+  // The hint tells the business to turn a service on for a professional: not for a customer.
+  const unserved = detail.data && !hideCustomer ? unservedOpenItems(detail.data, choices) : [];
+  const hints = unserved.map((item) => <NoProfessionalHint key={item.itemId} service={item.serviceName} testID={`package-book-unserved-${item.serviceId}`} />);
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -43,29 +47,32 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
             {detail.data && !choicesLoading && options.length === 0 ? (
               <>
                 <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.bookNext")} />
-                <EmptyState title={t("packages.nothingLeft")} />
+                {unserved.length > 0 ? hints : <EmptyState title={t("packages.nothingLeft")} />}
               </>
             ) : null}
             {detail.data && options.length > 0 ? (
-              <PackageBookingSteps
-                choices={options}
-                initialServiceId={serviceId || undefined}
-                reviewTitle={hideCustomer ? t("packages.customer.reviewTitleBook") : undefined}
-                confirmLabel={t("owner.packages.bookNext")}
-                errorFallback={t("owner.packages.bookNextError")}
-                onConfirm={async (booking) => {
-                  await bookPackageItem(supabase, { customerPackageId: detail.data.id, notes: booking.notes, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
-                  void queryClient.invalidateQueries({ queryKey: ["package-detail", detail.data.id] });
-                  void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
-                  void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
-                  void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
-                  void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
-                  router.replace({ params: { id: detail.data.id }, pathname: detailPath as never });
-                }}
-                onExit={back}
-                summary={[...(hideCustomer ? [] : [[t("owner.packages.customerLabel"), detail.data.customerName] as [string, string]]), [t("packages.summaryPackage"), detail.data.name]]}
-                testIDPrefix="package-book"
-              />
+              <>
+                {hints}
+                <PackageBookingSteps
+                  choices={options}
+                  initialServiceId={serviceId || undefined}
+                  reviewTitle={hideCustomer ? t("packages.customer.reviewTitleBook") : undefined}
+                  confirmLabel={t("owner.packages.bookNext")}
+                  errorFallback={t("owner.packages.bookNextError")}
+                  onConfirm={async (booking) => {
+                    await bookPackageItem(supabase, { customerPackageId: detail.data.id, notes: booking.notes, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
+                    void queryClient.invalidateQueries({ queryKey: ["package-detail", detail.data.id] });
+                    void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
+                    void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
+                    void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
+                    void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+                    router.replace({ params: { id: detail.data.id }, pathname: detailPath as never });
+                  }}
+                  onExit={back}
+                  summary={[...(hideCustomer ? [] : [[t("owner.packages.customerLabel"), detail.data.customerName] as [string, string]]), [t("packages.summaryPackage"), detail.data.name]]}
+                  testIDPrefix="package-book"
+                />
+              </>
             ) : null}
           </View>
         </View>

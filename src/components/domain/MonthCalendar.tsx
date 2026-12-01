@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
@@ -130,12 +130,23 @@ export function MonthCalendar({ maxDaysAhead = BOOKING_DAYS_AHEAD, onSelectDate,
 
   // A native gesture on purpose: inside the Android pager (react-native-pager-view) a JS responder is
   // cancelled after ~8 dp, because the pager announces a native gesture as soon as the touch passes the slop.
+  // A mouse drag that starts on a day ends on it too (the strip follows the pointer), and the browser then sends a click for the pair of events.
+  // Once the pan has taken over, that click is part of the swipe: it is ignored until the next gesture begins.
+  const swiped = useRef(false);
+  const markSwiped = (value: boolean) => {
+    swiped.current = value;
+  };
+
   const swipe = Gesture.Pan()
     .withTestId("month-swipe")
     .enabled(width > 0 && pages > 1)
     .activeOffsetX([-SWIPE_CLAIM_PX, SWIPE_CLAIM_PX])
     .failOffsetY([-SWIPE_FAIL_Y_PX, SWIPE_FAIL_Y_PX])
+    .onBegin(() => {
+      runOnJS(markSwiped)(false);
+    })
     .onStart((event) => {
+      runOnJS(markSwiped)(true);
       // The claim distance is already in translationX; measuring from it keeps the strip from jumping.
       origin.value = position.value - event.translationX;
     })
@@ -150,7 +161,7 @@ export function MonthCalendar({ maxDaysAhead = BOOKING_DAYS_AHEAD, onSelectDate,
     });
 
   const stripStyle = useAnimatedStyle(() => ({ transform: [{ translateX: position.value }] }));
-  const gridProps = { language, maxDaysAhead, onSelectDate, onUnavailable: () => setUnavailableMessage(true), selectedDate, today, unavailable };
+  const gridProps = { language, maxDaysAhead, onSelectDate: (date: string) => !swiped.current && onSelectDate(date), onUnavailable: () => !swiped.current && setUnavailableMessage(true), selectedDate, today, unavailable };
 
   return (
     // pan-y keeps vertical page scrolling on touch browsers; gesture-handler defaults to `touch-action: none` on web.
