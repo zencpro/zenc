@@ -590,6 +590,7 @@ grant execute on function public.set_appointment_price(uuid, integer, integer, b
 create function public.reject_price_on_request_item()
 returns trigger
 language plpgsql
+security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
 begin
@@ -612,10 +613,13 @@ create trigger recurrence_plans_not_price_on_request
   when (new.active)
   execute function public.reject_price_on_request_item('P0015', 'RECURRENCE_INVALID');
 
+-- The three trigger functions below are security definer: they read recurrence_plans, package_items, recurrence_series and services, which the
+-- owner (or a professional) updating a service has no grant on, so as invoker the update failed with "permission denied for table recurrence_plans".
 -- ...and a service already in an active plan, package or recurring series cannot become one.
 create function public.guard_price_on_request_flag()
 returns trigger
 language plpgsql
+security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
 begin
@@ -644,6 +648,7 @@ create trigger services_price_on_request_guard
 create function public.clear_price_override_for_price_on_request()
 returns trigger
 language plpgsql
+security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
 begin
