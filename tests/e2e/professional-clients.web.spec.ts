@@ -38,6 +38,7 @@ async function mockProfessionalRest(page: Page, handler?: RestHandler) {
     }
     if (path.endsWith("/rpc/list_my_professional_agenda")) return json(route, []);
     if (path.endsWith("/schedule_overrides") && route.request().method() === "GET") return json(route, []);
+    if (path.endsWith("/rpc/list_unavailable_dates")) return json(route, []);
     await route.abort();
   });
 }
@@ -147,16 +148,18 @@ test("a professional books a known client again from the client screen", async (
 
   await page.goto("/clients/c1");
   await page.getByTestId("client-book").click();
-  await expect(page).toHaveURL(/\/my-agenda/);
-  await expect(page.getByTestId("professional-booking-for")).toContainText("Ana Souza");
+  await expect(page).toHaveURL(/\/professional-book/);
 
-  await page.getByTestId("professional-free-slot").first().click();
-  await expect(page.getByTestId("professional-book-name")).toHaveValue("Ana Souza");
-  await expect(page.getByTestId("professional-book-service-bs1")).toBeVisible();
+  // The customer is known: the flow starts at the service.
+  await expect(page.getByTestId("professional-book-name")).toHaveCount(0);
+  await page.getByTestId("option-bs1").click();
+  await page.getByTestId("professional-book-continue-date").click();
+  await page.getByRole("button", { name: "09:30" }).click();
+  await page.getByTestId("professional-book-continue-time").click();
+  await expect(page.getByTestId("professional-book-summary")).toContainText("Ana Souza");
   await page.getByTestId("professional-book-confirm").click();
 
   await expect(page.getByText("Appointment booked.")).toBeVisible();
-  await expect(page.getByTestId("professional-booking-for")).toHaveCount(0);
   expect(bookPayload).toMatchObject({ professional_service_id: "bs1", customer_id: "c1", source: "professional" });
   expect(calls).not.toContain("professional_find_or_create_customer");
 });
