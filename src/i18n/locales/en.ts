@@ -305,6 +305,7 @@ export const en = {
   packages: {
     clientEmpty: "No packages sold to this client yet.",
     clientTitle: "Client packages",
+    noProfessional: "No professional does {{service}}. Turn the service on for a professional or make it standard.",
     nothingLeft: "nothing left open",
     summaryPackage: "Package",
     paid: "Paid",

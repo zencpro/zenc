@@ -20,6 +20,21 @@ export function bookableChoices(sold: Pick<SoldPackage, "items">, choices: Booki
   return choices.filter((choice) => open.has(choice.serviceId));
 }
 
+// Services nobody performs: not standard and not assigned to any active professional, so they cannot be booked.
+export const unservedServiceIds = (serviceIds: string[], choices: BookingChoice[]): string[] => {
+  const served = new Set(choices.map((choice) => choice.serviceId));
+
+  return serviceIds.filter((id) => !served.has(id));
+};
+
+// The open items of a package that cannot be booked because no professional performs their service.
+export function unservedOpenItems<Item extends { remaining: number; serviceId: string }>(sold: { items: Item[] }, choices: BookingChoice[]): Item[] {
+  const open = sold.items.filter((item) => item.remaining > 0);
+  const unserved = new Set(unservedServiceIds(open.map((item) => item.serviceId), choices));
+
+  return open.filter((item) => unserved.has(item.serviceId));
+}
+
 // "Pacote pago?" is asked of the owner, once: when the first appointment of a package that is not paid yet is completed.
 export const shouldAskPackagePaid = (appointment: AgendaPackage, role: "customer" | "owner" | "professional") =>
   role === "owner" && appointment.customerPackageId !== null && !appointment.packagePaid && appointment.packageCompletedBefore === 0;
