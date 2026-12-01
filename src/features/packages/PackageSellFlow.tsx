@@ -14,6 +14,7 @@ import { Input } from "../../components/ui/Input";
 import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
+import { useFreshOnFocus } from "../../lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { sellPackage } from "./api";
 import { PackageBookingSteps } from "./BookingSteps";
@@ -25,7 +26,13 @@ export type SellCustomer = { email?: string | null; fullName: string; id: string
 
 // "Vender pacote": customer > package > the first booking (service, professional, date, time, review). The sale and the first appointment are
 // one transaction (sell_package). With `fixedCustomer` (a professional selling from the client's screen) the customer step is skipped.
-export function PackageSellFlow({ choices, customers, detailPath, error, fixedCustomer, loading, packages }: {
+export function PackageSellFlow(props: PackageSellFlowProps) {
+  const { generation, restart } = useFreshOnFocus();
+
+  return <SellSteps {...props} key={generation} onDone={restart} />;
+}
+
+type PackageSellFlowProps = {
   choices: BookingChoice[];
   customers: SellCustomer[];
   detailPath: string;
@@ -33,15 +40,18 @@ export function PackageSellFlow({ choices, customers, detailPath, error, fixedCu
   fixedCustomer?: SellCustomer;
   loading: boolean;
   packages: Package[];
-}) {
+};
+
+function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loading, onDone, packages }: PackageSellFlowProps & { onDone: () => void }) {
   const { t } = useTranslation();
   const back = useBack();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
-  const [phase, setPhase] = useState<Phase>(fixedCustomer ? "package" : "customer");
+  const [chosenPhase, setPhase] = useState<Phase | null>(null);
+  const phase = chosenPhase ?? (fixedCustomer ? "package" : "customer");
   const [search, setSearch] = useState("");
-  const [customerId, setCustomerId] = useState<string | null>(fixedCustomer?.id ?? null);
+  const [customerId, setCustomerId] = useState<string | null>(null);
   const [packageId, setPackageId] = useState<string | null>(null);
   const customer = fixedCustomer ?? customers.find((candidate) => candidate.id === customerId) ?? null;
   const chosen = packages.find((pkg) => pkg.id === packageId) ?? null;
@@ -92,6 +102,7 @@ export function PackageSellFlow({ choices, customers, detailPath, error, fixedCu
                   void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
                   void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
                   void queryClient.invalidateQueries({ queryKey: ["my-agenda"] });
+                  onDone();
                   router.replace({ params: { id: sold.id }, pathname: detailPath as never });
                 }}
                 onExit={() => setPhase("package")}
