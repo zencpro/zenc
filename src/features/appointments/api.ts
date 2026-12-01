@@ -12,6 +12,7 @@ export function toAppointment(row: AppointmentRow): Appointment {
     professionalServiceId: row.professional_service_id,
     createdAt: row.created_at,
     customerId: row.customer_id,
+    customerPackageItemId: row.customer_package_item_id ?? null,
     endsAt: row.ends_at,
     id: row.id,
     notes: row.notes,
@@ -19,7 +20,8 @@ export function toAppointment(row: AppointmentRow): Appointment {
     serviceDurationMinutesSnapshot: row.service_duration_minutes_snapshot,
     serviceId: row.service_id,
     serviceNameSnapshot: row.service_name_snapshot,
-    servicePriceCentsSnapshot: row.service_price_cents_snapshot,
+    priceOnRequest: row.price_on_request ?? false,
+    servicePriceCentsSnapshot: row.service_price_cents_snapshot ?? null,
     shopId: row.shop_id,
     source: row.source,
     startsAt: row.starts_at,
@@ -29,7 +31,7 @@ export function toAppointment(row: AppointmentRow): Appointment {
 }
 
 const appointmentColumns =
-  "id, shop_id, professional_id, customer_id, professional_service_id, service_id, starts_at, ends_at, occupied_until, status, source, notes, service_name_snapshot, service_duration_minutes_snapshot, service_price_cents_snapshot, professional_buffer_minutes_snapshot, created_at, updated_at";
+  "id, shop_id, professional_id, customer_id, professional_service_id, service_id, starts_at, ends_at, occupied_until, status, source, notes, service_name_snapshot, service_duration_minutes_snapshot, service_price_cents_snapshot, price_on_request, customer_package_item_id, professional_buffer_minutes_snapshot, created_at, updated_at";
 
 export async function bookAppointment(
   supabase: AppointmentsSupabaseClient,
@@ -41,6 +43,8 @@ export async function bookAppointment(
     notes: input.notes ?? null,
     source: input.source,
     starts_at: input.startsAt,
+    ...(input.agreedPriceCents == null ? {} : { target_price_cents: input.agreedPriceCents }),
+    ...(input.durationMinutes == null ? {} : { target_duration_minutes: input.durationMinutes }),
   });
 
   if (error) {

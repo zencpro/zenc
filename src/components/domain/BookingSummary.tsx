@@ -8,7 +8,7 @@ export type BookingSummaryProps = {
   dateLabel: string;
   timeLabel?: string;
   durationMinutes: number;
-  priceCents: number;
+  priceCents: number | null;
   serviceName: string;
 };
 
@@ -18,7 +18,7 @@ export function BookingSummary({ professionalName, dateLabel, timeLabel, duratio
     [t("book.summary.professional"), professionalName],
     [t("book.summary.service"), serviceName],
     [t("book.summary.duration"), `${durationMinutes} min`],
-    [t("book.summary.price"), formatPriceBRL(priceCents)],
+    [t("book.summary.price"), priceCents === null ? t("common.priceOnRequest") : formatPriceBRL(priceCents)],
     [t("book.summary.date"), dateLabel],
     ...(timeLabel ? ([[t("book.summary.time"), timeLabel]] as Array<[string, string]>) : []),
   ];

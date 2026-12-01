@@ -49,6 +49,13 @@ const CONFLICT: Catalog = {
   pt: { body: (_s, w) => `O agendamento recorrente de ${w} tem um conflito e precisa de uma decisão.`, title: "Conflito em agendamento recorrente" },
 };
 
+// The staff push for a customer's booking of a price-on-request service: the price is still to be agreed.
+const PRICE_ON_REQUEST_AWAITING: Record<Locale, { body: (c: { customer: string; service: string; when: string }) => string; title: string }> = {
+  en: { body: (c) => `${c.service}, ${c.customer}, ${c.when}. Agree the price on WhatsApp and confirm.`, title: "New appointment, price on request" },
+  es: { body: (c) => `${c.service}, ${c.customer}, ${c.when}. Acuerda el valor por WhatsApp y confirma.`, title: "Nueva cita a convenir" },
+  pt: { body: (c) => `${c.service}, ${c.customer}, ${c.when}. Combine o valor pelo WhatsApp e confirme.`, title: "Novo agendamento a combinar" },
+};
+
 type Ctx = { customer: string; frequency: string; service: string; when: string };
 type ExtendedTemplate = { title: string; body: (c: Ctx) => string };
 
@@ -205,6 +212,16 @@ export function buildMessage(
     const template = packageEvent[language];
 
     return { body: template.body(typeof payload.package_name === "string" ? payload.package_name : ""), title: template.title };
+  }
+
+  if (eventType === "staff.awaiting_confirmation" && payload.price_on_request === true) {
+    const text = (value: unknown) => (typeof value === "string" ? value : "");
+    const template = PRICE_ON_REQUEST_AWAITING[language];
+
+    return {
+      body: template.body({ customer: text(payload.customer_name), service: text(payload.service_name) || GENERIC_SERVICE[language], when: formatWhen(payload.starts_at, language, timeZone) }),
+      title: template.title,
+    };
   }
 
   const extended = EXTENDED[eventType];

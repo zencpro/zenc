@@ -128,6 +128,7 @@ describe("task 3 catalog and customer helpers", () => {
       professionalServiceId: "bs-1",
       durationMinutes: 75,
       priceCents: 6500,
+      priceOnRequest: false,
       serviceId: "service-1",
       serviceName: "Shave",
       shopId: "shop-1",

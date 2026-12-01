@@ -9,6 +9,8 @@ import type { AppointmentStatus } from "./StatusBadge";
 
 export type AgendaCardProps = {
   actions: QuickActions;
+  // A price-on-request appointment whose price is still to be agreed: tagged "A combinar", and confirming it asks for the price.
+  awaitingPrice?: boolean;
   appointmentId: string;
   busy: boolean;
   customerName: string;
@@ -25,7 +27,7 @@ export type AgendaCardProps = {
 };
 
 // Only what the day needs at a glance; tapping the top part opens the details pop-up.
-export function AgendaCard({ actions, appointmentId, busy, customerName, onComplete, onConfirm, onNoShow, onOpen, packageName, status, subtitle, testPrefix, timeLabel }: AgendaCardProps) {
+export function AgendaCard({ actions, awaitingPrice = false, appointmentId, busy, customerName, onComplete, onConfirm, onNoShow, onOpen, packageName, status, subtitle, testPrefix, timeLabel }: AgendaCardProps) {
   const { t } = useTranslation();
   const hasActions = actions.confirm || actions.complete || actions.noShow;
 
@@ -39,6 +41,11 @@ export function AgendaCard({ actions, appointmentId, busy, customerName, onCompl
           </View>
           <Text className="text-base font-sans-medium text-ink">{customerName}</Text>
           {subtitle ? <Text className="text-sm font-sans text-neutral-600">{subtitle}</Text> : null}
+          {awaitingPrice ? (
+            <View className="flex-row self-start rounded-full bg-warning-400/30 px-3 py-1" testID={`${testPrefix}-price-tag-${appointmentId}`}>
+              <Text className="text-xs font-sans-semibold text-ink">{t("professional.agenda.priceTag")}</Text>
+            </View>
+          ) : null}
           {packageName ? (
             <View className="flex-row self-start rounded-full bg-accent/10 px-3 py-1" testID={`${testPrefix}-package-tag-${appointmentId}`}>
               <Text className="text-xs font-sans-semibold text-accent">{packageName}</Text>
@@ -47,7 +54,7 @@ export function AgendaCard({ actions, appointmentId, busy, customerName, onCompl
         </Pressable>
         {hasActions ? (
           <View className="flex-row flex-wrap gap-2">
-            {actions.confirm ? <Button disabled={busy} label={t("professional.agenda.confirm")} onPress={onConfirm} size="sm" testID={`${testPrefix}-confirm-${appointmentId}`} /> : null}
+            {actions.confirm ? <Button disabled={busy} label={t(awaitingPrice ? "professional.agenda.setPriceAndConfirm" : "professional.agenda.confirm")} onPress={onConfirm} size="sm" testID={`${testPrefix}-confirm-${appointmentId}`} /> : null}
             {actions.complete ? <Button disabled={busy} label={t("professional.agenda.complete")} onPress={onComplete} size="sm" testID={`${testPrefix}-complete-${appointmentId}`} /> : null}
             {actions.noShow ? <Button disabled={busy} label={t("professional.agenda.noShow")} onPress={onNoShow} size="sm" testID={`${testPrefix}-noshow-${appointmentId}`} variant="outline" /> : null}
           </View>

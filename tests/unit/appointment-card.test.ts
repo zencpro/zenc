@@ -25,6 +25,16 @@ describe("AppointmentCard", () => {
     expect(view.getByText("Confirmed")).toBeTruthy();
   });
 
+  it("shows the price label when given, and nothing without it", async () => {
+    const view = await render(React.createElement(AppointmentCard, { ...baseProps, priceLabel: "R$ 40,00", status: "confirmed", testID: "card" }));
+
+    expect(view.getByTestId("card-price")).toHaveTextContent("R$ 40,00");
+    await view.unmount();
+    const bare = await render(React.createElement(AppointmentCard, { ...baseProps, status: "confirmed", testID: "card" }));
+
+    expect(bare.queryByTestId("card-price")).toBeNull();
+  });
+
   it("describes the card to screen readers in the device language", async () => {
     const i18n = jest.requireActual("../../src/i18n").default;
 

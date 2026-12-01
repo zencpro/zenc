@@ -11,6 +11,7 @@ import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
+import { Toggle } from "../../src/components/ui/Toggle";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { IntegerInput, MoneyInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
@@ -39,6 +40,7 @@ export default function OwnerServiceFormScreen() {
   const [description, setDescription] = useState("");
   const [durationMinutes, setDurationMinutes] = useState("30");
   const [price, setPrice] = useState("25,00");
+  const [priceOnRequest, setPriceOnRequest] = useState(false);
   const notify = (message: string, variant: "error" | "success") => setFeedback({ message, variant });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["owner-services"] });
 
@@ -47,16 +49,17 @@ export default function OwnerServiceFormScreen() {
     setName(service.name);
     setDescription(service.description ?? "");
     setDurationMinutes(String(service.durationMinutes));
-    setPrice(centsToReaisInput(service.priceCents));
+    setPrice(service.priceCents === null ? "" : centsToReaisInput(service.priceCents));
+    setPriceOnRequest(service.priceOnRequest);
   }, [service]);
 
   const priceCents = parseReaisToCents(price);
-  const validForm = name.trim().length > 0 && isIntegerInput(durationMinutes) && priceCents !== null;
+  const validForm = name.trim().length > 0 && isIntegerInput(durationMinutes) && (priceOnRequest || priceCents !== null);
 
   const { fromSetup, returnToSetup } = useFromSetup();
   const save = useMutation({
     mutationFn: () => {
-      const payload = { description: description.trim() || null, durationMinutes: parseIntegerInput(durationMinutes, "Duration"), name, priceCents: priceCents ?? 0 };
+      const payload = { description: description.trim() || null, durationMinutes: parseIntegerInput(durationMinutes, "Duration"), name, priceCents: priceOnRequest ? null : priceCents, priceOnRequest };
 
       return id ? updateService(supabase, id, payload) : createService(supabase, { ...payload, shopId: shopId ?? "" });
     },
@@ -84,6 +87,8 @@ export default function OwnerServiceFormScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.services.editTitle") : t("owner.services.newTitle")} />
+            {/* Right under the header: at the bottom of this long screen the message was out of sight. */}
+            <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} testID="service-toast" variant={feedback?.variant ?? "info"} visible={feedback !== null} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {catalog.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(catalog.error, t, t("owner.services.loadError"))}</Text> : null}
             {id && catalog.data && !service ? <EmptyState title={t("owner.services.notFound")} /> : null}
@@ -92,8 +97,12 @@ export default function OwnerServiceFormScreen() {
               <Card>
                 <View className="gap-3">
                   <Input {...field(0)} label={t("owner.services.nameLabel")} onChangeText={setName} placeholder={t("examples.serviceName")} testID="service-name" value={name} />
-                  <IntegerInput {...field(1)} label={t("owner.services.durationLabel")} maxDigits={4} onChangeValue={setDurationMinutes} placeholder={t("examples.minutes")} testID="service-duration" value={durationMinutes} />
-                  <MoneyInput {...field(2)} label={t("owner.services.priceLabel")} onChangeValue={setPrice} testID="service-price" value={price} />
+                  <IntegerInput {...field(1)} label={t(priceOnRequest ? "owner.services.estimatedDurationLabel" : "owner.services.durationLabel")} maxDigits={4} onChangeValue={setDurationMinutes} placeholder={t("examples.minutes")} testID="service-duration" value={durationMinutes} />
+                  <View className="flex-row items-center justify-between gap-3">
+                    <Text className="flex-1 text-base font-sans-medium text-ink">{t("owner.services.priceOnRequestLabel")}</Text>
+                    <Toggle accessibilityLabel={t("owner.services.priceOnRequestLabel")} onValueChange={setPriceOnRequest} testID="service-price-on-request" value={priceOnRequest} />
+                  </View>
+                  {priceOnRequest ? <Text className="text-sm font-sans text-neutral-600">{t("owner.services.priceOnRequestHint")}</Text> : <MoneyInput {...field(2)} label={t("owner.services.priceLabel")} onChangeValue={setPrice} testID="service-price" value={price} />}
                   <Input {...field(3)} label={t("owner.services.descriptionLabel")} onChangeText={setDescription} placeholder={t("examples.description")} testID="service-description" value={description} />
                   <Button disabled={!validForm || loading || busy || !shopId} label={id ? t("owner.services.save") : t("owner.services.add")} onPress={() => save.mutate()} testID="service-save" />
                 </View>
@@ -108,7 +117,6 @@ export default function OwnerServiceFormScreen() {
                 <Button disabled={busy} label={service.active ? t("common.deactivate") : t("common.activate")} onPress={() => change.mutate(() => setServiceActive(supabase, service.id, !service.active))} testID={`service-toggle-${service.id}`} variant={service.active ? "danger" : "primary"} />
               </>
             ) : null}
-            <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </KeyboardAwareScrollView>

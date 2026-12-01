@@ -10,13 +10,15 @@ import type {
   ServiceInput,
   ServiceRow,
 } from "./types";
+import { toDomainError } from "../../lib/errors/domain-errors";
 import { parseProfessionalServiceInput, parseServiceInput } from "./validation";
 
 type ServiceSupabaseClient = Pick<SupabaseClient, "from" | "rpc">;
 
-function throwIfError(error: Error | null) {
+function throwIfError(error: (Error & { code?: string }) | null) {
   if (error) {
-    throw error;
+    // The database refuses turning a service in an active plan or package into "price on request" with its own code: say why.
+    throw error.code === "P0056" ? toDomainError(error) : error;
   }
 }
 
@@ -29,7 +31,8 @@ function toService(row: ServiceRow): Service {
     id: row.id,
     isStandard: row.is_standard ?? false,
     name: row.name,
-    priceCents: row.price_cents,
+    priceCents: row.price_cents ?? null,
+    priceOnRequest: row.price_on_request ?? false,
     shopId: row.shop_id,
   };
 }
@@ -54,7 +57,8 @@ function toResolvedService(row: ResolvedServiceRow): ResolvedService {
     professionalName: row.professional_name,
     professionalServiceId: row.professional_service_id,
     durationMinutes: row.duration_minutes,
-    priceCents: row.price_cents,
+    priceCents: row.price_cents ?? null,
+    priceOnRequest: row.price_on_request ?? false,
     serviceId: row.service_id,
     serviceName: row.service_name,
     shopId: row.shop_id,
@@ -62,7 +66,7 @@ function toResolvedService(row: ResolvedServiceRow): ResolvedService {
 }
 
 const serviceColumns =
-  "id, shop_id, name, description, duration_minutes, price_cents, active, archived_at, is_standard";
+  "id, shop_id, name, description, duration_minutes, price_cents, price_on_request, active, archived_at, is_standard";
 const professionalServiceColumns =
   "id, shop_id, professional_id, service_id, duration_override_minutes, price_override_cents, active, archived_at";
 
@@ -99,6 +103,7 @@ export async function createService(
       duration_minutes: parsed.durationMinutes,
       name: parsed.name,
       price_cents: parsed.priceCents,
+      price_on_request: parsed.priceOnRequest,
       shop_id: parsed.shopId,
     })
     .select(serviceColumns)
@@ -128,6 +133,7 @@ export async function updateService(
       duration_minutes: parsed.durationMinutes,
       name: parsed.name,
       price_cents: parsed.priceCents,
+      price_on_request: parsed.priceOnRequest,
     })
     .eq("id", serviceId)
     .select(serviceColumns)

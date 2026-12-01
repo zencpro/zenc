@@ -1,12 +1,14 @@
 import { Pressable, Text, View } from "react-native";
 import { Clock, Scissors } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
 
 import { useColors } from "../../lib/design/theme/ThemeProvider";
 
 export type ServiceCardProps = {
   name: string;
   durationMinutes: number;
-  priceCents: number;
+  // null: price on request ("A combinar").
+  priceCents: number | null;
   selected?: boolean;
   onPress?: () => void;
   testID?: string;
@@ -30,6 +32,7 @@ export function ServiceCard({
   testID,
 }: ServiceCardProps) {
   const colors = useColors();
+  const { t } = useTranslation();
   return (
     <Pressable
       accessibilityLabel={name}
@@ -58,7 +61,7 @@ export function ServiceCard({
         className="text-xl font-display-bold text-primary-600"
         style={{ fontVariant: ["tabular-nums"] }}
       >
-        {formatPriceBRL(priceCents)}
+        {priceCents === null ? t("common.priceOnRequest") : formatPriceBRL(priceCents)}
       </Text>
     </Pressable>
   );

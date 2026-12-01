@@ -127,6 +127,7 @@ export default function BookReviewScreen() {
                 serviceName={option.name ?? t("book.fallbackService")}
                 timeLabel={startsAt ? formatInstantInShopTime(new Date(startsAt)).localTime : undefined}
               />
+              {option.priceOnRequest ? <Text className="pt-3 text-sm font-sans text-neutral-700" testID="price-on-request-notice">{t("book.priceOnRequestNotice")}</Text> : null}
             </View>
           ) : (
             <Text className="w-full max-w-[420px] text-base font-sans text-neutral-600">{localDate ? formatDateNumeric(localDate, language) : ""}</Text>

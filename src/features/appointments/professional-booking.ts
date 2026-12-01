@@ -9,6 +9,8 @@ type ProfessionalBookingClient = Pick<SupabaseClient, "rpc">;
 export type ProfessionalCustomer = { email: string | null; fullName: string; hasAccount: boolean; id: string; phone: string | null };
 export type ProfessionalCustomerInput = { email?: string | null; name: string; phone?: string | null };
 export type ProfessionalBookingInput = {
+  agreedPriceCents?: number | null;
+  durationMinutes?: number | null;
   professionalServiceId: string;
   customer: ProfessionalCustomerInput | { id: string };
   notes?: string | null;
@@ -46,6 +48,8 @@ export async function searchMyCustomers(supabase: ProfessionalBookingClient, ter
 export async function bookAsProfessional(supabase: ProfessionalBookingClient, input: ProfessionalBookingInput): Promise<Appointment> {
   if ("id" in input.customer) {
     return bookAppointment(supabase, {
+      agreedPriceCents: input.agreedPriceCents,
+      durationMinutes: input.durationMinutes,
       professionalServiceId: input.professionalServiceId,
       customerId: input.customer.id,
       notes: input.notes ?? null,
@@ -63,6 +67,8 @@ export async function bookAsProfessional(supabase: ProfessionalBookingClient, in
     target_notes: input.notes ?? null,
     target_phone: parsed.phone,
     target_starts_at: input.startsAt,
+    ...(input.agreedPriceCents == null ? {} : { target_price_cents: input.agreedPriceCents }),
+    ...(input.durationMinutes == null ? {} : { target_duration_minutes: input.durationMinutes }),
   });
   if (error) throw toDomainError(error);
 

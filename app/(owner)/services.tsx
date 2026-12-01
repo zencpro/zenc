@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
-import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
+import { priceText } from "../../src/features/services/price-text";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
@@ -44,7 +44,7 @@ export default function OwnerServicesScreen() {
                     <Text className="text-base font-sans-semibold text-ink">
                       {service.name}{service.active ? "" : ` ${t("common.archived")}`}{service.isStandard ? ` · ${t("owner.services.standardBadge")}` : ""}
                     </Text>
-                    <Text className="text-sm font-sans text-neutral-600" style={{ fontVariant: ["tabular-nums"] }}>{service.durationMinutes} min · {formatPriceBRL(service.priceCents)}</Text>
+                    <Text className="text-sm font-sans text-neutral-600" style={{ fontVariant: ["tabular-nums"] }}>{service.durationMinutes} min · {priceText(t, service.priceCents, service.priceOnRequest)}</Text>
                     {service.description ? <Text className="text-sm font-sans text-neutral-500">{service.description}</Text> : null}
                   </View>
                   <View className="flex-row">

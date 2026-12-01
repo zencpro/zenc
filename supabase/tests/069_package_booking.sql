@@ -232,8 +232,8 @@ select throws_ok($$ select * from public.book_package_item(current_setting('t69.
 reset role;
 update public.professionals set active = true, archived_at = null where id = 'f9300000-0000-0000-0000-000000000001';
 
--- the public booking function cannot carry package data; the internal one rejects incomplete package parameters
-select has_function('public', 'book_appointment', array['uuid', 'uuid', 'timestamp with time zone', 'appointment_source', 'text'], 'book_appointment keeps its five-argument shape');
+-- the public booking function cannot carry package data (only the agreed price and duration of price-on-request services); the internal one rejects incomplete package parameters
+select has_function('public', 'book_appointment', array['uuid', 'uuid', 'timestamp with time zone', 'appointment_source', 'text', 'integer', 'integer'], 'book_appointment carries a price and a duration (price on request) but no package data');
 select set_config('request.jwt.claim.sub', 'f9000000-0000-0000-0000-000000000001', true);
 select throws_ok(
   $$ select * from public.book_appointment_internal('f9500000-0000-0000-0000-000000000001', 'f9200000-0000-0000-0000-000000000001', (select ts from t69 where n = 30), 'owner', null, null, null, null, (select id from public.customer_package_items limit 1), null) $$,

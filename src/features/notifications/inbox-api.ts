@@ -24,7 +24,7 @@ export type InboxItem = {
   createdAt: string;
   id: string;
   kind: InboxKind;
-  params: { amountCents: number | null; packageName: string; professionalName: string; professionalNames: string; customerName: string; intervalWeeks: number | null; paidOn: string; serviceName: string; startsAt: string };
+  params: { amountCents: number | null; priceOnRequest: boolean; packageName: string; professionalName: string; professionalNames: string; customerName: string; intervalWeeks: number | null; paidOn: string; serviceName: string; startsAt: string };
   readAt: string | null;
 };
 
@@ -33,7 +33,7 @@ type Row = {
   created_at: string;
   id: string;
   kind: InboxKind;
-  params: { amount_cents?: number; package_name?: string; professional_name?: string; professional_names?: string[]; count?: number; customer_name?: string; interval_weeks?: number; paid_on?: string; service_name?: string; starts_at?: string };
+  params: { amount_cents?: number; price_on_request?: boolean; package_name?: string; professional_name?: string; professional_names?: string[]; count?: number; customer_name?: string; interval_weeks?: number; paid_on?: string; service_name?: string; starts_at?: string };
   read_at: string | null;
 };
 
@@ -61,6 +61,7 @@ export async function listNotifications(supabase: Client, shopId: string, limit 
     kind: row.kind,
     params: {
       amountCents: row.params.amount_cents ?? null,
+      priceOnRequest: row.params.price_on_request === true,
       packageName: row.params.package_name ?? "",
       professionalName: row.params.professional_name ?? "",
       professionalNames: namesLabel(row.params.professional_names ?? [], row.params.count ?? 0),

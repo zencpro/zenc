@@ -36,7 +36,8 @@ export default function RecurrencePlanFormScreen() {
   const { catalog } = useOwnerServiceCatalog();
   const plans = useQuery({ enabled: shopId !== null, queryFn: () => listRecurrencePlans(supabase, shopId ?? ""), queryKey: ["owner-recurrence-plans", shopId] });
   const plan = id ? plans.data?.find((candidate) => candidate.id === id) ?? null : null;
-  const services = (catalog.data?.services ?? []).filter((service) => service.active);
+  // A service whose price is agreed per customer cannot be offered in a plan.
+  const services = (catalog.data?.services ?? []).filter((service) => service.active && !service.priceOnRequest);
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [priceText, setPriceText] = useState("");

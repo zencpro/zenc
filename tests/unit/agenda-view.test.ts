@@ -6,9 +6,9 @@ import type { Appointment } from "../../src/features/appointments/types";
 function appointment(id: string, startsAt: string): Appointment {
   return {
     professionalBufferMinutesSnapshot: 0, professionalId: "b", professionalServiceId: "bs", createdAt: startsAt,
-    customerId: "c", endsAt: startsAt, id, notes: null, occupiedUntil: startsAt,
+    customerId: "c", customerPackageItemId: null, endsAt: startsAt, id, notes: null, occupiedUntil: startsAt,
     serviceDurationMinutesSnapshot: 30, serviceId: "s", serviceNameSnapshot: "Cut",
-    servicePriceCentsSnapshot: 4000, shopId: "shop", source: "customer", startsAt,
+    priceOnRequest: false, servicePriceCentsSnapshot: 4000, shopId: "shop", source: "customer", startsAt,
     status: "scheduled", updatedAt: startsAt,
   };
 }
