@@ -5,6 +5,7 @@ import { Text, View } from "react-native";
 import { RadioBlock } from "../../components/domain/RadioBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { StepBar } from "../../components/domain/StepBar";
+import { StepError } from "../../components/domain/StepError";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { errorMessage } from "../../i18n/errors";
@@ -86,7 +87,7 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
         steps={FLOW.map((key) => ({ key, label: t(`owner.packages.sellSteps.${key}`) }))}
       />
 
-      {feedback ? <Text accessibilityRole="alert" className="rounded-2xl bg-danger-500 p-4 text-sm font-sans-medium text-white" testID={`${testIDPrefix}-error`}>{feedback}</Text> : null}
+      <StepError message={feedback} testID={`${testIDPrefix}-error`} />
 
       {step === "service" ? (
         <RadioBlock
