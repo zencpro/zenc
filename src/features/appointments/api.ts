@@ -12,6 +12,7 @@ export function toAppointment(row: AppointmentRow): Appointment {
     professionalServiceId: row.professional_service_id,
     createdAt: row.created_at,
     customerId: row.customer_id,
+    customerPackageItemId: row.customer_package_item_id ?? null,
     endsAt: row.ends_at,
     id: row.id,
     notes: row.notes,
@@ -30,7 +31,7 @@ export function toAppointment(row: AppointmentRow): Appointment {
 }
 
 const appointmentColumns =
-  "id, shop_id, professional_id, customer_id, professional_service_id, service_id, starts_at, ends_at, occupied_until, status, source, notes, service_name_snapshot, service_duration_minutes_snapshot, service_price_cents_snapshot, price_on_request, professional_buffer_minutes_snapshot, created_at, updated_at";
+  "id, shop_id, professional_id, customer_id, professional_service_id, service_id, starts_at, ends_at, occupied_until, status, source, notes, service_name_snapshot, service_duration_minutes_snapshot, service_price_cents_snapshot, price_on_request, customer_package_item_id, professional_buffer_minutes_snapshot, created_at, updated_at";
 
 export async function bookAppointment(
   supabase: AppointmentsSupabaseClient,

@@ -7,6 +7,7 @@ import { useSupabaseSession } from "../../providers/AppProviders";
 import { listPublicProfessionals } from "../professionals/api";
 import { useCurrentShop } from "../shops/CurrentShopProvider";
 import { formatAppointmentLabels } from "./agenda-view";
+import { appointmentPriceLabel } from "./price-label";
 import type { Appointment } from "./types";
 
 export function useAppointmentCards(appointments: Appointment[]) {
@@ -24,6 +25,7 @@ export function useAppointmentCards(appointments: Appointment[]) {
 
   return (appointment: Appointment): Omit<AppointmentCardProps, "onPress" | "testID"> => ({
     ...formatAppointmentLabels(appointment, language),
+    priceLabel: appointmentPriceLabel(t, appointment),
     professionalName: professionals.data?.find((professional) => professional.id === appointment.professionalId)?.name ?? t("appointments.fallbackProfessional"),
     serviceName: appointment.serviceNameSnapshot,
     shopName: shop?.name ?? t("appointments.fallbackShop"),

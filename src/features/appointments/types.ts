@@ -12,6 +12,7 @@ export type BookingInput = {
 };
 
 export type AppointmentRow = {
+  customer_package_item_id?: string | null;
   professional_buffer_minutes_snapshot: number;
   professional_id: string;
   professional_service_id: string;
@@ -34,6 +35,8 @@ export type AppointmentRow = {
 };
 
 export type Appointment = {
+  // Set for an appointment that belongs to a sold package.
+  customerPackageItemId: string | null;
   professionalBufferMinutesSnapshot: number;
   professionalId: string;
   professionalServiceId: string;

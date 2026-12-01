@@ -15,6 +15,8 @@ export type AppointmentCardProps = {
   timeLabel: string;
   shopName: string;
   shopAddress?: string;
+  // The price (or "A combinar" / "Pacote") shown on the card; none when omitted.
+  priceLabel?: string;
   onPress?: () => void;
   testID?: string;
 };
@@ -27,6 +29,7 @@ export function AppointmentCard({
   timeLabel,
   shopName,
   shopAddress,
+  priceLabel,
   onPress,
   testID,
 }: AppointmentCardProps) {
@@ -52,6 +55,7 @@ export function AppointmentCard({
     >
       <View className="flex-row items-center justify-between">
         <StatusBadge status={status} />
+        {priceLabel ? <Text className="text-sm font-sans-semibold text-ink" testID={testID ? `${testID}-price` : undefined}>{priceLabel}</Text> : null}
       </View>
       <View className="flex-row items-center gap-1.5">
         <Scissors color={colors.neutral[600]} size={16} />

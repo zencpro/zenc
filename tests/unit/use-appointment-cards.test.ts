@@ -14,7 +14,7 @@ import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
 import i18n from "../../src/i18n";
 
 const appointment = {
-  professionalId: "b1", serviceNameSnapshot: "Corte", shopId: "s1", startsAt: "2026-08-17T12:00:00Z", status: "scheduled",
+  customerPackageItemId: null, priceOnRequest: false, professionalId: "b1", servicePriceCentsSnapshot: 4000, serviceNameSnapshot: "Corte", shopId: "s1", startsAt: "2026-08-17T12:00:00Z", status: "scheduled",
 } as Appointment;
 
 function Probe() {
@@ -44,7 +44,7 @@ describe("useAppointmentCards", () => {
 
     const read = await renderProbe();
 
-    expect(read()).toMatchObject({ professionalName: "Profissional", shopName: "Estabelecimento" });
+    expect(read()).toMatchObject({ priceLabel: "R$ 40,00", professionalName: "Profissional", shopName: "Estabelecimento" });
   });
 
   it("formats the date in the current language and keeps real names", async () => {
