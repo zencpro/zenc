@@ -36,3 +36,33 @@ describe("PackageBookingSteps when the request fails", () => {
     expect(view.queryByTestId("pk-error")).toBeNull();
   });
 });
+
+describe("PackageBookingSteps with a preset time", () => {
+  beforeAll(async () => i18n.changeLanguage("pt"));
+
+  it("goes service > professional > review and books at the preset time", async () => {
+    const onConfirm = jest.fn().mockResolvedValue(undefined);
+    const view = await render(React.createElement(PackageBookingSteps, { choices, confirmLabel: "Vender", errorFallback: "Falhou", onConfirm, onExit: jest.fn(), presetStartsAt: "2099-12-10T13:00:00Z", testIDPrefix: "pk" }));
+
+    await fireEvent.press(view.getByText("Corte"));
+    await fireEvent.press(view.getByText("Ana"));
+    expect(view.queryByTestId("stub-date")).toBeNull();
+    expect(view.queryByTestId("stub-time")).toBeNull();
+    await fireEvent.press(view.getByTestId("pk-confirm"));
+
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith({ notes: "", professionalServiceId: "ps1", startsAt: "2099-12-10T13:00:00Z" }));
+  });
+
+  it("a refused booking at the preset time shows why and stays on the review", async () => {
+    const onConfirm = jest.fn().mockRejectedValue(new DomainError("SLOT_UNAVAILABLE", "taken"));
+    const view = await render(React.createElement(PackageBookingSteps, { choices, confirmLabel: "Vender", errorFallback: "Falhou", onConfirm, onExit: jest.fn(), presetStartsAt: "2099-12-10T13:00:00Z", testIDPrefix: "pk" }));
+
+    await fireEvent.press(view.getByText("Corte"));
+    await fireEvent.press(view.getByText("Ana"));
+    await fireEvent.press(view.getByTestId("pk-confirm"));
+
+    await waitFor(() => expect(view.getByTestId("pk-error")).toBeTruthy());
+    expect(view.getByTestId("pk-confirm")).toBeTruthy();
+  });
+});
+

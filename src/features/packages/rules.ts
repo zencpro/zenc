@@ -2,7 +2,7 @@ import type { AgendaPackage } from "../appointments/package-fields";
 import type { PackageStatus, SoldPackage } from "./types";
 
 // A professional service the business can book into a package (who does which service).
-export type BookingChoice = { professionalId: string; professionalName: string; professionalServiceId: string; serviceId: string; serviceName: string };
+export type BookingChoice = { durationMinutes?: number; professionalId: string; professionalName: string; professionalServiceId: string; serviceId: string; serviceName: string };
 
 // null = every status.
 export const STATUS_FILTERS: Array<PackageStatus | null> = [null, "active", "pending", "completed", "ended", "expired"];

@@ -10,12 +10,14 @@ import { RadioBlock } from "../../components/domain/RadioBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
+import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
 import { useFreshOnFocus } from "../../lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../providers/AppProviders";
+import { fitsBefore } from "../booking-type/presets";
 import { sellPackage } from "./api";
 import { PackageBookingSteps } from "./BookingSteps";
 import type { BookingChoice } from "./rules";
@@ -39,10 +41,16 @@ type PackageSellFlowProps = {
   error?: unknown;
   fixedCustomer?: SellCustomer;
   loading: boolean;
+  // The professional chose a free slot beforehand: the first item is booked at `startsAt`, and only a service that ends before `until` (the next
+  // appointment, null if none) can be the first item. `onChooseAnotherTime` is offered when none does.
+  onChooseAnotherTime?: () => void;
+  // Server-side customer search (a professional's customers): the list passed in is already the result, so it is not filtered again here.
+  onSearch?: (term: string) => void;
   packages: Package[];
+  preset?: { startsAt: string; until: string | null };
 };
 
-function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loading, onDone, packages }: PackageSellFlowProps & { onDone: () => void }) {
+function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loading, onChooseAnotherTime, onDone, onSearch, packages, preset }: PackageSellFlowProps & { onDone: () => void }) {
   const { t } = useTranslation();
   const back = useBack();
   const router = useRouter();
@@ -56,8 +64,11 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
   const customer = fixedCustomer ?? customers.find((candidate) => candidate.id === customerId) ?? null;
   const chosen = packages.find((pkg) => pkg.id === packageId) ?? null;
   const term = search.trim().toLowerCase();
-  const visibleCustomers = customers.filter((candidate) => !term || candidate.fullName.toLowerCase().includes(term) || (candidate.email ?? "").toLowerCase().includes(term));
-  const firstChoices = useMemo(() => (chosen ? choices.filter((choice) => chosen.items.some((item) => item.serviceId === choice.serviceId)) : []), [choices, chosen]);
+  const visibleCustomers = onSearch ? customers : customers.filter((candidate) => !term || candidate.fullName.toLowerCase().includes(term) || (candidate.email ?? "").toLowerCase().includes(term));
+  const firstChoices = useMemo(
+    () => (chosen ? choices.filter((choice) => chosen.items.some((item) => item.serviceId === choice.serviceId) && (!preset || choice.durationMinutes === undefined || fitsBefore(preset.startsAt, preset.until, choice.durationMinutes))) : []),
+    [choices, chosen, preset],
+  );
   const backFromPackage = fixedCustomer ? back : () => setPhase("customer");
 
   return (
@@ -71,7 +82,7 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
 
             {phase === "customer" ? (
               <>
-                <Input label={t("owner.appointmentForm.searchCustomer")} onChangeText={setSearch} placeholder={t("examples.search")} testID="sell-customer-search" value={search} />
+                <Input label={t("owner.appointmentForm.searchCustomer")} onChangeText={(value) => { setSearch(value); onSearch?.(value); }} placeholder={t("examples.search")} testID="sell-customer-search" value={search} />
                 <RadioBlock
                   items={visibleCustomers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => { setCustomerId(candidate.id); setPhase("package"); }, selected: candidate.id === customerId }))}
                   testID="sell-customer-list"
@@ -89,9 +100,18 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
               </>
             ) : null}
 
-            {phase === "booking" && customer && chosen ? (
+            {phase === "booking" && customer && chosen && preset && firstChoices.length === 0 ? (
+              <>
+                <ScreenHeader backLabel={t("common.back")} onBack={() => setPhase("package")} title={t("owner.packages.sellTitles.package")} />
+                <EmptyState title={t("bookingType.noFit")} />
+                {onChooseAnotherTime ? <Button label={t("bookingType.chooseOtherTime")} onPress={onChooseAnotherTime} testID="sell-choose-other-time" /> : null}
+              </>
+            ) : null}
+
+            {phase === "booking" && customer && chosen && (!preset || firstChoices.length > 0) ? (
               <PackageBookingSteps
                 choices={firstChoices}
+                presetStartsAt={preset?.startsAt}
                 confirmLabel={t("owner.packages.sellCreate")}
                 errorFallback={t("owner.packages.sellError")}
                 onConfirm={async (booking) => {
