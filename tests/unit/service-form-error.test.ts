@@ -3,8 +3,6 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 const mockMaybeSingle = jest.fn();
-const shopId = "11111111-1111-4111-8111-111111111111";
-const serviceId = "22222222-2222-4222-8222-222222222222";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
