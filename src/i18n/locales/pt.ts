@@ -304,6 +304,18 @@ export const pt: DeepStringRecord<typeof en> = {
       title: "Repasse",
     },
   },
+  bookingType: {
+    book: "Agendar",
+    chooseOtherTime: "Escolher outro horário",
+    noFit: "Nenhum serviço deste pacote cabe neste horário.",
+    package: "Pacote",
+    packageHint: "Vários serviços vendidos juntos.",
+    plan: "Plano",
+    planHint: "Atendimentos que se repetem toda semana.",
+    service: "Serviço comum",
+    serviceHint: "Um atendimento avulso.",
+    title: "O que agendar?",
+  },
   packages: {
     customer: {
       book: "Marcar",

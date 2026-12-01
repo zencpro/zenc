@@ -305,6 +305,18 @@ export const en = {
       title: "Payout",
     },
   },
+  bookingType: {
+    book: "Book",
+    chooseOtherTime: "Choose another time",
+    noFit: "No service of this package fits this time.",
+    package: "Package",
+    packageHint: "Several services sold together.",
+    plan: "Plan",
+    planHint: "Appointments that repeat every week.",
+    service: "Regular service",
+    serviceHint: "A single appointment.",
+    title: "What to book?",
+  },
   packages: {
     customer: {
       book: "Book",
