@@ -116,9 +116,9 @@ sender_name = "Zenc"
 dispatch_url = "env(DISPATCH_URL)"
 dispatch_token = "env(DISPATCH_TOKEN)"
 
-# Production. FILL IN (owner): the zenc-prod project ref (20 letters). The deploy workflow refuses to run with a ref that has no block here.
+# Production (zenc-prod). The deploy workflow refuses to run with a ref that has no block here.
 [remotes.prod]
-project_id = "bbbbbbbbbbbbbbbbbbbb"
+project_id = "egvqgwfhzokigygujgbi"
 
 [remotes.prod.auth]
 site_url = "https://zencpro.app"
