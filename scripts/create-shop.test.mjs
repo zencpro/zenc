@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import process from "node:process";
 import { test } from "node:test";
 
 import { parseArgs, run } from "./create-shop.mjs";
@@ -116,4 +118,11 @@ test("if create_shop cannot be reached the invite is undone, and a failed undo i
 
   assert.equal(await run({ argv, env, fetch: failing, log: out.log }), 1);
   assert.ok(out.lines.some((line) => /user-1/.test(line) && /delete/i.test(line)));
+});
+
+test("running the script prints no Node warning (the .ts modules it shares sit in a package scope without a type)", () => {
+  const result = spawnSync(process.execPath, ["scripts/create-shop.mjs"], { encoding: "utf8", env: { PATH: process.env.PATH } });
+
+  assert.match(result.stdout + result.stderr, /Missing --name/);
+  assert.doesNotMatch(result.stderr, /MODULE_TYPELESS_PACKAGE_JSON|Warning/);
 });
