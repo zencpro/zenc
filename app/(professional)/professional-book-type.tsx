@@ -11,7 +11,7 @@ const FLOW: Partial<Record<BookingType, string>> = { package: "/professional-pac
 export default function ProfessionalBookTypeScreen() {
   const router = useRouter();
   const back = useBack();
-  const { customerId: _customer, ...slot } = parsePresets(useLocalSearchParams());
+  const slot = { ...parsePresets(useLocalSearchParams()), customerId: null };
 
   return (
     <BookingTypeStep
