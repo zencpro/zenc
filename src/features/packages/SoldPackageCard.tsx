@@ -8,8 +8,8 @@ import { remainingServicesText } from "./format";
 import { PackageStatusBadge, PaidBadge } from "./PackageStatusBadge";
 import type { SoldPackage } from "./types";
 
-// A row of the "Vendidos" list. `showPayment` is the business's view (the customer never sees payment).
-export function SoldPackageCard({ onPress, showPayment = true, sold }: { onPress: () => void; showPayment?: boolean; sold: SoldPackage }) {
+// A row of the "Vendidos" list. `showPayment` and `showCustomer` are the business's view (the customer sees neither payment nor their own name).
+export function SoldPackageCard({ onPress, showCustomer = true, showPayment = true, sold }: { onPress: () => void; showCustomer?: boolean; showPayment?: boolean; sold: SoldPackage }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const running = sold.status === "active";
@@ -23,7 +23,7 @@ export function SoldPackageCard({ onPress, showPayment = true, sold }: { onPress
             {showPayment && sold.status !== "ended" && sold.status !== "expired" ? <PaidBadge paid={sold.paidAt !== null} testID={`sold-paid-${sold.id}`} /> : null}
           </View>
           <Text className="text-lg font-display-semibold text-ink">{sold.name}</Text>
-          <Text className="text-sm font-sans-medium text-neutral-700">{sold.customerName}</Text>
+          {showCustomer ? <Text className="text-sm font-sans-medium text-neutral-700">{sold.customerName}</Text> : null}
           {running ? <Text className="text-sm font-sans text-neutral-600">{remainingServicesText(t, sold.remainingTotal)}</Text> : null}
           {sold.expiresOn ? <Text className="text-xs font-sans text-neutral-500">{t("owner.packages.validUntil", { date: formatDateNumeric(sold.expiresOn, language) })}</Text> : null}
           {sold.noShowCount > 0 ? <Text className="text-xs font-sans text-danger-500" testID={`sold-noshows-${sold.id}`}>{t("owner.packages.noShows", { count: sold.noShowCount })}</Text> : null}

@@ -58,6 +58,8 @@ export async function mockCustomerRest(page: Page, handler?: RestHandler) {
 
     if (handler && (await handler(route, url)) === true) return;
     if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Browser Customer", role: "customer", user_id: customerUserId }]);
+    // Home lists the customer's packages: none unless a test says otherwise.
+    if (path.endsWith("/rpc/list_customer_packages")) return json(route, []);
     if (path.endsWith("/rpc/ensure_my_customer")) return json(route, customerRow());
     if (path.endsWith("/customers")) return json(route, [customerRow()]);
     if (path.endsWith("/shops")) return json(route, [{ id: shopId, name: "Browser Shop" }]);

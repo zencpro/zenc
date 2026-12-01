@@ -23,22 +23,25 @@ export type PackageBooking = { notes: string; professionalServiceId: string; sta
 // service > professional > date > time > review. `choices` are the professional services that can be booked; `summary` rows (customer, package...)
 // come first in the review. A failed `onConfirm` (the time may have been taken) returns to the times and shows why at the top, where it is seen
 // without scrolling, until another time is chosen.
-export function PackageBookingSteps({ choices, confirmLabel, errorFallback, onConfirm, onExit, summary = [], testIDPrefix }: {
+export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, onConfirm, onExit, reviewNote, reviewTitle, summary = [], testIDPrefix }: {
   choices: BookingChoice[];
   confirmLabel: string;
   errorFallback: string;
+  initialServiceId?: string;
   onConfirm: (booking: PackageBooking) => Promise<void>;
   onExit: () => void;
+  reviewNote?: string;
+  reviewTitle?: string;
   summary?: Array<[string, string]>;
   testIDPrefix: string;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const [trail, setTrail] = useState<Step[]>(["service"]);
+  const [trail, setTrail] = useState<Step[]>([initialServiceId ? "professional" : "service"]);
   const step = trail[trail.length - 1];
   const today = formatInstantInShopTime(new Date()).localDate;
   const [localDate, setLocalDate] = useState(today);
-  const [serviceId, setServiceId] = useState<string | null>(null);
+  const [serviceId, setServiceId] = useState<string | null>(initialServiceId ?? null);
   const [professionalServiceId, setProfessionalServiceId] = useState<string | null>(null);
   const [startsAt, setStartsAt] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
@@ -74,7 +77,7 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, onCo
 
   return (
     <>
-      <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={t(`owner.packages.sellTitles.${step}`)} />
+      <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={step === "review" && reviewTitle ? reviewTitle : t(`owner.packages.sellTitles.${step}`)} />
       <StepBar
         canSelect={(key) => trail.includes(key as Step)}
         currentKey={step}
@@ -140,6 +143,7 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, onCo
               </View>
             ))}
           </View>
+          {reviewNote ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDPrefix}-review-note`}>{reviewNote}</Text> : null}
           <Input label={t("book.notes")} multiline onChangeText={setNotes} placeholder={t("examples.notes")} testID={`${testIDPrefix}-notes`} value={notes} />
           <Button disabled={!startsAt || busy} label={confirmLabel} onPress={() => void confirm()} size="lg" testID={`${testIDPrefix}-confirm`} />
         </>

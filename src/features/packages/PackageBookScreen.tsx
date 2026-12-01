@@ -19,16 +19,17 @@ import { useSupabaseSession } from "../../providers/AppProviders";
 
 // "Agendar próximo" (owner and professional): book an open item of a sold package with the usual steps. `choices` are the professional
 // services the caller may book (the owner: all; a professional: their own).
-export function PackageBookScreen({ choices, choicesError, choicesLoading, detailPath }: { choices: BookingChoice[]; choicesError: unknown; choicesLoading: boolean; detailPath: string }) {
+export function PackageBookScreen({ choices, choicesError, choicesLoading, detailPath, hideCustomer = false }: { choices: BookingChoice[]; choicesError: unknown; choicesLoading: boolean; detailPath: string; hideCustomer?: boolean }) {
   const { t } = useTranslation();
   const back = useBack();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, serviceId } = useLocalSearchParams<{ id?: string; serviceId?: string }>();
   const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
-  const options = detail.data ? bookableChoices(detail.data, choices) : [];
-  const unserved = detail.data ? unservedOpenItems(detail.data, choices) : [];
+  const options = (detail.data ? bookableChoices(detail.data, choices) : []).filter((choice) => !serviceId || choice.serviceId === serviceId);
+  // The hint tells the business to turn a service on for a professional: not for a customer.
+  const unserved = detail.data && !hideCustomer ? unservedOpenItems(detail.data, choices) : [];
   const hints = unserved.map((item) => <NoProfessionalHint key={item.itemId} service={item.serviceName} testID={`package-book-unserved-${item.serviceId}`} />);
 
   return (
@@ -54,18 +55,21 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
                 {hints}
                 <PackageBookingSteps
                   choices={options}
+                  initialServiceId={serviceId || undefined}
+                  reviewTitle={hideCustomer ? t("packages.customer.reviewTitleBook") : undefined}
                   confirmLabel={t("owner.packages.bookNext")}
                   errorFallback={t("owner.packages.bookNextError")}
                   onConfirm={async (booking) => {
                     await bookPackageItem(supabase, { customerPackageId: detail.data.id, notes: booking.notes, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
                     void queryClient.invalidateQueries({ queryKey: ["package-detail", detail.data.id] });
                     void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
+                    void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
                     void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
                     void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
                     router.replace({ params: { id: detail.data.id }, pathname: detailPath as never });
                   }}
                   onExit={back}
-                  summary={[[t("owner.packages.customerLabel"), detail.data.customerName], [t("packages.summaryPackage"), detail.data.name]]}
+                  summary={[...(hideCustomer ? [] : [[t("owner.packages.customerLabel"), detail.data.customerName] as [string, string]]), [t("packages.summaryPackage"), detail.data.name]]}
                   testIDPrefix="package-book"
                 />
               </>

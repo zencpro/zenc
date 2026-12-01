@@ -63,6 +63,10 @@ export default function CustomerLayout() {
       <Stack.Screen name="me/language" />
       <Stack.Screen name="me/privacy" />
       <Stack.Screen name="me/recurrence" />
+      <Stack.Screen name="me/packages" />
+      <Stack.Screen name="me/package" />
+      <Stack.Screen name="me/package-request" />
+      <Stack.Screen name="me/package-book" />
       <Stack.Screen name="me/about" />
     </Stack>
   );

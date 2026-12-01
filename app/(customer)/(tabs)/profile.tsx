@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Info, Lock, Repeat, Settings, ShieldCheck, User } from "lucide-react-native";
+import { Info, Lock, Package, Repeat, Settings, ShieldCheck, User } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
@@ -47,7 +47,10 @@ export default function CustomerProfileScreen() {
               ]}
             />
             <MenuBlock
-              items={[{ icon: Repeat, key: "recurrence", label: t("profile.menu.recurrence"), onPress: () => router.push("/me/recurrence") }]}
+              items={[
+                { icon: Repeat, key: "recurrence", label: t("profile.menu.recurrence"), onPress: () => router.push("/me/recurrence") },
+                { icon: Package, key: "packages", label: t("profile.menu.packages"), onPress: () => router.push("/me/packages") },
+              ]}
             />
             <MenuBlock
               items={[

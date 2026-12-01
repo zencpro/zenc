@@ -128,6 +128,18 @@ export async function sellPackage(supabase: Client, input: { customerId: string;
   return toSold(sold[0] ?? {});
 }
 
+// A customer requests a package: pending, with its first appointment awaiting the business's confirmation.
+export async function requestPackage(supabase: Client, input: { notes?: string; packageId: string; professionalServiceId: string; startsAt: string }) {
+  const requested = rows(await call(supabase, "request_package", {
+    target_notes: input.notes?.trim() || null,
+    target_package_id: input.packageId,
+    target_professional_service_id: input.professionalServiceId,
+    target_starts_at: input.startsAt,
+  }));
+
+  return toSold(requested[0] ?? {});
+}
+
 export async function bookPackageItem(supabase: Client, input: { customerPackageId: string; notes?: string; professionalServiceId: string; startsAt: string }) {
   await call(supabase, "book_package_item", {
     target_customer_package_id: input.customerPackageId,

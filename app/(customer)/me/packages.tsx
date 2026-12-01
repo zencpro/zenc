@@ -1,0 +1,56 @@
+import { useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { ScrollView, Text, View } from "react-native";
+
+import { EmptyState } from "../../../src/components/domain/EmptyState";
+import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
+import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
+import { Screen } from "../../../src/components/ui/Screen";
+import { PackageCard } from "../../../src/features/packages/PackageCard";
+import { SoldPackageCard } from "../../../src/features/packages/SoldPackageCard";
+import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
+import { useActivePackages, useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
+import { errorMessage } from "../../../src/i18n/errors";
+import { useBack } from "../../../src/lib/navigation/use-back";
+
+// Customer > Pacotes: the business's active catalogue (request one) and "Meus pacotes" (current first, then the history). No payment information.
+export default function CustomerPackagesScreen() {
+  const { t } = useTranslation();
+  const back = useBack();
+  const router = useRouter();
+  const offers = useActivePackages();
+  const mine = useMyPackages();
+  const current = (mine.data ?? []).filter(isCurrentPackage);
+  const history = (mine.data ?? []).filter((sold) => !isCurrentPackage(sold));
+  const open = (id: string) => router.push(`/me/package?id=${id}` as never);
+
+  return (
+    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
+        <View className="items-center p-5">
+          <View className="w-full max-w-[420px] gap-4">
+            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.title")} />
+
+            <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("packages.customer.offers")}</Text>
+            {offers.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
+            {offers.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(offers.error, t, t("packages.customer.loadError"))}</Text> : null}
+            {offers.data?.length === 0 ? <EmptyState title={t("packages.customer.emptyCatalogue")} /> : null}
+            {offers.data?.map((pkg) => <PackageCard key={pkg.id} onRequest={() => router.push(`/me/package-request?packageId=${pkg.id}` as never)} pkg={pkg} />)}
+
+            <Text accessibilityRole="header" className="pt-2 text-xl font-display-semibold text-ink">{t("packages.customer.mine")}</Text>
+            {mine.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
+            {mine.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(mine.error, t, t("packages.customer.loadError"))}</Text> : null}
+            {mine.data?.length === 0 ? <EmptyState title={t("packages.customer.emptyMine")} /> : null}
+            {current.map((sold) => <SoldPackageCard key={sold.id} onPress={() => open(sold.id)} showCustomer={false} showPayment={false} sold={sold} />)}
+            {history.length > 0 ? (
+              <>
+                <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("packages.customer.history")}</Text>
+                {history.map((sold) => <SoldPackageCard key={sold.id} onPress={() => open(sold.id)} showCustomer={false} showPayment={false} sold={sold} />)}
+              </>
+            ) : null}
+          </View>
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}
