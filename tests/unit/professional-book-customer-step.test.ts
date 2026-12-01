@@ -1,0 +1,46 @@
+import { fireEvent, render } from "@testing-library/react-native";
+import React from "react";
+
+import { CustomerStep } from "../../src/features/appointments/professional-book/CustomerStep";
+import i18n from "../../src/i18n";
+
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
+jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
+
+const ana = { email: "ana@x.com", fullName: "Ana Souza", hasAccount: true, id: "c1", phone: null };
+
+describe("CustomerStep", () => {
+  beforeAll(async () => i18n.changeLanguage("pt"));
+
+  it("lists the customers and picks one at once", async () => {
+    const onPick = jest.fn();
+    const view = await render(React.createElement(CustomerStep, { customers: [ana], onPick, onSearch: jest.fn() }));
+
+    await fireEvent.press(view.getByTestId("option-c1"));
+    expect(onPick).toHaveBeenCalledWith({ id: "c1", name: "Ana Souza" });
+  });
+
+  it("searches as the professional types", async () => {
+    const onSearch = jest.fn();
+    const view = await render(React.createElement(CustomerStep, { customers: [], onPick: jest.fn(), onSearch }));
+
+    await fireEvent.changeText(view.getByTestId("professional-book-search"), "ana");
+    expect(onSearch).toHaveBeenCalledWith("ana");
+  });
+
+  it("creates a new customer inline: needs a name, hints about the e-mail, hands over name, e-mail and phone digits", async () => {
+    const onPick = jest.fn();
+    const view = await render(React.createElement(CustomerStep, { customers: [], onPick, onSearch: jest.fn() }));
+
+    expect(view.getByTestId("professional-book-customer-continue").props.accessibilityState?.disabled).toBe(true);
+    expect(view.queryByTestId("professional-book-no-email")).toBeNull();
+    await fireEvent.changeText(view.getByTestId("professional-book-name"), "Walk In");
+    expect(view.getByTestId("professional-book-no-email")).toBeTruthy();
+    await fireEvent.changeText(view.getByTestId("professional-book-email"), "walk@in.com");
+    expect(view.queryByTestId("professional-book-no-email")).toBeNull();
+    await fireEvent.changeText(view.getByTestId("professional-book-phone"), "(11) 99999-0000");
+    await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
+
+    expect(onPick).toHaveBeenCalledWith({ email: "walk@in.com", name: "Walk In", phone: "11999990000" });
+  });
+});

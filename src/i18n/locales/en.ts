@@ -317,6 +317,26 @@ export const en = {
     serviceHint: "A single appointment.",
     title: "What to book?",
   },
+  professionalBook: {
+    changeTime: "Change date and time",
+    newCustomer: "New customer",
+    price: "Price",
+    searchCustomer: "Search customer",
+    steps: {
+      customer: "Customer",
+      service: "Service",
+      date: "Date",
+      time: "Time",
+      review: "Review",
+    },
+    titles: {
+      customer: "Who is the customer?",
+      service: "Which service?",
+      date: "Pick the day",
+      time: "Pick the time",
+      review: "Review and book",
+    },
+  },
   packages: {
     customer: {
       book: "Book",

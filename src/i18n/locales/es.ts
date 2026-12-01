@@ -316,6 +316,26 @@ export const es: DeepStringRecord<typeof en> = {
     serviceHint: "Una cita suelta.",
     title: "¿Qué agendar?",
   },
+  professionalBook: {
+    changeTime: "Cambiar fecha y hora",
+    newCustomer: "Nuevo cliente",
+    price: "Valor",
+    searchCustomer: "Buscar cliente",
+    steps: {
+      customer: "Cliente",
+      service: "Servicio",
+      date: "Fecha",
+      time: "Horario",
+      review: "Revisión",
+    },
+    titles: {
+      customer: "¿Quién es el cliente?",
+      service: "¿Qué servicio?",
+      date: "Elige el día",
+      time: "Elige el horario",
+      review: "Revisa y agenda",
+    },
+  },
   packages: {
     customer: {
       book: "Reservar",

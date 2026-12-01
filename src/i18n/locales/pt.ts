@@ -316,6 +316,26 @@ export const pt: DeepStringRecord<typeof en> = {
     serviceHint: "Um atendimento avulso.",
     title: "O que agendar?",
   },
+  professionalBook: {
+    changeTime: "Alterar data e hora",
+    newCustomer: "Novo cliente",
+    price: "Valor",
+    searchCustomer: "Buscar cliente",
+    steps: {
+      customer: "Cliente",
+      service: "Serviço",
+      date: "Data",
+      time: "Horário",
+      review: "Revisão",
+    },
+    titles: {
+      customer: "Quem é o cliente?",
+      service: "Qual serviço?",
+      date: "Escolha o dia",
+      time: "Escolha o horário",
+      review: "Revise e agende",
+    },
+  },
   packages: {
     customer: {
       book: "Marcar",
