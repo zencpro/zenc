@@ -1,11 +1,22 @@
 // Creates a business and invites its owner. Usage:
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/create-shop.mjs --name "Barbearia do João" --slug barbeariadojoao --owner joao@email.com
 // Optional: --timezone America/Sao_Paulo, SHOP_URL_TEMPLATE="https://{slug}.zencpro.app".
+import { registerHooks } from "node:module";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
-import { buildShopUrl, DEFAULT_SHOP_URL_TEMPLATE } from "../supabase/functions/_shared/shop-url.ts";
-import { RESERVED_SLUGS, SLUG_PATTERN } from "../src/features/shops/resolve-slug.ts";
+// The script shares two .ts modules with the Edge Functions and the app. They sit in the root package scope, which has no "type" (Expo, Metro and
+// Jest read it, so it cannot become "module"), and Node warns about that for every such file. Say they are ES modules up front instead.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    const resolved = nextResolve(specifier, context);
+
+    return resolved.url.endsWith(".ts") ? { ...resolved, format: "module-typescript" } : resolved;
+  },
+});
+
+const { buildShopUrl, DEFAULT_SHOP_URL_TEMPLATE } = await import("../supabase/functions/_shared/shop-url.ts");
+const { RESERVED_SLUGS, SLUG_PATTERN } = await import("../src/features/shops/resolve-slug.ts");
 
 const validTimezone = (zone) => {
   try {

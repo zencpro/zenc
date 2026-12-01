@@ -15,6 +15,7 @@ import { bookableChoices, unservedOpenItems } from "./rules";
 import type { BookingChoice } from "./rules";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
+import { useFreshOnFocus } from "../../lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../providers/AppProviders";
 
 // "Agendar próximo" (owner and professional): book an open item of a sold package with the usual steps. `choices` are the professional
@@ -24,6 +25,8 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
   const back = useBack();
   const router = useRouter();
   const queryClient = useQueryClient();
+  // The screen stays mounted as a hidden tab: the steps start over each time it is focused again and after a booking.
+  const { generation, restart } = useFreshOnFocus();
   const { supabase } = useSupabaseSession();
   const { id, serviceId } = useLocalSearchParams<{ id?: string; serviceId?: string }>();
   const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
@@ -54,6 +57,7 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
               <>
                 {hints}
                 <PackageBookingSteps
+                  key={generation}
                   choices={options}
                   initialServiceId={serviceId || undefined}
                   reviewTitle={hideCustomer ? t("packages.customer.reviewTitleBook") : undefined}
@@ -66,6 +70,7 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
                     void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
                     void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
                     void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+                    restart();
                     router.replace({ params: { id: detail.data.id }, pathname: detailPath as never });
                   }}
                   onExit={back}
