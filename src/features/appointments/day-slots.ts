@@ -1,5 +1,6 @@
 import type { AvailableSlot } from "../availability/types";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
+import { fitsBefore } from "../booking-type/presets";
 import type { ProfessionalAgendaAppointment } from "./professional-agenda";
 
 export type DayEntry =
@@ -23,7 +24,5 @@ export function buildDayTimeline(appointments: ProfessionalAgendaAppointment[], 
 }
 
 export function slotFitsService(slot: AvailableSlot, nextBusyStart: string | null, durationMinutes: number) {
-  if (!nextBusyStart) return true;
-
-  return new Date(slot.startsAt).getTime() + durationMinutes * 60_000 <= new Date(nextBusyStart).getTime();
+  return fitsBefore(slot.startsAt, nextBusyStart, durationMinutes);
 }
