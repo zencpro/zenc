@@ -1117,6 +1117,7 @@ export const es: DeepStringRecord<typeof en> = {
     },
     agenda: {
       bookingFor: "Reservando para {{name}}. Toca un horario libre.",
+      book: "Agendar",
       bookCancel: "Cancelar",
       remind: "Recordar",
       remindMessage: "Hola {{name}}, te recordamos tu cita de {{service}} el {{date}} a las {{time}}. ¡Te esperamos!",

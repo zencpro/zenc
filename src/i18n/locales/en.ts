@@ -1118,6 +1118,7 @@ export const en = {
     },
     agenda: {
       bookingFor: "Booking for {{name}}. Tap a free time.",
+      book: "Book",
       bookCancel: "Cancel",
       remind: "Remind",
       remindMessage: "Hi {{name}}, this is a reminder of your {{service}} appointment on {{date}} at {{time}}. See you then!",

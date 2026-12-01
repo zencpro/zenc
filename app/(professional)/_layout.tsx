@@ -74,6 +74,7 @@ export default function ProfessionalLayout() {
           first tab), and the custom tab bar already shows only the four items above. */}
       <Tabs.Screen name="move-appointment" />
       <Tabs.Screen name="professional-book" />
+      <Tabs.Screen name="professional-book-type" />
       <Tabs.Screen name="professional-notifications" />
       <Tabs.Screen name="professional-package-book" />
       <Tabs.Screen name="professional-package-detail" />

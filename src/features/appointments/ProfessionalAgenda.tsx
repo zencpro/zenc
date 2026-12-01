@@ -28,7 +28,8 @@ import { parseAgendaTarget } from "./agenda-target";
 import { groupByLocalDate, markAppointmentDays, pendingClosure } from "./agenda-view";
 import { bookAsProfessional, searchMyCustomers, type ProfessionalCustomerInput } from "./professional-booking";
 import { getMyClient } from "../../features/clients/api";
-import { buildDayTimeline, slotFitsService } from "./day-slots";
+import { presetParams } from "../booking-type/presets";
+import { buildDayTimeline, nextBusyStartAfter, slotFitsService } from "./day-slots";
 import { buildDaySummary } from "./day-summary";
 import { getAvailableSlots } from "../../features/availability/api";
 import type { AvailableSlot } from "../../features/availability/types";
@@ -100,7 +101,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   const showEarned = selectedDate <= today;
   // Booking again for a known client (from the client screen): the agenda carries `bookFor` until the booking is done or cancelled.
   const router = useRouter();
-  const { bookFor, date, moved, open } = useLocalSearchParams<{ bookFor?: string; date?: string; moved?: string; open?: string }>();
+  const { bookFor, booked, date, moved, open } = useLocalSearchParams<{ bookFor?: string; booked?: string; date?: string; moved?: string; open?: string }>();
   const bookClient = useQuery({ enabled: Boolean(bookFor), queryFn: () => getMyClient(supabase, bookFor ?? ""), queryKey: ["my-client", bookFor] });
   const initialCustomer = useMemo(
     () => (bookClient.data ? { email: bookClient.data.customer.email, fullName: bookClient.data.customer.fullName, hasAccount: bookClient.data.customer.hasAccount, id: bookClient.data.customer.id, phone: bookClient.data.customer.phone } : null),
@@ -112,6 +113,12 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     setFeedback({ message: t("professional.agenda.appointmentMoved"), variant: "success" });
     router.setParams({ moved: undefined });
   }, [moved]);
+  // Coming back from the booking flow after a successful booking: confirm it here, once.
+  useEffect(() => {
+    if (!booked) return;
+    setFeedback({ message: t("professional.agenda.bookSuccess"), variant: "success" });
+    router.setParams({ booked: undefined });
+  }, [booked]);
   const clearBookFor = () => router.setParams({ bookFor: undefined });
   const earned = useQuery({
     enabled: showEarned,
@@ -271,6 +278,11 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
               </Card>
             </View>
           ) : null}
+          {mode === "professional" ? (
+            <View className="w-full max-w-[420px]">
+              <Button label={t("professional.agenda.book")} onPress={() => router.push("/professional-book-type" as never)} testID="professional-new-booking" />
+            </View>
+          ) : null}
           <View className="w-full max-w-[420px]">
             <DaySummaryCard earnedCents={showEarned ? (earned.data?.days[0]?.earningsCents ?? 0) : null} summary={summary} testID="professional-day-summary" />
           </View>
@@ -292,7 +304,10 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
                   className="flex-row items-center justify-between rounded-xl border border-dashed border-neutral-300 p-3"
                   disabled={mode !== "professional"}
                   key={`free-${entry.slot.startsAt}`}
-                  onPress={() => setBookingSlot(entry.slot)}
+                  onPress={() => router.push({
+                    params: presetParams({ localDate: entry.slot.localDate, localTime: entry.slot.localTime, startsAt: entry.slot.startsAt, until: nextBusyStartAfter(dayAppointments, entry.slot.startsAt) }),
+                    pathname: "/professional-book-type",
+                  } as never)}
                   testID="professional-free-slot"
                 >
                   <Text className="text-lg font-display-semibold text-ink" style={{ fontVariant: ["tabular-nums"] }}>
