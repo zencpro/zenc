@@ -10,13 +10,15 @@ import type {
   ServiceInput,
   ServiceRow,
 } from "./types";
+import { toDomainError } from "../../lib/errors/domain-errors";
 import { parseProfessionalServiceInput, parseServiceInput } from "./validation";
 
 type ServiceSupabaseClient = Pick<SupabaseClient, "from" | "rpc">;
 
-function throwIfError(error: Error | null) {
+function throwIfError(error: (Error & { code?: string }) | null) {
   if (error) {
-    throw error;
+    // The database refuses turning a service in an active plan or package into "price on request" with its own code: say why.
+    throw error.code === "P0056" ? toDomainError(error) : error;
   }
 }
 
