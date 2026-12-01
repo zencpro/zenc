@@ -1,4 +1,4 @@
-import { bookableChoices, canBookNext, canEnd, STATUS_FILTERS } from "../../src/features/packages/rules";
+import { bookableChoices, canBookNext, canEnd, STATUS_FILTERS, unservedOpenItems, unservedServiceIds } from "../../src/features/packages/rules";
 import type { SoldPackage } from "../../src/features/packages/types";
 
 const sold = (patch: Partial<SoldPackage> = {}): SoldPackage => ({
@@ -45,5 +45,22 @@ describe("bookableChoices", () => {
 describe("STATUS_FILTERS", () => {
   it("offers all, then every status in the order a business reads them", () => {
     expect(STATUS_FILTERS).toEqual([null, "active", "pending", "completed", "ended", "expired"]);
+  });
+});
+
+describe("unservedOpenItems", () => {
+  it("lists the open items whose service no professional performs", () => {
+    expect(unservedOpenItems(sold(), choices.filter((choice) => choice.serviceId !== "sB")).map((item) => item.serviceName)).toEqual(["B"]);
+  });
+
+  it("ignores items that are done and items someone performs", () => {
+    expect(unservedOpenItems(sold(), choices)).toEqual([]);
+    expect(unservedOpenItems(sold(), [])).toEqual([{ ...sold().items[1] }]);
+  });
+});
+
+describe("unservedServiceIds", () => {
+  it("keeps the services that nobody performs", () => {
+    expect(unservedServiceIds(["sA", "sB", "sC"], choices)).toEqual(["sC"]);
   });
 });

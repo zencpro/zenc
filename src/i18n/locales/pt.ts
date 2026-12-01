@@ -325,6 +325,7 @@ export const pt: DeepStringRecord<typeof en> = {
     },
     clientEmpty: "Nenhum pacote vendido para este cliente.",
     clientTitle: "Pacotes do cliente",
+    noProfessional: "Nenhum profissional faz {{service}}. Ative o serviço para um profissional ou torne-o padrão.",
     nothingLeft: "nada em aberto",
     summaryPackage: "Pacote",
     paid: "Pago",

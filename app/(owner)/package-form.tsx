@@ -19,7 +19,10 @@ import { Toggle } from "../../src/components/ui/Toggle";
 import { listPackages, savePackage, setPackageActive } from "../../src/features/packages/api";
 import { changeQuantity, MAX_QUANTITY, MIN_QUANTITY, normalTotalCents, toggleService, validatePackageForm } from "../../src/features/packages/form";
 import type { FormItem } from "../../src/features/packages/form";
+import { NoProfessionalHint } from "../../src/features/packages/NoProfessionalHint";
+import { unservedServiceIds } from "../../src/features/packages/rules";
 import { discountPercent } from "../../src/features/packages/shares";
+import { useOwnerBookingChoices } from "../../src/features/packages/use-booking-choices";
 import { useOwnerServiceCatalog } from "../../src/features/services/use-owner-catalog";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
@@ -44,12 +47,14 @@ export default function PackageFormScreen() {
   const existing = id ? packages.data?.find((candidate) => candidate.id === id) ?? null : null;
   // A service whose price is agreed per customer cannot be sold in a package.
   const services = (catalog.data?.services ?? []).filter((service) => service.active && !service.priceOnRequest).map((service) => ({ ...service, priceCents: service.priceCents ?? 0 }));
+  const { choices } = useOwnerBookingChoices();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [priceText, setPriceText] = useState("");
   const [validityText, setValidityText] = useState("60");
   const [noValidity, setNoValidity] = useState(false);
   const [items, setItems] = useState<FormItem[]>([]);
+  const unserved = new Set(unservedServiceIds(items.map((item) => item.serviceId), choices));
   const [submitted, setSubmitted] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
 
@@ -143,6 +148,7 @@ export default function PackageFormScreen() {
                           <View className="flex-1">
                             <Text className={`text-base ${chosen ? "font-sans-semibold text-ink" : "font-sans-medium text-neutral-700"}`}>{service.name}</Text>
                             <Text className="text-xs font-sans text-neutral-500">{formatPriceBRL(service.priceCents)}</Text>
+                            {chosen && unserved.has(service.id) ? <NoProfessionalHint service={service.name} testID={`package-unserved-${service.id}`} /> : null}
                           </View>
                         </Pressable>
                         {chosen ? (
