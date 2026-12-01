@@ -26,6 +26,7 @@ export async function getShopReport(supabase: Pick<SupabaseClient, "rpc">, start
     professionals?: Array<{ professional_id: string; professional_share_cents: number; compensation_type: "chair_rental" | "commission"; completed: number; gross_cents: number; name: string; rent_estimate_cents: number; rent_paid_cents?: number }>;
     days?: Array<{ cancelled: number; completed: number; date: string; gross_cents: number; no_show: number; upcoming: number }>;
     services?: Array<{ completed: number; gross_cents: number; name: string; service_id: string }>;
+    packages?: { count: number; items: Array<{ customer_name: string; id: string; name: string; paid_on: string; price_cents: number }>; paid_cents: number };
   };
 
   return {
@@ -35,5 +36,10 @@ export async function getShopReport(supabase: Pick<SupabaseClient, "rpc">, start
     })),
     days: (payload.days ?? []).map((d) => ({ cancelled: d.cancelled, completed: d.completed, date: d.date, grossCents: d.gross_cents, noShow: d.no_show, upcoming: d.upcoming })),
     services: (payload.services ?? []).map((s) => ({ completed: s.completed, grossCents: s.gross_cents, name: s.name, serviceId: s.service_id })),
+    packages: {
+      count: payload.packages?.count ?? 0,
+      items: (payload.packages?.items ?? []).map((i) => ({ customerName: i.customer_name, id: i.id, name: i.name, paidOn: i.paid_on, priceCents: i.price_cents })),
+      paidCents: payload.packages?.paid_cents ?? 0,
+    },
   };
 }

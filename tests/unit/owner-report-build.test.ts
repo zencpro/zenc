@@ -11,18 +11,27 @@ const report: ShopReport = {
     { cancelled: 1, completed: 1, date: "2026-09-30", grossCents: 4000, noShow: 1, upcoming: 2 },
   ],
   services: [],
+  packages: { count: 0, items: [], paidCents: 0 },
 };
 
 describe("sumShopReport", () => {
   it("adds up revenue, shares, rent and shop income (paid rent only)", () => {
     expect(sumShopReport(report)).toEqual({
       professionalShareCents: 9400, cancelled: 1, cancellationRate: 0.333_333_333_333_333_3, completed: 4,
-      grossCents: 16000, noShow: 1, rentEstimateCents: 14000, rentPaidCents: 5000, shopIncomeCents: 11600,
+      grossCents: 16000, noShow: 1, packagesCents: 0, rentEstimateCents: 14000, rentPaidCents: 5000, shopIncomeCents: 11600,
     });
   });
 
   it("has no cancellation rate when nothing was closed", () => {
-    expect(sumShopReport({ professionals: [], days: [], services: [] }).cancellationRate).toBeNull();
+    expect(sumShopReport({ professionals: [], days: [], services: [], packages: { count: 0, items: [], paidCents: 0 } }).cancellationRate).toBeNull();
+  });
+});
+
+describe("sumShopReport with packages", () => {
+  it("counts the packages paid in the period in the revenue and in the shop income, and exposes them separately", () => {
+    const withPackages: ShopReport = { ...report, packages: { count: 2, items: [], paidCents: 20000 } };
+
+    expect(sumShopReport(withPackages)).toMatchObject({ grossCents: 36000, packagesCents: 20000, professionalShareCents: 9400, shopIncomeCents: 31600 });
   });
 });
 

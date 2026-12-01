@@ -62,7 +62,7 @@ export default function ProfessionalLayout() {
       screenOptions={{ headerShown: false }}
       tabBar={({ emitter, navigateToTab, state }) => (
         <Screen className="bg-surface" edges={["bottom", "left", "right"]}>
-          <BottomTabBar activeKey={state.routes[state.index].name} items={items} onSelect={(key) => selectTab({ emitter, navigateToTab, state }, key)} />
+          <BottomTabBar activeKey={state.routes[state.index].name.startsWith("professional-package-") ? "clients" : state.routes[state.index].name} items={items} onSelect={(key) => selectTab({ emitter, navigateToTab, state }, key)} />
         </Screen>
       )}
     >
@@ -74,6 +74,9 @@ export default function ProfessionalLayout() {
           first tab), and the custom tab bar already shows only the four items above. */}
       <Tabs.Screen name="move-appointment" />
       <Tabs.Screen name="professional-notifications" />
+      <Tabs.Screen name="professional-package-book" />
+      <Tabs.Screen name="professional-package-detail" />
+      <Tabs.Screen name="professional-package-sell" />
     </Tabs>
   );
 }

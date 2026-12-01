@@ -6,10 +6,13 @@ export type ShopProfessional = {
   grossCents: number; name: string; rentEstimateCents: number; rentPaidCents: number;
 };
 export type ShopService = { completed: number; grossCents: number; name: string; serviceId: string };
-export type ShopReport = { professionals: ShopProfessional[]; days: ShopDay[]; services: ShopService[] };
+export type ShopPackage = { customerName: string; id: string; name: string; paidOn: string; priceCents: number };
+// Packages count on the day they are paid (not on their appointments): the total paid in the period and what was paid.
+export type ShopPackages = { count: number; items: ShopPackage[]; paidCents: number };
+export type ShopReport = { professionals: ShopProfessional[]; days: ShopDay[]; services: ShopService[]; packages: ShopPackages };
 export type ShopTotals = {
   professionalShareCents: number; cancelled: number; cancellationRate: number | null; completed: number; grossCents: number;
-  noShow: number; rentEstimateCents: number; rentPaidCents: number; shopIncomeCents: number;
+  noShow: number; packagesCents: number; rentEstimateCents: number; rentPaidCents: number; shopIncomeCents: number;
 };
 
 export function sumShopReport(report: ShopReport): ShopTotals {
@@ -22,13 +25,17 @@ export function sumShopReport(report: ShopReport): ShopTotals {
   const rentPaidCents = report.professionals.reduce((sum, b) => sum + b.rentPaidCents, 0);
   const closed = days.completed + days.cancelled + days.noShow;
 
+  const grossCents = days.grossCents + report.packages.paidCents;
+
   return {
     ...days,
+    grossCents,
+    packagesCents: report.packages.paidCents,
     professionalShareCents,
     cancellationRate: closed === 0 ? null : (days.cancelled + days.noShow) / closed,
     rentEstimateCents,
     rentPaidCents,
-    shopIncomeCents: days.grossCents - professionalShareCents + rentPaidCents,
+    shopIncomeCents: grossCents - professionalShareCents + rentPaidCents,
   };
 }
 

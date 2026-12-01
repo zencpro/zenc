@@ -19,6 +19,7 @@ describe("toCsv", () => {
 const labels = {
   professional: "Professional", professionalShare: "Professional share", cancelled: "Cancelled", completed: "Completed", date: "Date", earnings: "Earnings",
   noShow: "No-show", rentEstimate: "Rent (estimate)", rentPaid: "Rent paid", revenue: "Revenue", service: "Service", upcoming: "Upcoming",
+  customer: "Customer", package: "Package", paidOn: "Paid on",
 };
 
 describe("ownerReportCsv", () => {
@@ -28,6 +29,7 @@ describe("ownerReportCsv", () => {
         professionals: [{ professionalId: "b", professionalShareCents: 5000, compensationType: "chair_rental", completed: 1, grossCents: 5000, name: "Bruno", rentEstimateCents: 7000, rentPaidCents: 5000 }],
         days: [{ cancelled: 1, completed: 4, date: "2026-10-01", grossCents: 16000, noShow: 0, upcoming: 2 }],
         services: [{ completed: 3, grossCents: 11000, name: "Cut; Beard", serviceId: "s" }],
+        packages: { count: 0, items: [], paidCents: 0 },
       },
       labels,
     );
@@ -42,6 +44,20 @@ describe("ownerReportCsv", () => {
       "Service;Completed;Revenue",
       '"Cut; Beard";3;110,00',
     ].join("\r\n"));
+  });
+});
+
+describe("ownerReportCsv packages", () => {
+  it("adds a Packages block with what was paid in the period", () => {
+    const csv = ownerReportCsv(
+      {
+        professionals: [], days: [], services: [],
+        packages: { count: 1, items: [{ customerName: "Ana", id: "cp", name: "Pacote Noiva", paidOn: "2026-10-03", priceCents: 20000 }], paidCents: 20000 },
+      },
+      labels,
+    );
+
+    expect(csv.split("\r\n").slice(-2)).toEqual(["Package;Customer;Paid on;Revenue", "Pacote Noiva;Ana;2026-10-03;200,00"]);
   });
 });
 

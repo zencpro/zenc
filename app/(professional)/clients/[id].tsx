@@ -19,6 +19,7 @@ import { Input } from "../../../src/components/ui/Input";
 import { Screen } from "../../../src/components/ui/Screen";
 import { getMyClient, setMyClientNote } from "../../../src/features/clients/api";
 import { telUrl, whatsappUrl } from "../../../src/features/clients/format";
+import { ClientPackages } from "../../../src/features/packages/ClientPackages";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
@@ -84,6 +85,8 @@ export default function ClientDetailScreen() {
                 </View>
                 {data.customer.phone ? null : <Text className="text-xs font-sans text-neutral-500">{t("professional.clients.noPhone")}</Text>}
                 <Button label={t("professional.clients.book")} onPress={() => router.push({ params: { bookFor: id }, pathname: "/my-agenda" })} testID="client-book" />
+
+                <ClientPackages customerId={id} />
 
                 <View className="flex-row flex-wrap gap-3">
                   <StatTile label={t("professional.clients.statVisits")} testID="client-stat-visits" value={String(data.stats.visits)} />

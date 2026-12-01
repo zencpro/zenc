@@ -14,7 +14,7 @@ it("maps rows", async () => {
 
   expect(item).toEqual({
     appointmentId: "a1", createdAt: "2026-10-20T10:00:00Z", id: "n1", kind: "appointment_cancelled",
-    params: { amountCents: null, professionalName: "Bia", professionalNames: "", customerName: "Ana", intervalWeeks: null, paidOn: "", serviceName: "Cut", startsAt: "2026-10-21T13:00:00Z" }, readAt: null,
+    params: { amountCents: null, professionalName: "Bia", professionalNames: "", customerName: "Ana", intervalWeeks: null, packageName: "", paidOn: "", serviceName: "Cut", startsAt: "2026-10-21T13:00:00Z" }, readAt: null,
   });
   expect(supabase.from).toHaveBeenCalledWith("notifications");
 });

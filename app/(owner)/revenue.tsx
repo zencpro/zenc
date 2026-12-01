@@ -141,7 +141,7 @@ export default function OwnerRevenueScreen() {
 
     return change === null ? "" : ` · ${change > 0 ? "+" : ""}${change}%`;
   };
-  const hasActivity = totals ? totals.completed + totals.cancelled + totals.noShow > 0 || (report?.days.some((d) => d.upcoming > 0) ?? false) : false;
+  const hasActivity = totals ? totals.completed + totals.cancelled + totals.noShow > 0 || totals.packagesCents > 0 || (report?.days.some((d) => d.upcoming > 0) ?? false) : false;
 
   const grouped = daysBetween(range.start, range.end) > WEEKLY_THRESHOLD_DAYS;
   const series = report ? dailySeries(report.days, range.start, range.end, (d) => d.grossCents) : [];
@@ -165,7 +165,9 @@ export default function OwnerRevenueScreen() {
   };
   const donutColor = (key: string, index: number) => (key === "other" ? colors.neutral[500] : SERVICE_SLICE_COLORS[index % SERVICE_SLICE_COLORS.length]);
   const professionalItems = report ? topByValue(report.professionals.map((b) => ({ key: b.professionalId, name: b.name, value: b.grossCents }))) : [];
-  const serviceItems = report ? topByValue(report.services.map((s) => ({ key: s.serviceId, name: s.name, value: s.grossCents }))) : [];
+  const serviceItems = report
+    ? topByValue([...report.services.map((s) => ({ key: s.serviceId, name: s.name, value: s.grossCents })), { key: "packages", name: t("owner.revenue.packages"), value: report.packages.paidCents }])
+    : [];
   const label = (item: { key: string; name: string }) => (item.key === "other" ? t("professional.reports.other") : item.name);
 
   return (
@@ -194,6 +196,7 @@ export default function OwnerRevenueScreen() {
               <>
                 <View className="flex-row flex-wrap gap-3">
                   <StatTile label={t("owner.revenue.revenue")} sublabel={delta(totals.grossCents, previousTotals?.grossCents)} testID="stat-revenue" value={money(totals.grossCents)} />
+                  {totals.packagesCents > 0 ? <StatTile label={t("owner.revenue.packages")} sublabel={t("owner.revenue.packagesHint", { count: report.packages.count })} testID="stat-packages" value={money(totals.packagesCents)} /> : null}
                   <StatTile label={t("owner.revenue.shopIncome")} sublabel={t("owner.revenue.shopIncomeHint")} testID="stat-shop-income" value={money(totals.shopIncomeCents)} />
                   <StatTile label={t("professional.reports.completed")} sublabel={delta(totals.completed, previousTotals?.completed)} testID="stat-completed" value={String(totals.completed)} />
                   <StatTile

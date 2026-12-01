@@ -48,7 +48,13 @@ export type DomainErrorCode =
   | "SHOP_OWNER_INVALID"
   | "LEGAL_CONSENT_INVALID"
   | "SHOP_NOT_READY"
-  | "SHOP_SETUP_INCOMPLETE";
+  | "SHOP_SETUP_INCOMPLETE"
+  | "PACKAGE_INVALID"
+  | "PACKAGE_NOT_AVAILABLE"
+  | "PACKAGE_ITEM_EXHAUSTED"
+  | "PACKAGE_EXPIRED"
+  | "PACKAGE_FORBIDDEN"
+  | "PACKAGE_REQUEST_DUPLICATE";
 
 export class DomainError extends Error {
   constructor(
@@ -165,6 +171,18 @@ export function toDomainError(error: { code?: string; message?: string }): Domai
       return new DomainError("SHOP_SETUP_INCOMPLETE", "Finish the required steps before opening your agenda.");
     case "P0046":
       return new DomainError("LEGAL_CONSENT_INVALID", "We could not record your acceptance. Please try again.");
+    case "P0047":
+      return new DomainError("PACKAGE_INVALID", "Check the package name, price, validity and services.");
+    case "P0048":
+      return new DomainError("PACKAGE_NOT_AVAILABLE", "This package is not available.");
+    case "P0049":
+      return new DomainError("PACKAGE_ITEM_EXHAUSTED", "There are no more services of this kind left in the package.");
+    case "P0050":
+      return new DomainError("PACKAGE_EXPIRED", "The package is not valid for that date.");
+    case "P0051":
+      return new DomainError("PACKAGE_FORBIDDEN", "Only the business owner can do this.");
+    case "P0052":
+      return new DomainError("PACKAGE_REQUEST_DUPLICATE", "You already requested this package.");
     case "P0029":
       return new DomainError("REPORT_FORBIDDEN", "Only the shop owner can see this report.");
     default:

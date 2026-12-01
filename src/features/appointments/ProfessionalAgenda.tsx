@@ -21,6 +21,9 @@ import { Screen } from "../../components/ui/Screen";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { quickActions } from "./agenda-actions";
 import { listMyProfessionalAgenda, setMyAppointmentStatus, type ProfessionalAgendaAppointment, type ProfessionalAppointmentStatus } from "./professional-agenda";
+import { setPackagePaid } from "../packages/api";
+import { PackagePaidPrompt } from "../packages/PackagePaidPrompt";
+import { shouldAskPackagePaid } from "../packages/rules";
 import { parseAgendaTarget } from "./agenda-target";
 import { groupByLocalDate, markAppointmentDays, pendingClosure } from "./agenda-view";
 import { bookAsProfessional, searchMyCustomers, type ProfessionalCustomerInput } from "./professional-booking";
@@ -144,10 +147,22 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     ? whatsappUrl(openAppointment.customerPhone, t("professional.agenda.remindMessage", { date: openStart.localDate, name: openAppointment.customerName, service: openAppointment.serviceNameSnapshot, time: openStart.localTime }))
     : null;
 
-  const setStatus = useMutation({
-    mutationFn: (input: { id: string; status: ProfessionalAppointmentStatus }) => setMyAppointmentStatus(supabase, input.id, input.status),
-    onError: (error) => fail(error, t("professional.agenda.updateError")),
+  // "Pacote pago?" (the owner serving as a professional only): asked once, when the first appointment of an unpaid package is completed.
+  const [askPaid, setAskPaid] = useState<{ id: string; name: string } | null>(null);
+  const markPaid = useMutation({
+    mutationFn: (id: string) => setPackagePaid(supabase, id, true),
+    onError: (error) => fail(error, t("owner.packages.saveError")),
+    onSettled: () => setAskPaid(null),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
+      void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
+    },
+  });
+  const setStatus = useMutation({
+    mutationFn: (input: { ask?: { id: string; name: string }; id: string; status: ProfessionalAppointmentStatus }) => setMyAppointmentStatus(supabase, input.id, input.status),
+    onError: (error) => fail(error, t("professional.agenda.updateError")),
+    onSuccess: (_data, input) => {
+      if (input.ask) setAskPaid(input.ask);
       setFeedback({ message: t("professional.agenda.updated"), variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
       void queryClient.invalidateQueries({ queryKey: ["professional-earnings"] });
@@ -204,10 +219,15 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
         busy={busy}
         customerName={appointment.customerName}
         key={appointment.id}
-        onComplete={() => setStatus.mutate({ id: appointment.id, status: "completed" })}
+        onComplete={() => setStatus.mutate({
+          ask: shouldAskPackagePaid(appointment, profile?.role === "owner" ? "owner" : "professional") && appointment.customerPackageId ? { id: appointment.customerPackageId, name: appointment.packageName ?? "" } : undefined,
+          id: appointment.id,
+          status: "completed",
+        })}
         onConfirm={() => setStatus.mutate({ id: appointment.id, status: "confirmed" })}
         onNoShow={() => setStatus.mutate({ id: appointment.id, status: "no_show" })}
         onOpen={() => setOpenId(appointment.id)}
+        packageName={appointment.packageName}
         status={appointment.status}
         testPrefix="professional"
         timeLabel={`${withDate ? `${formatDateNumeric(startsAt.localDate, language)} ` : ""}${startsAt.localTime}`}
@@ -283,6 +303,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
               dateLabel: formatDateNumeric(openStart.localDate, language),
               id: openAppointment.id,
               notes: openAppointment.notes ?? null,
+              packageName: openAppointment.packageName,
               priceCents: openAppointment.servicePriceCentsSnapshot,
               serviceName: openAppointment.serviceNameSnapshot,
               status: openAppointment.status,
@@ -307,6 +328,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
             remindUrl={openRemindUrl}
             testPrefix="professional"
           />
+          <PackagePaidPrompt busy={markPaid.isPending} onLater={() => setAskPaid(null)} onYes={() => askPaid && markPaid.mutate(askPaid.id)} packageName={askPaid?.name ?? ""} visible={askPaid !== null} />
           {mode === "professional" ? (
             <ProfessionalBookingSheet
               busy={book.isPending}

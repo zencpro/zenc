@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { DomainError, toDomainError } from "../../lib/errors/domain-errors";
 import { toAppointment } from "./api";
+import { toAgendaPackage } from "./package-fields";
+import type { AgendaPackage, PackageRowFields } from "./package-fields";
 import type { Appointment, AppointmentRow } from "./types";
 
 type ProfessionalAgendaClient = Pick<SupabaseClient, "rpc">;
@@ -13,7 +15,7 @@ export type ProfessionalAgendaInput = {
   rangeStart: string;
 };
 
-export type ProfessionalAgendaAppointment = Appointment & {
+export type ProfessionalAgendaAppointment = Appointment & AgendaPackage & {
   professionalName: string;
   customerName: string;
   // Set only for customers without an account (they get no push); null otherwise.
@@ -46,13 +48,14 @@ export async function listMyProfessionalAgenda(
   }
 
   return (data ?? []).map((row: unknown) => {
-    const agendaRow = row as AppointmentRow & { professional_name: string; customer_name: string; customer_phone?: string | null };
+    const agendaRow = row as AppointmentRow & PackageRowFields & { professional_name: string; customer_name: string; customer_phone?: string | null };
 
     return {
       ...toAppointment(agendaRow),
       professionalName: agendaRow.professional_name,
       customerName: agendaRow.customer_name,
       customerPhone: agendaRow.customer_phone ?? null,
+      ...toAgendaPackage(agendaRow),
     };
   });
 }
