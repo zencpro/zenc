@@ -8,7 +8,6 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { AgendaCard } from "../../components/domain/AgendaCard";
 import { AppointmentSheet } from "../../components/domain/AppointmentSheet";
-import { ProfessionalBookingSheet } from "../../components/domain/ProfessionalBookingSheet";
 import { CalendarStrip } from "../../components/domain/CalendarStrip";
 import { DaySummaryCard } from "../../components/domain/DaySummaryCard";
 import { EmptyState } from "../../components/domain/EmptyState";
@@ -16,7 +15,6 @@ import { ScreenTopBar } from "../../components/domain/ScreenTopBar";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
-import { Card } from "../../components/ui/Card";
 import { Screen } from "../../components/ui/Screen";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { quickActions } from "./agenda-actions";
@@ -26,13 +24,10 @@ import { PackagePaidPrompt } from "../packages/PackagePaidPrompt";
 import { shouldAskPackagePaid } from "../packages/rules";
 import { parseAgendaTarget } from "./agenda-target";
 import { groupByLocalDate, markAppointmentDays, pendingClosure } from "./agenda-view";
-import { bookAsProfessional, searchMyCustomers, type ProfessionalCustomerInput } from "./professional-booking";
-import { getMyClient } from "../../features/clients/api";
 import { presetParams } from "../booking-type/presets";
-import { buildDayTimeline, nextBusyStartAfter, slotFitsService } from "./day-slots";
+import { buildDayTimeline, nextBusyStartAfter } from "./day-slots";
 import { buildDaySummary } from "./day-summary";
 import { getAvailableSlots } from "../../features/availability/api";
-import type { AvailableSlot } from "../../features/availability/types";
 import { cancelAppointment } from "./lifecycle";
 import { whatsappUrl } from "../../features/clients/format";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../features/professionals/api";
@@ -62,8 +57,6 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   const { profile, supabase } = useSupabaseSession();
   const today = formatInstantInShopTime(new Date()).localDate;
   const [pickedDate, setPickedDate] = useState<string | null>(null);
-  const [bookingSlot, setBookingSlot] = useState<AvailableSlot | null>(null);
-  const [customerTerm, setCustomerTerm] = useState("");
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const selectedDate = pickedDate ?? today;
 
@@ -80,17 +73,12 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   });
   const services = useQuery({ queryFn: () => listMyProfessionalServices(supabase), queryKey: ["my-professional-services"] });
   const activeServices = useMemo(() => (services.data ?? []).filter((service) => service.active), [services.data]);
-  // Free times come from the shortest service; the sheet then disables services that do not fit the chosen time.
+  // Free times come from the shortest service; the booking flow then offers only the services that fit the chosen time.
   const shortest = useMemo(() => [...activeServices].sort((a, b) => a.durationMinutes - b.durationMinutes)[0] ?? null, [activeServices]);
   const slots = useQuery({
     enabled: Boolean(professional.data && shortest),
     queryFn: () => getAvailableSlots(supabase, { professionalId: professional.data?.id ?? "", professionalServiceId: shortest?.professionalServiceId ?? "", localDate: selectedDate }),
     queryKey: ["professional-slots", professional.data?.id, shortest?.professionalServiceId, selectedDate],
-  });
-  const customers = useQuery({
-    enabled: bookingSlot !== null,
-    queryFn: () => searchMyCustomers(supabase, customerTerm),
-    queryKey: ["professional-customers", customerTerm],
   });
 
   const pending = useMemo(() => pendingClosure(pendingAgenda.data ?? []), [pendingAgenda.data]);
@@ -99,14 +87,8 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   const dayAppointments = grouped.get(selectedDate) ?? [];
   const timeline = useMemo(() => buildDayTimeline(dayAppointments, slots.data ?? []), [dayAppointments, slots.data]);
   const showEarned = selectedDate <= today;
-  // Booking again for a known client (from the client screen): the agenda carries `bookFor` until the booking is done or cancelled.
   const router = useRouter();
-  const { bookFor, booked, date, moved, open } = useLocalSearchParams<{ bookFor?: string; booked?: string; date?: string; moved?: string; open?: string }>();
-  const bookClient = useQuery({ enabled: Boolean(bookFor), queryFn: () => getMyClient(supabase, bookFor ?? ""), queryKey: ["my-client", bookFor] });
-  const initialCustomer = useMemo(
-    () => (bookClient.data ? { email: bookClient.data.customer.email, fullName: bookClient.data.customer.fullName, hasAccount: bookClient.data.customer.hasAccount, id: bookClient.data.customer.id, phone: bookClient.data.customer.phone } : null),
-    [bookClient.data],
-  );
+  const { booked, date, moved, open } = useLocalSearchParams<{ booked?: string; date?: string; moved?: string; open?: string }>();
   // Coming back from the move screen after a successful move: confirm it here, once.
   useEffect(() => {
     if (!moved) return;
@@ -119,28 +101,15 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     setFeedback({ message: t("professional.agenda.bookSuccess"), variant: "success" });
     router.setParams({ booked: undefined });
   }, [booked]);
-  const clearBookFor = () => router.setParams({ bookFor: undefined });
   const earned = useQuery({
     enabled: showEarned,
     queryFn: () => getMyProfessionalReport(supabase, selectedDate, selectedDate),
     queryKey: ["professional-report", selectedDate, selectedDate],
   });
   const summary = useMemo(() => buildDaySummary(dayAppointments, slots.data ?? [], new Date()), [dayAppointments, slots.data]);
-  const nextBusyStart = useMemo(() => {
-    if (!bookingSlot) return null;
-    const startsAt = bookingSlot.startsAt;
-
-    return dayAppointments.filter((a) => a.status !== "cancelled" && a.startsAt > startsAt).map((a) => a.startsAt).sort()[0] ?? null;
-  }, [bookingSlot, dayAppointments]);
 
   const fail = (error: unknown, fallback: string) => setFeedback({ message: errorMessage(error, t, fallback), variant: "error" });
 
-  useEffect(() => {
-    if (bookClient.error) {
-      fail(bookClient.error, t("professional.clients.detailError"));
-      router.setParams({ bookFor: undefined });
-    }
-  }, [bookClient.error]);
 
   const [openId, setOpenId] = useState<string | null>(null);
   // Coming from a notification: show that day and open that appointment, once.
@@ -197,30 +166,11 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     },
   });
 
-  const book = useMutation({
-    mutationFn: (input: { agreedPriceCents?: number; durationMinutes?: number | null; professionalServiceId: string; customer: ProfessionalCustomerInput | { id: string } }) => {
-      if (!bookingSlot) throw new Error("No slot selected.");
-
-      return bookAsProfessional(supabase, { agreedPriceCents: input.agreedPriceCents, customer: input.customer, durationMinutes: input.durationMinutes, professionalServiceId: input.professionalServiceId, startsAt: bookingSlot.startsAt });
-    },
-    onError: (error) => {
-      fail(error, t("professional.agenda.bookError"));
-      void queryClient.invalidateQueries({ queryKey: ["professional-slots"] });
-    },
-    onSuccess: () => {
-      setBookingSlot(null);
-      if (bookFor) clearBookFor();
-      setFeedback({ message: t("professional.agenda.bookSuccess"), variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
-      void queryClient.invalidateQueries({ queryKey: ["professional-slots"] });
-      void queryClient.invalidateQueries({ queryKey: ["professional-customers"] });
-    },
-  });
 
   const agreement = usePriceAgreement(t, [["professional-agenda"], ["owner-agenda"]], () => setOpenId(null));
   const shopName = useCurrentShop().shop?.name ?? "";
   const pricing = (appointment: ProfessionalAgendaAppointment) => ({ durationMinutes: appointment.serviceDurationMinutesSnapshot, id: appointment.id, priceCents: appointment.servicePriceCentsSnapshot, serviceName: appointment.serviceNameSnapshot });
-  const busy = setStatus.isPending || book.isPending || cancel.isPending;
+  const busy = setStatus.isPending || cancel.isPending;
 
   const renderAppointment = (appointment: ProfessionalAgendaAppointment, withDate = false) => {
     const startsAt = formatInstantInShopTime(new Date(appointment.startsAt));
@@ -268,16 +218,6 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
           <View className="w-full">
             <CalendarStrip days={days} onSelectDate={setPickedDate} selectedDate={selectedDate} />
           </View>
-          {mode === "professional" && bookFor && initialCustomer ? (
-            <View className="w-full max-w-[420px]">
-              <Card testID="professional-booking-for">
-                <View className="gap-2">
-                  <Text className="text-sm font-sans-medium text-ink">{t("professional.agenda.bookingFor", { name: initialCustomer.fullName })}</Text>
-                  <Button label={t("professional.agenda.bookCancel")} onPress={clearBookFor} size="sm" testID="professional-booking-for-cancel" variant="outline" />
-                </View>
-              </Card>
-            </View>
-          ) : null}
           {mode === "professional" ? (
             <View className="w-full max-w-[420px]">
               <Button label={t("professional.agenda.book")} onPress={() => router.push("/professional-book-type" as never)} testID="professional-new-booking" />
@@ -356,21 +296,6 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
             testPrefix="professional"
           />
           <PackagePaidPrompt busy={markPaid.isPending} onLater={() => setAskPaid(null)} onYes={() => askPaid && markPaid.mutate(askPaid.id)} packageName={askPaid?.name ?? ""} visible={askPaid !== null} />
-          {mode === "professional" ? (
-            <ProfessionalBookingSheet
-              busy={book.isPending}
-              initialCustomer={initialCustomer}
-              preferredServiceName={bookClient.data?.stats.favoriteService ?? null}
-              fitsService={(service) => (bookingSlot ? slotFitsService(bookingSlot, nextBusyStart, service.durationMinutes) : true)}
-              onClose={() => setBookingSlot(null)}
-              onSearch={setCustomerTerm}
-              onSubmit={(input) => book.mutate(input)}
-              recent={customers.data ?? []}
-              services={activeServices}
-              slotLabel={bookingSlot?.localTime ?? ""}
-              visible={bookingSlot !== null}
-            />
-          ) : null}
           <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
         </View>
       </RefreshableScrollView>
