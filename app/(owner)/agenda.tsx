@@ -154,7 +154,7 @@ export default function OwnerAgendaScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenTopBar title={t(nav.title)} />
             <AgendaScopeSwitch scope="store" />
-            <Button label={t("owner.agenda.newAppointment")} onPress={() => router.push("/appointment-form")} testID="owner-new-appointment" />
+            <Button label={t("owner.agenda.newAppointment")} onPress={() => router.push("/book-type")} testID="owner-new-appointment" />
 
             <View className="flex-row gap-2">
               {(["day", "week", "month"] as const).map((item) => (

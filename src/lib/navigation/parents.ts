@@ -23,6 +23,22 @@ const bookingIds = (params: RouteParams) => ({
   shopId: text(params.shopId),
 });
 
+// A flow opened from the "O que agendar?" step (`from=type`) goes back to it; the professional's type step takes the free slot back so it can be
+// chosen again.
+const SLOT_KEYS = ["localDate", "localTime", "startsAt", "until"] as const;
+const professionalTypeHref = (params: RouteParams) => {
+  const query = new URLSearchParams();
+
+  for (const key of SLOT_KEYS) if (text(params[key])) query.set(key, text(params[key]));
+
+  return `/professional-book-type${query.size > 0 ? `?${query.toString()}` : ""}`;
+};
+const fromType = (typeHref: Parent, fallback: Parent): Parent => (params) => {
+  const target = text(params.from) === "type" ? typeHref : fallback;
+
+  return typeof target === "function" ? target(params) : target;
+};
+
 export const ROUTE_PARENTS: Record<string, Parent> = {
   // auth
   "/forgot-password": "/login",
@@ -53,7 +69,9 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/clients/[id]": "/clients",
   "/move-appointment": "/my-agenda",
   "/professional-package-detail": "/clients",
-  "/professional-package-sell": (params) => (text(params.customerId) ? `/clients/${text(params.customerId)}` : "/clients"),
+  "/professional-book-type": "/my-agenda",
+  "/professional-book": fromType(professionalTypeHref, (params) => (text(params.customerId) ? `/clients/${text(params.customerId)}` : "/my-agenda")),
+  "/professional-package-sell": fromType(professionalTypeHref, (params) => (text(params.customerId) ? `/clients/${text(params.customerId)}` : "/clients")),
   "/professional-package-book": (params) => (text(params.id) ? `/professional-package-detail?id=${text(params.id)}` : "/professional-package-detail"),
   "/professional-notifications": "/my-agenda",
   "/my-profile/account": "/my-profile",
@@ -72,10 +90,11 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   // owner
   "/owner-notifications": "/agenda",
   "/my-professional-agenda": "/agenda",
-  "/appointment-form": "/agenda",
+  "/book-type": "/agenda",
+  "/appointment-form": fromType("/book-type", "/agenda"),
   "/packages": "/manage",
   "/package-form": "/packages",
-  "/package-sell": "/packages",
+  "/package-sell": fromType("/book-type", "/packages"),
   "/package-detail": "/packages",
   "/package-book": (params) => (text(params.id) ? `/package-detail?id=${text(params.id)}` : "/package-detail"),
   "/recurrence-plans": "/manage",
@@ -91,7 +110,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/payouts": "/manage",
   "/recurrence-conflicts": "/monthly-customers",
   "/conflict-reschedule": "/recurrence-conflicts",
-  "/recurrence-manual": "/monthly-customers",
+  "/recurrence-manual": fromType("/book-type", "/monthly-customers"),
   "/my-profile/recurrence-manual": "/my-profile/recurrence",
   "/schedule": "/manage",
   "/shop": "/manage",

@@ -660,7 +660,7 @@ export const pt: DeepStringRecord<typeof en> = {
       empty: "Nenhum agendamento neste período.",
       complete: "Concluir",
       loadError: "Não foi possível carregar a agenda.",
-      newAppointment: "Novo agendamento",
+      newAppointment: "Agendar",
       nextPage: "Próxima página",
       note: "Horários livres e bloqueios são garantidos pela verificação de disponibilidade do agendamento.",
       previousPage: "Página anterior",

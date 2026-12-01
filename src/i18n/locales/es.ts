@@ -660,7 +660,7 @@ export const es: DeepStringRecord<typeof en> = {
       empty: "No hay citas en este rango.",
       complete: "Completar",
       loadError: "No se pudo cargar la agenda.",
-      newAppointment: "Nueva cita",
+      newAppointment: "Agendar",
       nextPage: "Página siguiente",
       note: "Los horarios libres y los bloqueos se garantizan con la comprobación de disponibilidad de la reserva.",
       previousPage: "Página anterior",

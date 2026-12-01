@@ -661,7 +661,7 @@ export const en = {
       empty: "No appointments in this range.",
       complete: "Complete",
       loadError: "Unable to load agenda.",
-      newAppointment: "New appointment",
+      newAppointment: "Book",
       nextPage: "Next page",
       note: "Free times and blocks are enforced by the booking availability check.",
       previousPage: "Previous page",
