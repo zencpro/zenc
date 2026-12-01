@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -19,6 +19,8 @@ import { useBack } from "../../../lib/navigation/use-back";
 import { useFreshOnFocus } from "../../../lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../../providers/AppProviders";
 import { DateStep, TimeStep } from "../../availability/steps";
+import { fitsBefore, parsePresets } from "../../booking-type/presets";
+import { getMyClient } from "../../clients/api";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../professionals/api";
 import { priceText } from "../../services/price-text";
 import { AgreedPriceFields } from "../AgreedPriceFields";
@@ -43,15 +45,19 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const back = useBack();
   const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
-  const steps = bookSteps({ customerKnown: false, slotPreset: false });
+  // A free slot tapped on the agenda fixes date and time; the client screen fixes the customer (see the route contract in the plan).
+  const presets = parsePresets(useLocalSearchParams());
+  const [reschedule, setReschedule] = useState(false);
+  const slotPreset = presets.startsAt !== null && !reschedule;
+  const steps = bookSteps({ customerKnown: presets.customerId !== null, slotPreset });
   const [trail, setTrail] = useState<BookStep[]>([steps[0]]);
   const step = trail[trail.length - 1];
   const today = formatInstantInShopTime(new Date()).localDate;
   const [term, setTerm] = useState("");
-  const [customer, setCustomer] = useState<CustomerChoice | null>(null);
+  const [customer, setCustomer] = useState<CustomerChoice | null>(presets.customerId ? { id: presets.customerId, name: "" } : null);
   const [professionalServiceId, setProfessionalServiceId] = useState<string | null>(null);
-  const [localDate, setLocalDate] = useState(today);
-  const [startsAt, setStartsAt] = useState<string | null>(null);
+  const [localDate, setLocalDate] = useState(presets.localDate ?? today);
+  const [startsAt, setStartsAt] = useState<string | null>(presets.startsAt);
   const [agreedPrice, setAgreedPrice] = useState("");
   const [agreedDuration, setAgreedDuration] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +69,9 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
   const services = useQuery({ queryFn: () => listMyProfessionalServices(supabase), queryKey: ["my-professional-services"] });
   const customers = useQuery({ queryFn: () => searchMyCustomers(supabase, term), queryKey: ["professional-customers", term] });
-  const activeServices = (services.data ?? []).filter((service) => service.active);
+  const client = useQuery({ enabled: presets.customerId !== null, queryFn: () => getMyClient(supabase, presets.customerId ?? ""), queryKey: ["my-client", presets.customerId] });
+  // At a tapped slot only the services that end before the next appointment are offered.
+  const activeServices = (services.data ?? []).filter((service) => service.active && (!slotPreset || !presets.startsAt || fitsBefore(presets.startsAt, presets.until, service.durationMinutes)));
   const service = activeServices.find((candidate) => candidate.professionalServiceId === professionalServiceId) ?? null;
   const onRequest = service !== null && service.priceCents === null;
   const agreed = onRequest && service ? parseAgreedPrice(agreedPrice, agreedDuration, service.durationMinutes) : null;
@@ -84,9 +92,12 @@ function BookSteps({ onDone }: { onDone: () => void }) {
       inFlight.current = false;
       void queryClient.invalidateQueries({ queryKey: ["professional-slots"] });
       void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
-      // The time may have been taken: back to the times, and say why.
+      // The time may have been taken: back to the times (the tapped slot: to the date step), and say why.
       setStartsAt(null);
-      setTrail((existing) => existing.slice(0, existing.indexOf("time") + 1));
+      if (slotPreset) {
+        setReschedule(true);
+        setTrail((existing) => [...existing.slice(0, existing.indexOf("service") + 1), "date"]);
+      } else setTrail((existing) => existing.slice(0, existing.indexOf("time") + 1));
       setError(errorMessage(error, t, t("professional.agenda.bookError")));
     },
     onSuccess: () => {
@@ -104,7 +115,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
     book.mutate();
   };
 
-  const customerName = customer?.name ?? "";
+  const customerName = customer?.name || client.data?.customer.fullName || "";
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -130,10 +141,10 @@ function BookSteps({ onDone }: { onDone: () => void }) {
                   label: `${option.serviceName} · ${option.durationMinutes} min · ${priceText(t, option.priceCents)}`,
                   onPress: () => {
                     setProfessionalServiceId(option.professionalServiceId);
-                    setStartsAt(null);
+                    if (!slotPreset) setStartsAt(null);
                     setAgreedPrice("");
                     setAgreedDuration(String(option.durationMinutes));
-                    go("date");
+                    go(slotPreset ? "review" : "date");
                   },
                   selected: option.professionalServiceId === professionalServiceId,
                 }))}
@@ -163,6 +174,14 @@ function BookSteps({ onDone }: { onDone: () => void }) {
                     </View>
                   ))}
                 </View>
+                {slotPreset ? (
+                  <Button
+                    label={t("professionalBook.changeTime")}
+                    onPress={() => { setReschedule(true); setStartsAt(null); go("date"); }}
+                    testID="professional-book-change-time"
+                    variant="outline"
+                  />
+                ) : null}
                 {onRequest ? <AgreedPriceFields duration={agreedDuration} onDuration={setAgreedDuration} onPrice={setAgreedPrice} price={agreedPrice} testPrefix="professional-book" /> : null}
                 <Button disabled={!startsAt || book.isPending || (onRequest && agreed === null)} label={t("professional.agenda.bookConfirm")} onPress={confirm} size="lg" testID="professional-book-confirm" />
               </>

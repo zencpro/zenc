@@ -163,4 +163,71 @@ describe("the professional's stepped booking", () => {
     await fireEvent.press(view.getByTestId("back"));
     expect(mockBack).toHaveBeenCalled();
   });
+
+  describe("with presets", () => {
+    const slot = { localDate: "2099-12-10", localTime: "10:00:00", startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:45:00Z" };
+
+    it("from a free slot: customer > service > review, only the services that fit, at the slot's time", async () => {
+      mockParams = { ...slot, from: "type" };
+      const view = await renderFlow();
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      // 30 min fits in the 45 free minutes, the 60 min one does not
+      expect(view.queryByTestId("option-ps2")).toBeNull();
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      expect(view.queryByTestId("stub-date")).toBeNull();
+      expect(view.getByTestId("professional-book-summary")).toHaveTextContent(/10:00/);
+      await fireEvent.press(view.getByTestId("professional-book-confirm"));
+
+      await waitFor(() => expect(bookAsProfessional).toHaveBeenCalledWith({}, expect.objectContaining({ customer: { id: "c1" }, professionalServiceId: "ps1", startsAt: slot.startsAt })));
+    });
+
+    it("'Alterar data e hora' reopens date and time and lists every service again", async () => {
+      mockParams = { ...slot, from: "type" };
+      const view = await renderFlow();
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      await fireEvent.press(view.getByTestId("professional-book-change-time"));
+      await fireEvent.press(view.getByTestId("stub-date"));
+      await fireEvent.press(view.getByTestId("stub-time"));
+      await fireEvent.press(view.getByTestId("professional-book-confirm"));
+
+      await waitFor(() => expect(bookAsProfessional).toHaveBeenCalledWith({}, expect.objectContaining({ startsAt: "2099-12-10T13:00:00Z", professionalServiceId: "ps1" })));
+    });
+
+    it("from a client: the customer step is skipped and the client is booked", async () => {
+      mockParams = { customerId: "c9" };
+      const view = await renderFlow();
+
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      expect(view.queryByTestId("professional-book-name")).toBeNull();
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      await fireEvent.press(view.getByTestId("stub-date"));
+      await fireEvent.press(view.getByTestId("stub-time"));
+      await waitFor(() => expect(view.getByText("Bia Client")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("professional-book-confirm"));
+
+      await waitFor(() => expect(bookAsProfessional).toHaveBeenCalledWith({}, expect.objectContaining({ customer: { id: "c9" } })));
+    });
+
+    it("a conflict on the tapped slot shows why and opens the date step", async () => {
+      mockParams = { ...slot, from: "type" };
+      jest.mocked(bookAsProfessional).mockRejectedValue(new DomainError("SLOT_UNAVAILABLE", "taken"));
+      const view = await renderFlow();
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      await fireEvent.press(view.getByTestId("professional-book-confirm"));
+
+      await waitFor(() => expect(view.getByTestId("professional-book-error")).toBeTruthy());
+      expect(view.getByTestId("stub-date")).toBeTruthy();
+    });
+  });
 });
