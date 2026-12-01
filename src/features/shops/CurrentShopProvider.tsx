@@ -26,6 +26,11 @@ export function CurrentShopProvider({ children }: PropsWithChildren) {
   return <CurrentShopContext.Provider value={value}>{children}</CurrentShopContext.Provider>;
 }
 
+// Like useCurrentShop, but null outside the provider (components that only want the shop's optional settings and also render in isolation).
+export function useOptionalCurrentShop() {
+  return useContext(CurrentShopContext);
+}
+
 export function useCurrentShop() {
   const value = useContext(CurrentShopContext);
 
