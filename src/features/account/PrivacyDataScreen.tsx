@@ -55,7 +55,7 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} right={note ? <InfoHint accessibilityLabel={t("common.moreInfo")} body={note} testID="owner-privacy-hint" title={t("profile.privacy.title")} /> : undefined} title={t("profile.privacy.title")} />
+            <ScreenHeader backLabel={t("common.back")} onBack={back} right={note ? <InfoHint accessibilityLabel={t("common.moreInfo")} body={note} header testID="owner-privacy-hint" title={t("profile.privacy.title")} /> : undefined} title={t("profile.privacy.title")} />
             <LegalLinks kinds={showBusiness ? ["privacy", "terms", "business"] : ["privacy", "terms"]} testIDPrefix="privacy-link" />
             <Button disabled={exportData.isPending} label={t("profile.download")} onPress={() => exportData.mutate()} testID="profile-export" variant="outline" />
             {allowDelete ? (

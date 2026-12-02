@@ -132,7 +132,7 @@ export default function OwnerScheduleScreen() {
       <KeyboardAwareScrollView refreshControl={pullToRefresh(pull)} bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.schedule.note")} testID="schedule-hint" title={t("owner.schedule.title")} />} title={t("owner.schedule.title")} />
+            <ScreenHeader backLabel={t("common.back")} onBack={back} right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.schedule.note")} header testID="schedule-hint" title={t("owner.schedule.title")} />} title={t("owner.schedule.title")} />
 
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.schedule.loadError"))}</Text> : null}

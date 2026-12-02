@@ -123,6 +123,13 @@ test("security opens the password screen and privacy explains the owner account"
   await expect(page).toHaveURL(/\/owner-profile\/security\/password/);
 
   await page.goto("/owner-profile/privacy");
+  // The header's ⓘ matches the header controls: a 44 x 44 box centred on the same line as the back chevron.
+  const hint = (await page.getByTestId("owner-privacy-hint-info").boundingBox())!;
+  const backBox = (await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').boundingBox())!;
+
+  expect(hint.width).toBeGreaterThanOrEqual(44);
+  expect(hint.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(hint.y + hint.height / 2 - (backBox.y + backBox.height / 2))).toBeLessThanOrEqual(2);
   await page.getByTestId("owner-privacy-hint-info").click();
   await expect(page.getByTestId("owner-privacy-hint-popup")).toContainText("cannot be deleted from the app");
   await page.getByTestId("owner-privacy-hint-popup-close").click();
