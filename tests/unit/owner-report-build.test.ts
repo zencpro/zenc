@@ -7,8 +7,8 @@ const report: ShopReport = {
     { professionalId: "d", professionalShareCents: 0, compensationType: "chair_rental", completed: 0, grossCents: 0, name: "Davi", rentEstimateCents: 7000, rentPaidCents: 0 },
   ],
   days: [
-    { cancelled: 0, completed: 3, date: "2026-09-29", grossCents: 12000, noShow: 0, upcoming: 0 },
-    { cancelled: 1, completed: 1, date: "2026-09-30", grossCents: 4000, noShow: 1, upcoming: 2 },
+    { cancelled: 0, completed: 3, date: "2026-09-29", grossCents: 12000, noShow: 0, planCents: 2000, planCompleted: 1, singleCents: 10000, singleCompleted: 2, upcoming: 0 },
+    { cancelled: 1, completed: 1, date: "2026-09-30", grossCents: 4000, noShow: 1, planCents: 0, planCompleted: 0, singleCents: 4000, singleCompleted: 1, upcoming: 2 },
   ],
   services: [],
   packages: { count: 0, items: [], paidCents: 0 },

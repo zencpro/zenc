@@ -1,6 +1,10 @@
 import type { DonutItem } from "../reports/build-report";
 
-export type ShopDay = { cancelled: number; completed: number; date: string; grossCents: number; noShow: number; upcoming: number };
+// grossCents = singleCents + planCents: service revenue of the day (package visits are not revenue, the package counts on its paid date).
+export type ShopDay = {
+  cancelled: number; completed: number; date: string; grossCents: number; noShow: number; planCents: number; planCompleted: number;
+  singleCents: number; singleCompleted: number; upcoming: number;
+};
 export type ShopProfessional = {
   professionalId: string; professionalShareCents: number; compensationType: "chair_rental" | "commission"; completed: number;
   grossCents: number; name: string; rentEstimateCents: number; rentPaidCents: number;
