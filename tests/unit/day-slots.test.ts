@@ -1,4 +1,4 @@
-import { buildDayTimeline, slotFitsService } from "../../src/features/appointments/day-slots";
+import { buildDayTimeline, nextBusyStartAfter, slotFitsService } from "../../src/features/appointments/day-slots";
 
 const slot = (startsAt: string, localTime: string) => ({ endsAt: startsAt, localDate: "2026-10-02", localTime, startsAt });
 const appt = (id: string, startsAt: string, occupiedUntil: string, status = "scheduled") =>
@@ -53,5 +53,18 @@ describe("slotFitsService", () => {
 
   it("always fits when nothing follows", () => {
     expect(slotFitsService(s, null, 90)).toBe(true);
+  });
+});
+
+describe("nextBusyStartAfter", () => {
+  const at = (startsAt: string, status = "scheduled") => ({ startsAt, status }) as never;
+
+  it("is the start of the first live appointment after the slot", () => {
+    expect(nextBusyStartAfter([at("2026-10-02T15:00:00.000Z"), at("2026-10-02T13:00:00.000Z"), at("2026-10-02T11:00:00.000Z")], "2026-10-02T12:00:00.000Z")).toBe("2026-10-02T13:00:00.000Z");
+  });
+
+  it("ignores cancelled appointments and earlier ones, and is null when nothing follows", () => {
+    expect(nextBusyStartAfter([at("2026-10-02T13:00:00.000Z", "cancelled")], "2026-10-02T12:00:00.000Z")).toBeNull();
+    expect(nextBusyStartAfter([at("2026-10-02T11:00:00.000Z")], "2026-10-02T12:00:00.000Z")).toBeNull();
   });
 });

@@ -5,12 +5,14 @@ import { Text, View } from "react-native";
 import { RadioBlock } from "../../components/domain/RadioBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { StepBar } from "../../components/domain/StepBar";
+import { StepError } from "../../components/domain/StepError";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../lib/i18n/format";
+import { useStepBack } from "../../lib/navigation/use-step-back";
 import { DateStep, TimeStep } from "../availability/steps";
 import type { BookingChoice } from "./rules";
 
@@ -23,13 +25,15 @@ export type PackageBooking = { notes: string; professionalServiceId: string; sta
 // service > professional > date > time > review. `choices` are the professional services that can be booked; `summary` rows (customer, package...)
 // come first in the review. A failed `onConfirm` (the time may have been taken) returns to the times and shows why at the top, where it is seen
 // without scrolling, until another time is chosen.
-export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, onConfirm, onExit, reviewNote, reviewTitle, summary = [], testIDPrefix }: {
+export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, onConfirm, onExit, presetStartsAt, reviewNote, reviewTitle, summary = [], testIDPrefix }: {
   choices: BookingChoice[];
   confirmLabel: string;
   errorFallback: string;
   initialServiceId?: string;
   onConfirm: (booking: PackageBooking) => Promise<void>;
   onExit: () => void;
+  // A free slot was picked beforehand: date and time are skipped and the first booking is at this time.
+  presetStartsAt?: string;
   reviewNote?: string;
   reviewTitle?: string;
   summary?: Array<[string, string]>;
@@ -43,12 +47,15 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
   const [localDate, setLocalDate] = useState(today);
   const [serviceId, setServiceId] = useState<string | null>(initialServiceId ?? null);
   const [professionalServiceId, setProfessionalServiceId] = useState<string | null>(null);
-  const [startsAt, setStartsAt] = useState<string | null>(null);
+  const [startsAt, setStartsAt] = useState<string | null>(presetStartsAt ?? null);
+  const flow = presetStartsAt ? FLOW.filter((key) => key !== "date" && key !== "time") : FLOW;
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : onExit());
+  // Android Back pops a step; on the first step it goes to the screen around (the layout, or the sell flow's own back).
+  useStepBack(trail.length > 1, goBack);
 
   const services = useMemo(() => {
     const seen = new Map<string, string>();
@@ -67,8 +74,10 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
     try {
       await onConfirm({ notes: notes.trim(), professionalServiceId, startsAt });
     } catch (error) {
-      setStartsAt(null);
-      setTrail((existing) => existing.slice(0, existing.indexOf("time") + 1));
+      if (!presetStartsAt) {
+        setStartsAt(null);
+        setTrail((existing) => existing.slice(0, existing.indexOf("time") + 1));
+      }
       setFeedback(errorMessage(error, t, errorFallback));
     } finally {
       setBusy(false);
@@ -81,12 +90,12 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
       <StepBar
         canSelect={(key) => trail.includes(key as Step)}
         currentKey={step}
-        label={t("book.stepOf", { current: FLOW.indexOf(step) + 1, name: t(`owner.packages.sellSteps.${step}`), total: FLOW.length })}
+        label={t("book.stepOf", { current: flow.indexOf(step) + 1, name: t(`owner.packages.sellSteps.${step}`), total: flow.length })}
         onSelect={(key) => setTrail((existing) => existing.slice(0, existing.indexOf(key as Step) + 1))}
-        steps={FLOW.map((key) => ({ key, label: t(`owner.packages.sellSteps.${key}`) }))}
+        steps={flow.map((key) => ({ key, label: t(`owner.packages.sellSteps.${key}`) }))}
       />
 
-      {feedback ? <Text accessibilityRole="alert" className="rounded-2xl bg-danger-500 p-4 text-sm font-sans-medium text-white" testID={`${testIDPrefix}-error`}>{feedback}</Text> : null}
+      <StepError message={feedback} testID={`${testIDPrefix}-error`} />
 
       {step === "service" ? (
         <RadioBlock
@@ -96,7 +105,7 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
             onPress: () => {
               setServiceId(option.id);
               setProfessionalServiceId(null);
-              setStartsAt(null);
+              setStartsAt(presetStartsAt ?? null);
               go("professional");
             },
             selected: option.id === serviceId,
@@ -112,8 +121,8 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
             label: option.professionalName,
             onPress: () => {
               setProfessionalServiceId(option.professionalServiceId);
-              setStartsAt(null);
-              go("date");
+              setStartsAt(presetStartsAt ?? null);
+              go(presetStartsAt ? "review" : "date");
             },
             selected: option.professionalServiceId === professionalServiceId,
           }))}

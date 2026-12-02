@@ -104,13 +104,18 @@ test("back walks the stack one screen at a time: Manage › Professionals › Ne
   await expect(page).toHaveURL(/\/manage/);
 });
 
-test("back from the new-appointment form returns to the agenda", async ({ page }) => {
+test("back from the booking flow returns through the type step to the agenda", async ({ page }) => {
   await signInAsOwner(page);
   await mockOwnerRest(page);
 
   await page.goto("/agenda");
   await page.getByTestId("owner-new-appointment").click();
+  await expect(page).toHaveURL(/\/book-type/);
+  await page.getByTestId("booking-type-service").click();
   await expect(page).toHaveURL(/\/appointment-form/);
+  // Back on the first step of a flow opened from the type step returns to the type step, then to the agenda.
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
+  await expect(page).toHaveURL(/\/book-type/);
   await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
   await expect(page).toHaveURL(/\/agenda/);
 });

@@ -115,6 +115,7 @@ test("back steps back, a finished step is tappable, and the first step leaves", 
 
   await page.goto("/agenda");
   await page.getByTestId("owner-new-appointment").click();
+  await page.getByTestId("booking-type-service").click();
   await page.getByTestId("option-c1").click();
   await page.getByTestId("option-s1").click();
   await page.getByTestId("option-bs1").click();
@@ -124,6 +125,9 @@ test("back steps back, a finished step is tappable, and the first step leaves", 
   await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 7 · Professional");
   await page.getByTestId("step-customer").click();
   await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
+  // The first step leaves to the type step it was opened from, and that one to the agenda.
+  await back();
+  await expect(page).toHaveURL(/\/book-type/);
   await back();
   await expect(page).toHaveURL(/\/agenda/);
 });
@@ -154,6 +158,7 @@ test("the form opens on the customer step again after leaving it mid-way and aft
 
   await page.goto("/agenda");
   await page.getByTestId("owner-new-appointment").click();
+  await page.getByTestId("booking-type-service").click();
   await page.getByTestId("option-c1").click();
   await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 7 · Service");
 
@@ -161,6 +166,7 @@ test("the form opens on the customer step again after leaving it mid-way and aft
   await page.getByTestId("tab-revenue").click();
   await page.getByTestId("tab-agenda").click();
   await page.getByTestId("owner-new-appointment").click();
+  await page.getByTestId("booking-type-service").click();
   await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
   await expect(page.getByTestId("owner-customer-search")).toHaveValue("");
 
@@ -174,5 +180,6 @@ test("the form opens on the customer step again after leaving it mid-way and aft
   await page.getByTestId("owner-form-create").click();
   await expect(page).toHaveURL(/\/agenda/);
   await page.getByTestId("owner-new-appointment").click();
+  await page.getByTestId("booking-type-service").click();
   await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
 });

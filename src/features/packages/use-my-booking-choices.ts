@@ -14,7 +14,7 @@ export function useMyBookingChoices() {
     if (!profile.data) return [];
 
     return (services.data ?? []).filter((service) => service.active).map((service) => ({
-      professionalId: profile.data.id, professionalName: profile.data.name, professionalServiceId: service.professionalServiceId, serviceId: service.serviceId, serviceName: service.serviceName,
+      durationMinutes: service.durationMinutes, professionalId: profile.data.id, professionalName: profile.data.name, professionalServiceId: service.professionalServiceId, serviceId: service.serviceId, serviceName: service.serviceName,
     }));
   }, [profile.data, services.data]);
 

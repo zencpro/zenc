@@ -1,0 +1,196 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+
+import { RadioBlock } from "../../../components/domain/RadioBlock";
+import { ScreenHeader } from "../../../components/domain/ScreenHeader";
+import { StepBar } from "../../../components/domain/StepBar";
+import { StepError } from "../../../components/domain/StepError";
+import { Button } from "../../../components/ui/Button";
+import { Screen } from "../../../components/ui/Screen";
+import { errorMessage } from "../../../i18n/errors";
+import { useLanguage } from "../../../i18n/use-language";
+import { formatInstantInShopTime } from "../../../lib/dates/shop-time";
+import { formatDateNumeric } from "../../../lib/i18n/format";
+import { useBack } from "../../../lib/navigation/use-back";
+import { useFreshOnFocus } from "../../../lib/navigation/use-fresh-on-focus";
+import { useStepBack } from "../../../lib/navigation/use-step-back";
+import { useSupabaseSession } from "../../../providers/AppProviders";
+import { DateStep, TimeStep } from "../../availability/steps";
+import { fitsBefore, parsePresets } from "../../booking-type/presets";
+import { getMyClient } from "../../clients/api";
+import { getMyProfessionalProfile, listMyProfessionalServices } from "../../professionals/api";
+import { priceText } from "../../services/price-text";
+import { AgreedPriceFields } from "../AgreedPriceFields";
+import { parseAgreedPrice } from "../agreed-price";
+import { bookAsProfessional, searchMyCustomers } from "../professional-booking";
+import { CustomerStep } from "./CustomerStep";
+import type { CustomerChoice } from "./CustomerStep";
+import { bookSteps } from "./flow";
+import type { BookStep } from "./flow";
+
+// The professional's "Serviço comum": customer > service > date > time > review, on their own calendar (no professional step).
+export function ProfessionalBookFlow() {
+  const { generation, restart } = useFreshOnFocus();
+
+  return <BookSteps key={generation} onDone={restart} />;
+}
+
+function BookSteps({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const router = useRouter();
+  const back = useBack();
+  const queryClient = useQueryClient();
+  const { profile, supabase } = useSupabaseSession();
+  // A free slot tapped on the agenda fixes date and time; the client screen fixes the customer (see the route contract in the plan).
+  const presets = parsePresets(useLocalSearchParams());
+  const [reschedule, setReschedule] = useState(false);
+  const slotPreset = presets.startsAt !== null && !reschedule;
+  const steps = bookSteps({ customerKnown: presets.customerId !== null, slotPreset });
+  const [trail, setTrail] = useState<BookStep[]>([steps[0]]);
+  const step = trail[trail.length - 1];
+  const today = formatInstantInShopTime(new Date()).localDate;
+  const [term, setTerm] = useState("");
+  const [customer, setCustomer] = useState<CustomerChoice | null>(presets.customerId ? { id: presets.customerId, name: "" } : null);
+  const [professionalServiceId, setProfessionalServiceId] = useState<string | null>(null);
+  const [localDate, setLocalDate] = useState(presets.localDate ?? today);
+  const [startsAt, setStartsAt] = useState<string | null>(presets.startsAt);
+  const [agreedPrice, setAgreedPrice] = useState("");
+  const [agreedDuration, setAgreedDuration] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  // A ref, not state: two taps in the same frame both see the stale "pending" and each would book.
+  const inFlight = useRef(false);
+  const go = (next: BookStep) => setTrail((existing) => [...existing, next]);
+  const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : back());
+  useStepBack(trail.length > 1, goBack);
+
+  const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
+  const services = useQuery({ queryFn: () => listMyProfessionalServices(supabase), queryKey: ["my-professional-services"] });
+  const customers = useQuery({ queryFn: () => searchMyCustomers(supabase, term), queryKey: ["professional-customers", term] });
+  const client = useQuery({ enabled: presets.customerId !== null, queryFn: () => getMyClient(supabase, presets.customerId ?? ""), queryKey: ["my-client", presets.customerId] });
+  // At a tapped slot only the services that end before the next appointment are offered.
+  const activeServices = (services.data ?? []).filter((service) => service.active && (!slotPreset || !presets.startsAt || fitsBefore(presets.startsAt, presets.until, service.durationMinutes)));
+  const service = activeServices.find((candidate) => candidate.professionalServiceId === professionalServiceId) ?? null;
+  const onRequest = service !== null && service.priceCents === null;
+  const agreed = onRequest && service ? parseAgreedPrice(agreedPrice, agreedDuration, service.durationMinutes) : null;
+  const chosen = startsAt ? formatInstantInShopTime(new Date(startsAt)) : null;
+
+  const book = useMutation({
+    mutationFn: () => {
+      if (!customer || !professionalServiceId || !startsAt) throw new Error("INCOMPLETE");
+
+      return bookAsProfessional(supabase, {
+        customer: "id" in customer ? { id: customer.id } : customer,
+        professionalServiceId,
+        startsAt,
+        ...(agreed ? { agreedPriceCents: agreed.agreedPriceCents, durationMinutes: agreed.durationMinutes } : {}),
+      });
+    },
+    onError: (error) => {
+      inFlight.current = false;
+      void queryClient.invalidateQueries({ queryKey: ["professional-slots"] });
+      void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
+      // The time may have been taken: back to the times (the tapped slot: to the date step), and say why.
+      setStartsAt(null);
+      if (slotPreset) {
+        setReschedule(true);
+        setTrail((existing) => [...existing.slice(0, existing.indexOf("service") + 1), "date"]);
+      } else setTrail((existing) => existing.slice(0, existing.indexOf("time") + 1));
+      setError(errorMessage(error, t, t("professional.agenda.bookError")));
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
+      void queryClient.invalidateQueries({ queryKey: ["professional-slots"] });
+      void queryClient.invalidateQueries({ queryKey: ["professional-customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
+      onDone();
+      router.navigate({ params: { booked: "1", date: chosen?.localDate ?? localDate }, pathname: "/my-agenda" } as never);
+    },
+  });
+  const confirm = () => {
+    if (!startsAt || inFlight.current || book.isPending || (onRequest && agreed === null)) return;
+    inFlight.current = true;
+    book.mutate();
+  };
+
+  const customerName = customer?.name || client.data?.customer.fullName || "";
+
+  return (
+    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
+        <View className="items-center p-5">
+          <View className="w-full max-w-[420px] gap-4">
+            <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={t(`professionalBook.titles.${step}`)} />
+            <StepBar
+              canSelect={(key) => trail.includes(key as BookStep)}
+              currentKey={step}
+              label={t("book.stepOf", { current: steps.indexOf(step) + 1, name: t(`professionalBook.steps.${step}`), total: steps.length })}
+              onSelect={(key) => setTrail((existing) => existing.slice(0, existing.indexOf(key as BookStep) + 1))}
+              steps={steps.map((key) => ({ key, label: t(`professionalBook.steps.${key}`) }))}
+            />
+            <StepError message={error} testID="professional-book-error" />
+
+            {step === "customer" ? <CustomerStep customers={customers.data ?? []} onPick={(picked) => { setCustomer(picked); go("service"); }} onSearch={setTerm} /> : null}
+
+            {step === "service" ? (
+              <RadioBlock
+                items={activeServices.map((option) => ({
+                  key: option.professionalServiceId,
+                  label: `${option.serviceName} · ${option.durationMinutes} min · ${priceText(t, option.priceCents)}`,
+                  onPress: () => {
+                    setProfessionalServiceId(option.professionalServiceId);
+                    if (!slotPreset) setStartsAt(null);
+                    setAgreedPrice("");
+                    setAgreedDuration(String(option.durationMinutes));
+                    go(slotPreset ? "review" : "date");
+                  },
+                  selected: option.professionalServiceId === professionalServiceId,
+                }))}
+                testID="professional-book-services"
+              />
+            ) : null}
+
+            {step === "date" ? <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setStartsAt(null); }} onContinue={() => go("time")} professionalId={professional.data?.id} testID="professional-book-continue-date" today={today} /> : null}
+
+            {step === "time" && professional.data && professionalServiceId ? (
+              <TimeStep localDate={localDate} onContinue={() => go("review")} onSelect={(value) => { setError(null); setStartsAt(value); }} professionalId={professional.data.id} professionalServiceId={professionalServiceId} startsAt={startsAt} testID="professional-book-continue-time" />
+            ) : null}
+
+            {step === "review" ? (
+              <>
+                <View className="gap-2 rounded-[20px] bg-neutral-50 p-4" testID="professional-book-summary">
+                  {[
+                    [t("common.customer"), customerName],
+                    [t("book.summary.service"), service?.serviceName ?? ""],
+                    [t("book.summary.date"), chosen ? formatDateNumeric(chosen.localDate, language) : ""],
+                    [t("book.summary.time"), chosen?.localTime ?? ""],
+                    [t("professionalBook.price"), priceText(t, service?.priceCents)],
+                  ].map(([label, value]) => (
+                    <View className="flex-row justify-between gap-3" key={label}>
+                      <Text className="text-sm font-sans text-neutral-600">{label}</Text>
+                      <Text className="flex-shrink text-right text-sm font-sans-semibold text-ink">{value}</Text>
+                    </View>
+                  ))}
+                </View>
+                {slotPreset ? (
+                  <Button
+                    label={t("professionalBook.changeTime")}
+                    onPress={() => { setReschedule(true); setStartsAt(null); go("date"); }}
+                    testID="professional-book-change-time"
+                    variant="outline"
+                  />
+                ) : null}
+                {onRequest ? <AgreedPriceFields duration={agreedDuration} onDuration={setAgreedDuration} onPrice={setAgreedPrice} price={agreedPrice} testPrefix="professional-book" /> : null}
+                <Button disabled={!startsAt || book.isPending || (onRequest && agreed === null)} label={t("professional.agenda.bookConfirm")} onPress={confirm} size="lg" testID="professional-book-confirm" />
+              </>
+            ) : null}
+          </View>
+        </View>
+      </KeyboardAwareScrollView>
+    </Screen>
+  );
+}

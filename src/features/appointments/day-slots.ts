@@ -1,5 +1,6 @@
 import type { AvailableSlot } from "../availability/types";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
+import { fitsBefore } from "../booking-type/presets";
 import type { ProfessionalAgendaAppointment } from "./professional-agenda";
 
 export type DayEntry =
@@ -23,7 +24,10 @@ export function buildDayTimeline(appointments: ProfessionalAgendaAppointment[], 
 }
 
 export function slotFitsService(slot: AvailableSlot, nextBusyStart: string | null, durationMinutes: number) {
-  if (!nextBusyStart) return true;
+  return fitsBefore(slot.startsAt, nextBusyStart, durationMinutes);
+}
 
-  return new Date(slot.startsAt).getTime() + durationMinutes * 60_000 <= new Date(nextBusyStart).getTime();
+// Where the free time starting at `startsAt` ends: the start of the first live appointment after it (null: nothing follows that day).
+export function nextBusyStartAfter(appointments: Array<Pick<ProfessionalAgendaAppointment, "startsAt" | "status">>, startsAt: string): string | null {
+  return appointments.filter((appointment) => appointment.status !== "cancelled" && appointment.startsAt > startsAt).map((appointment) => appointment.startsAt).sort()[0] ?? null;
 }

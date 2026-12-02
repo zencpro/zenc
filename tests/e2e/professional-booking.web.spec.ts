@@ -49,6 +49,7 @@ async function mockProfessionalRest(page: Page, handler?: RestHandler) {
     }
     if (path.endsWith("/rpc/list_my_professional_agenda")) return json(route, []);
     if (path.endsWith("/schedule_overrides") && route.request().method() === "GET") return json(route, []);
+    if (path.endsWith("/rpc/list_unavailable_dates")) return json(route, []);
     await route.abort();
   });
 }
@@ -76,21 +77,28 @@ test("a professional books a name-only customer from a free slot on the agenda",
 
   await page.goto("/my-agenda");
   await page.getByTestId("professional-free-slot").first().click();
-  await expect(page.getByTestId("professional-book-name")).toBeVisible();
-  await expect(page.getByTestId("professional-book-confirm")).toBeDisabled();
+  // The free slot opens the type step; the professional has no plans.
+  await expect(page.getByRole("heading", { name: "What to book?" })).toBeVisible();
+  await expect(page.getByTestId("booking-type-plan")).toHaveCount(0);
+  await page.getByTestId("booking-type-service").click();
 
+  await expect(page.getByTestId("professional-book-customer-continue")).toBeDisabled();
   await page.getByTestId("professional-book-name").fill("Walk In");
   await expect(page.getByTestId("professional-book-no-email")).toBeVisible();
+  await page.getByTestId("professional-book-customer-continue").click();
+  await page.getByTestId("option-bs1").click();
+  // A tapped slot fixes the date and the time: the next step is the review.
+  await expect(page.getByTestId("professional-book-summary")).toContainText("Walk In");
   await page.getByTestId("professional-book-confirm").click();
 
   await expect(page.getByText("Appointment booked.")).toBeVisible();
-  await expect(page.getByTestId("professional-book-name")).toBeHidden();
+  await expect(page).toHaveURL(/\/my-agenda/);
   expect(bodies.professional_book_new_customer).toEqual({
     target_professional_service_id: "bs1", target_email: null, target_name: "Walk In", target_notes: null, target_phone: null, target_starts_at: slotStart.toISOString(),
   });
 });
 
-test("the booking pop-up is a floating window that closes with the X or a tap outside", async ({ page }) => {
+test("Back from the first step of the booking returns to the type step, and from there to the agenda", async ({ page }) => {
   const slotStart = new Date(Date.now() + 3 * 60 * 60 * 1000);
 
   await signIn(page, professionalUserId);
@@ -104,25 +112,15 @@ test("the booking pop-up is a floating window that closes with the X or a tap ou
 
   await page.goto("/my-agenda");
   await page.getByTestId("professional-free-slot").first().click();
+  await page.getByTestId("booking-type-service").click();
   await expect(page.getByTestId("professional-book-name")).toBeVisible();
-
-  // A floating window like the agenda pop-up (not glued to the bottom edge), with an X to close it.
-  const box = (await page.getByTestId("professional-book-sheet").boundingBox())!;
-  const viewport = page.viewportSize()!;
-  expect(box.x).toBeGreaterThan(0);
-  expect(box.x + box.width).toBeLessThan(viewport.width);
-  expect(box.y + box.height).toBeLessThan(viewport.height);
-  await expect(page.getByTestId("professional-book-sheet")).toHaveCSS("border-top-left-radius", "16px");
-  await page.getByTestId("professional-book-close").click();
-  await expect(page.getByTestId("professional-book-name")).toBeHidden();
-
-  await page.getByTestId("professional-free-slot").first().click();
-  await expect(page.getByTestId("professional-book-name")).toBeVisible();
-  await page.mouse.click(5, 5); // the dimmed area around the window
-  await expect(page.getByTestId("professional-book-name")).toBeHidden();
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
+  await expect(page).toHaveURL(/\/professional-book-type/);
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
+  await expect(page).toHaveURL(/\/my-agenda/);
 });
 
-test("a slot conflict shows the error and keeps the agenda usable", async ({ page }) => {
+test("a slot conflict shows the error and opens the date step to choose another time", async ({ page }) => {
   const slotStart = new Date(Date.now() + 3 * 60 * 60 * 1000);
 
   await signIn(page, professionalUserId);
@@ -137,10 +135,15 @@ test("a slot conflict shows the error and keeps the agenda usable", async ({ pag
 
   await page.goto("/my-agenda");
   await page.getByTestId("professional-free-slot").first().click();
+  await page.getByTestId("booking-type-service").click();
   await page.getByTestId("professional-book-name").fill("Walk In");
+  await page.getByTestId("professional-book-customer-continue").click();
+  await page.getByTestId("option-bs1").click();
   await page.getByTestId("professional-book-confirm").click();
 
-  await expect(page.getByText("That time is no longer available.")).toBeVisible();
+  // The error stays at the top of the steps, and the date step opens to choose another time.
+  await expect(page.getByTestId("professional-book-error")).toHaveText("That time is no longer available.");
+  await expect(page.getByTestId("professional-book-continue-date")).toBeVisible();
 });
 
 test("the agenda shows the day summary with free times and today's earnings", async ({ page }) => {

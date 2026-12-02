@@ -84,7 +84,7 @@ export default function ClientDetailScreen() {
                   <ContactLink icon={Phone} testID="client-call" url={telUrl(data.customer.phone)}>{t("professional.clients.call")}</ContactLink>
                 </View>
                 {data.customer.phone ? null : <Text className="text-xs font-sans text-neutral-500">{t("professional.clients.noPhone")}</Text>}
-                <Button label={t("professional.clients.book")} onPress={() => router.push({ params: { bookFor: id }, pathname: "/my-agenda" })} testID="client-book" />
+                <Button label={t("professional.clients.book")} onPress={() => router.push({ params: { customerId: id }, pathname: "/professional-book" } as never)} testID="client-book" />
 
                 <ClientPackages customerId={id} />
 

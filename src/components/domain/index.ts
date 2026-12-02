@@ -32,8 +32,6 @@ export { ScreenHeader } from "./ScreenHeader";
 export type { ScreenHeaderProps } from "./ScreenHeader";
 export { RadioBlock } from "./RadioBlock";
 export type { RadioBlockProps, RadioOption } from "./RadioBlock";
-export { ProfessionalBookingSheet } from "./ProfessionalBookingSheet";
-export type { ProfessionalBookingSheetProps } from "./ProfessionalBookingSheet";
 export { DaySummaryCard } from "./DaySummaryCard";
 export type { DaySummaryCardProps } from "./DaySummaryCard";
 export { NotificationBell } from "./NotificationBell";

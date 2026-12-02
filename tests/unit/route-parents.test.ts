@@ -59,3 +59,29 @@ describe("parentOf", () => {
     expect(parentOf("/no-such-screen")).toBeNull();
   });
 });
+
+describe("the booking type step", () => {
+  it("is reached from the agendas, and the flows opened from it go back to it", () => {
+    expect(parentOf("/book-type")).toBe("/agenda");
+    expect(parentOf("/professional-book-type")).toBe("/my-agenda");
+    for (const [pattern, normal] of [["/appointment-form", "/agenda"], ["/package-sell", "/packages"], ["/recurrence-manual", "/monthly-customers"]] as const) {
+      expect(parentOf(pattern, { from: "type" })).toBe("/book-type");
+      expect(parentOf(pattern, {})).toBe(normal);
+    }
+  });
+
+  it("gives the slot back to the professional's type step so it can be chosen again", () => {
+    const slot = { from: "type", localDate: "2026-12-10", startsAt: "2026-12-10T12:30:00Z", until: "2026-12-10T13:00:00Z" };
+
+    expect(parentOf("/professional-book", slot)).toBe("/professional-book-type?localDate=2026-12-10&startsAt=2026-12-10T12%3A30%3A00Z&until=2026-12-10T13%3A00%3A00Z");
+    expect(parentOf("/professional-package-sell", { ...slot, customerId: "c1" })).toBe("/professional-book-type?localDate=2026-12-10&startsAt=2026-12-10T12%3A30%3A00Z&until=2026-12-10T13%3A00%3A00Z");
+    expect(parentOf("/professional-book", { from: "type" })).toBe("/professional-book-type");
+  });
+
+  it("a flow opened from a client goes back to that client; from nowhere, to the agenda or the list", () => {
+    expect(parentOf("/professional-book", { customerId: "c1" })).toBe("/clients/c1");
+    expect(parentOf("/professional-book", {})).toBe("/my-agenda");
+    expect(parentOf("/professional-package-sell", { customerId: "c1" })).toBe("/clients/c1");
+    expect(parentOf("/professional-package-sell", {})).toBe("/clients");
+  });
+});

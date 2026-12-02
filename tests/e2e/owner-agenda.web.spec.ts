@@ -79,13 +79,15 @@ test("the owner completes and cancels from the agenda", async ({ page }) => {
   await expect.poll(() => state.calls.cancel).toEqual({ appointment_id: "appt-1" });
 });
 
-test("an empty range shows the empty state and the new-appointment button opens the form", async ({ page }) => {
+test("an empty range shows the empty state and the Agendar button opens the type step, and Serviço comum the form", async ({ page }) => {
   await signInAsOwner(page);
   await mockOwnerRest(page, { calls: {}, noOverrides: true, rows: [] });
 
   await page.goto("/agenda");
   await expect(page.getByText("No appointments in this range.")).toBeVisible();
   await page.getByTestId("owner-new-appointment").click();
+  await expect(page).toHaveURL(/\/book-type/);
+  await page.getByTestId("booking-type-service").click();
   await expect(page).toHaveURL(/\/appointment-form/);
 });
 
