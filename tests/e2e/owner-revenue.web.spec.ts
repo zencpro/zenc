@@ -359,3 +359,33 @@ test("an empty period still shows the card with nothing sold and the ticket as a
   await expect(page.getByTestId("stat-average-ticket")).toContainText("—");
 });
 
+test("on a narrow phone the info hints sit in the top-right corner of their tile or card and never under the title", async ({ page }) => {
+  const paidOn = new Date().toISOString().slice(0, 10);
+  const current = { ...report, professionals: [{ ...report.professionals[0], package_share_cents: 1500 }, report.professionals[1]], packages: { count: 1, items: [{ customer_name: "Ana Customer", id: "cp1", name: "Pacote Noiva", paid_on: paidOn, price_cents: 20000 }], paid_cents: 20000 } };
+
+  await page.setViewportSize({ height: 800, width: 360 });
+  await signInAsOwner(page);
+  await mockOwnerRest(page);
+  await page.route("**/rest/v1/rpc/get_shop_report", (route) => route.fulfill({ body: JSON.stringify(current), contentType: "application/json", status: 200 }));
+  await page.goto("/revenue");
+
+  for (const [container, hint, title] of [["stat-average-ticket", "ticket-hint-info", "Average ticket"], ["stat-shop-income", "package-share-hint-info", "Shop income"], ["professional-row-b2", "rent-hint-b2-info", "Bruno Chair"]] as const) {
+    const box = (await page.getByTestId(container).boundingBox())!;
+    const icon = (await page.getByTestId(hint).boundingBox())!;
+    // The right edge of the title's glyphs (the element's own box includes its padding).
+    const textRight = await page.getByTestId(container).getByText(title, { exact: false }).first().evaluate((element) => {
+      const range = document.createRange();
+
+      range.selectNodeContents(element);
+
+      return range.getBoundingClientRect().right;
+    });
+
+    expect(icon.x + icon.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(icon.y).toBeGreaterThanOrEqual(box.y);
+    expect(box.x + box.width - (icon.x + icon.width)).toBeLessThanOrEqual(16);
+    expect(icon.y - box.y).toBeLessThanOrEqual(16);
+    expect(textRight).toBeLessThanOrEqual(icon.x + 1);
+  }
+});
+

@@ -213,23 +213,20 @@ export default function OwnerRevenueScreen() {
                 <BreakdownCard packagesCount={report.packages.count} rows={breakdown(totals, previousTotals)} />
                 <View className="flex-row flex-wrap gap-3">
                   <StatTile
-                    footer={
-                      <View className="flex-row items-center gap-1">
-                        <Text className="flex-shrink text-xs font-sans text-neutral-500">{`${t("owner.revenue.averageTicketHint")}${totals.averageTicketCents === null ? "" : shortDelta(totals.averageTicketCents, previousTotals?.averageTicketCents ?? undefined)}`}</Text>
-                        <InfoHint accessibilityLabel={t("owner.revenue.averageTicketInfo")} body={t("owner.revenue.averageTicketBody")} testID="ticket-hint" title={t("owner.revenue.averageTicket")} />
-                      </View>
-                    }
+                    corner={<InfoHint accessibilityLabel={t("owner.revenue.averageTicketInfo")} body={t("owner.revenue.averageTicketBody")} corner testID="ticket-hint" title={t("owner.revenue.averageTicket")} />}
                     label={t("owner.revenue.averageTicket")}
+                    sublabel={`${t("owner.revenue.averageTicketHint")}${totals.averageTicketCents === null ? "" : shortDelta(totals.averageTicketCents, previousTotals?.averageTicketCents ?? undefined)}`}
                     testID="stat-average-ticket"
                     value={totals.averageTicketCents === null ? "—" : money(totals.averageTicketCents)}
                   />
-                  <StatTile label={t("owner.revenue.shopIncome")} sublabel={`${t("owner.revenue.shopIncomeHint")}${shortDelta(totals.shopIncomeCents, previousTotals?.shopIncomeCents)}`}
-                    footer={totals.packageShareCents > 0 ? (
-                      <View className="flex-row items-center gap-1">
-                        <Text className="flex-shrink text-xs font-sans text-neutral-500" testID="package-share-caption">{t("owner.revenue.packageShareCaption", { amount: money(totals.packageShareCents) })}</Text>
-<InfoHint accessibilityLabel={t("owner.revenue.packageShareInfo")} body={t("owner.revenue.packageShareBody")} testID="package-share-hint" title={t("owner.revenue.packageShareTitle")} />
-                      </View>
-                    ) : null} testID="stat-shop-income" value={money(totals.shopIncomeCents)} />
+                  <StatTile
+                    corner={totals.packageShareCents > 0 ? <InfoHint accessibilityLabel={t("owner.revenue.packageShareInfo")} body={t("owner.revenue.packageShareBody")} corner testID="package-share-hint" title={t("owner.revenue.packageShareTitle")} /> : undefined}
+                    footer={totals.packageShareCents > 0 ? <Text className="text-xs font-sans text-neutral-500" testID="package-share-caption">{t("owner.revenue.packageShareCaption", { amount: money(totals.packageShareCents) })}</Text> : undefined}
+                    label={t("owner.revenue.shopIncome")}
+                    sublabel={`${t("owner.revenue.shopIncomeHint")}${shortDelta(totals.shopIncomeCents, previousTotals?.shopIncomeCents)}`}
+                    testID="stat-shop-income"
+                    value={money(totals.shopIncomeCents)}
+                  />
                   <StatTile label={t("professional.reports.completed")} sublabel={delta(totals.completed, previousTotals?.completed)} testID="stat-completed" value={String(totals.completed)} />
                   <StatTile
                     label={t("professional.reports.cancellationRate")}
@@ -295,9 +292,14 @@ export default function OwnerRevenueScreen() {
 
                 <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("owner.revenue.professionalsTable")}</Text>
                 {rows.map((row) => (
-                  <Card key={row.professionalId} testID={`professional-row-${row.professionalId}`} variant="outlined">
+                  <Card
+                    corner={row.rentEstimateCents > 0 ? <InfoHint accessibilityLabel={t("owner.revenue.rentInfo")} body={t("owner.revenue.rentBody")} corner testID={`rent-hint-${row.professionalId}`} title={t("owner.revenue.rentTitle")} /> : undefined}
+                    key={row.professionalId}
+                    testID={`professional-row-${row.professionalId}`}
+                    variant="outlined"
+                  >
                     <View className="gap-2">
-                      <View className="flex-row items-center justify-between">
+                      <View className={`flex-row items-center justify-between${row.rentEstimateCents > 0 ? " pr-8" : ""}`}>
                         <Text className="text-base font-sans-semibold text-ink">{row.name}</Text>
                         <Text className="text-xs font-sans text-neutral-500">{t("owner.revenue.colCompleted")}: {row.completed}</Text>
                       </View>
@@ -312,10 +314,7 @@ export default function OwnerRevenueScreen() {
                       </View>
                       {row.rentEstimateCents > 0 ? (
                         <View className="flex-row justify-between">
-                          <View className="flex-row items-center gap-1">
-                            <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.rentEstimate")}</Text>
-                            <InfoHint accessibilityLabel={t("owner.revenue.rentInfo")} body={t("owner.revenue.rentBody")} testID={`rent-hint-${row.professionalId}`} title={t("owner.revenue.rentTitle")} />
-                          </View>
+                          <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.rentEstimate")}</Text>
                           <Text className="text-sm font-sans-medium text-ink">{money(row.rentEstimateCents)}</Text>
                         </View>
                       ) : null}

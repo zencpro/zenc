@@ -9,10 +9,12 @@ export type StatTileProps = {
   sublabel?: string;
   // Anything extra under the sublabel (a caption with an info button...).
   footer?: ReactNode;
+  // Pinned to the top-right corner of the tile (an InfoHint with `corner`); the label leaves room for it.
+  corner?: ReactNode;
   testID?: string;
 };
 
-export function StatTile({ footer, label, value, sublabel, testID }: StatTileProps) {
+export function StatTile({ corner, footer, label, value, sublabel, testID }: StatTileProps) {
   return (
     <View
       accessibilityLabel={sublabel ? `${label}: ${value}, ${sublabel}` : `${label}: ${value}`}
@@ -21,12 +23,13 @@ export function StatTile({ footer, label, value, sublabel, testID }: StatTilePro
       style={shadows.level1}
       testID={testID}
     >
-      <Text className="text-sm font-sans-medium text-neutral-600">{label}</Text>
+      <Text className={`text-sm font-sans-medium text-neutral-600${corner ? " pr-8" : ""}`}>{label}</Text>
       <Text className="text-2xl font-display-bold text-ink" style={{ fontVariant: ["tabular-nums"] }}>
         {value}
       </Text>
       {sublabel ? <Text className="text-xs font-sans text-neutral-500">{sublabel}</Text> : null}
       {footer}
+      {corner}
     </View>
   );
 }
