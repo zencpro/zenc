@@ -322,7 +322,14 @@ test("the breakdown card, the average ticket and the change against the previous
   await expect(page.getByTestId("stat-average-ticket")).toContainText("R$ 72,00");
   await expect(page.getByTestId("stat-revenue")).toContainText("R$ 360,00");
   await expect(page.getByTestId("stat-revenue")).toContainText("+350%");
-  await expect(page.getByTestId("stat-shop-income")).toContainText("Includes R$ 15,00 paid out for package visits");
+  await expect(page.getByTestId("package-share-caption")).toHaveText("− R$ 15,00 package payouts");
+  await page.getByTestId("package-share-info").click();
+  await expect(page.getByTestId("package-share-popup")).toContainText("R$ 15,00 is the professionals' commission for package visits made in this period");
+  await page.getByTestId("package-share-popup-close").click();
+  await expect(page.getByTestId("package-share-popup")).toHaveCount(0);
+  await page.getByTestId("package-share-info").click();
+  await page.mouse.click(5, 5);
+  await expect(page.getByTestId("package-share-popup")).toHaveCount(0);
 
   const download = page.waitForEvent("download");
   await page.getByTestId("report-export").click();

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import { shadows } from "../../lib/design/shadows";
@@ -6,10 +7,12 @@ export type StatTileProps = {
   label: string;
   value: string;
   sublabel?: string;
+  // Anything extra under the sublabel (a caption with an info button...).
+  footer?: ReactNode;
   testID?: string;
 };
 
-export function StatTile({ label, value, sublabel, testID }: StatTileProps) {
+export function StatTile({ footer, label, value, sublabel, testID }: StatTileProps) {
   return (
     <View
       accessibilityLabel={sublabel ? `${label}: ${value}, ${sublabel}` : `${label}: ${value}`}
@@ -23,6 +26,7 @@ export function StatTile({ label, value, sublabel, testID }: StatTileProps) {
         {value}
       </Text>
       {sublabel ? <Text className="text-xs font-sans text-neutral-500">{sublabel}</Text> : null}
+      {footer}
     </View>
   );
 }

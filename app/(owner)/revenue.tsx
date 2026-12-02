@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { CheckCircle2, UserX, XCircle } from "lucide-react-native";
+import { CheckCircle2, Info, UserX, XCircle } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { Toast } from "../../src/components/domain/Toast";
 import { Input } from "../../src/components/ui/Input";
@@ -16,6 +16,7 @@ import { SERVICE_SLICE_COLORS } from "../../src/components/charts/geometry";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { InfoPopup } from "../../src/components/domain/InfoPopup";
 import { StatTile } from "../../src/components/domain/StatTile";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
@@ -76,6 +77,7 @@ export default function OwnerRevenueScreen() {
   const [paidOn, setPaidOn] = useState(today);
   const [note, setNote] = useState("");
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [explainShare, setExplainShare] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const refreshRent = () => {
     void queryClient.invalidateQueries({ queryKey: ["owner-report"] });
@@ -217,7 +219,15 @@ export default function OwnerRevenueScreen() {
                     testID="stat-average-ticket"
                     value={totals.averageTicketCents === null ? "—" : money(totals.averageTicketCents)}
                   />
-                  <StatTile label={t("owner.revenue.shopIncome")} sublabel={`${t("owner.revenue.shopIncomeHint")}${shortDelta(totals.shopIncomeCents, previousTotals?.shopIncomeCents)}${totals.packageShareCents > 0 ? `\n${t("owner.revenue.packageShareNote", { amount: money(totals.packageShareCents) })}` : ""}`} testID="stat-shop-income" value={money(totals.shopIncomeCents)} />
+                  <StatTile label={t("owner.revenue.shopIncome")} sublabel={`${t("owner.revenue.shopIncomeHint")}${shortDelta(totals.shopIncomeCents, previousTotals?.shopIncomeCents)}`}
+                    footer={totals.packageShareCents > 0 ? (
+                      <View className="flex-row items-center gap-1">
+                        <Text className="flex-shrink text-xs font-sans text-neutral-500" testID="package-share-caption">{t("owner.revenue.packageShareCaption", { amount: money(totals.packageShareCents) })}</Text>
+                        <Pressable accessibilityLabel={t("owner.revenue.packageShareInfo")} accessibilityRole="button" className="h-6 w-6 items-center justify-center" hitSlop={10} onPress={() => setExplainShare(true)} testID="package-share-info">
+                          <Info color={colors.neutral[500]} size={14} />
+                        </Pressable>
+                      </View>
+                    ) : null} testID="stat-shop-income" value={money(totals.shopIncomeCents)} />
                   <StatTile label={t("professional.reports.completed")} sublabel={delta(totals.completed, previousTotals?.completed)} testID="stat-completed" value={String(totals.completed)} />
                   <StatTile
                     label={t("professional.reports.cancellationRate")}
@@ -370,6 +380,7 @@ export default function OwnerRevenueScreen() {
             ) : null}
           </View>
         </View>
+        <InfoPopup body={t("owner.revenue.packageShareBody", { amount: money(totals?.packageShareCents ?? 0) })} onClose={() => setExplainShare(false)} testID="package-share-popup" title={t("owner.revenue.packageShareTitle")} visible={explainShare} />
         <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
       </ScrollView>
     </Screen>

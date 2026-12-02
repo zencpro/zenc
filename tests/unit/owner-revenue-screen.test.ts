@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 import OwnerRevenueScreen from "../../app/(owner)/revenue";
@@ -83,19 +83,45 @@ describe("the owner revenue screen", () => {
     expect(view.getByTestId("stat-average-ticket")).toHaveTextContent(/—/);
   });
 
-  it("says how much of the shop income is the payout of package visits (a package paid in another period leaves the income negative)", async () => {
+  describe("the package payout caption", () => {
     const withShare = { ...current, professionals: [{ compensationType: "commission" as const, completed: 1, grossCents: 8_000, name: "Ana", packageShareCents: 3_428, professionalId: "b1", professionalShareCents: 3_428, rentEstimateCents: 0, rentPaidCents: 0 }] };
-    const view = await renderScreen(withShare, before);
 
-    await waitFor(() => expect(view.getByTestId("stat-shop-income")).toBeTruthy());
-    expect(view.getByTestId("stat-shop-income")).toHaveTextContent(/Inclui R\$\s34,28 de repasse de visitas de pacotes/);
+    it("is one short line under the shop income, with an info button", async () => {
+      const view = await renderScreen(withShare, before);
+
+      await waitFor(() => expect(view.getByTestId("package-share-caption")).toBeTruthy());
+      expect(view.getByTestId("package-share-caption")).toHaveTextContent(/^−\sR\$\s34,28 repasse de pacotes$/);
+      expect(view.getByTestId("package-share-info").props.accessibilityLabel).toBe("Entenda o repasse de pacotes");
+      expect(view.queryByTestId("package-share-popup")).toBeNull();
+    });
+
+    it("the info button opens a pop-up that explains it, and the X closes it", async () => {
+      const view = await renderScreen(withShare, before);
+
+      await waitFor(() => expect(view.getByTestId("package-share-info")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("package-share-info"));
+      expect(view.getByTestId("package-share-popup")).toHaveTextContent(/Repasse de pacotes/);
+      expect(view.getByTestId("package-share-popup")).toHaveTextContent(/R\$\s34,28 é a comissão dos profissionais por visitas de pacotes feitas neste período\. O valor desses pacotes entra no faturamento no dia em que foram pagos, que pode ser em outro período\. Por isso a receita do estabelecimento pode ficar menor ou até negativa\./);
+      await fireEvent.press(view.getByTestId("package-share-popup-close"));
+      expect(view.queryByTestId("package-share-popup")).toBeNull();
+    });
+
+    it("a tap outside the pop-up closes it too", async () => {
+      const view = await renderScreen(withShare, before);
+
+      await waitFor(() => expect(view.getByTestId("package-share-info")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("package-share-info"));
+      await fireEvent.press(view.getByTestId("package-share-popup-backdrop"));
+      expect(view.queryByTestId("package-share-popup")).toBeNull();
+    });
   });
 
   it("has no such caption when no package visit was paid out", async () => {
     const view = await renderScreen(current, before);
 
     await waitFor(() => expect(view.getByTestId("stat-shop-income")).toBeTruthy());
-    expect(view.getByTestId("stat-shop-income")).not.toHaveTextContent(/Inclui/);
+    expect(view.queryByTestId("package-share-caption")).toBeNull();
+    expect(view.queryByTestId("package-share-info")).toBeNull();
   });
 });
 
