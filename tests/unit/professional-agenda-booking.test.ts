@@ -35,7 +35,12 @@ const renderAgenda = () => {
 };
 
 describe("the professional agenda and the booking flow", () => {
-  beforeAll(async () => i18n.changeLanguage("pt"));
+  beforeAll(async () => {
+    await i18n.changeLanguage("pt");
+    // Only the clock is fixed (midday in the shop's time zone): the day of the free slot and of the next appointment must not depend on the hour the suite runs.
+    jest.useFakeTimers({ doNotFake: ["clearImmediate", "clearInterval", "clearTimeout", "hrtime", "nextTick", "performance", "queueMicrotask", "requestAnimationFrame", "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback", "setImmediate", "setInterval", "setTimeout"], now: new Date("2099-12-10T15:00:00Z") });
+  });
+  afterAll(() => jest.useRealTimers());
   beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
@@ -60,6 +65,8 @@ describe("the professional agenda and the booking flow", () => {
     jest.mocked(listMyProfessionalAgenda).mockResolvedValue([{ customerName: "Ana", endsAt: next, id: "a1", occupiedUntil: next, startsAt: next, status: "scheduled" }] as never);
     const view = await renderAgenda();
 
+    // The next appointment must be on the screen before the tap: its start is where the free time ends.
+    await view.findByTestId("professional-appointment-a1");
     await fireEvent.press(await view.findByTestId("professional-free-slot"));
     expect(mockPush).toHaveBeenCalledWith({ params: { localDate: "2099-12-10", localTime: "10:00:00", startsAt: start, until: next }, pathname: "/professional-book-type" });
   });

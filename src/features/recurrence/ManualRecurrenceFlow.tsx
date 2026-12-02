@@ -22,6 +22,7 @@ import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../lib/i18n/format";
+import { useStepBack } from "../../lib/navigation/use-step-back";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import type { AvailableSlot } from "../availability/types";
 import { useWeekdaySlots } from "./customer-flow/use-weekday-slots";
@@ -71,6 +72,7 @@ export function ManualRecurrenceFlow({ professionals, customers, onCreated, onEx
   const [error, setError] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : onExit());
+  useStepBack(trail.length > 1, goBack);
 
   const planQueries = useQueries({
     queries: professionals.map((item) => ({ queryFn: () => listPlansForProfessional(supabase, item.id), queryKey: ["professional-plans", item.id] })),

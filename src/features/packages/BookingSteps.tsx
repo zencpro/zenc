@@ -12,6 +12,7 @@ import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../lib/i18n/format";
+import { useStepBack } from "../../lib/navigation/use-step-back";
 import { DateStep, TimeStep } from "../availability/steps";
 import type { BookingChoice } from "./rules";
 
@@ -53,6 +54,8 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
   const [feedback, setFeedback] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : onExit());
+  // Android Back pops a step; on the first step it goes to the screen around (the layout, or the sell flow's own back).
+  useStepBack(trail.length > 1, goBack);
 
   const services = useMemo(() => {
     const seen = new Map<string, string>();

@@ -6,8 +6,10 @@ import ProfessionalBookScreen from "../../app/(professional)/professional-book";
 import { bookAsProfessional } from "../../src/features/appointments/professional-booking";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../src/features/professionals/api";
 import i18n from "../../src/i18n";
+import { hardwareBack } from "./hardware-back";
 import { DomainError } from "../../src/lib/errors/domain-errors";
 
+const back = hardwareBack();
 const mockFocus: Array<() => void> = [];
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
@@ -48,6 +50,7 @@ describe("the professional's stepped booking", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
   beforeEach(() => {
     jest.clearAllMocks();
+    back.install();
     mockFocus.length = 0;
     mockParams = {};
     jest.mocked(getMyProfessionalProfile).mockResolvedValue({ id: "pro1", name: "Pro" } as never);
@@ -150,6 +153,30 @@ describe("the professional's stepped booking", () => {
 
     await waitFor(() => expect(view.getByTestId("professional-book-name")).toBeTruthy());
     expect(view.queryByTestId("option-ps1")).toBeNull();
+  });
+
+  it("Android's hardware Back pops one step like the on-screen Back, and only the first step lets it through", async () => {
+    const view = await renderFlow();
+
+    expect(back.press()).toBe(false);
+    await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("option-c1"));
+    await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("option-ps1"));
+    await fireEvent.press(view.getByTestId("stub-date"));
+    await fireEvent.press(view.getByTestId("stub-time"));
+    expect(view.getByTestId("professional-book-confirm")).toBeTruthy();
+
+    await act(async () => { expect(back.press()).toBe(true); });
+    expect(view.getByTestId("stub-time")).toBeTruthy();
+    await act(async () => { expect(back.press()).toBe(true); });
+    expect(view.getByTestId("stub-date")).toBeTruthy();
+    await act(async () => { expect(back.press()).toBe(true); });
+    expect(view.getByTestId("option-ps1")).toBeTruthy();
+    await act(async () => { expect(back.press()).toBe(true); });
+    await waitFor(() => expect(view.getByTestId("professional-book-name")).toBeTruthy());
+    expect(back.press()).toBe(false);
+    expect(mockBack).not.toHaveBeenCalled();
   });
 
   it("goes back one step, and leaves from the first one", async () => {

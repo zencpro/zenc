@@ -17,6 +17,7 @@ import { formatInstantInShopTime } from "../../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../../lib/i18n/format";
 import { useBack } from "../../../lib/navigation/use-back";
 import { useFreshOnFocus } from "../../../lib/navigation/use-fresh-on-focus";
+import { useStepBack } from "../../../lib/navigation/use-step-back";
 import { useSupabaseSession } from "../../../providers/AppProviders";
 import { DateStep, TimeStep } from "../../availability/steps";
 import { fitsBefore, parsePresets } from "../../booking-type/presets";
@@ -65,6 +66,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const inFlight = useRef(false);
   const go = (next: BookStep) => setTrail((existing) => [...existing, next]);
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : back());
+  useStepBack(trail.length > 1, goBack);
 
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
   const services = useQuery({ queryFn: () => listMyProfessionalServices(supabase), queryKey: ["my-professional-services"] });

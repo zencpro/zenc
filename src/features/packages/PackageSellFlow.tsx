@@ -15,6 +15,7 @@ import { Input } from "../../components/ui/Input";
 import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
+import { useStepBack } from "../../lib/navigation/use-step-back";
 import { useFreshOnFocus } from "../../lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { fitsBefore } from "../booking-type/presets";
@@ -70,6 +71,9 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
     [choices, chosen, preset],
   );
   const backFromPackage = fixedCustomer ? back : () => setPhase("customer");
+  // Android Back: the booking steps (a child, asked first) pop their own steps; this walks the phases back (booking > package > customer) and lets the
+  // press through on the first one.
+  useStepBack(phase === "booking" || (phase === "package" && !fixedCustomer), () => (phase === "booking" ? setPhase("package") : setPhase("customer")));
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>

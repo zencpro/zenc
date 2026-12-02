@@ -3,8 +3,15 @@ import React from "react";
 
 import i18n from "../../src/i18n";
 import { PackageBookingSteps } from "../../src/features/packages/BookingSteps";
+import { hardwareBack } from "./hardware-back";
 import { DomainError } from "../../src/lib/errors/domain-errors";
 
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => (() => void) | undefined) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require("react").useEffect(callback, [callback]);
+  },
+}));
 jest.mock("../../src/features/availability/steps", () => ({
   DateStep: ({ onContinue }: { onContinue: () => void }) => jest.requireActual("react").createElement(jest.requireActual("react-native").Pressable, { onPress: onContinue, testID: "stub-date" }),
   TimeStep: ({ onContinue, onSelect }: { onContinue: () => void; onSelect: (value: string) => void }) =>
@@ -63,6 +70,34 @@ describe("PackageBookingSteps with a preset time", () => {
 
     await waitFor(() => expect(view.getByTestId("pk-error")).toBeTruthy());
     expect(view.getByTestId("pk-confirm")).toBeTruthy();
+  });
+});
+
+describe("PackageBookingSteps and Android's hardware Back", () => {
+  const back = hardwareBack();
+
+  beforeAll(async () => i18n.changeLanguage("pt"));
+  beforeEach(() => back.install());
+
+  it("pops one step at a time, and lets the press through on the first step", async () => {
+    const onExit = jest.fn();
+    const view = await render(React.createElement(PackageBookingSteps, { choices, confirmLabel: "Vender", errorFallback: "Falhou", onConfirm: jest.fn(), onExit, testIDPrefix: "pk" }));
+
+    expect(back.press()).toBe(false);
+    await fireEvent.press(view.getByText("Corte"));
+    await fireEvent.press(view.getByText("Ana"));
+    await fireEvent.press(view.getByTestId("stub-date"));
+    await fireEvent.press(view.getByTestId("stub-time"));
+    expect(view.getByTestId("pk-confirm")).toBeTruthy();
+
+    await act(async () => { expect(back.press()).toBe(true); });
+    expect(view.getByTestId("stub-time")).toBeTruthy();
+    await act(async () => { expect(back.press()).toBe(true); });
+    await act(async () => { expect(back.press()).toBe(true); });
+    await act(async () => { expect(back.press()).toBe(true); });
+    expect(view.getByText("Corte")).toBeTruthy();
+    expect(back.press()).toBe(false);
+    expect(onExit).not.toHaveBeenCalled();
   });
 });
 

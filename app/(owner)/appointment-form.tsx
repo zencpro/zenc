@@ -27,6 +27,7 @@ import { useLanguage } from "../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useStepBack } from "../../src/lib/navigation/use-step-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 
@@ -58,6 +59,7 @@ export default function OwnerAppointmentFormScreen() {
   const [selectedStartsAt, setSelectedStartsAt] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : back());
+  useStepBack(trail.length > 1, goBack);
 
   // The owner Tabs navigator keeps this screen mounted when the user leaves it, so the form must forget itself: every open starts at
   // step 1 with nothing chosen. The cleanup of a focus effect runs when the screen loses focus (tab switch, or leaving after booking).
