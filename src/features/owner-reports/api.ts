@@ -23,7 +23,7 @@ export async function getShopReport(supabase: Pick<SupabaseClient, "rpc">, start
   }
 
   const payload = (data ?? {}) as {
-    professionals?: Array<{ professional_id: string; professional_share_cents: number; compensation_type: "chair_rental" | "commission"; completed: number; gross_cents: number; name: string; rent_estimate_cents: number; rent_paid_cents?: number }>;
+    professionals?: Array<{ professional_id: string; professional_share_cents: number; compensation_type: "chair_rental" | "commission"; completed: number; gross_cents: number; name: string; package_share_cents?: number; rent_estimate_cents: number; rent_paid_cents?: number }>;
     days?: Array<{ cancelled: number; completed: number; date: string; gross_cents: number; no_show: number; plan_cents?: number; plan_completed?: number; single_cents?: number; single_completed?: number; upcoming: number }>;
     services?: Array<{ completed: number; gross_cents: number; name: string; service_id: string }>;
     packages?: { count: number; items: Array<{ customer_name: string; id: string; name: string; paid_on: string; price_cents: number }>; paid_cents: number };
@@ -32,7 +32,7 @@ export async function getShopReport(supabase: Pick<SupabaseClient, "rpc">, start
   return {
     professionals: (payload.professionals ?? []).map((b) => ({
       professionalId: b.professional_id, professionalShareCents: b.professional_share_cents, compensationType: b.compensation_type, completed: b.completed,
-      grossCents: b.gross_cents, name: b.name, rentEstimateCents: b.rent_estimate_cents, rentPaidCents: b.rent_paid_cents ?? 0,
+      grossCents: b.gross_cents, name: b.name, packageShareCents: b.package_share_cents ?? 0, rentEstimateCents: b.rent_estimate_cents, rentPaidCents: b.rent_paid_cents ?? 0,
     })),
     days: (payload.days ?? []).map((d) => ({
       cancelled: d.cancelled, completed: d.completed, date: d.date, grossCents: d.gross_cents, noShow: d.no_show, planCents: d.plan_cents ?? 0, planCompleted: d.plan_completed ?? 0,

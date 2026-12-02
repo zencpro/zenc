@@ -8,7 +8,8 @@ export type ShopDay = {
 };
 export type ShopProfessional = {
   professionalId: string; professionalShareCents: number; compensationType: "chair_rental" | "commission"; completed: number;
-  grossCents: number; name: string; rentEstimateCents: number; rentPaidCents: number;
+  // The part of professionalShareCents that comes from package visits (a package is revenue on its paid date, its visits are paid out when they happen).
+  grossCents: number; name: string; packageShareCents: number; rentEstimateCents: number; rentPaidCents: number;
 };
 export type ShopService = { completed: number; grossCents: number; name: string; serviceId: string };
 export type ShopPackage = { customerName: string; id: string; name: string; paidOn: string; priceCents: number };
@@ -20,7 +21,7 @@ export type ShopTotals = {
   noShow: number; packagesCents: number; rentEstimateCents: number; rentPaidCents: number; shopIncomeCents: number;
   // Revenue by type (grossCents = singleCents + planCents + packagesCents), the sales behind it and the average ticket: every single appointment,
   // plan visit and paid package counts once (package visits never do); null when nothing was sold.
-  averageTicketCents: number | null; planCents: number; sales: number; singleCents: number;
+  averageTicketCents: number | null; packageShareCents: number; planCents: number; sales: number; singleCents: number;
 };
 
 export function sumShopReport(report: ShopReport): ShopTotals {
@@ -34,6 +35,7 @@ export function sumShopReport(report: ShopReport): ShopTotals {
   const professionalShareCents = report.professionals.reduce((sum, b) => sum + b.professionalShareCents, 0);
   const rentEstimateCents = report.professionals.reduce((sum, b) => sum + b.rentEstimateCents, 0);
   const rentPaidCents = report.professionals.reduce((sum, b) => sum + b.rentPaidCents, 0);
+  const packageShareCents = report.professionals.reduce((sum, b) => sum + b.packageShareCents, 0);
   const closed = days.completed + days.cancelled + days.noShow;
 
   const grossCents = days.grossCents + report.packages.paidCents;
@@ -45,6 +47,7 @@ export function sumShopReport(report: ShopReport): ShopTotals {
     noShow: days.noShow,
     averageTicketCents: sales === 0 ? null : Math.round(grossCents / sales),
     grossCents,
+    packageShareCents,
     planCents: days.planCents,
     sales,
     singleCents: days.singleCents,

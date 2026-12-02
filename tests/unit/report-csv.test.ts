@@ -27,7 +27,7 @@ describe("ownerReportCsv", () => {
   it("writes days, professionals and services with decimal-comma amounts", () => {
     const csv = ownerReportCsv(
       {
-        professionals: [{ professionalId: "b", professionalShareCents: 5000, compensationType: "chair_rental", completed: 1, grossCents: 5000, name: "Bruno", rentEstimateCents: 7000, rentPaidCents: 5000 }],
+        professionals: [{ professionalId: "b", professionalShareCents: 5000, compensationType: "chair_rental", completed: 1, grossCents: 5000, name: "Bruno", packageShareCents: 0, rentEstimateCents: 7000, rentPaidCents: 5000 }],
         days: [{ cancelled: 1, completed: 4, date: "2026-10-01", grossCents: 16000, noShow: 0, planCents: 6000, planCompleted: 2, singleCents: 10000, singleCompleted: 2, upcoming: 2 }],
         services: [{ completed: 3, grossCents: 11000, name: "Cut; Beard", serviceId: "s" }],
         packages: { count: 0, items: [], paidCents: 0 },
