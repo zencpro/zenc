@@ -123,7 +123,9 @@ test("security opens the password screen and privacy explains the owner account"
   await expect(page).toHaveURL(/\/owner-profile\/security\/password/);
 
   await page.goto("/owner-profile/privacy");
-  await expect(page.getByTestId("owner-privacy-note")).toContainText("cannot be deleted from the app");
+  await page.getByTestId("owner-privacy-hint-info").click();
+  await expect(page.getByTestId("owner-privacy-hint-popup")).toContainText("cannot be deleted from the app");
+  await page.getByTestId("owner-privacy-hint-popup-close").click();
 });
 
 test("Serve as a professional creates a professional linked to the owner and opens its profile; turning it off deactivates", async ({ page }) => {
