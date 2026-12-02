@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -69,11 +69,13 @@ export default function OwnerScheduleScreen() {
     queryKey: ["owner-schedule", shopId],
   });
   const lunches = useQuery({ enabled: shopId !== null, queryFn: () => listShopLunchBreaks(supabase, shopId ?? ""), queryKey: ["owner-lunch", shopId] });
-  const professionals = data.data?.professionals ?? [];
+  // Only active professionals: archived and deactivated ones are not offered (their stored hours stay as they are).
+  const professionals = useMemo(() => (data.data?.professionals ?? []).filter((item: OwnerProfessional) => item.active), [data.data?.professionals]);
 
   useEffect(() => {
-    // `?professional=<id>` (the owner hub's guide) picks that professional when it belongs to the shop; otherwise the first one.
-    if (selectedProfessionalId === null && professionals.length > 0) setSelectedProfessionalId(professionals.find((item: OwnerProfessional) => item.id === wanted)?.id ?? professionals[0].id);
+    // `?professional=<id>` (the owner hub's guide) picks that professional when it is an active one of the shop; otherwise the first active one. A
+    // selection that is no longer an active professional falls back the same way.
+    if (professionals.length > 0 && !professionals.some((item: OwnerProfessional) => item.id === selectedProfessionalId)) setSelectedProfessionalId(professionals.find((item: OwnerProfessional) => item.id === wanted)?.id ?? professionals[0].id);
   }, [professionals, selectedProfessionalId, wanted]);
 
   const selectedProfessional = professionals.find((professional: OwnerProfessional) => professional.id === selectedProfessionalId);
