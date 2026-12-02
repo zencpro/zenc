@@ -609,7 +609,7 @@ export const es: DeepStringRecord<typeof en> = {
     },
     profile: {
       save: "Guardar perfil",
-      privacyNote: "La cuenta del dueño del establecimiento no se puede eliminar desde la app. Contacta a soporte para cerrarla. Los datos de clientes que ves aquí son solo para administrar el establecimiento.",
+      privacyNote: "La cuenta del dueño no se puede eliminar desde la app: contacta a soporte para cerrarla. Los datos de clientes que ves aquí son solo para administrar el establecimiento.",
       asProfessional: "Atender como profesional",
       asProfessionalHint: "Aparece en la lista de reservas con tus propios servicios y horarios.",
       guideHours: "Registra tus horarios para aparecer en la reserva.",
@@ -953,7 +953,7 @@ export const es: DeepStringRecord<typeof en> = {
       title: "Conflictos de recurrencia",
       dismiss: "Descartar",
       dismissed: "Fecha descartada.",
-      note: "Los conflictos abiertos son fechas que la tienda no pudo mantener. Habla con el cliente y reprograma esa fecha o descártala.",
+      note: "Los conflictos abiertos son fechas que el establecimiento no pudo mantener. Habla con el cliente y reprograma esa fecha o descártala.",
       reasonSLOT_UNAVAILABLE: "El horario ya no estaba libre",
       reschedule: "Reprogramar",
       rescheduled: "Reprogramado.",

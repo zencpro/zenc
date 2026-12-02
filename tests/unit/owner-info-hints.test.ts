@@ -47,7 +47,7 @@ describe.each(cases)("$name: the note is behind an ⓘ", ({ body, hint, old, scr
     await waitFor(() => expect(view.getByTestId(`${hint}-info`)).toBeTruthy());
     await fireEvent.press(view.getByTestId(`${hint}-info`));
     expect(view.getByTestId(`${hint}-popup`)).toHaveTextContent(body);
-    expect(view.getByTestId(`${hint}-popup`)).toHaveTextContent(new RegExp(i18n.t(title)));
+    expect(view.getByTestId(`${hint}-popup`)).toHaveTextContent(new RegExp((i18n.t as (key: string) => string)(title)));
     await fireEvent.press(view.getByTestId(`${hint}-popup-close`));
     expect(view.queryByTestId(`${hint}-popup`)).toBeNull();
     await fireEvent.press(view.getByTestId(`${hint}-info`));

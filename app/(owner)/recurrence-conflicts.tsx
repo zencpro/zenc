@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Linking, ScrollView, Text, View } from "react-native";
 
 import { EmptyState } from "../../src/components/domain/EmptyState";
+import { InfoHint } from "../../src/components/domain/InfoHint";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../src/components/domain/Toast";
@@ -73,8 +74,7 @@ export default function RecurrenceConflictsScreen() {
       <ScrollView refreshControl={pullToRefresh(pull)} className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("owner.conflicts.back")} onBack={back} title={t("owner.conflicts.title")} />
-            <Text className="text-sm font-sans text-neutral-600">{t("owner.conflicts.note")}</Text>
+            <ScreenHeader backLabel={t("owner.conflicts.back")} onBack={back} right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.conflicts.note")} testID="conflicts-hint" title={t("owner.conflicts.title")} />} title={t("owner.conflicts.title")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.conflicts.loadError"))}</Text> : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}

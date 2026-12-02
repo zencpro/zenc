@@ -610,7 +610,7 @@ export const en = {
     },
     profile: {
       save: "Save profile",
-      privacyNote: "The shop owner account cannot be deleted from the app. Contact support to close it. Customer data you see here is for running the shop only.",
+      privacyNote: "The owner account cannot be deleted from the app: contact support to close it. The customer data you see here is only for running the business.",
       asProfessional: "Serve as a professional",
       asProfessionalHint: "Appear in the booking list with your own services and hours.",
       guideHours: "Add your working hours to appear in booking.",
@@ -954,7 +954,7 @@ export const en = {
       title: "Recurrence conflicts",
       dismiss: "Dismiss",
       dismissed: "Date skipped.",
-      note: "Open conflicts are dates the shop could not keep. Contact the customer, then reschedule that date or dismiss it.",
+      note: "Open conflicts are dates the business could not keep. Contact the customer, then reschedule that date or dismiss it.",
       reasonSLOT_UNAVAILABLE: "The time was no longer free",
       reschedule: "Reschedule",
       rescheduled: "Rescheduled.",
