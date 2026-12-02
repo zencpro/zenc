@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { InfoHint } from "../../components/domain/InfoHint";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
@@ -54,7 +55,7 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("profile.privacy.title")} />
+            <ScreenHeader backLabel={t("common.back")} onBack={back} right={note ? <InfoHint accessibilityLabel={t("common.moreInfo")} body={note} header testID="owner-privacy-hint" title={t("profile.privacy.title")} /> : undefined} title={t("profile.privacy.title")} />
             <LegalLinks kinds={showBusiness ? ["privacy", "terms", "business"] : ["privacy", "terms"]} testIDPrefix="privacy-link" />
             <Button disabled={exportData.isPending} label={t("profile.download")} onPress={() => exportData.mutate()} testID="profile-export" variant="outline" />
             {allowDelete ? (
@@ -67,8 +68,6 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
               ) : (
                 <Button label={t("profile.delete")} onPress={() => setConfirmingDelete(true)} testID="profile-delete" variant="outline" />
               )
-            ) : note ? (
-              <Text className="text-base font-sans text-neutral-700" testID="owner-privacy-note">{note}</Text>
             ) : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
