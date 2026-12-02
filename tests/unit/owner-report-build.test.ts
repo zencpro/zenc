@@ -1,4 +1,4 @@
-import { professionalRows, payoutsPaidByProfessional, sumShopReport, topByValue, type ShopReport } from "../../src/features/owner-reports/build";
+import { breakdown, professionalRows, payoutsPaidByProfessional, sumShopReport, topByValue, type ShopReport } from "../../src/features/owner-reports/build";
 
 const report: ShopReport = {
   professionals: [
@@ -19,7 +19,12 @@ describe("sumShopReport", () => {
     expect(sumShopReport(report)).toEqual({
       professionalShareCents: 9400, cancelled: 1, cancellationRate: 0.333_333_333_333_333_3, completed: 4,
       grossCents: 16000, noShow: 1, packagesCents: 0, rentEstimateCents: 14000, rentPaidCents: 5000, shopIncomeCents: 11600,
+      averageTicketCents: 4000, planCents: 2000, sales: 4, singleCents: 14000,
     });
+  });
+
+  it("splits the revenue by type", () => {
+    expect(sumShopReport(report)).toMatchObject({ planCents: 2000, singleCents: 14000 });
   });
 
   it("has no cancellation rate when nothing was closed", () => {
@@ -68,5 +73,50 @@ describe("payoutsPaidByProfessional", () => {
 
   it("is empty without payouts", () => {
     expect(payoutsPaidByProfessional([])).toEqual({});
+  });
+});
+
+const day = (over: Partial<ShopReport["days"][number]>): ShopReport["days"][number] => ({ cancelled: 0, completed: 0, date: "2026-12-01", grossCents: 0, noShow: 0, planCents: 0, planCompleted: 0, singleCents: 0, singleCompleted: 0, upcoming: 0, ...over });
+const reportOf = (days: ShopReport["days"], packages = { count: 0, paidCents: 0 }): ShopReport => ({ days, packages: { ...packages, items: [] }, professionals: [], services: [] });
+
+describe("the average ticket", () => {
+  // The spec example: 40 single appointments (R$ 2.000) + 10 plan visits (R$ 400) + 2 packages (R$ 600) = R$ 3.000 over 52 sales.
+  const example = reportOf(
+    [day({ completed: 60, grossCents: 240_000, planCents: 40_000, planCompleted: 10, singleCents: 200_000, singleCompleted: 40 })],
+    { count: 2, paidCents: 60_000 },
+  );
+
+  it("is R$ 57,69: each paid package is one sale at its full price, package visits are not counted", () => {
+    // `completed` (60) has 10 package visits in it: they never enter the denominator.
+    expect(sumShopReport(example)).toMatchObject({ averageTicketCents: 5769, grossCents: 300_000, sales: 52 });
+  });
+
+  it("is null when nothing was sold", () => {
+    expect(sumShopReport(reportOf([day({ cancelled: 2 })]))).toMatchObject({ averageTicketCents: null, sales: 0 });
+  });
+});
+
+describe("breakdown", () => {
+  const totals = (over: Record<string, number>) => ({ ...sumShopReport(reportOf([])), ...over }) as ReturnType<typeof sumShopReport>;
+  const now = totals({ grossCents: 10_000, packagesCents: 2_000, planCents: 3_000, singleCents: 5_000 });
+  const before = totals({ grossCents: 8_000, packagesCents: 0, planCents: 3_000, singleCents: 5_000 });
+
+  it("gives the three rows with value, share and the change against the previous period", () => {
+    expect(breakdown(now, before)).toEqual([
+      { cents: 5_000, change: 0, key: "single", share: 0.5 },
+      { cents: 3_000, change: 0, key: "plan", share: 0.3 },
+      { cents: 2_000, change: null, key: "packages", share: 0.2 },
+    ]);
+  });
+
+  it("rounds the change to a whole percent, down as well as up", () => {
+    const rows = breakdown(totals({ grossCents: 9_000, packagesCents: 0, planCents: 3_000, singleCents: 6_000 }), totals({ grossCents: 8_000, packagesCents: 0, planCents: 4_000, singleCents: 4_000 }));
+
+    expect(rows.map((row) => row.change)).toEqual([50, -25, null]);
+  });
+
+  it("has no change without a previous period, and no shares when the total is zero", () => {
+    expect(breakdown(now, null).map((row) => row.change)).toEqual([null, null, null]);
+    expect(breakdown(totals({ grossCents: 0, packagesCents: 0, planCents: 0, singleCents: 0 }), null).map((row) => row.share)).toEqual([0, 0, 0]);
   });
 });
