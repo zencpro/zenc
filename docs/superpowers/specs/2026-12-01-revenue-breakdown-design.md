@@ -71,7 +71,7 @@ Invariant: `gross_cents = single_cents + plan_cents` for every day. Package appo
 5. **Daily or weekly chart:** stacked columns in the same three colours. Packages stack on their paid date. The rows under the chart list each period's total.
 6. **"Por serviço":** services only (single and plan visits). The "Pacotes" slice is removed.
 7. **"Por profissional", "Por resultado", the professionals table, rent and payouts:** unchanged.
-8. **Empty period:** the existing empty state. The card and the ticket do not render when the total is 0.
+8. **Empty period:** the existing empty state, below. The card and the ticket tile always render (the user changed this after the phone test): with a total of 0 the card shows a neutral grey bar with "Nenhuma venda neste período", the three rows at R$ 0,00 and 0%, and their changes against the previous period; the ticket shows "—" when there are no sales.
 
 Colours come from the theme, three distinct slice colours from the existing chart palette, readable in both themes. Copy in pt, en and es.
 
@@ -104,7 +104,7 @@ The existing rows stay as they are.
 - `breakdown` shares and changes, including a previous value of 0;
 - the API mapping defaults;
 - CSV: the summary rows;
-- the screen: the card's three rows with value, % and change; the ticket tile; no "Pacotes" slice in "Por serviço"; no separate Pacotes tile.
+- the screen: the card's three rows with value, % and change (also for an empty period); the ticket tile (a dash with no sales); no "Pacotes" slice in "Por serviço"; no separate Pacotes tile.
 
 **Playwright** on Chromium, Firefox and WebKit:
 - the existing `owner-revenue` spec, updated;
