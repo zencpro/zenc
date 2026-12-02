@@ -82,4 +82,20 @@ describe("the owner revenue screen", () => {
     expect(view.getByTestId("breakdown-row-single")).toHaveTextContent(/↓ 100%/);
     expect(view.getByTestId("stat-average-ticket")).toHaveTextContent(/—/);
   });
+
+  it("says how much of the shop income is the payout of package visits (a package paid in another period leaves the income negative)", async () => {
+    const withShare = { ...current, professionals: [{ compensationType: "commission" as const, completed: 1, grossCents: 8_000, name: "Ana", packageShareCents: 3_428, professionalId: "b1", professionalShareCents: 3_428, rentEstimateCents: 0, rentPaidCents: 0 }] };
+    const view = await renderScreen(withShare, before);
+
+    await waitFor(() => expect(view.getByTestId("stat-shop-income")).toBeTruthy());
+    expect(view.getByTestId("stat-shop-income")).toHaveTextContent(/Inclui R\$\s34,28 de repasse de visitas de pacotes/);
+  });
+
+  it("has no such caption when no package visit was paid out", async () => {
+    const view = await renderScreen(current, before);
+
+    await waitFor(() => expect(view.getByTestId("stat-shop-income")).toBeTruthy());
+    expect(view.getByTestId("stat-shop-income")).not.toHaveTextContent(/Inclui/);
+  });
 });
+

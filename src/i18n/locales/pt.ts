@@ -635,6 +635,7 @@ export const pt: DeepStringRecord<typeof en> = {
       averageTicketHint: "por atendimento ou pacote vendido",
       breakdownTitle: "De onde veio o dinheiro",
       noSales: "Nenhuma venda neste período",
+      packageShareNote: "Inclui {{amount}} de repasse de visitas de pacotes",
       paidCount_one: "{{count}} pago",
       paidCount_other: "{{count}} pagos",
       type: { packages: "Pacotes", plan: "Planos", single: "Serviços avulsos" },

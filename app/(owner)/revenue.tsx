@@ -217,7 +217,7 @@ export default function OwnerRevenueScreen() {
                     testID="stat-average-ticket"
                     value={totals.averageTicketCents === null ? "—" : money(totals.averageTicketCents)}
                   />
-                  <StatTile label={t("owner.revenue.shopIncome")} sublabel={`${t("owner.revenue.shopIncomeHint")}${shortDelta(totals.shopIncomeCents, previousTotals?.shopIncomeCents)}`} testID="stat-shop-income" value={money(totals.shopIncomeCents)} />
+                  <StatTile label={t("owner.revenue.shopIncome")} sublabel={`${t("owner.revenue.shopIncomeHint")}${shortDelta(totals.shopIncomeCents, previousTotals?.shopIncomeCents)}${totals.packageShareCents > 0 ? `\n${t("owner.revenue.packageShareNote", { amount: money(totals.packageShareCents) })}` : ""}`} testID="stat-shop-income" value={money(totals.shopIncomeCents)} />
                   <StatTile label={t("professional.reports.completed")} sublabel={delta(totals.completed, previousTotals?.completed)} testID="stat-completed" value={String(totals.completed)} />
                   <StatTile
                     label={t("professional.reports.cancellationRate")}

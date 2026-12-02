@@ -636,6 +636,7 @@ export const en = {
       averageTicketHint: "per appointment or package sold",
       breakdownTitle: "Where the money came from",
       noSales: "No sales in this period",
+      packageShareNote: "Includes {{amount}} paid out for package visits",
       paidCount_one: "{{count}} paid",
       paidCount_other: "{{count}} paid",
       type: { packages: "Packages", plan: "Plans", single: "Single services" },
