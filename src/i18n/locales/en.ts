@@ -632,6 +632,12 @@ export const en = {
       title: "Zenc",
     },
     revenue: {
+      averageTicket: "Average ticket",
+      averageTicketHint: "per appointment or package sold",
+      breakdownTitle: "Where the money came from",
+      paidCount_one: "{{count}} paid",
+      paidCount_other: "{{count}} paid",
+      type: { packages: "Packages", plan: "Plans", single: "Single services" },
       professionalsTable: "By professional",
       byProfessional: "Revenue by professional",
       byDay: "Revenue by day",

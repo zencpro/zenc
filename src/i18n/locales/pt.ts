@@ -631,6 +631,12 @@ export const pt: DeepStringRecord<typeof en> = {
       title: "Zenc",
     },
     revenue: {
+      averageTicket: "Ticket médio",
+      averageTicketHint: "por atendimento ou pacote vendido",
+      breakdownTitle: "De onde veio o dinheiro",
+      paidCount_one: "{{count}} pago",
+      paidCount_other: "{{count}} pagos",
+      type: { packages: "Pacotes", plan: "Planos", single: "Serviços avulsos" },
       professionalsTable: "Por profissional",
       byProfessional: "Faturamento por profissional",
       byDay: "Faturamento por dia",
