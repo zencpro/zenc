@@ -293,7 +293,7 @@ test("packages paid in the period show in the breakdown card, in the revenue and
 
 test("the breakdown card, the average ticket and the change against the previous period are on screen, and the CSV starts with them", async ({ page }) => {
   const paidOn = new Date().toISOString().slice(0, 10);
-  const current = { ...report, packages: { count: 1, items: [{ customer_name: "Ana Customer", id: "cp1", name: "Pacote Noiva", paid_on: paidOn, price_cents: 20000 }], paid_cents: 20000 } };
+  const current = { ...report, professionals: [{ ...report.professionals[0], package_share_cents: 1500 }, report.professionals[1]], packages: { count: 1, items: [{ customer_name: "Ana Customer", id: "cp1", name: "Pacote Noiva", paid_on: paidOn, price_cents: 20000 }], paid_cents: 20000 } };
   const previous = { ...report, days: [{ ...report.days[0], gross_cents: 8000, plan_cents: 0, plan_completed: 0, single_cents: 8000, single_completed: 2 }], packages: { count: 0, items: [], paid_cents: 0 } };
 
   await signInAsOwner(page);
@@ -322,11 +322,23 @@ test("the breakdown card, the average ticket and the change against the previous
   await expect(page.getByTestId("stat-average-ticket")).toContainText("R$ 72,00");
   await expect(page.getByTestId("stat-revenue")).toContainText("R$ 360,00");
   await expect(page.getByTestId("stat-revenue")).toContainText("+350%");
+  await expect(page.getByTestId("stat-shop-income")).toContainText("Includes R$ 15,00 paid out for package visits");
 
   const download = page.waitForEvent("download");
   await page.getByTestId("report-export").click();
   const lines = (await readFile((await (await download).path())!, "utf8")).replace("\uFEFF", "").split(/\r?\n/);
 
   expect(lines.slice(0, 5)).toEqual(["Single services;120,00", "Plans;40,00", "Packages;200,00", "Total revenue;360,00", "Average ticket;72,00"]);
+});
+
+test("an empty period still shows the card with nothing sold and the ticket as a dash", async ({ page }) => {
+  await signInAsOwner(page);
+  await mockOwnerRest(page);
+  await page.route("**/rest/v1/rpc/get_shop_report", (route) => route.fulfill({ body: JSON.stringify({ days: [], professionals: [], services: [], packages: { count: 0, items: [], paid_cents: 0 } }), contentType: "application/json", status: 200 }));
+
+  await page.goto("/revenue");
+  await expect(page.getByTestId("breakdown-card")).toContainText("No sales in this period");
+  await expect(page.getByTestId("breakdown-row-single")).toContainText("R$ 0,00");
+  await expect(page.getByTestId("stat-average-ticket")).toContainText("—");
 });
 
