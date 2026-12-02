@@ -1,9 +1,15 @@
+import { percentChange } from "../reports/build-report";
 import type { DonutItem } from "../reports/build-report";
 
-export type ShopDay = { cancelled: number; completed: number; date: string; grossCents: number; noShow: number; upcoming: number };
+// grossCents = singleCents + planCents: service revenue of the day (package visits are not revenue, the package counts on its paid date).
+export type ShopDay = {
+  cancelled: number; completed: number; date: string; grossCents: number; noShow: number; planCents: number; planCompleted: number;
+  singleCents: number; singleCompleted: number; upcoming: number;
+};
 export type ShopProfessional = {
   professionalId: string; professionalShareCents: number; compensationType: "chair_rental" | "commission"; completed: number;
-  grossCents: number; name: string; rentEstimateCents: number; rentPaidCents: number;
+  // The part of professionalShareCents that comes from package visits (a package is revenue on its paid date, its visits are paid out when they happen).
+  grossCents: number; name: string; packageShareCents: number; rentEstimateCents: number; rentPaidCents: number;
 };
 export type ShopService = { completed: number; grossCents: number; name: string; serviceId: string };
 export type ShopPackage = { customerName: string; id: string; name: string; paidOn: string; priceCents: number };
@@ -13,23 +19,38 @@ export type ShopReport = { professionals: ShopProfessional[]; days: ShopDay[]; s
 export type ShopTotals = {
   professionalShareCents: number; cancelled: number; cancellationRate: number | null; completed: number; grossCents: number;
   noShow: number; packagesCents: number; rentEstimateCents: number; rentPaidCents: number; shopIncomeCents: number;
+  // Revenue by type (grossCents = singleCents + planCents + packagesCents), the sales behind it and the average ticket: every single appointment,
+  // plan visit and paid package counts once (package visits never do); null when nothing was sold.
+  averageTicketCents: number | null; packageShareCents: number; planCents: number; sales: number; singleCents: number;
 };
 
 export function sumShopReport(report: ShopReport): ShopTotals {
   const days = report.days.reduce(
-    (sum, d) => ({ cancelled: sum.cancelled + d.cancelled, completed: sum.completed + d.completed, grossCents: sum.grossCents + d.grossCents, noShow: sum.noShow + d.noShow }),
-    { cancelled: 0, completed: 0, grossCents: 0, noShow: 0 },
+    (sum, d) => ({
+      cancelled: sum.cancelled + d.cancelled, completed: sum.completed + d.completed, grossCents: sum.grossCents + d.grossCents, noShow: sum.noShow + d.noShow,
+      planCents: sum.planCents + d.planCents, planCompleted: sum.planCompleted + d.planCompleted, singleCents: sum.singleCents + d.singleCents, singleCompleted: sum.singleCompleted + d.singleCompleted,
+    }),
+    { cancelled: 0, completed: 0, grossCents: 0, noShow: 0, planCents: 0, planCompleted: 0, singleCents: 0, singleCompleted: 0 },
   );
   const professionalShareCents = report.professionals.reduce((sum, b) => sum + b.professionalShareCents, 0);
   const rentEstimateCents = report.professionals.reduce((sum, b) => sum + b.rentEstimateCents, 0);
   const rentPaidCents = report.professionals.reduce((sum, b) => sum + b.rentPaidCents, 0);
+  const packageShareCents = report.professionals.reduce((sum, b) => sum + b.packageShareCents, 0);
   const closed = days.completed + days.cancelled + days.noShow;
 
   const grossCents = days.grossCents + report.packages.paidCents;
+  const sales = days.singleCompleted + days.planCompleted + report.packages.count;
 
   return {
-    ...days,
+    cancelled: days.cancelled,
+    completed: days.completed,
+    noShow: days.noShow,
+    averageTicketCents: sales === 0 ? null : Math.round(grossCents / sales),
     grossCents,
+    packageShareCents,
+    planCents: days.planCents,
+    sales,
+    singleCents: days.singleCents,
     packagesCents: report.packages.paidCents,
     professionalShareCents,
     cancellationRate: closed === 0 ? null : (days.cancelled + days.noShow) / closed,
@@ -37,6 +58,22 @@ export function sumShopReport(report: ShopReport): ShopTotals {
     rentPaidCents,
     shopIncomeCents: grossCents - professionalShareCents + rentPaidCents,
   };
+}
+
+export type BreakdownRow = { cents: number; change: number | null; key: "packages" | "plan" | "single"; share: number };
+
+// Where the money came from: single services, plans and packages, each with its share of the total and its change against the previous period
+// (null when there is no previous period or it had none of that type).
+export function breakdown(totals: ShopTotals, previous: ShopTotals | null): BreakdownRow[] {
+  const row = (key: BreakdownRow["key"], cents: number, was: number | undefined): BreakdownRow => ({
+    cents, change: was === undefined ? null : percentChange(cents, was), key, share: totals.grossCents === 0 ? 0 : cents / totals.grossCents,
+  });
+
+  return [
+    row("single", totals.singleCents, previous?.singleCents),
+    row("plan", totals.planCents, previous?.planCents),
+    row("packages", totals.packagesCents, previous?.packagesCents),
+  ];
 }
 
 export function professionalRows(report: ShopReport) {

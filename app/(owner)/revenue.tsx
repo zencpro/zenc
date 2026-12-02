@@ -16,11 +16,13 @@ import { SERVICE_SLICE_COLORS } from "../../src/components/charts/geometry";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { InfoHint } from "../../src/components/domain/InfoHint";
 import { StatTile } from "../../src/components/domain/StatTile";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { Screen } from "../../src/components/ui/Screen";
-import { professionalRows, payoutsPaidByProfessional, sumShopReport, topByValue } from "../../src/features/owner-reports/build";
+import { BREAKDOWN_COLORS, BreakdownCard } from "../../src/features/owner-reports/BreakdownCard";
+import { breakdown, professionalRows, payoutsPaidByProfessional, sumShopReport, topByValue } from "../../src/features/owner-reports/build";
 import { getPayoutOverview, listProfessionalPayouts } from "../../src/features/payouts/api";
 import { PeriodBreakdown } from "../../src/features/payouts/owner/PeriodBreakdown";
 import { getShopReport } from "../../src/features/owner-reports/api";
@@ -144,12 +146,24 @@ export default function OwnerRevenueScreen() {
   const hasActivity = totals ? totals.completed + totals.cancelled + totals.noShow > 0 || totals.packagesCents > 0 || (report?.days.some((d) => d.upcoming > 0) ?? false) : false;
 
   const grouped = daysBetween(range.start, range.end) > WEEKLY_THRESHOLD_DAYS;
-  const series = report ? dailySeries(report.days, range.start, range.end, (d) => d.grossCents) : [];
-  const revenueData = series.map((p) => ({
-    key: p.key,
-    label: grouped ? `${p.from.slice(8)}/${p.from.slice(5, 7)}` : series.length <= 8 ? formatWeekdayShort(p.from, language) : p.from.slice(8),
-    value: p.value,
-  }));
+  // One stacked column per day (or week): single services and plan visits on the day they happened, packages on the day they were paid.
+  const byType = report
+    ? {
+        packages: dailySeries(report.packages.items.map((item) => ({ date: item.paidOn, value: item.priceCents })), range.start, range.end, (item) => item.value),
+        plan: dailySeries(report.days, range.start, range.end, (d) => d.planCents),
+        single: dailySeries(report.days, range.start, range.end, (d) => d.singleCents),
+      }
+    : null;
+  const revenueData = (byType?.single ?? []).map((p, index) => {
+    const segments = (["single", "plan", "packages"] as const).map((key) => ({ color: BREAKDOWN_COLORS[key], key, value: byType?.[key][index]?.value ?? 0 }));
+
+    return {
+      key: p.key,
+      label: grouped ? `${p.from.slice(8)}/${p.from.slice(5, 7)}` : (byType?.single.length ?? 0) <= 8 ? formatWeekdayShort(p.from, language) : p.from.slice(8),
+      segments,
+      value: segments.reduce((sum, segment) => sum + segment.value, 0),
+    };
+  });
   const rows = report ? professionalRows(report) : [];
   const payoutLines = (professionalId: string) => {
     const item = payoutOverview.data?.find((o) => o.professionalId === professionalId);
@@ -165,9 +179,8 @@ export default function OwnerRevenueScreen() {
   };
   const donutColor = (key: string, index: number) => (key === "other" ? colors.neutral[500] : SERVICE_SLICE_COLORS[index % SERVICE_SLICE_COLORS.length]);
   const professionalItems = report ? topByValue(report.professionals.map((b) => ({ key: b.professionalId, name: b.name, value: b.grossCents }))) : [];
-  const serviceItems = report
-    ? topByValue([...report.services.map((s) => ({ key: s.serviceId, name: s.name, value: s.grossCents })), { key: "packages", name: t("owner.revenue.packages"), value: report.packages.paidCents }])
-    : [];
+  // Services only (single and plan visits): packages are in the breakdown card, not mixed into this chart.
+  const serviceItems = report ? topByValue(report.services.map((s) => ({ key: s.serviceId, name: s.name, value: s.grossCents }))) : [];
   const label = (item: { key: string; name: string }) => (item.key === "other" ? t("professional.reports.other") : item.name);
 
   return (
@@ -196,8 +209,24 @@ export default function OwnerRevenueScreen() {
               <>
                 <View className="flex-row flex-wrap gap-3">
                   <StatTile label={t("owner.revenue.revenue")} sublabel={delta(totals.grossCents, previousTotals?.grossCents)} testID="stat-revenue" value={money(totals.grossCents)} />
-                  {totals.packagesCents > 0 ? <StatTile label={t("owner.revenue.packages")} sublabel={t("owner.revenue.packagesHint", { count: report.packages.count })} testID="stat-packages" value={money(totals.packagesCents)} /> : null}
-                  <StatTile label={t("owner.revenue.shopIncome")} sublabel={t("owner.revenue.shopIncomeHint")} testID="stat-shop-income" value={money(totals.shopIncomeCents)} />
+                </View>
+                <BreakdownCard packagesCount={report.packages.count} rows={breakdown(totals, previousTotals)} />
+                <View className="flex-row flex-wrap gap-3">
+                  <StatTile
+                    corner={<InfoHint accessibilityLabel={t("owner.revenue.averageTicketInfo")} body={t("owner.revenue.averageTicketBody")} corner testID="ticket-hint" title={t("owner.revenue.averageTicket")} />}
+                    label={t("owner.revenue.averageTicket")}
+                    sublabel={`${t("owner.revenue.averageTicketHint")}${totals.averageTicketCents === null ? "" : shortDelta(totals.averageTicketCents, previousTotals?.averageTicketCents ?? undefined)}`}
+                    testID="stat-average-ticket"
+                    value={totals.averageTicketCents === null ? "—" : money(totals.averageTicketCents)}
+                  />
+                  <StatTile
+                    corner={totals.packageShareCents > 0 ? <InfoHint accessibilityLabel={t("owner.revenue.packageShareInfo")} body={t("owner.revenue.packageShareBody")} corner testID="package-share-hint" title={t("owner.revenue.packageShareTitle")} /> : undefined}
+                    footer={totals.packageShareCents > 0 ? <Text className="text-xs font-sans text-neutral-500" testID="package-share-caption">{t("owner.revenue.packageShareCaption", { amount: money(totals.packageShareCents) })}</Text> : undefined}
+                    label={t("owner.revenue.shopIncome")}
+                    sublabel={`${t("owner.revenue.shopIncomeHint")}${shortDelta(totals.shopIncomeCents, previousTotals?.shopIncomeCents)}`}
+                    testID="stat-shop-income"
+                    value={money(totals.shopIncomeCents)}
+                  />
                   <StatTile label={t("professional.reports.completed")} sublabel={delta(totals.completed, previousTotals?.completed)} testID="stat-completed" value={String(totals.completed)} />
                   <StatTile
                     label={t("professional.reports.cancellationRate")}
@@ -230,7 +259,7 @@ export default function OwnerRevenueScreen() {
                       <ChartSection rows={serviceItems.map((i) => ({ label: label(i), value: `${money(i.value)}${i.key === "other" ? "" : shortDelta(i.value, before.data?.services.find((x) => x.serviceId === i.key)?.grossCents)}` }))} testID="section-services" title={t("owner.revenue.byService")}>
                         <DonutChart
                           centerLabel={t("owner.revenue.revenue")}
-                          centerValue={money(totals.grossCents)}
+                          centerValue={money(totals.singleCents + totals.planCents)}
                           formatValue={money}
                           slices={serviceItems.map((i, index) => ({ color: donutColor(i.key, index), key: i.key, label: label(i), value: i.value }))}
                           testID="donut-services"
@@ -263,9 +292,14 @@ export default function OwnerRevenueScreen() {
 
                 <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("owner.revenue.professionalsTable")}</Text>
                 {rows.map((row) => (
-                  <Card key={row.professionalId} testID={`professional-row-${row.professionalId}`} variant="outlined">
+                  <Card
+                    corner={row.rentEstimateCents > 0 ? <InfoHint accessibilityLabel={t("owner.revenue.rentInfo")} body={t("owner.revenue.rentBody")} corner testID={`rent-hint-${row.professionalId}`} title={t("owner.revenue.rentTitle")} /> : undefined}
+                    key={row.professionalId}
+                    testID={`professional-row-${row.professionalId}`}
+                    variant="outlined"
+                  >
                     <View className="gap-2">
-                      <View className="flex-row items-center justify-between">
+                      <View className={`flex-row items-center justify-between${row.rentEstimateCents > 0 ? " pr-8" : ""}`}>
                         <Text className="text-base font-sans-semibold text-ink">{row.name}</Text>
                         <Text className="text-xs font-sans text-neutral-500">{t("owner.revenue.colCompleted")}: {row.completed}</Text>
                       </View>
@@ -318,7 +352,6 @@ export default function OwnerRevenueScreen() {
                     </View>
                   </Card>
                 ))}
-                {totals.rentEstimateCents > 0 ? <Text className="text-xs font-sans text-neutral-500">{t("owner.revenue.rentNote")}</Text> : null}
                 {totals.rentEstimateCents > 0 || (payments.data?.length ?? 0) > 0 ? (
                   <View className="gap-2" testID="rent-payments">
                     <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("owner.revenue.paymentsTitle")}</Text>

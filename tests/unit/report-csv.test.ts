@@ -20,14 +20,15 @@ const labels = {
   professional: "Professional", professionalShare: "Professional share", cancelled: "Cancelled", completed: "Completed", date: "Date", earnings: "Earnings",
   noShow: "No-show", rentEstimate: "Rent (estimate)", rentPaid: "Rent paid", revenue: "Revenue", service: "Service", upcoming: "Upcoming",
   customer: "Customer", package: "Package", paidOn: "Paid on",
+  averageTicket: "Average ticket", packages: "Packages", plans: "Plans", single: "Single services", total: "Total revenue",
 };
 
 describe("ownerReportCsv", () => {
   it("writes days, professionals and services with decimal-comma amounts", () => {
     const csv = ownerReportCsv(
       {
-        professionals: [{ professionalId: "b", professionalShareCents: 5000, compensationType: "chair_rental", completed: 1, grossCents: 5000, name: "Bruno", rentEstimateCents: 7000, rentPaidCents: 5000 }],
-        days: [{ cancelled: 1, completed: 4, date: "2026-10-01", grossCents: 16000, noShow: 0, upcoming: 2 }],
+        professionals: [{ professionalId: "b", professionalShareCents: 5000, compensationType: "chair_rental", completed: 1, grossCents: 5000, name: "Bruno", packageShareCents: 0, rentEstimateCents: 7000, rentPaidCents: 5000 }],
+        days: [{ cancelled: 1, completed: 4, date: "2026-10-01", grossCents: 16000, noShow: 0, planCents: 6000, planCompleted: 2, singleCents: 10000, singleCompleted: 2, upcoming: 2 }],
         services: [{ completed: 3, grossCents: 11000, name: "Cut; Beard", serviceId: "s" }],
         packages: { count: 0, items: [], paidCents: 0 },
       },
@@ -35,7 +36,13 @@ describe("ownerReportCsv", () => {
     );
 
     expect(csv).toBe([
-      `${BOM}Date;Completed;Cancelled;No-show;Upcoming;Revenue`,
+      `${BOM}Single services;100,00`,
+      "Plans;60,00",
+      "Packages;0,00",
+      "Total revenue;160,00",
+      "Average ticket;40,00",
+      "",
+      "Date;Completed;Cancelled;No-show;Upcoming;Revenue",
       "2026-10-01;4;1;0;2;160,00",
       "",
       "Professional;Completed;Revenue;Professional share;Rent (estimate);Rent paid",
@@ -57,6 +64,7 @@ describe("ownerReportCsv packages", () => {
       labels,
     );
 
+    expect(csv.split("\r\n").slice(0, 5)).toEqual([`${BOM}Single services;0,00`, "Plans;0,00", "Packages;200,00", "Total revenue;200,00", "Average ticket;200,00"]);
     expect(csv.split("\r\n").slice(-2)).toEqual(["Package;Customer;Paid on;Revenue", "Pacote Noiva;Ana;2026-10-03;200,00"]);
   });
 });
@@ -74,3 +82,12 @@ describe("professionalReportCsv", () => {
     ].join("\r\n"));
   });
 });
+
+describe("ownerReportCsv summary", () => {
+  it("leaves the average ticket empty when nothing was sold", () => {
+    const csv = ownerReportCsv({ professionals: [], days: [], services: [], packages: { count: 0, items: [], paidCents: 0 } }, labels);
+
+    expect(csv.split("\r\n").slice(0, 6)).toEqual([`${BOM}Single services;0,00`, "Plans;0,00", "Packages;0,00", "Total revenue;0,00", "Average ticket;", ""]);
+  });
+});
+

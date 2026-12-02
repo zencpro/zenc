@@ -21,7 +21,7 @@ const report = {
     { professional_id: "b1", professional_share_cents: 4400, compensation_type: "commission", completed: 3, gross_cents: 11000, name: "Ana Professional", rent_estimate_cents: 0 },
     { professional_id: "b2", professional_share_cents: 5000, compensation_type: "chair_rental", completed: 1, gross_cents: 5000, name: "Bruno Chair", rent_estimate_cents: 7000 },
   ],
-  days: [{ cancelled: 1, completed: 4, date: new Date().toISOString().slice(0, 10), gross_cents: 16000, no_show: 0, upcoming: 0 }],
+  days: [{ cancelled: 1, completed: 4, date: new Date().toISOString().slice(0, 10), gross_cents: 16000, no_show: 0, plan_cents: 4000, plan_completed: 1, single_cents: 12000, single_completed: 3, upcoming: 0 }],
   services: [{ completed: 3, gross_cents: 11000, name: "Browser Cut", service_id: "s1" }, { completed: 1, gross_cents: 5000, name: "Pro Cut", service_id: "s2" }],
 };
 
@@ -58,7 +58,7 @@ test("the owner reaches Revenue from the tab bar and sees totals, charts and the
   await expect(page.getByTestId("donut-outcome")).toContainText("Cancelled");
   await expect(page.getByTestId("professional-row-b2")).toContainText("Bruno Chair");
   await expect(page.getByTestId("professional-row-b2")).toContainText("R$ 70,00");
-  await expect(page.getByText(/estimated/i).first()).toBeVisible();
+  await expect(page.getByTestId("rent-hint-b2-info")).toBeVisible();
 });
 
 test("switching the period requests a new range", async ({ page }) => {
@@ -266,7 +266,7 @@ test("an overpaid balance stays inside the card", async ({ page }) => {
   expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
 });
 
-test("packages paid in the period show as their own line, in the revenue, in the services chart and in the CSV", async ({ page }) => {
+test("packages paid in the period show in the breakdown card, in the revenue and in the CSV, not as a tile nor a services slice", async ({ page }) => {
   const paidOn = new Date().toISOString().slice(0, 10);
   const withPackages = { ...report, packages: { count: 1, items: [{ customer_name: "Ana Customer", id: "cp1", name: "Pacote Noiva", paid_on: paidOn, price_cents: 20000 }], paid_cents: 20000 } };
 
@@ -275,12 +275,13 @@ test("packages paid in the period show as their own line, in the revenue, in the
   await page.route("**/rest/v1/rpc/get_shop_report", (route) => route.fulfill({ body: JSON.stringify(withPackages), contentType: "application/json", status: 200 }));
 
   await page.goto("/revenue");
-  await expect(page.getByTestId("stat-packages")).toContainText("R$ 200,00");
-  await expect(page.getByTestId("stat-packages")).toContainText("1 paid in the period");
+  await expect(page.getByTestId("breakdown-row-packages")).toContainText("R$ 200,00");
+  await expect(page.getByTestId("breakdown-row-packages")).toContainText("1 paid");
+  await expect(page.getByTestId("stat-packages")).toHaveCount(0);
   // 16000 of services + 20000 of packages; the shop keeps all of it minus the professionals' shares (9400)
   await expect(page.getByTestId("stat-revenue")).toContainText("R$ 360,00");
   await expect(page.getByTestId("stat-shop-income")).toContainText("R$ 266,00");
-  await expect(page.getByTestId("donut-services")).toContainText("Packages");
+  await expect(page.getByTestId("donut-services")).not.toContainText("Packages");
 
   const download = page.waitForEvent("download");
   await page.getByTestId("report-export").click();
@@ -289,3 +290,102 @@ test("packages paid in the period show as their own line, in the revenue, in the
   expect(content).toContain("Package;Customer;Paid on;Revenue");
   expect(content).toContain(`Pacote Noiva;Ana Customer;${paidOn};200,00`);
 });
+
+test("the breakdown card, the average ticket and the change against the previous period are on screen, and the CSV starts with them", async ({ page }) => {
+  const paidOn = new Date().toISOString().slice(0, 10);
+  const current = { ...report, professionals: [{ ...report.professionals[0], package_share_cents: 1500 }, report.professionals[1]], packages: { count: 1, items: [{ customer_name: "Ana Customer", id: "cp1", name: "Pacote Noiva", paid_on: paidOn, price_cents: 20000 }], paid_cents: 20000 } };
+  const previous = { ...report, days: [{ ...report.days[0], gross_cents: 8000, plan_cents: 0, plan_completed: 0, single_cents: 8000, single_completed: 2 }], packages: { count: 0, items: [], paid_cents: 0 } };
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page);
+  // The current period ends today; the previous one ended days ago.
+  await page.route("**/rest/v1/rpc/get_shop_report", (route) => {
+    const body = route.request().postDataJSON() as { period_end: string };
+    const isCurrent = Date.parse(body.period_end) > Date.now() - 3 * 86_400_000;
+
+    return route.fulfill({ body: JSON.stringify(isCurrent ? current : previous), contentType: "application/json", status: 200 });
+  });
+
+  await page.goto("/revenue");
+  // The week: its previous period ended a week ago, whatever day of the month it is (the month can be a single day long).
+  await page.getByTestId("revenue-period-week").click();
+  const card = page.getByTestId("breakdown-card");
+
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId("breakdown-row-single")).toContainText("R$ 120,00");
+  await expect(page.getByTestId("breakdown-row-single")).toContainText("33%");
+  await expect(page.getByTestId("breakdown-row-single")).toContainText("↑ 50%");
+  await expect(page.getByTestId("breakdown-row-plan")).toContainText("R$ 40,00");
+  await expect(page.getByTestId("breakdown-row-plan")).toContainText("—");
+  await expect(page.getByTestId("breakdown-row-packages")).toContainText("R$ 200,00");
+  // 12000 + 4000 + 20000 over 3 single + 1 plan visit + 1 package = R$ 72,00
+  await expect(page.getByTestId("stat-average-ticket")).toContainText("R$ 72,00");
+  await expect(page.getByTestId("stat-average-ticket")).toContainText("per sale");
+  await expect(page.getByTestId("stat-shop-income")).toContainText("after payouts");
+  await page.getByTestId("ticket-hint-info").click();
+  await expect(page.getByTestId("ticket-hint-popup")).toContainText("Revenue ÷ appointments and packages sold.");
+  await page.getByTestId("ticket-hint-popup-close").click();
+  // The chair rent estimate is explained by an (i) next to its label, not by a note on the page.
+  await expect(page.getByText("Chair rent is estimated")).toHaveCount(0);
+  await page.getByTestId("rent-hint-b2-info").click();
+  await expect(page.getByTestId("rent-hint-b2-popup")).toContainText("Estimate: weekly × days ÷ 7, monthly × days ÷ 30. Only rent recorded as paid counts in revenue.");
+  await page.getByTestId("rent-hint-b2-popup-close").click();
+  await expect(page.getByTestId("stat-revenue")).toContainText("R$ 360,00");
+  await expect(page.getByTestId("stat-revenue")).toContainText("+350%");
+  await expect(page.getByTestId("package-share-caption")).toHaveText("− R$ 15,00 package payouts");
+  await page.getByTestId("package-share-hint-info").click();
+  await expect(page.getByTestId("package-share-hint-popup")).toContainText("Commission for package visits in this period. The package's value counts as revenue on the day it was paid.");
+  await page.getByTestId("package-share-hint-popup-close").click();
+  await expect(page.getByTestId("package-share-hint-popup")).toHaveCount(0);
+  await page.getByTestId("package-share-hint-info").click();
+  await page.mouse.click(5, 5);
+  await expect(page.getByTestId("package-share-hint-popup")).toHaveCount(0);
+
+  const download = page.waitForEvent("download");
+  await page.getByTestId("report-export").click();
+  const lines = (await readFile((await (await download).path())!, "utf8")).replace("\uFEFF", "").split(/\r?\n/);
+
+  expect(lines.slice(0, 5)).toEqual(["Single services;120,00", "Plans;40,00", "Packages;200,00", "Total revenue;360,00", "Average ticket;72,00"]);
+});
+
+test("an empty period still shows the card with nothing sold and the ticket as a dash", async ({ page }) => {
+  await signInAsOwner(page);
+  await mockOwnerRest(page);
+  await page.route("**/rest/v1/rpc/get_shop_report", (route) => route.fulfill({ body: JSON.stringify({ days: [], professionals: [], services: [], packages: { count: 0, items: [], paid_cents: 0 } }), contentType: "application/json", status: 200 }));
+
+  await page.goto("/revenue");
+  await expect(page.getByTestId("breakdown-card")).toContainText("No sales in this period");
+  await expect(page.getByTestId("breakdown-row-single")).toContainText("R$ 0,00");
+  await expect(page.getByTestId("stat-average-ticket")).toContainText("—");
+});
+
+test("on a narrow phone the info hints sit in the top-right corner of their tile or card and never under the title", async ({ page }) => {
+  const paidOn = new Date().toISOString().slice(0, 10);
+  const current = { ...report, professionals: [{ ...report.professionals[0], package_share_cents: 1500 }, report.professionals[1]], packages: { count: 1, items: [{ customer_name: "Ana Customer", id: "cp1", name: "Pacote Noiva", paid_on: paidOn, price_cents: 20000 }], paid_cents: 20000 } };
+
+  await page.setViewportSize({ height: 800, width: 360 });
+  await signInAsOwner(page);
+  await mockOwnerRest(page);
+  await page.route("**/rest/v1/rpc/get_shop_report", (route) => route.fulfill({ body: JSON.stringify(current), contentType: "application/json", status: 200 }));
+  await page.goto("/revenue");
+
+  for (const [container, hint, title] of [["stat-average-ticket", "ticket-hint-info", "Average ticket"], ["stat-shop-income", "package-share-hint-info", "Shop income"], ["professional-row-b2", "rent-hint-b2-info", "Bruno Chair"]] as const) {
+    const box = (await page.getByTestId(container).boundingBox())!;
+    const icon = (await page.getByTestId(hint).boundingBox())!;
+    // The right edge of the title's glyphs (the element's own box includes its padding).
+    const textRight = await page.getByTestId(container).getByText(title, { exact: false }).first().evaluate((element) => {
+      const range = document.createRange();
+
+      range.selectNodeContents(element);
+
+      return range.getBoundingClientRect().right;
+    });
+
+    expect(icon.x + icon.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(icon.y).toBeGreaterThanOrEqual(box.y);
+    expect(box.x + box.width - (icon.x + icon.width)).toBeLessThanOrEqual(16);
+    expect(icon.y - box.y).toBeLessThanOrEqual(16);
+    expect(textRight).toBeLessThanOrEqual(icon.x + 1);
+  }
+});
+

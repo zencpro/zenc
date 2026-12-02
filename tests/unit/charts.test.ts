@@ -53,6 +53,32 @@ describe("ColumnChart", () => {
   });
 });
 
+describe("ColumnChart stacked", () => {
+  const stacked = [
+    { key: "a", label: "Mon", segments: [{ color: "#111", key: "single", value: 100 }, { color: "#222", key: "plan", value: 0 }, { color: "#333", key: "packages", value: 50 }], value: 150 },
+    { key: "b", label: "Tue", segments: [{ color: "#111", key: "single", value: 300 }], value: 300 },
+  ];
+
+  it("draws one coloured mark per non-zero segment, and the tap text still shows the column's total", async () => {
+    const view = await render(React.createElement(ColumnChart, { accessibilityLabel: "Revenue", data: stacked, formatValue: (n: number) => `R$ ${n}`, testID: "chart" }));
+
+    await fireEvent(view.getByTestId("chart"), "layout", layout);
+    expect(view.getByTestId("chart-segment-0-single")).toBeTruthy();
+    expect(view.getByTestId("chart-segment-0-packages")).toBeTruthy();
+    expect(view.queryByTestId("chart-segment-0-plan")).toBeNull();
+    expect(view.getByTestId("chart-segment-1-single")).toBeTruthy();
+    await fireEvent.press(view.getByTestId("chart-bar-0"));
+    expect(view.getByText("Mon: R$ 150")).toBeTruthy();
+  });
+
+  it("without segments the columns are single marks as before", async () => {
+    const view = await render(React.createElement(ColumnChart, { accessibilityLabel: "Earnings", data: [{ key: "a", label: "Mon", value: 100 }], formatValue: String, testID: "chart" }));
+
+    await fireEvent(view.getByTestId("chart"), "layout", layout);
+    expect(view.queryByTestId("chart-segment-0-single")).toBeNull();
+  });
+});
+
 describe("ChartSection", () => {
   it("reveals the data rows on demand", async () => {
     const view = await render(

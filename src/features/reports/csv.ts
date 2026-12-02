@@ -1,3 +1,4 @@
+import { sumShopReport } from "../owner-reports/build";
 import type { ShopReport } from "../owner-reports/build";
 import type { ProfessionalReport } from "./build-report";
 
@@ -5,6 +6,7 @@ export type CsvLabels = {
   professional: string; professionalShare: string; cancelled: string; completed: string; date: string; earnings: string; noShow: string;
   rentEstimate: string; rentPaid: string; revenue: string; service: string; upcoming: string;
   customer: string; package: string; paidOn: string;
+  averageTicket: string; packages: string; plans: string; single: string; total: string;
 };
 
 type Cell = number | string;
@@ -26,7 +28,15 @@ export function toCsv(rows: Cell[][]) {
 const reais = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
 export function ownerReportCsv(report: ShopReport, l: CsvLabels) {
+  const totals = sumShopReport(report);
+
   return toCsv([
+    [l.single, reais(totals.singleCents)],
+    [l.plans, reais(totals.planCents)],
+    [l.packages, reais(totals.packagesCents)],
+    [l.total, reais(totals.grossCents)],
+    [l.averageTicket, totals.averageTicketCents === null ? "" : reais(totals.averageTicketCents)],
+    [],
     [l.date, l.completed, l.cancelled, l.noShow, l.upcoming, l.revenue],
     ...report.days.map((d) => [d.date, d.completed, d.cancelled, d.noShow, d.upcoming, reais(d.grossCents)]),
     [],
