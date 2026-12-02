@@ -1,6 +1,6 @@
 -- The shop report split by type: each day also says how much came from single services and how much from plan visits (and how many), so the app
--- can show where the money comes from. Same signature, security and keys as 0090 (gross_cents = single_cents + plan_cents; package visits stay out
--- of all of them, a package counts once on its paid date in "packages").
+-- can show where the money comes from; each professional also says how much of their share comes from package visits. Same signature, security and
+-- keys as 0090 (gross_cents = single_cents + plan_cents; package visits stay out of all the revenue keys, a package counts once on its paid date in "packages").
 create or replace function public.get_shop_report(period_start date, period_end date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -60,6 +60,12 @@ begin
               then round(coalesce(sum(a.service_price_cents_snapshot * public.commission_percent_at(br.id, a.starts_at)) filter (where a.status = 'completed'), 0) / 100)
             else coalesce(sum(a.service_price_cents_snapshot) filter (where a.status = 'completed'), 0)
           end)::int as professional_share_cents,
+          -- The part of that share that comes from package visits: a package is revenue on its paid date, but each visit is paid out when it happens.
+          (case
+            when br.compensation_type = 'commission'
+              then round(coalesce(sum(a.service_price_cents_snapshot * public.commission_percent_at(br.id, a.starts_at)) filter (where a.status = 'completed' and a.customer_package_item_id is not null), 0) / 100)
+            else coalesce(sum(a.service_price_cents_snapshot) filter (where a.status = 'completed' and a.customer_package_item_id is not null), 0)
+          end)::int as package_share_cents,
           (case
             when br.compensation_type = 'chair_rental'
               then round(br.chair_rental_amount_cents::numeric * period_days / (case when br.chair_rental_frequency = 'weekly' then 7 else 30 end))

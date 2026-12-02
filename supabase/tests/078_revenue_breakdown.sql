@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(15);
+select plan(18);
 
 -- A shop with a single appointment (R$ 50), a plan visit (R$ 40), a package item visit (share R$ 30), a cancelled and a no-show, and a package paid in the period.
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at)
@@ -15,7 +15,7 @@ update public.profiles set role = 'professional' where user_id = 'fd900000-0000-
 insert into public.shops (id, name, slug, owner_user_id) values
   ('fda00000-0000-0000-0000-000000000001', 'T78', 't78-a', 'fd900000-0000-0000-0000-000000000001'),
   ('fda00000-0000-0000-0000-000000000002', 'T78 other', 't78-b', 'fd900000-0000-0000-0000-000000000003');
-insert into public.professionals (id, shop_id, name, user_id) values ('fdb00000-0000-0000-0000-000000000001', 'fda00000-0000-0000-0000-000000000001', 'Ana', 'fd900000-0000-0000-0000-000000000002');
+insert into public.professionals (id, shop_id, name, user_id, commission_percent) values ('fdb00000-0000-0000-0000-000000000001', 'fda00000-0000-0000-0000-000000000001', 'Ana', 'fd900000-0000-0000-0000-000000000002', 40);
 insert into public.customers (id, shop_id, full_name, email) values ('fdc00000-0000-0000-0000-000000000001', 'fda00000-0000-0000-0000-000000000001', 'Customer', 't78-c@example.com');
 insert into public.services (id, shop_id, name, duration_minutes, price_cents) values
   ('fdd00000-0000-0000-0000-000000000001', 'fda00000-0000-0000-0000-000000000001', 'Svc A', 30, 5000),
@@ -88,6 +88,19 @@ select set_config('request.jwt.claim.sub', 'fd900000-0000-0000-0000-000000000001
 select set_config('t78.report', public.get_shop_report(current_date - 2, current_date + 1)::text, false);
 select is((current_setting('t78.report')::jsonb -> 'packages' ->> 'paid_cents')::int, 9000, 'the paid package counts its full price');
 select is((select sum((d ->> 'single_cents')::int + (d ->> 'plan_cents')::int)::int from jsonb_array_elements(current_setting('t78.report')::jsonb -> 'days') d), 9000, 'without adding to the split of the days');
+
+-- what the professionals earn from package visits (the shop income is cash: the package was paid when it was, the visit's share is paid out when it happens)
+select is((select sum((p ->> 'package_share_cents')::int)::int from jsonb_array_elements(current_setting('t78.report')::jsonb -> 'professionals') p), 3600, 'package_share_cents: 40% of the package visit (its snapshot is the whole package, 9000)');
+select is((select sum((p ->> 'professional_share_cents')::int)::int from jsonb_array_elements(current_setting('t78.report')::jsonb -> 'professionals') p), 7200, 'it is part of the professional share (40% of the single, the plan visit and the package visit)');
+reset role;
+update public.customer_packages set paid_at = now() - interval '40 days' where id = current_setting('t78.pkg')::uuid;
+set local role authenticated;
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select set_config('request.jwt.claim.sub', 'fd900000-0000-0000-0000-000000000001', true);
+select set_config('t78.report', public.get_shop_report(current_date - 2, current_date + 1)::text, false);
+select is(
+  (current_setting('t78.report')::jsonb -> 'packages' ->> 'paid_cents')::int || '/' || (select sum((p ->> 'package_share_cents')::int)::int from jsonb_array_elements(current_setting('t78.report')::jsonb -> 'professionals') p),
+  '0/3600', 'a package paid in another period: no package revenue here, but the visit''s share is still paid out in this one');
 
 -- another shop's owner sees none of it; a professional is refused
 select set_config('request.jwt.claim.sub', 'fd900000-0000-0000-0000-000000000003', true);
