@@ -33,6 +33,7 @@ export const pt: DeepStringRecord<typeof en> = {
   notificationsSwitch: { installHint: "No iPhone, adicione o Zenc à Tela de Início primeiro.", label: "Notificações", offHint: "Desativadas neste aparelho.", onHint: "Ativadas neste aparelho." },
   agendaCard: { professional: "Profissional", close: "Fechar", customer: "Cliente", notes: "Observações" },
   common: {
+    moreInfo: "Mais informações",
     priceOnRequest: "A combinar",
     activate: "Ativar",
     allDay: "dia inteiro",
@@ -973,7 +974,7 @@ export const pt: DeepStringRecord<typeof en> = {
       kindOpening: "abertura extra",
       loadError: "Não foi possível carregar os horários.",
       noProfessional: "Adicione um profissional antes de criar horários.",
-      note: "Os períodos de trabalho se repetem toda semana. As exceções usam datas locais do estabelecimento; a disponibilidade é a Tarefa 5.",
+      note: "Os períodos de trabalho se repetem toda semana. As exceções valem para uma data local do estabelecimento.",
       overrideLine: "{{date}} · {{kind}} · {{time}}",
       overridesTitle: "Exceções por data",
       periodLine: "{{weekday}} · {{start}}–{{end}}",

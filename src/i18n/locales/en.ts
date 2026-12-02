@@ -34,6 +34,7 @@ export const en = {
   notificationsSwitch: { installHint: "On iPhone, add Zenc to your Home Screen first.", label: "Notifications", offHint: "Off for this device.", onHint: "On for this device." },
   agendaCard: { professional: "Professional", close: "Close", customer: "Customer", notes: "Notes" },
   common: {
+    moreInfo: "More information",
     priceOnRequest: "On request",
     activate: "Activate",
     allDay: "all day",
@@ -974,7 +975,7 @@ export const en = {
       kindOpening: "opening",
       loadError: "Unable to load schedule.",
       noProfessional: "Add a professional before creating a schedule.",
-      note: "Working periods repeat weekly. Overrides are local shop dates; availability is Task 5.",
+      note: "Working periods repeat every week. Exceptions apply to one local date of the business.",
       overrideLine: "{{date}} · {{kind}} · {{time}}",
       overridesTitle: "Date overrides",
       periodLine: "{{weekday}} · {{start}}–{{end}}",
