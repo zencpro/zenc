@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 
 import OwnerRevenueScreen from "../../app/(owner)/revenue";
@@ -124,6 +124,45 @@ describe("the owner revenue screen", () => {
     await waitFor(() => expect(view.getByTestId("stat-shop-income")).toBeTruthy());
     expect(view.queryByTestId("package-share-caption")).toBeNull();
     expect(view.queryByTestId("package-share-hint-info")).toBeNull();
+  });
+
+  describe("the info hints sit in the top-right corner of their tile or card", () => {
+    const withShare = { ...current, professionals: [{ compensationType: "chair_rental" as const, completed: 1, grossCents: 5_000, name: "Bruno", packageShareCents: 3_428, professionalId: "b2", professionalShareCents: 5_000, rentEstimateCents: 7_000, rentPaidCents: 0 }] };
+    const corner = (view: Awaited<ReturnType<typeof renderScreen>>, id: string) => view.getByTestId(id).props.className as string;
+
+    it("the ticket's ⓘ is pinned in its tile, and the tile's title leaves room for it", async () => {
+      const view = await renderScreen(current, before);
+
+      await waitFor(() => expect(view.getByTestId("ticket-hint-info")).toBeTruthy());
+      expect(corner(view, "ticket-hint-info")).toMatch(/absolute right-3 top-3/);
+      expect(within(view.getByTestId("stat-average-ticket")).getByTestId("ticket-hint-info")).toBeTruthy();
+      expect(within(view.getByTestId("stat-average-ticket")).getByText("Ticket médio").props.className).toMatch(/pr-8/);
+    });
+
+    it("with a package payout the shop income tile has a single ⓘ in its corner and the caption stays as text", async () => {
+      const view = await renderScreen(withShare, before);
+
+      await waitFor(() => expect(view.getByTestId("package-share-hint-info")).toBeTruthy());
+      expect(corner(view, "package-share-hint-info")).toMatch(/absolute right-3 top-3/);
+      expect(within(view.getByTestId("stat-shop-income")).getByTestId("package-share-hint-info")).toBeTruthy();
+      expect(within(view.getByTestId("stat-shop-income")).getByTestId("package-share-caption")).toHaveTextContent(/repasse de pacotes/);
+      expect(within(view.getByTestId("stat-shop-income")).getByText("Receita do estabelecimento").props.className).toMatch(/pr-8/);
+    });
+
+    it("without a payout the shop income tile has no ⓘ at all", async () => {
+      const view = await renderScreen(current, before);
+
+      await waitFor(() => expect(view.getByTestId("stat-shop-income")).toBeTruthy());
+      expect(within(view.getByTestId("stat-shop-income")).queryByTestId("package-share-hint-info")).toBeNull();
+    });
+
+    it("the rent ⓘ is pinned to the top-right corner of that professional's card", async () => {
+      const view = await renderScreen(withShare, before);
+
+      await waitFor(() => expect(view.getByTestId("rent-hint-b2-info")).toBeTruthy());
+      expect(corner(view, "rent-hint-b2-info")).toMatch(/absolute right-3 top-3/);
+      expect(within(view.getByTestId("professional-row-b2")).getByTestId("rent-hint-b2-info")).toBeTruthy();
+    });
   });
 
   describe("the info hints", () => {

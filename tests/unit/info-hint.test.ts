@@ -33,4 +33,22 @@ describe("InfoHint", () => {
     await fireEvent.press(view.getByTestId("ticket-popup-backdrop"));
     expect(view.queryByTestId("ticket-popup")).toBeNull();
   });
+
+  it("has a 44 x 44 touch target in the line and in the corner", async () => {
+    const inline = await render(hint());
+
+    expect(inline.getByTestId("ticket-info").props.className).not.toMatch(/absolute/);
+    expect(inline.getByTestId("ticket-info").props.className).toMatch(/h-6 w-6/);
+    expect(inline.getByTestId("ticket-info").props.hitSlop).toBe(10);
+  });
+
+  it("the corner variant is pinned to the top-right corner of its container, with the same hit area", async () => {
+    const view = await render(React.createElement(InfoHint, { accessibilityLabel: "Entenda o ticket", body: "x", corner: true, testID: "ticket", title: "Ticket médio" }));
+
+    expect(view.getByTestId("ticket-info").props.className).toMatch(/absolute right-3 top-3/);
+    expect(view.getByTestId("ticket-info").props.className).toMatch(/h-6 w-6/);
+    expect(view.getByTestId("ticket-info").props.hitSlop).toBe(10);
+    expect(view.getByTestId("ticket-info").props.accessibilityLabel).toBe("Entenda o ticket");
+  });
 });
+
