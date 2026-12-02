@@ -14,16 +14,18 @@ const changeText = (change: number | null) => (change === null ? "—" : change 
 // "De onde veio o dinheiro": one bar split by the share of each type, then a row per type with its value, its share and its change.
 export function BreakdownCard({ packagesCount, rows }: { packagesCount: number; rows: BreakdownRow[] }) {
   const { t } = useTranslation();
+  const empty = rows.every((row) => row.cents === 0);
 
   return (
     <Card testID="breakdown-card">
       <View className="gap-3">
         <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.revenue.breakdownTitle")}</Text>
-        <View className="h-3 flex-row overflow-hidden rounded-full bg-neutral-100">
+        <View className="h-3 flex-row overflow-hidden rounded-full bg-neutral-200" testID={empty ? "breakdown-bar-empty" : undefined}>
           {rows.filter((row) => row.share > 0).map((row) => (
             <View key={row.key} style={{ backgroundColor: BREAKDOWN_COLORS[row.key], flex: row.share }} testID={`breakdown-bar-${row.key}`} />
           ))}
         </View>
+        {empty ? <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.noSales")}</Text> : null}
         {rows.map((row) => (
           <View className="flex-row items-center gap-2" key={row.key} testID={`breakdown-row-${row.key}`}>
             <View className="h-3 w-3 rounded-full" style={{ backgroundColor: BREAKDOWN_COLORS[row.key] }} />

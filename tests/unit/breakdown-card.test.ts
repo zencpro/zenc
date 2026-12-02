@@ -41,4 +41,24 @@ describe("BreakdownCard", () => {
     expect(view.queryByTestId("breakdown-bar-plan")).toBeNull();
     expect(view.queryByTestId("breakdown-bar-packages")).toBeNull();
   });
+
+  it("with no money at all, shows a neutral bar, 'Nenhuma venda neste período' and the three types at R$ 0,00 and 0%, still with the change", async () => {
+    const zero = [{ cents: 0, change: -100, key: "single", share: 0 }, { cents: 0, change: null, key: "plan", share: 0 }, { cents: 0, change: null, key: "packages", share: 0 }] as const;
+    const view = await render(React.createElement(BreakdownCard, { packagesCount: 0, rows: [...zero] }));
+
+    expect(view.getByTestId("breakdown-card")).toHaveTextContent(/Nenhuma venda neste período/);
+    expect(view.getByTestId("breakdown-bar-empty")).toBeTruthy();
+    expect(view.queryByTestId("breakdown-bar-single")).toBeNull();
+    expect(view.getByTestId("breakdown-row-single")).toHaveTextContent(/R\$\s0,00/);
+    expect(view.getByTestId("breakdown-row-single")).toHaveTextContent(/0% · ↓ 100%/);
+    expect(view.getByTestId("breakdown-row-plan")).toHaveTextContent(/0%/);
+  });
+
+  it("has no empty message and no neutral bar when there is money", async () => {
+    const view = await render(React.createElement(BreakdownCard, { packagesCount: 2, rows: [...rows] }));
+
+    expect(view.queryByText("Nenhuma venda neste período")).toBeNull();
+    expect(view.queryByTestId("breakdown-bar-empty")).toBeNull();
+  });
 });
+

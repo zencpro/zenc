@@ -73,11 +73,13 @@ describe("the owner revenue screen", () => {
     expect(view.getByTestId("breakdown-row-packages")).toHaveTextContent(/R\$\s0,00/);
   });
 
-  it("an empty period shows the empty state, with neither the card nor the ticket", async () => {
+  it("an empty period still shows the card (nothing sold) and the ticket as a dash, with the empty state below", async () => {
     const view = await renderScreen(report([], { count: 0, paidCents: 0 }), before);
 
     await waitFor(() => expect(view.getByText(i18n.t("professional.reports.empty"))).toBeTruthy());
-    expect(view.queryByTestId("breakdown-card")).toBeNull();
-    expect(view.queryByTestId("stat-average-ticket")).toBeNull();
+    expect(view.getByTestId("breakdown-card")).toHaveTextContent(/Nenhuma venda neste período/);
+    expect(view.getByTestId("breakdown-row-single")).toHaveTextContent(/R\$\s0,00/);
+    expect(view.getByTestId("breakdown-row-single")).toHaveTextContent(/↓ 100%/);
+    expect(view.getByTestId("stat-average-ticket")).toHaveTextContent(/—/);
   });
 });

@@ -209,11 +209,14 @@ export default function OwnerRevenueScreen() {
                 <View className="flex-row flex-wrap gap-3">
                   <StatTile label={t("owner.revenue.revenue")} sublabel={delta(totals.grossCents, previousTotals?.grossCents)} testID="stat-revenue" value={money(totals.grossCents)} />
                 </View>
-                {totals.grossCents > 0 ? <BreakdownCard packagesCount={report.packages.count} rows={breakdown(totals, previousTotals)} /> : null}
+                <BreakdownCard packagesCount={report.packages.count} rows={breakdown(totals, previousTotals)} />
                 <View className="flex-row flex-wrap gap-3">
-                  {totals.averageTicketCents !== null ? (
-                    <StatTile label={t("owner.revenue.averageTicket")} sublabel={`${t("owner.revenue.averageTicketHint")}${shortDelta(totals.averageTicketCents, previousTotals?.averageTicketCents ?? undefined)}`} testID="stat-average-ticket" value={money(totals.averageTicketCents)} />
-                  ) : null}
+                  <StatTile
+                    label={t("owner.revenue.averageTicket")}
+                    sublabel={`${t("owner.revenue.averageTicketHint")}${totals.averageTicketCents === null ? "" : shortDelta(totals.averageTicketCents, previousTotals?.averageTicketCents ?? undefined)}`}
+                    testID="stat-average-ticket"
+                    value={totals.averageTicketCents === null ? "—" : money(totals.averageTicketCents)}
+                  />
                   <StatTile label={t("owner.revenue.shopIncome")} sublabel={`${t("owner.revenue.shopIncomeHint")}${shortDelta(totals.shopIncomeCents, previousTotals?.shopIncomeCents)}`} testID="stat-shop-income" value={money(totals.shopIncomeCents)} />
                   <StatTile label={t("professional.reports.completed")} sublabel={delta(totals.completed, previousTotals?.completed)} testID="stat-completed" value={String(totals.completed)} />
                   <StatTile
