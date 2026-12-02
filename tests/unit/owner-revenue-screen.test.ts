@@ -51,7 +51,9 @@ describe("the owner revenue screen", () => {
 
     await waitFor(() => expect(view.getByTestId("stat-average-ticket")).toBeTruthy());
     expect(view.getByTestId("stat-average-ticket")).toHaveTextContent(/R\$\s57,69/);
-    expect(view.getByTestId("stat-average-ticket")).toHaveTextContent(/por atendimento ou pacote vendido/);
+    expect(view.getByTestId("stat-average-ticket")).toHaveTextContent(/por venda/);
+    expect(view.getByTestId("stat-average-ticket")).not.toHaveTextContent(/atendimento ou pacote/);
+    expect(view.getByTestId("stat-shop-income")).toHaveTextContent(/após repasses/);
     expect(view.getByTestId("stat-revenue")).toHaveTextContent(/R\$\s3\.000,00/);
     expect(view.getByTestId("stat-revenue")).toHaveTextContent(/\+114%/);
   });
@@ -91,28 +93,28 @@ describe("the owner revenue screen", () => {
 
       await waitFor(() => expect(view.getByTestId("package-share-caption")).toBeTruthy());
       expect(view.getByTestId("package-share-caption")).toHaveTextContent(/^−\sR\$\s34,28 repasse de pacotes$/);
-      expect(view.getByTestId("package-share-info").props.accessibilityLabel).toBe("Entenda o repasse de pacotes");
-      expect(view.queryByTestId("package-share-popup")).toBeNull();
+      expect(view.getByTestId("package-share-hint-info").props.accessibilityLabel).toBe("Entenda o repasse de pacotes");
+      expect(view.queryByTestId("package-share-hint-popup")).toBeNull();
     });
 
     it("the info button opens a pop-up that explains it, and the X closes it", async () => {
       const view = await renderScreen(withShare, before);
 
-      await waitFor(() => expect(view.getByTestId("package-share-info")).toBeTruthy());
-      await fireEvent.press(view.getByTestId("package-share-info"));
-      expect(view.getByTestId("package-share-popup")).toHaveTextContent(/Repasse de pacotes/);
-      expect(view.getByTestId("package-share-popup")).toHaveTextContent(/R\$\s34,28 é a comissão dos profissionais por visitas de pacotes feitas neste período\. O valor desses pacotes entra no faturamento no dia em que foram pagos, que pode ser em outro período\. Por isso a receita do estabelecimento pode ficar menor ou até negativa\./);
-      await fireEvent.press(view.getByTestId("package-share-popup-close"));
-      expect(view.queryByTestId("package-share-popup")).toBeNull();
+      await waitFor(() => expect(view.getByTestId("package-share-hint-info")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("package-share-hint-info"));
+      expect(view.getByTestId("package-share-hint-popup")).toHaveTextContent(/Repasse de pacotes/);
+      expect(view.getByTestId("package-share-hint-popup")).toHaveTextContent(/Comissão das visitas de pacote deste período\. O valor do pacote entra no faturamento no dia em que foi pago\./);
+      await fireEvent.press(view.getByTestId("package-share-hint-popup-close"));
+      expect(view.queryByTestId("package-share-hint-popup")).toBeNull();
     });
 
     it("a tap outside the pop-up closes it too", async () => {
       const view = await renderScreen(withShare, before);
 
-      await waitFor(() => expect(view.getByTestId("package-share-info")).toBeTruthy());
-      await fireEvent.press(view.getByTestId("package-share-info"));
-      await fireEvent.press(view.getByTestId("package-share-popup-backdrop"));
-      expect(view.queryByTestId("package-share-popup")).toBeNull();
+      await waitFor(() => expect(view.getByTestId("package-share-hint-info")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("package-share-hint-info"));
+      await fireEvent.press(view.getByTestId("package-share-hint-popup-backdrop"));
+      expect(view.queryByTestId("package-share-hint-popup")).toBeNull();
     });
   });
 
@@ -121,7 +123,32 @@ describe("the owner revenue screen", () => {
 
     await waitFor(() => expect(view.getByTestId("stat-shop-income")).toBeTruthy());
     expect(view.queryByTestId("package-share-caption")).toBeNull();
-    expect(view.queryByTestId("package-share-info")).toBeNull();
+    expect(view.queryByTestId("package-share-hint-info")).toBeNull();
+  });
+
+  describe("the info hints", () => {
+    it("the ticket has its own ⓘ with the formula", async () => {
+      const view = await renderScreen(current, before);
+
+      await waitFor(() => expect(view.getByTestId("ticket-hint-info")).toBeTruthy());
+      expect(view.getByTestId("ticket-hint-info").props.accessibilityLabel).toBe("Entenda o ticket médio");
+      await fireEvent.press(view.getByTestId("ticket-hint-info"));
+      expect(view.getByTestId("ticket-hint-popup")).toHaveTextContent(/Ticket médio/);
+      expect(view.getByTestId("ticket-hint-popup")).toHaveTextContent(/Faturamento ÷ atendimentos e pacotes vendidos\./);
+      await fireEvent.press(view.getByTestId("ticket-hint-popup-close"));
+      expect(view.queryByTestId("ticket-hint-popup")).toBeNull();
+    });
+
+    it("the rent estimate is explained by an ⓘ next to its label, not by a note on the page", async () => {
+      const withRent = { ...current, professionals: [{ compensationType: "chair_rental" as const, completed: 1, grossCents: 5_000, name: "Bruno", packageShareCents: 0, professionalId: "b2", professionalShareCents: 5_000, rentEstimateCents: 7_000, rentPaidCents: 0 }] };
+      const view = await renderScreen(withRent, before);
+
+      await waitFor(() => expect(view.getByTestId("rent-hint-b2-info")).toBeTruthy());
+      expect(view.queryByText(/O aluguel de cadeira é uma estimativa/)).toBeNull();
+      await fireEvent.press(view.getByTestId("rent-hint-b2-info"));
+      expect(view.getByTestId("rent-hint-b2-popup")).toHaveTextContent(/Aluguel \(estimativa\)/);
+      expect(view.getByTestId("rent-hint-b2-popup")).toHaveTextContent(/Estimativa: semanal × dias ÷ 7, mensal × dias ÷ 30\. Só o aluguel registrado como pago entra na receita\./);
+    });
   });
 });
 

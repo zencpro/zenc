@@ -58,7 +58,7 @@ test("the owner reaches Revenue from the tab bar and sees totals, charts and the
   await expect(page.getByTestId("donut-outcome")).toContainText("Cancelled");
   await expect(page.getByTestId("professional-row-b2")).toContainText("Bruno Chair");
   await expect(page.getByTestId("professional-row-b2")).toContainText("R$ 70,00");
-  await expect(page.getByText(/estimated/i).first()).toBeVisible();
+  await expect(page.getByTestId("rent-hint-b2-info")).toBeVisible();
 });
 
 test("switching the period requests a new range", async ({ page }) => {
@@ -320,16 +320,26 @@ test("the breakdown card, the average ticket and the change against the previous
   await expect(page.getByTestId("breakdown-row-packages")).toContainText("R$ 200,00");
   // 12000 + 4000 + 20000 over 3 single + 1 plan visit + 1 package = R$ 72,00
   await expect(page.getByTestId("stat-average-ticket")).toContainText("R$ 72,00");
+  await expect(page.getByTestId("stat-average-ticket")).toContainText("per sale");
+  await expect(page.getByTestId("stat-shop-income")).toContainText("after payouts");
+  await page.getByTestId("ticket-hint-info").click();
+  await expect(page.getByTestId("ticket-hint-popup")).toContainText("Revenue ÷ appointments and packages sold.");
+  await page.getByTestId("ticket-hint-popup-close").click();
+  // The chair rent estimate is explained by an (i) next to its label, not by a note on the page.
+  await expect(page.getByText("Chair rent is estimated")).toHaveCount(0);
+  await page.getByTestId("rent-hint-b2-info").click();
+  await expect(page.getByTestId("rent-hint-b2-popup")).toContainText("Estimate: weekly × days ÷ 7, monthly × days ÷ 30. Only rent recorded as paid counts in revenue.");
+  await page.getByTestId("rent-hint-b2-popup-close").click();
   await expect(page.getByTestId("stat-revenue")).toContainText("R$ 360,00");
   await expect(page.getByTestId("stat-revenue")).toContainText("+350%");
   await expect(page.getByTestId("package-share-caption")).toHaveText("− R$ 15,00 package payouts");
-  await page.getByTestId("package-share-info").click();
-  await expect(page.getByTestId("package-share-popup")).toContainText("R$ 15,00 is the professionals' commission for package visits made in this period");
-  await page.getByTestId("package-share-popup-close").click();
-  await expect(page.getByTestId("package-share-popup")).toHaveCount(0);
-  await page.getByTestId("package-share-info").click();
+  await page.getByTestId("package-share-hint-info").click();
+  await expect(page.getByTestId("package-share-hint-popup")).toContainText("Commission for package visits in this period. The package's value counts as revenue on the day it was paid.");
+  await page.getByTestId("package-share-hint-popup-close").click();
+  await expect(page.getByTestId("package-share-hint-popup")).toHaveCount(0);
+  await page.getByTestId("package-share-hint-info").click();
   await page.mouse.click(5, 5);
-  await expect(page.getByTestId("package-share-popup")).toHaveCount(0);
+  await expect(page.getByTestId("package-share-hint-popup")).toHaveCount(0);
 
   const download = page.waitForEvent("download");
   await page.getByTestId("report-export").click();

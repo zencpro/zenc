@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { CheckCircle2, Info, UserX, XCircle } from "lucide-react-native";
+import { CheckCircle2, UserX, XCircle } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 
 import { Toast } from "../../src/components/domain/Toast";
 import { Input } from "../../src/components/ui/Input";
@@ -16,7 +16,7 @@ import { SERVICE_SLICE_COLORS } from "../../src/components/charts/geometry";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
-import { InfoPopup } from "../../src/components/domain/InfoPopup";
+import { InfoHint } from "../../src/components/domain/InfoHint";
 import { StatTile } from "../../src/components/domain/StatTile";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
@@ -77,7 +77,6 @@ export default function OwnerRevenueScreen() {
   const [paidOn, setPaidOn] = useState(today);
   const [note, setNote] = useState("");
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
-  const [explainShare, setExplainShare] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const refreshRent = () => {
     void queryClient.invalidateQueries({ queryKey: ["owner-report"] });
@@ -214,8 +213,13 @@ export default function OwnerRevenueScreen() {
                 <BreakdownCard packagesCount={report.packages.count} rows={breakdown(totals, previousTotals)} />
                 <View className="flex-row flex-wrap gap-3">
                   <StatTile
+                    footer={
+                      <View className="flex-row items-center gap-1">
+                        <Text className="flex-shrink text-xs font-sans text-neutral-500">{`${t("owner.revenue.averageTicketHint")}${totals.averageTicketCents === null ? "" : shortDelta(totals.averageTicketCents, previousTotals?.averageTicketCents ?? undefined)}`}</Text>
+                        <InfoHint accessibilityLabel={t("owner.revenue.averageTicketInfo")} body={t("owner.revenue.averageTicketBody")} testID="ticket-hint" title={t("owner.revenue.averageTicket")} />
+                      </View>
+                    }
                     label={t("owner.revenue.averageTicket")}
-                    sublabel={`${t("owner.revenue.averageTicketHint")}${totals.averageTicketCents === null ? "" : shortDelta(totals.averageTicketCents, previousTotals?.averageTicketCents ?? undefined)}`}
                     testID="stat-average-ticket"
                     value={totals.averageTicketCents === null ? "—" : money(totals.averageTicketCents)}
                   />
@@ -223,9 +227,7 @@ export default function OwnerRevenueScreen() {
                     footer={totals.packageShareCents > 0 ? (
                       <View className="flex-row items-center gap-1">
                         <Text className="flex-shrink text-xs font-sans text-neutral-500" testID="package-share-caption">{t("owner.revenue.packageShareCaption", { amount: money(totals.packageShareCents) })}</Text>
-                        <Pressable accessibilityLabel={t("owner.revenue.packageShareInfo")} accessibilityRole="button" className="h-6 w-6 items-center justify-center" hitSlop={10} onPress={() => setExplainShare(true)} testID="package-share-info">
-                          <Info color={colors.neutral[500]} size={14} />
-                        </Pressable>
+<InfoHint accessibilityLabel={t("owner.revenue.packageShareInfo")} body={t("owner.revenue.packageShareBody")} testID="package-share-hint" title={t("owner.revenue.packageShareTitle")} />
                       </View>
                     ) : null} testID="stat-shop-income" value={money(totals.shopIncomeCents)} />
                   <StatTile label={t("professional.reports.completed")} sublabel={delta(totals.completed, previousTotals?.completed)} testID="stat-completed" value={String(totals.completed)} />
@@ -310,7 +312,10 @@ export default function OwnerRevenueScreen() {
                       </View>
                       {row.rentEstimateCents > 0 ? (
                         <View className="flex-row justify-between">
-                          <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.rentEstimate")}</Text>
+                          <View className="flex-row items-center gap-1">
+                            <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.rentEstimate")}</Text>
+                            <InfoHint accessibilityLabel={t("owner.revenue.rentInfo")} body={t("owner.revenue.rentBody")} testID={`rent-hint-${row.professionalId}`} title={t("owner.revenue.rentTitle")} />
+                          </View>
                           <Text className="text-sm font-sans-medium text-ink">{money(row.rentEstimateCents)}</Text>
                         </View>
                       ) : null}
@@ -348,7 +353,6 @@ export default function OwnerRevenueScreen() {
                     </View>
                   </Card>
                 ))}
-                {totals.rentEstimateCents > 0 ? <Text className="text-xs font-sans text-neutral-500">{t("owner.revenue.rentNote")}</Text> : null}
                 {totals.rentEstimateCents > 0 || (payments.data?.length ?? 0) > 0 ? (
                   <View className="gap-2" testID="rent-payments">
                     <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("owner.revenue.paymentsTitle")}</Text>
@@ -380,7 +384,6 @@ export default function OwnerRevenueScreen() {
             ) : null}
           </View>
         </View>
-        <InfoPopup body={t("owner.revenue.packageShareBody", { amount: money(totals?.packageShareCents ?? 0) })} onClose={() => setExplainShare(false)} testID="package-share-popup" title={t("owner.revenue.packageShareTitle")} visible={explainShare} />
         <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
       </ScrollView>
     </Screen>
