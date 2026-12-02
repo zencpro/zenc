@@ -5,7 +5,9 @@ import Svg, { G, Line, Path, Text as SvgText } from "react-native-svg";
 import { useColors } from "../../lib/design/theme/ThemeProvider";
 import { barPath, labelPlacement, niceMax, yTicks } from "./geometry";
 
-export type ColumnDatum = { key: string; label: string; value: number };
+// `segments` stack the column from the bottom up (in order); `value` stays the column's total (peak label, tap text).
+export type ColumnSegment = { color: string; key: string; value: number };
+export type ColumnDatum = { key: string; label: string; segments?: ColumnSegment[]; value: number };
 
 type Props = {
   accessibilityLabel: string;
@@ -22,6 +24,21 @@ const LEFT = 34;
 const RIGHT = 4;
 const TOP = 18;
 const BOTTOM = 22;
+
+// One mark per non-zero segment, stacked from the bottom; only the highest one has rounded corners.
+function stackedMarks(segments: ColumnSegment[], x: number, width: number, y: (value: number) => number, max: number, plotHeight: number, testID: string) {
+  const visible = segments.filter((segment) => segment.value > 0);
+  let filled = 0;
+
+  return visible.map((segment, index) => {
+    const height = (segment.value / max) * plotHeight;
+    const top = y(filled + segment.value);
+
+    filled += segment.value;
+
+    return <Path d={barPath(x, top, width, height, index === visible.length - 1 ? 4 : 0)} fill={segment.color} key={segment.key} testID={`${testID}-${segment.key}`} />;
+  });
+}
 
 export function ColumnChart({ accessibilityLabel, color: colorProp, data, formatTick = String, formatValue, height = 160, mutedColor, testID }: Props) {
   const colors = useColors();
@@ -59,7 +76,7 @@ export function ColumnChart({ accessibilityLabel, color: colorProp, data, format
 
             return (
               <G key={d.key}>
-                <Path d={barPath(x, y(d.value), barWidth, barHeight, 4)} fill={i === peak ? color : (mutedColor ?? color)} />
+                {d.segments ? stackedMarks(d.segments, x, barWidth, y, max, plotHeight, `${testID}-segment-${i}`) : <Path d={barPath(x, y(d.value), barWidth, barHeight, 4)} fill={i === peak ? color : (mutedColor ?? color)} />}
                 {i % labelStep === 0 ? (
                   <SvgText fill={colors.neutral[500]} fontSize={10} textAnchor="middle" x={LEFT + i * slot + slot / 2} y={height - 6}>
                     {d.label}
