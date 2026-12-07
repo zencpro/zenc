@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -17,7 +17,7 @@ export type TimeSlotPickerProps = {
   testID?: string;
 };
 
-function Slot({ slot, onSelectSlot }: { slot: TimeSlot; onSelectSlot: (time: string) => void }) {
+function Slot({ slot, onSelectSlot, width }: { slot: TimeSlot; onSelectSlot: (time: string) => void; width: number }) {
   const scale = useSharedValue(slot.status === "selected" ? 1.03 : 1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const occupied = slot.status === "occupied";
@@ -58,9 +58,10 @@ function Slot({ slot, onSelectSlot }: { slot: TimeSlot; onSelectSlot: (time: str
         accessibilityLabel={slot.time}
         accessibilityRole="button"
         accessibilityState={{ disabled: occupied, selected }}
-        className={`h-slot-height w-[76px] items-center justify-center rounded-xl ${className}`}
+        className={`h-slot-height items-center justify-center rounded-xl ${className}`}
         disabled={occupied}
         onPress={handlePress}
+        style={{ width }}
         testID={`time-slot-${slot.time}`}
       >
         <Text className={`text-base ${textClassName}`} style={{ fontVariant: ["tabular-nums"] }}>
@@ -71,13 +72,22 @@ function Slot({ slot, onSelectSlot }: { slot: TimeSlot; onSelectSlot: (time: str
   );
 }
 
+const COLUMNS = 4;
+const GAP = 8;
+// What a slot measured 76px wide in the old fixed grid (4 x 76 + 3 x 8 = 328): used until the grid has been measured.
+const DEFAULT_SLOT_WIDTH = 76;
+
 export function TimeSlotPicker({ slots, onSelectSlot, testID }: TimeSlotPickerProps) {
+  const [gridWidth, setGridWidth] = useState(0);
+  // Always 4 columns: a slot is a quarter of the grid minus the gaps, whatever width the screen leaves (a scrollbar, a 360px phone).
+  const slotWidth = gridWidth > 0 ? (gridWidth - GAP * (COLUMNS - 1)) / COLUMNS : DEFAULT_SLOT_WIDTH;
+
   return (
-    // Fixed 4-column grid (4 x 76 + 3 x 8 gap = 328): the block is centered, rows stay left-aligned.
+    // The grid is at most 328px wide and centred; rows stay left-aligned.
     <View className="items-center" testID={testID}>
-      <View className="w-[328px] max-w-full flex-row flex-wrap gap-2" testID={testID ? `${testID}-grid` : undefined}>
+      <View className="w-full max-w-[328px] flex-row flex-wrap gap-2" onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)} testID={testID ? `${testID}-grid` : undefined}>
         {slots.map((slot) => (
-          <Slot key={slot.time} onSelectSlot={onSelectSlot} slot={slot} />
+          <Slot key={slot.time} onSelectSlot={onSelectSlot} slot={slot} width={slotWidth} />
         ))}
       </View>
     </View>

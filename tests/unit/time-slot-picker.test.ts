@@ -80,11 +80,44 @@ describe("TimeSlotPicker", () => {
     expect(getScale(view, "time-slot-09:30")).toBe(1);
   });
 
-  it("centers a fixed four-column block whose rows stay left-aligned", async () => {
+  const layout = (width: number) => ({ nativeEvent: { layout: { height: 100, width, x: 0, y: 0 } } });
+  const widthOf = (view: Awaited<ReturnType<typeof render>>, time: string) => {
+    const style = view.getByTestId(`time-slot-${time}`).props.style;
+    const flattened = Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean)) : (style ?? {});
+
+    return flattened.width as number | undefined;
+  };
+  const five = ["09:00", "09:30", "10:00", "10:30", "11:00"].map((time) => ({ time, status: "free" as const }));
+
+  it("centres a grid of at most 328px whose rows stay left-aligned", async () => {
     const view = await render(React.createElement(TimeSlotPicker, { slots, onSelectSlot: jest.fn(), testID: "picker" }));
 
     expect(view.getByTestId("picker").props.className).toContain("items-center");
-    expect(view.getByTestId("picker-grid").props.className).toContain("w-[328px]");
-    expect(view.getByTestId("time-slot-09:00").props.className).toContain("w-[76px]");
+    expect(view.getByTestId("picker-grid").props.className).toContain("max-w-[328px]");
+    expect(view.getByTestId("picker-grid").props.className).toContain("w-full");
+    expect(view.getByTestId("picker-grid").props.className).toContain("flex-wrap");
+  });
+
+  it("gives each slot a quarter of the grid minus the gaps, so 4 always fit: 300px -> 69", async () => {
+    const view = await render(React.createElement(TimeSlotPicker, { slots: five, onSelectSlot: jest.fn(), testID: "picker" }));
+
+    await fireEvent(view.getByTestId("picker-grid"), "layout", layout(300));
+    for (const { time } of five) expect(widthOf(view, time)).toBe(69);
+  });
+
+  it("320px (a 360px phone minus its padding) -> 74, and the 328px cap -> 76", async () => {
+    const view = await render(React.createElement(TimeSlotPicker, { slots: five, onSelectSlot: jest.fn(), testID: "picker" }));
+
+    await fireEvent(view.getByTestId("picker-grid"), "layout", layout(320));
+    expect(widthOf(view, "09:00")).toBe(74);
+    // A wider container: the grid itself stops at 328px (max-w), so that is the width it reports.
+    await fireEvent(view.getByTestId("picker-grid"), "layout", layout(328));
+    expect(widthOf(view, "09:00")).toBe(76);
+  });
+
+  it("keeps the old 76px until the grid is measured", async () => {
+    const view = await render(React.createElement(TimeSlotPicker, { slots: five, onSelectSlot: jest.fn(), testID: "picker" }));
+
+    expect(widthOf(view, "09:00")).toBe(76);
   });
 });

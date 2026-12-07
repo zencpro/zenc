@@ -171,8 +171,9 @@ test.describe("Portuguese owner", () => {
 test.describe("Unsupported device language", () => {
   test.use({ locale: "fr-FR" });
 
-  test("falls back to English", async ({ page }) => {
+  test("falls back to Portuguese", async ({ page }) => {
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   });
 });
