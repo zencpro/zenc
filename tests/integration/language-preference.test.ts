@@ -109,6 +109,6 @@ describe("language preference", () => {
 
     setDevice("fr");
     await i18n.syncLanguage();
-    expect(i18n.getCurrentLanguage()).toBe("en");
+    expect(i18n.getCurrentLanguage()).toBe("pt");
   });
 });

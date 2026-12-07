@@ -30,6 +30,30 @@ describe("i18n init", () => {
 
     mockedGetLocales.mockReturnValue([{ languageCode: "fr", languageTag: "fr-FR" }] as never);
     await syncLanguage();
-    expect(getCurrentLanguage()).toBe("en");
+    expect(getCurrentLanguage()).toBe("pt");
+  });
+
+  it("starts in Portuguese when the device language is not supported, and falls back to it for a missing key", () => {
+    mockedGetLocales.mockReturnValue([{ languageCode: "de", languageTag: "de-DE" }] as never);
+
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const fresh = require("../../src/i18n") as typeof import("../../src/i18n");
+
+      expect(fresh.getCurrentLanguage()).toBe("pt");
+      expect(fresh.default.options.fallbackLng).toEqual(["pt"]);
+      expect(fresh.default.t("tabs.home")).toBe("Início");
+    });
+  });
+
+  it("keeps following an English device", () => {
+    mockedGetLocales.mockReturnValue([{ languageCode: "en", languageTag: "en-GB" }] as never);
+
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const fresh = require("../../src/i18n") as typeof import("../../src/i18n");
+
+      expect(fresh.getCurrentLanguage()).toBe("en");
+    });
   });
 });

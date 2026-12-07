@@ -14,7 +14,7 @@ function deviceLanguage(): Language {
 }
 
 void i18n.use(initReactI18next).init({
-  fallbackLng: "en",
+  fallbackLng: "pt",
   initAsync: false,
   interpolation: { escapeValue: false },
   lng: deviceLanguage(),
