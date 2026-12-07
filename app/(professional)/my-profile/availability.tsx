@@ -20,7 +20,6 @@ import { useLanguage } from "../../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../../src/lib/i18n/format";
 import { useBack } from "../../../src/lib/navigation/use-back";
-import { pullToRefresh, useRefreshAll } from "../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 
 const WEEKDAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
@@ -29,7 +28,6 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export default function ProfessionalAvailabilityScreen() {
   const { t } = useTranslation();
   const language = useLanguage();
-  const pull = useRefreshAll();
   const back = useBack();
   const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
@@ -135,7 +133,7 @@ export default function ProfessionalAvailabilityScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <KeyboardAwareScrollView refreshControl={pullToRefresh(pull)} bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.hub.menu.availability")} />

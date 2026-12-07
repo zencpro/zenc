@@ -22,11 +22,9 @@ import { errorMessage } from "../../src/i18n/errors";
 import { useFromSetup } from "../../src/features/setup/from-setup";
 import { useBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
-import { pullToRefresh, useRefreshAll } from "../../src/lib/use-refresh";
 
 export default function OwnerProfessionalProfileScreen() {
   const { t } = useTranslation();
-  const pull = useRefreshAll();
   const back = useBack();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
@@ -55,12 +53,13 @@ export default function OwnerProfessionalProfileScreen() {
 
   const [inviteStatus, setInviteStatus] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const invite = useMutation({
-    mutationFn: (address: string) => inviteProfessional(supabase, { professionalId: id, email: address }),
+    // No address = resend to the account already linked to this professional.
+    mutationFn: (address?: string) => inviteProfessional(supabase, { professionalId: id, email: address }),
     // A message that stays until the next attempt (a toast fades after 3 s and was easy to miss).
     onError: (error) => setInviteStatus({ message: errorMessage(error, t, t("owner.professionals.inviteError")), variant: "error" }),
-    onSuccess: (_result, variables) => {
+    onSuccess: (result, variables) => {
       setInviteEmail("");
-      setInviteStatus({ message: t("owner.professionals.inviteSentTo", { email: variables }), variant: "success" });
+      setInviteStatus({ message: t("owner.professionals.inviteSentTo", { email: result.email ?? variables }), variant: "success" });
       void refresh();
     },
   });
@@ -78,7 +77,7 @@ export default function OwnerProfessionalProfileScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <KeyboardAwareScrollView refreshControl={pullToRefresh(pull)} bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.professionals.profileTitle")} />
@@ -102,12 +101,18 @@ export default function OwnerProfessionalProfileScreen() {
                   </View>
                 </Card>
 
-                {!professional.userId ? (
+                {!professional.userId || status === "owner.professionals.statusInvited" ? (
                   <Card variant="outlined">
                     <View className="gap-3">
                       <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.professionals.accessTitle")}</Text>
-                      <Input autoCapitalize="none" keyboardType="email-address" label={t("owner.professionals.inviteEmailLabel")} onChangeText={setInviteEmail} placeholder={t("examples.email")} testID="professional-invite-email" value={inviteEmail} />
-                      <Button disabled={invite.isPending || !inviteEmail.includes("@")} label={t("owner.professionals.sendInvite")} onPress={() => { setInviteStatus(null); invite.mutate(inviteEmail.trim()); }} size="sm" testID="professional-invite-send" />
+                      {!professional.userId ? (
+                        <>
+                          <Input autoCapitalize="none" keyboardType="email-address" label={t("owner.professionals.inviteEmailLabel")} onChangeText={setInviteEmail} placeholder={t("examples.email")} testID="professional-invite-email" value={inviteEmail} />
+                          <Button disabled={invite.isPending || !inviteEmail.includes("@")} label={t("owner.professionals.sendInvite")} onPress={() => { setInviteStatus(null); invite.mutate(inviteEmail.trim()); }} size="sm" testID="professional-invite-send" />
+                        </>
+                      ) : (
+                        <Button disabled={invite.isPending} label={t("owner.professionals.resendInvite")} onPress={() => { setInviteStatus(null); invite.mutate(undefined); }} size="sm" testID="professional-invite-resend" />
+                      )}
                       {inviteStatus ? <Text accessibilityLiveRegion="polite" className={`text-sm font-sans-medium ${inviteStatus.variant === "error" ? "text-danger-500" : "text-success-500"}`} testID="professional-invite-status">{inviteStatus.message}</Text> : null}
                     </View>
                   </Card>

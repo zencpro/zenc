@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 
 import { EmptyState } from "../../../components/domain/EmptyState";
 import { ScreenHeader } from "../../../components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../components/domain/SkeletonLoader";
 import { Screen } from "../../../components/ui/Screen";
+import { RefreshableScrollView } from "../../../components/ui/RefreshableScrollView";
 import { errorMessage } from "../../../i18n/errors";
 import { useBack } from "../../../lib/navigation/use-back";
-import { pullToRefresh, useRefreshAll } from "../../../lib/use-refresh";
+import { useRefreshAll } from "../../../lib/use-refresh";
 import { useSupabaseSession } from "../../../providers/AppProviders";
 import { getCustomerPackage } from "../api";
 import { PackageDetail } from "../PackageDetail";
@@ -26,7 +27,7 @@ export function CustomerPackageScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} refreshControl={pullToRefresh(pull)}>
+      <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.package")} />
@@ -35,7 +36,7 @@ export function CustomerPackageScreen() {
             {detail.data ? <PackageDetail detail={detail.data} onBookItem={(item) => router.push(`/me/package-book?id=${detail.data.id}&serviceId=${item.serviceId}` as never)} role="customer" /> : null}
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
     </Screen>
   );
 }

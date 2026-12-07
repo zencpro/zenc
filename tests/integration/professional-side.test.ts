@@ -210,6 +210,13 @@ describe("invite-professional client", () => {
     expect(invoke).toHaveBeenCalledWith("invite-professional", { body: { professionalId: "b1", email: "a@x.com" } });
   });
 
+  it("resends without an e-mail: only the professional id goes in the body, and the e-mail comes back", async () => {
+    const invoke = jest.fn().mockResolvedValue({ data: { email: "a@x.com", userId: "u1" }, error: null });
+
+    await expect(inviteProfessional({ functions: { invoke } } as never, { professionalId: "b1" })).resolves.toEqual({ email: "a@x.com", userId: "u1" });
+    expect(invoke.mock.calls[0][1]).toStrictEqual({ body: { professionalId: "b1" } });
+  });
+
   it.each([
     [409, "PROFESSIONAL_INVITE_CONFLICT"],
     [403, "BOOKING_FORBIDDEN"],

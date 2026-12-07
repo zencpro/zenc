@@ -763,6 +763,7 @@ export const en = {
       inviteSent: "Invite sent.",
       rentalAmountLabel: "Chair rent (R$)",
       saveCompensation: "Save compensation",
+      resendInvite: "Resend invite",
       sendInvite: "Send invite",
       statusActive: "Account: active",
       statusInvited: "Account: invited, waiting for first sign-in",

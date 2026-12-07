@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Linking, Text, View } from "react-native";
 
 import type { PublicShop } from "../../features/shops/api";
-import { telUrl, whatsappUrl } from "../../features/shops/contact";
+import { telUrl, whatsappUrl } from "../../features/clients/format";
 import { formatPeriods, groupWeek, weekdayLabel } from "../../features/shops/hours";
 import type { ShopPeriod } from "../../features/shops/hours";
 import { useLanguage } from "../../i18n/use-language";

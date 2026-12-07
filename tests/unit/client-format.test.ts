@@ -23,6 +23,8 @@ describe("client contact links", () => {
 
   it("builds a tel link with the country code", () => {
     expect(telUrl("11 98888-7777")).toBe("tel:+5511988887777");
+    expect(telUrl("(11) 3000-0000")).toBe("tel:+551130000000");
+    expect(telUrl("+55 11 3000-0000")).toBe("tel:+551130000000");
   });
 });
 

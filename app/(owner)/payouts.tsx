@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Screen } from "../../src/components/ui/Screen";
+import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { deleteProfessionalPayout, getPayoutOverview, listProfessionalPayouts, recordProfessionalPayout } from "../../src/features/payouts/api";
 import { PayoutCard } from "../../src/features/payouts/owner/PayoutCard";
 import { PayoutHistory } from "../../src/features/payouts/owner/PayoutHistory";
@@ -15,7 +16,7 @@ import { errorMessage } from "../../src/i18n/errors";
 import { addLocalDays } from "../../src/lib/dates/calendar-strip-days";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { useBack } from "../../src/lib/navigation/use-back";
-import { pullToRefresh, useRefreshAll } from "../../src/lib/use-refresh";
+import { useRefreshAll } from "../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 export default function OwnerPayoutsScreen() {
@@ -56,7 +57,7 @@ export default function OwnerPayoutsScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView className="flex-1" refreshControl={pullToRefresh(pull)}>
+      <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("payouts.title")} />
@@ -70,7 +71,7 @@ export default function OwnerPayoutsScreen() {
             <PayoutHistory items={history.data ?? []} onDelete={(id) => remove.mutate(id)} />
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
     </Screen>
   );
 }

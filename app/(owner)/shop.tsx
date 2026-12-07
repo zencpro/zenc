@@ -36,7 +36,6 @@ import { phoneDigits } from "../../src/features/account/phone";
 import { useFromSetup } from "../../src/features/setup/from-setup";
 import { useBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
-import { pullToRefresh, useRefreshAll } from "../../src/lib/use-refresh";
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const CONTACT_EXAMPLE = { phone: "examples.phone", whatsapp: "examples.phone" } as const;
@@ -44,7 +43,6 @@ const CONTACT_EXAMPLE = { phone: "examples.phone", whatsapp: "examples.phone" } 
 export default function OwnerShopScreen() {
   const { returnToSetup } = useFromSetup();
   const { t } = useTranslation();
-  const pull = useRefreshAll();
   const language = useLanguage();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
@@ -192,7 +190,7 @@ export default function OwnerShopScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <KeyboardAwareScrollView refreshControl={pullToRefresh(pull)} bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.shop.title")} />

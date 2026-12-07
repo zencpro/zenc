@@ -303,10 +303,11 @@ export async function getProfessionalAccountStatus(
 
 export async function inviteProfessional(
   supabase: ProfessionalFunctionsClient,
-  input: { professionalId: string; email: string },
+  // Without an e-mail the function resends to the account already linked to this professional.
+  input: { professionalId: string; email?: string },
 ) {
   const { data, error } = await supabase.functions.invoke("invite-professional", {
-    body: { professionalId: input.professionalId, email: input.email },
+    body: input.email ? { professionalId: input.professionalId, email: input.email } : { professionalId: input.professionalId },
   });
 
   if (error) {
@@ -318,7 +319,7 @@ export async function inviteProfessional(
         : new DomainError("PROFESSIONAL_INVITE_FAILED", "Unable to send the invite.");
   }
 
-  return data as { userId: string };
+  return data as { email?: string; userId: string };
 }
 
 export type WorkingPeriodView = { endTime: string; startTime: string; weekday: number };

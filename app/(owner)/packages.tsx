@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -10,6 +10,7 @@ import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Button } from "../../src/components/ui/Button";
 import { FabAdd } from "../../src/components/ui/FabAdd";
 import { Screen } from "../../src/components/ui/Screen";
+import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { listCustomerPackages, listPackages } from "../../src/features/packages/api";
 import { PackageCard } from "../../src/features/packages/PackageCard";
 import { STATUS_FILTERS } from "../../src/features/packages/rules";
@@ -18,7 +19,7 @@ import type { PackageStatus } from "../../src/features/packages/types";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useBack } from "../../src/lib/navigation/use-back";
-import { pullToRefresh, useRefreshAll } from "../../src/lib/use-refresh";
+import { useRefreshAll } from "../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 type Tab = "catalogue" | "sold";
@@ -42,7 +43,7 @@ export default function PackagesScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} refreshControl={pullToRefresh(pull)}>
+      <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.title")} />
@@ -65,7 +66,7 @@ export default function PackagesScreen() {
             {tab === "sold" ? (sold.data ?? []).map((item) => <SoldPackageCard key={item.id} onPress={() => router.push({ params: { id: item.id }, pathname: "/package-detail" })} sold={item} />) : null}
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
       <FabAdd label={tab === "catalogue" ? t("owner.packages.add") : t("owner.packages.sell")} onPress={() => router.push(tab === "catalogue" ? "/package-form" : "/package-sell")} testID={tab === "catalogue" ? "packages-add" : "packages-sell"} />
     </Screen>
   );

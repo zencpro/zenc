@@ -52,6 +52,8 @@ enable_manual_linking = false
 enable_signup = true
 double_confirm_changes = true
 enable_confirmations = false
+# Every e-mail link (invite, recovery, confirmation) lives 24 h. 86400 is the maximum GoTrue accepts; the deploy's config push carries it to dev/prod.
+otp_expiry = 86400
 
 [auth.email.template.confirmation]
 subject = "Confirme seu e-mail na Zenc"

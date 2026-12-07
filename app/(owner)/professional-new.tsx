@@ -13,10 +13,18 @@ import { createProfessional, inviteProfessional } from "../../src/features/profe
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useFromSetup } from "../../src/features/setup/from-setup";
+import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
+// The owner tabs stay mounted, so the form would keep a finished or half-failed visit: the body restarts every time the screen is focused.
 export default function OwnerProfessionalNewScreen() {
+  const { generation } = useFreshOnFocus();
+
+  return <NewProfessionalForm key={generation} />;
+}
+
+function NewProfessionalForm() {
   const { t } = useTranslation();
   const back = useBack();
   const { fromSetup, returnToSetup } = useFromSetup();

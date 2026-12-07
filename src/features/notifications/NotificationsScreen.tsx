@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { X } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { EmptyState } from "../../components/domain/EmptyState";
@@ -14,6 +14,7 @@ import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Screen } from "../../components/ui/Screen";
+import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
 import { useColors } from "../../lib/design/theme/ThemeProvider";
@@ -22,7 +23,7 @@ import { formatDateNumeric } from "../../lib/i18n/format";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { formatDayMonth } from "../payouts/format";
 import { useBack } from "../../lib/navigation/use-back";
-import { pullToRefresh, useRefreshAll } from "../../lib/use-refresh";
+import { useRefreshAll } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { useCurrentShop } from "../shops/CurrentShopProvider";
 import { deleteNotifications, listNotifications, markRead } from "./inbox-api";
@@ -77,7 +78,7 @@ export default function NotificationsScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView className="flex-1" refreshControl={pullToRefresh(pull)}>
+      <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader
@@ -138,7 +139,7 @@ export default function NotificationsScreen() {
             <Toast message={t("notifications.deleteError")} onDismiss={() => setDeleteFailed(false)} variant="error" visible={deleteFailed} />
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
     </Screen>
   );
 }

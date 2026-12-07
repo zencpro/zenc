@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { Avatar } from "../../../src/components/domain/Avatar";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
@@ -11,13 +11,14 @@ import { Button } from "../../../src/components/ui/Button";
 import { Card } from "../../../src/components/ui/Card";
 import { SearchInput } from "../../../src/components/ui/SearchInput";
 import { Screen } from "../../../src/components/ui/Screen";
+import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
 import { listMyClients, type MyClient } from "../../../src/features/clients/api";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
 import { formatDateLabel } from "../../../src/lib/i18n/format";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
-import { pullToRefresh, useRefreshAll } from "../../../src/lib/use-refresh";
+import { useRefreshAll } from "../../../src/lib/use-refresh";
 
 const CLIENTS_PAGE_SIZE = 50;
 
@@ -49,7 +50,7 @@ export default function ClientsScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView refreshControl={pullToRefresh(pull)} className="flex-1" keyboardShouldPersistTaps="handled">
+      <RefreshableScrollView className="flex-1" keyboardShouldPersistTaps="handled" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("professional.clients.title")}</Text>
           <View className="w-full max-w-[420px] gap-3">
@@ -92,7 +93,7 @@ export default function ClientsScreen() {
             ) : null}
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
     </Screen>
   );
 }

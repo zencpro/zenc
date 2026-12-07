@@ -18,12 +18,10 @@ import { staffPlanPrice } from "../../src/features/recurrence/price-text";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useBack } from "../../src/lib/navigation/use-back";
-import { pullToRefresh, useRefreshAll } from "../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 export default function RecurrencePlansScreen() {
   const { t } = useTranslation();
-  const pull = useRefreshAll();
   const router = useRouter();
   const back = useBack();
   const { supabase } = useSupabaseSession();
@@ -35,7 +33,7 @@ export default function RecurrencePlansScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView refreshControl={pullToRefresh(pull)} className="flex-1" contentContainerStyle={{ paddingBottom: 96 }}>
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.plans.title")} />
