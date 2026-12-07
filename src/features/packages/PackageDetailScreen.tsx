@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { EmptyState } from "../../components/domain/EmptyState";
@@ -10,11 +10,12 @@ import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Toast } from "../../components/domain/Toast";
 import { Screen } from "../../components/ui/Screen";
+import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { endPackage, getCustomerPackage, setPackagePaid } from "./api";
 import { PackageDetail } from "./PackageDetail";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
-import { pullToRefresh, useRefreshAll } from "../../lib/use-refresh";
+import { useRefreshAll } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
 
 // The sold package as a screen (owner and professional): the owner may also mark it paid and end it; both can book the next item.
@@ -48,7 +49,7 @@ export function PackageDetailScreen({ bookPath, role }: { bookPath: string; role
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} refreshControl={pullToRefresh(pull)}>
+      <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.detailTitle")} />
@@ -67,7 +68,7 @@ export function PackageDetailScreen({ bookPath, role }: { bookPath: string; role
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
       <ConfirmDialog
         body={t("owner.packages.endBody")}
         busy={end.isPending}

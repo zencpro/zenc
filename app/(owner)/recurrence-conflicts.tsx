@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Linking, ScrollView, Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { InfoHint } from "../../src/components/domain/InfoHint";
@@ -12,6 +12,7 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { Screen } from "../../src/components/ui/Screen";
+import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { buildWhatsAppRecurrenceConflictUrl, listOwnerRecurrenceConflicts, resolveRecurrenceConflict } from "../../src/features/recurrence/api";
 import type { RecurrenceConflict } from "../../src/features/recurrence/types";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
@@ -20,7 +21,7 @@ import { useLanguage } from "../../src/i18n/use-language";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
 import { useBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
-import { pullToRefresh, useRefreshAll } from "../../src/lib/use-refresh";
+import { useRefreshAll } from "../../src/lib/use-refresh";
 
 export default function RecurrenceConflictsScreen() {
   const { t } = useTranslation();
@@ -71,7 +72,7 @@ export default function RecurrenceConflictsScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView refreshControl={pullToRefresh(pull)} className="flex-1">
+      <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("owner.conflicts.back")} onBack={back} right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.conflicts.note")} header testID="conflicts-hint" title={t("owner.conflicts.title")} />} title={t("owner.conflicts.title")} />
@@ -107,7 +108,7 @@ export default function RecurrenceConflictsScreen() {
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
     </Screen>
   );
 }
