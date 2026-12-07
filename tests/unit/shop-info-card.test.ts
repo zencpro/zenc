@@ -29,7 +29,7 @@ describe("ShopInfoCard", () => {
     await fireEvent.press(view.getByText("Call"));
     await fireEvent.press(view.getByText("WhatsApp"));
 
-    expect(open).toHaveBeenCalledWith("tel:1130000000");
+    expect(open).toHaveBeenCalledWith("tel:+551130000000");
     expect(open).toHaveBeenCalledWith("https://wa.me/5511999990000");
   });
 
