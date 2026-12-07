@@ -10,13 +10,11 @@ import { Screen } from "../../../src/components/ui/Screen";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
 import { getMyProfessionalProfile } from "../../../src/features/professionals/api";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
-import { pullToRefresh, useRefreshAll } from "../../../src/lib/use-refresh";
 import { InstallPrompt } from "../../../src/features/install/InstallPrompt";
 
 export default function ProfessionalProfileHub() {
   const router = useRouter();
   const { t } = useTranslation();
-  const pull = useRefreshAll();
   const { profile: sessionProfile, session, supabase } = useSupabaseSession();
   const profile = useMyProfile();
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", sessionProfile?.userId] });
@@ -24,7 +22,7 @@ export default function ProfessionalProfileHub() {
 
   return (
     <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
-      <ScrollView refreshControl={pullToRefresh(pull)} className="flex-1">
+      <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-6">
             <InstallPrompt />

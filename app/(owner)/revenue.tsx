@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { CheckCircle2, UserX, XCircle } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { Toast } from "../../src/components/domain/Toast";
 import { Input } from "../../src/components/ui/Input";
@@ -21,6 +21,7 @@ import { StatTile } from "../../src/components/domain/StatTile";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { Screen } from "../../src/components/ui/Screen";
+import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { BREAKDOWN_COLORS, BreakdownCard } from "../../src/features/owner-reports/BreakdownCard";
 import { breakdown, professionalRows, payoutsPaidByProfessional, sumShopReport, topByValue } from "../../src/features/owner-reports/build";
 import { getPayoutOverview, listProfessionalPayouts } from "../../src/features/payouts/api";
@@ -39,7 +40,7 @@ import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { useColors } from "../../src/lib/design/theme/ThemeProvider";
 import { formatWeekdayShort } from "../../src/lib/i18n/format";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
-import { pullToRefresh, useRefreshAll } from "../../src/lib/use-refresh";
+import { useRefreshAll } from "../../src/lib/use-refresh";
 
 type Period = "month" | "quarter" | "week";
 
@@ -185,7 +186,7 @@ export default function OwnerRevenueScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView refreshControl={pullToRefresh(pull)} className="flex-1">
+      <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("owner.revenue.title")}</Text>
           <View className="w-full max-w-[420px] flex-row flex-wrap gap-2">
@@ -384,7 +385,7 @@ export default function OwnerRevenueScreen() {
           </View>
         </View>
         <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
-      </ScrollView>
+      </RefreshableScrollView>
     </Screen>
   );
 }

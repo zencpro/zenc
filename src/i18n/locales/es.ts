@@ -762,6 +762,7 @@ export const es: DeepStringRecord<typeof en> = {
       inviteSent: "Invitación enviada.",
       rentalAmountLabel: "Alquiler de silla (R$)",
       saveCompensation: "Guardar remuneración",
+      resendInvite: "Reenviar invitación",
       sendInvite: "Enviar invitación",
       statusActive: "Cuenta: activa",
       statusInvited: "Cuenta: invitado, esperando el primer acceso",

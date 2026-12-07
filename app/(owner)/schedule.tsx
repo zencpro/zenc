@@ -34,14 +34,12 @@ import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
 import { useBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
-import { pullToRefresh, useRefreshAll } from "../../src/lib/use-refresh";
 
 const WEEKDAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 
 export default function OwnerScheduleScreen() {
   const { t } = useTranslation();
   const language = useLanguage();
-  const pull = useRefreshAll();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
   const { professional: wanted } = useLocalSearchParams<{ professional?: string }>();
@@ -131,7 +129,7 @@ export default function OwnerScheduleScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <KeyboardAwareScrollView refreshControl={pullToRefresh(pull)} bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.schedule.note")} header testID="schedule-hint" title={t("owner.schedule.title")} />} title={t("owner.schedule.title")} />

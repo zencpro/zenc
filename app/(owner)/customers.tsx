@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
@@ -14,6 +14,7 @@ import { Card } from "../../src/components/ui/Card";
 import { FabAdd } from "../../src/components/ui/FabAdd";
 import { Screen } from "../../src/components/ui/Screen";
 import { SearchInput } from "../../src/components/ui/SearchInput";
+import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { formatPhone } from "../../src/features/account/phone";
 import { listOwnerCustomers, setCustomerActive } from "../../src/features/customers/api";
 import type { Customer } from "../../src/features/customers/types";
@@ -21,7 +22,7 @@ import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
-import { pullToRefresh, useRefreshAll } from "../../src/lib/use-refresh";
+import { useRefreshAll } from "../../src/lib/use-refresh";
 
 export default function OwnerCustomersScreen() {
   const { t } = useTranslation();
@@ -58,7 +59,7 @@ export default function OwnerCustomersScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView refreshControl={pullToRefresh(pull)} className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} keyboardShouldPersistTaps="handled">
+      <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} keyboardShouldPersistTaps="handled" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.customers.title")} />
@@ -87,7 +88,7 @@ export default function OwnerCustomersScreen() {
             <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
       <FabAdd label={t("owner.customers.add")} onPress={() => router.push("/customer-form")} />
     </Screen>
   );
