@@ -48,6 +48,19 @@ enable_anonymous_sign_ins = false
 minimum_password_length = 8
 enable_manual_linking = false
 
+# Per hour, for the whole project, and only auth e-mails (invite, recovery, e-mail change); the reminders go through Resend directly.
+# The CLI default is 2, which one invite plus one resend already exhausts (429). This also caps abuse of the shared Resend quota
+# (100 a day on the free plan): raise it only together with a bigger Resend plan. Applies once SMTP is on, so on dev and prod.
+# The other keys are written out with the values the projects have today (the CLI defaults), so a later CLI default cannot move them.
+[auth.rate_limit]
+email_sent = 30
+sms_sent = 30
+anonymous_users = 30
+token_refresh = 150
+sign_in_sign_ups = 30
+token_verifications = 30
+web3 = 30
+
 [auth.email]
 enable_signup = true
 double_confirm_changes = true
