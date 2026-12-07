@@ -78,5 +78,14 @@
     "e2e:serve": "node scripts/serve-web-static.mjs .e2e-dist 4173",
     "verify": "npm run typecheck && npm run lint && npm test -- --runInBand && npm run test:e2e:runner && npm run test:db"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@expo/cli": "^58.1.23",
+    "glob@10": "^14.0.6",
+    "glob@13": "^14.0.6",
+    "minimatch@9": "^11.0.8",
+    "minimatch@10": "^11.0.8",
+    "ws@7": "^7.5.14",
+    "ws@8": "^8.23.1"
+  }
 }
