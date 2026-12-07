@@ -16,6 +16,13 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
+// A failed GoTrue/REST call is logged with its step, status and (scrubbed, truncated) body. Never the keys, never an e-mail address.
+async function logFailure(step: string, response: Response) {
+  const body = (await response.clone().text().catch(() => "")).replace(/[^\s@"'()<>,]+@[^\s@"'()<>,]+/g, "[email]").slice(0, 300);
+
+  console.error(`invite-professional ${step} failed: ${response.status} ${body}`);
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -43,12 +50,17 @@ export async function handleInvite(request: Request, { env, fetch }: Deps): Prom
   const service = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" };
 
   const userResponse = await fetch(`${url}/auth/v1/user`, { headers: { apikey: anonKey, Authorization: authorization } });
-  if (!userResponse.ok) return json(401, { code: "UNAUTHENTICATED" });
+  if (!userResponse.ok) {
+    await logFailure("caller check", userResponse);
+
+    return json(401, { code: "UNAUTHENTICATED" });
+  }
 
   const professionalResponse = await fetch(
     `${url}/rest/v1/professionals?id=eq.${professionalId}&select=id,shop_id,user_id,active`,
     { headers: service },
   );
+  if (!professionalResponse.ok) await logFailure("professional lookup", professionalResponse);
   const [professional] = (await professionalResponse.json().catch(() => [])) as Array<{
     active: boolean;
     id: string;
@@ -63,31 +75,47 @@ export async function handleInvite(request: Request, { env, fetch }: Deps): Prom
     headers: { apikey: anonKey, Authorization: authorization, "Content-Type": "application/json" },
     method: "POST",
   });
+  if (!ownerResponse.ok) await logFailure("owner check", ownerResponse);
   if (!ownerResponse.ok || (await ownerResponse.json()) !== true) return json(403, { code: "FORBIDDEN" });
 
   if (!professional.active) return json(409, { code: "PROFESSIONAL_INVITE_CONFLICT" });
 
-  // Resend: the row is already linked to an account that never used its invite. The e-mail comes from that account, not the body.
+  // Looked up before anything is deleted, so a failure here changes nothing. The invite link lands on the professional's own shop
+  // (its subdomain), where they create their password.
+  const shopResponse = await fetch(`${url}/rest/v1/shops?id=eq.${professional.shop_id}&select=slug,name`, { headers: service });
+  const shops = shopResponse.ok ? ((await shopResponse.json().catch(() => [])) as Array<{ name: string; slug: string }>) : [];
+  const [shop] = Array.isArray(shops) ? shops : [];
+  if (!shopResponse.ok) await logFailure("shop lookup", shopResponse);
+  if (!shop) return json(500, { code: "INVITE_FAILED" });
+  const redirectTo = buildShopUrl(env("SHOP_URL_TEMPLATE") ?? DEFAULT_SHOP_URL_TEMPLATE, shop.slug, "/reset-password");
+
+  // Resend: the row is linked to an account that never used its invite. Hosted GoTrue refuses to invite an existing user again (422), so that
+  // account is deleted and the normal first-invite path below runs for the same e-mail. profiles cascades from auth.users and
+  // professionals.user_id is set null, so the professional is unlinked until the new invite links it. The e-mail comes from the account.
   let inviteEmail = email;
   if (professional.user_id) {
     const accountResponse = await fetch(`${url}/auth/v1/admin/users/${professional.user_id}`, { headers: service });
-    if (!accountResponse.ok) return json(500, { code: "INVITE_FAILED" });
+    if (!accountResponse.ok) {
+      await logFailure("account lookup", accountResponse);
+
+      return json(500, { code: "INVITE_FAILED" });
+    }
     const account = (await accountResponse.json().catch(() => null)) as { email?: string; email_confirmed_at?: string | null; last_sign_in_at?: string | null } | null;
     if (!account?.email) return json(500, { code: "INVITE_FAILED" });
+    // Someone who signed in or confirmed is a real account: never deleted.
     if (account.last_sign_in_at || account.email_confirmed_at) return json(409, { code: "PROFESSIONAL_INVITE_CONFLICT" });
+
+    const removed = await fetch(`${url}/auth/v1/admin/users/${professional.user_id}`, { headers: service, method: "DELETE" });
+    if (!removed.ok) {
+      await logFailure("account delete", removed);
+
+      return json(500, { code: "INVITE_FAILED" });
+    }
     inviteEmail = account.email;
   } else if (!email || !EMAIL.test(email)) {
     return json(400, { code: "INVALID_INPUT" });
   }
 
-  // The invite link lands on the professional's own shop (its subdomain), where they create their password.
-  const shopResponse = await fetch(`${url}/rest/v1/shops?id=eq.${professional.shop_id}&select=slug,name`, { headers: service });
-  const shops = shopResponse.ok ? ((await shopResponse.json().catch(() => [])) as Array<{ name: string; slug: string }>) : [];
-  const [shop] = Array.isArray(shops) ? shops : [];
-  if (!shop) return json(500, { code: "INVITE_FAILED" });
-  const redirectTo = buildShopUrl(env("SHOP_URL_TEMPLATE") ?? DEFAULT_SHOP_URL_TEMPLATE, shop.slug, "/reset-password");
-
-  // For an account that is invited but unconfirmed, GoTrue issues a fresh token (the previous link stops working) and mails it again.
   const invited = await fetch(`${url}/auth/v1/invite?redirect_to=${encodeURIComponent(redirectTo)}`, {
     // business_name feeds supabase/templates/invite.html ("Você foi convidado para <negócio> na Zenc").
     body: JSON.stringify({ data: { business_name: shop.name }, email: inviteEmail }),
@@ -95,18 +123,14 @@ export async function handleInvite(request: Request, { env, fetch }: Deps): Prom
     method: "POST",
   });
   if (!invited.ok) {
-    return json(invited.status === 422 || invited.status === 409 ? 409 : 500, { code: "PROFESSIONAL_INVITE_CONFLICT" });
+    await logFailure("invite", invited);
+
+    // 429: the project's auth e-mail limit. 422/409: the e-mail already has an account. Anything else is a failure, not a conflict.
+    if (invited.status === 429) return json(429, { code: "PROFESSIONAL_INVITE_RATE_LIMITED" });
+
+    return invited.status === 422 || invited.status === 409 ? json(409, { code: "PROFESSIONAL_INVITE_CONFLICT" }) : json(500, { code: "INVITE_FAILED" });
   }
   const { id: userId } = (await invited.json()) as { id: string };
-
-  if (professional.user_id) {
-    const refreshed = await fetch(`${url}/rest/v1/professionals?id=eq.${professionalId}`, {
-      body: JSON.stringify({ invited_at: new Date().toISOString() }),
-      headers: service,
-      method: "PATCH",
-    });
-    return refreshed.ok ? json(200, { email: inviteEmail, userId }) : json(500, { code: "INVITE_FAILED" });
-  }
 
   // Guarded by user_id is null so two racing invites cannot both link the same professional row.
   const linked = await fetch(`${url}/rest/v1/professionals?id=eq.${professionalId}&user_id=is.null`, {
@@ -115,6 +139,7 @@ export async function handleInvite(request: Request, { env, fetch }: Deps): Prom
     method: "PATCH",
   });
   const linkedRows = linked.ok ? ((await linked.json()) as unknown[]) : [];
+  if (!linked.ok) await logFailure("link", linked);
   if (linkedRows.length === 0) {
     await fetch(`${url}/auth/v1/admin/users/${userId}`, { headers: service, method: "DELETE" });
     return json(409, { code: "PROFESSIONAL_INVITE_CONFLICT" });
@@ -125,7 +150,11 @@ export async function handleInvite(request: Request, { env, fetch }: Deps): Prom
     headers: service,
     method: "PATCH",
   });
-  if (!promoted.ok) return json(500, { code: "INVITE_FAILED" });
+  if (!promoted.ok) {
+    await logFailure("promote", promoted);
+
+    return json(500, { code: "INVITE_FAILED" });
+  }
 
   // The e-mail is returned so a resend (where the owner typed nothing) can say where the invite went.
   return json(200, { email: inviteEmail, userId });
