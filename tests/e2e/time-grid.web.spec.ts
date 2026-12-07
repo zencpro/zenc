@@ -26,18 +26,22 @@ async function mock(page: Page) {
 
 async function expectFourColumns(page: Page) {
   await expect(page.getByRole("button", { name: TIMES[0] })).toBeVisible();
-  const boxes = [];
 
-  for (const time of TIMES) boxes.push((await page.getByTestId(`time-slot-${time}`).boundingBox())!);
-  const first = boxes.slice(0, 4);
+  // The slots take their width from the measured grid: wait for that layout pass before measuring.
+  await expect(async () => {
+    const boxes = [];
 
-  // One row of four, then the next row below, all the same width.
-  for (const box of first) expect(Math.abs(box.y - first[0].y)).toBeLessThanOrEqual(1);
-  expect(boxes[4].y).toBeGreaterThan(first[0].y + 10);
-  for (const box of boxes) expect(Math.abs(box.width - boxes[0].width)).toBeLessThanOrEqual(1);
-  // Four slots and three gaps fill the grid: the fourth ends where the grid ends (never narrower than 3 slots + gaps + one more).
-  expect(first[3].x + first[3].width - first[0].x).toBeLessThanOrEqual(328 + 1);
-  expect(first[3].x).toBeGreaterThan(first[2].x + first[2].width);
+    for (const time of TIMES) boxes.push((await page.getByTestId(`time-slot-${time}`).boundingBox())!);
+    const first = boxes.slice(0, 4);
+
+    // One row of four, then the next row below, all the same width.
+    for (const box of first) expect(Math.abs(box.y - first[0].y)).toBeLessThanOrEqual(1);
+    expect(boxes[4].y).toBeGreaterThan(first[0].y + 10);
+    for (const box of boxes) expect(Math.abs(box.width - boxes[0].width)).toBeLessThanOrEqual(1);
+    // Four slots and three gaps fill the grid, never wider than the 328px cap.
+    expect(first[3].x + first[3].width - first[0].x).toBeLessThanOrEqual(328 + 1);
+    expect(first[3].x).toBeGreaterThan(first[2].x + first[2].width);
+  }).toPass();
 }
 
 test("the booking time step shows 4 slots per row on a 360px phone", async ({ page }) => {
