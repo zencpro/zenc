@@ -41,6 +41,20 @@ describe("supabase/config.toml hosted overrides", () => {
   });
 });
 
+describe("supabase/config.toml auth e-mail rate limit", () => {
+  const config = read("supabase/config.toml");
+
+  // The CLI default is 2 e-mails per hour for the whole project, which one invite plus one resend already exhausts (a 429 on hosted).
+  it("lifts the project-wide auth e-mail limit to 30 an hour, for every project the deploy pushes to", () => {
+    const limits = config.split("\n[auth.rate_limit]\n")[1]?.split(/\n\[/)[0] ?? "";
+
+    expect(limits).toMatch(/^email_sent = 30$/m);
+    // Everything else stays at today's hosted values.
+    for (const line of ["sms_sent = 30", "anonymous_users = 30", "token_refresh = 150", "sign_in_sign_ups = 30", "token_verifications = 30", "web3 = 30"]) expect(limits).toContain(line);
+    expect(config).not.toMatch(/\[remotes\.[a-z]+\.auth\.rate_limit\]/);
+  });
+});
+
 describe("supabase/config.toml production overrides", () => {
   const config = read("supabase/config.toml");
   const section = (name: string) => config.split(`[remotes.${name}]`)[1]?.split(/\n\[(?!remotes\.)/)[0] ?? "";
