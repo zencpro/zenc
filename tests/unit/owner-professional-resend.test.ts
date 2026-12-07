@@ -1,0 +1,72 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import React from "react";
+
+import OwnerProfessionalProfileScreen from "../../app/(owner)/professional-profile";
+import { inviteProfessional } from "../../src/features/professionals/api";
+import { useOwnerProfessionals } from "../../src/features/professionals/owner/use-owner-professionals";
+import i18n from "../../src/i18n";
+
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
+jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: "p1" }), useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
+jest.mock("../../src/features/setup/from-setup", () => ({ useFromSetup: () => ({ returnToSetup: jest.fn() }) }));
+jest.mock("../../src/features/professionals/api", () => ({ inviteProfessional: jest.fn(), setProfessionalActive: jest.fn(), updateProfessional: jest.fn() }));
+jest.mock("../../src/features/professionals/owner/use-owner-professionals", () => ({ useOwnerProfessionals: jest.fn() }));
+jest.mock("../../src/features/professionals/owner/ProfessionalServicesEditor", () => ({ ProfessionalServicesEditor: () => null }));
+jest.mock("../../src/features/professionals/owner/CompensationEditor", () => ({ CompensationEditor: () => null }));
+
+const professional = { active: true, avatarUrl: null, id: "p1", name: "Caio", shopId: "s1" };
+
+function renderWith(userId: string | null, signedIn: boolean) {
+  jest.mocked(useOwnerProfessionals).mockReturnValue({
+    professionals: { data: { list: [{ ...professional, userId }], signedIn: { p1: signedIn } }, error: null, isLoading: false },
+  } as never);
+  const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+
+  return render(React.createElement(QueryClientProvider, { client }, React.createElement(OwnerProfessionalProfileScreen)));
+}
+
+describe("owner professional profile, resending the invite", () => {
+  beforeAll(async () => i18n.changeLanguage("pt"));
+  beforeEach(() => jest.mocked(inviteProfessional).mockReset());
+
+  it("offers 'Reenviar convite' while the invite is waiting for the first sign-in", async () => {
+    const view = await renderWith("u1", false);
+
+    expect(view.getByTestId("professional-invite-resend")).toHaveTextContent("Reenviar convite");
+    expect(view.queryByTestId("professional-invite-send")).toBeNull();
+  });
+
+  it("does not offer it once the professional has signed in", async () => {
+    expect((await renderWith("u1", true)).queryByTestId("professional-invite-resend")).toBeNull();
+  });
+
+  it("does not offer it when nobody was invited: the e-mail form shows instead", async () => {
+    const view = await renderWith(null, false);
+
+    expect(view.queryByTestId("professional-invite-resend")).toBeNull();
+    expect(view.getByTestId("professional-invite-send")).toBeTruthy();
+  });
+
+  it("calls the function for this professional without an e-mail and says where the invite went", async () => {
+    jest.mocked(inviteProfessional).mockResolvedValue({ email: "caio@example.com", userId: "u1" });
+    const view = await renderWith("u1", false);
+
+    await fireEvent.press(view.getByTestId("professional-invite-resend"));
+
+    await waitFor(() => expect(view.getByTestId("professional-invite-status")).toHaveTextContent("Convite enviado para caio@example.com."));
+    expect(inviteProfessional).toHaveBeenCalledWith(expect.anything(), { professionalId: "p1" });
+  });
+
+  it("shows the error and keeps the button when the resend fails", async () => {
+    jest.mocked(inviteProfessional).mockRejectedValue(new Error("boom"));
+    const view = await renderWith("u1", false);
+
+    await fireEvent.press(view.getByTestId("professional-invite-resend"));
+
+    await waitFor(() => expect(view.getByTestId("professional-invite-status")).toHaveTextContent("Não foi possível enviar o convite."));
+    expect(view.getByTestId("professional-invite-resend")).toBeTruthy();
+  });
+});

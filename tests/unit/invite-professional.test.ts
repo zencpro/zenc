@@ -53,7 +53,7 @@ describe("invite-professional, first invite", () => {
     const response = await run({ email: "ana@example.com", professionalId: ID });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ userId: USER });
+    expect(await response.json()).toEqual({ email: "ana@example.com", userId: USER });
     expect(calls.some((c) => c.method === "PATCH" && c.url.includes("user_id=is.null"))).toBe(true);
     expect(calls.some((c) => c.url.includes("/rest/v1/profiles"))).toBe(true);
   });
@@ -73,7 +73,7 @@ describe("invite-professional, resend", () => {
     const response = await run({ professionalId: ID });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ userId: USER });
+    expect(await response.json()).toEqual({ email: "ana@example.com", userId: USER });
     const invite = calls.find((c) => c.url.startsWith("http://api/auth/v1/invite"))!;
 
     expect(JSON.parse(invite.body!)).toEqual({ data: { business_name: "Barbearia Ana" }, email: "ana@example.com" });

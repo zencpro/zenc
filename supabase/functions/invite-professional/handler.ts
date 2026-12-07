@@ -105,7 +105,7 @@ export async function handleInvite(request: Request, { env, fetch }: Deps): Prom
       headers: service,
       method: "PATCH",
     });
-    return refreshed.ok ? json(200, { userId }) : json(500, { code: "INVITE_FAILED" });
+    return refreshed.ok ? json(200, { email: inviteEmail, userId }) : json(500, { code: "INVITE_FAILED" });
   }
 
   // Guarded by user_id is null so two racing invites cannot both link the same professional row.
@@ -127,5 +127,6 @@ export async function handleInvite(request: Request, { env, fetch }: Deps): Prom
   });
   if (!promoted.ok) return json(500, { code: "INVITE_FAILED" });
 
-  return json(200, { userId });
+  // The e-mail is returned so a resend (where the owner typed nothing) can say where the invite went.
+  return json(200, { email: inviteEmail, userId });
 }
