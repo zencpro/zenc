@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 import { json, mockCustomerRest, professionalId, shopId, signInAsCustomer } from "./customer-helpers";
-import { stubPushSubscription } from "./web-push-helpers";
+import { stubNotificationPermission, stubPushSubscription } from "./web-push-helpers";
 
 test.use({ serviceWorkers: "allow" });
 // Playwright's WebKit (a Linux port) cannot run these: (1) context.grantPermissions(["notifications"]) is a silent no-op, so the permission
@@ -10,11 +10,11 @@ test.use({ serviceWorkers: "allow" });
 // service worker controls the page, requests bypass page.route. Chromium and Firefox run them. Push on real Safari is a manual check.
 test.skip(({ browserName }) => browserName === "webkit", "push and service worker are not testable on Playwright's WebKit (Linux)");
 
-test("the Settings switch turns notifications on (registering this origin) and off (deactivating the subscription)", async ({ context, page }) => {
+test("the Settings switch turns notifications on (registering this origin) and off (deactivating the subscription)", async ({ page }) => {
   let registered: Record<string, unknown> | null = null;
   let deactivated: Record<string, unknown> | null = null;
 
-  await context.grantPermissions(["notifications"]);
+  await stubNotificationPermission(page);
   await stubPushSubscription(page);
   await signInAsCustomer(page);
   await mockCustomerRest(page, async (route, url) => {

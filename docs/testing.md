@@ -14,8 +14,8 @@ Example of focused checks (notifications):
 - `npm test -- --runInBand tests/integration/notifications.test.ts`
 - `HOME=/tmp SUPABASE_DISABLE_TELEMETRY=1 npx supabase test db --local supabase/tests/009_notifications.sql`
 
-Not in CI: the Playwright web suite. A green PR check says nothing about it, so run it on the merged result before
-calling a change done (see "Running the whole suite without the Metro dev server" below).
+CI also runs the Playwright web suite (job `e2e` in `.github/workflows/verify.yml`: static export served on 4173, Chromium, Supabase
+mocked, no local stack). Run it locally the same way (see "Running the whole suite without the Metro dev server" below).
 
 Gotchas that cost time before:
 
@@ -72,9 +72,9 @@ bundle once and serve it as static files instead (about 30 s to build; the whole
 the server stays near 120 MB):
 
 ```bash
-npm run e2e:export                       # builds .e2e-dist with the mocked Supabase host
-npm run e2e:serve &                      # serves it on http://127.0.0.1:4173 (SPA fallback for dynamic routes)
-PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:4173 npx playwright test
+CI=1 npm run e2e:export                  # builds .e2e-dist with the mocked Supabase host
+node scripts/serve-web-static.mjs .e2e-dist 4173 &   # serves it on 4173 (SPA fallback for dynamic routes)
+npx playwright test                      # no PLAYWRIGHT_TEST_BASE_URL: the shop is the host's first label (shop-a.localhost:4173)
 ```
 
 Rebuild with `npm run e2e:export` after any source change; the static server does not reload. Move `.env.local` aside

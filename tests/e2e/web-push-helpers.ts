@@ -17,3 +17,21 @@ export async function stubPushSubscription(page: Page) {
     };
   });
 }
+
+// Playwright's Chromium (151) starts headless with Notification.permission "denied", and the app only asks while it is "default";
+// context.grantPermissions does not change that. Report "default" until requestPermission is called, then "granted" (what a user's Allow does).
+export async function stubNotificationPermission(page: Page) {
+  await page.addInitScript(() => {
+    let permission: NotificationPermission = "default";
+
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => permission });
+    Object.defineProperty(Notification, "requestPermission", {
+      configurable: true,
+      value: async () => {
+        permission = "granted";
+
+        return permission;
+      },
+    });
+  });
+}
