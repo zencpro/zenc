@@ -6,6 +6,7 @@ import OwnerProfessionalProfileScreen from "../../app/(owner)/professional-profi
 import { inviteProfessional } from "../../src/features/professionals/api";
 import { useOwnerProfessionals } from "../../src/features/professionals/owner/use-owner-professionals";
 import i18n from "../../src/i18n";
+import { DomainError } from "../../src/lib/errors/domain-errors";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: "p1" }), useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }) }));
@@ -68,5 +69,16 @@ describe("owner professional profile, resending the invite", () => {
 
     await waitFor(() => expect(view.getByTestId("professional-invite-status")).toHaveTextContent("Não foi possível enviar o convite."));
     expect(view.getByTestId("professional-invite-resend")).toBeTruthy();
+  });
+
+  it("tells the owner when too many e-mails went out (the project's hourly limit), in each language", async () => {
+    jest.mocked(inviteProfessional).mockRejectedValue(new DomainError("PROFESSIONAL_INVITE_RATE_LIMITED", "Too many e-mails."));
+    const view = await renderWith("u1", false);
+
+    await fireEvent.press(view.getByTestId("professional-invite-resend"));
+
+    await waitFor(() => expect(view.getByTestId("professional-invite-status")).toHaveTextContent("Muitos e-mails enviados agora. Tente de novo em alguns minutos."));
+    expect(i18n.getFixedT("en")("errors.codes.PROFESSIONAL_INVITE_RATE_LIMITED")).toMatch(/Too many e-mails/);
+    expect(i18n.getFixedT("es")("errors.codes.PROFESSIONAL_INVITE_RATE_LIMITED")).toMatch(/Demasiados correos/);
   });
 });

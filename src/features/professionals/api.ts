@@ -316,7 +316,9 @@ export async function inviteProfessional(
       ? new DomainError("PROFESSIONAL_INVITE_CONFLICT", "This professional already has an account or the email is in use.")
       : status === 403
         ? new DomainError("BOOKING_FORBIDDEN", "You cannot create this appointment.")
-        : new DomainError("PROFESSIONAL_INVITE_FAILED", "Unable to send the invite.");
+        : status === 429
+          ? new DomainError("PROFESSIONAL_INVITE_RATE_LIMITED", "Too many e-mails sent right now. Try again in a few minutes.")
+          : new DomainError("PROFESSIONAL_INVITE_FAILED", "Unable to send the invite.");
   }
 
   return data as { email?: string; userId: string };

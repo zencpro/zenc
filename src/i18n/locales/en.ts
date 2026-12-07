@@ -1221,6 +1221,7 @@ export const en = {
       PROFESSIONAL_INVITE_CONFLICT: "This professional already has an account or the email is in use.",
       PROFESSIONAL_NOT_LINKED: "This account is not linked to an active professional.",
       PROFESSIONAL_INVITE_FAILED: "Unable to send the invite. Check your connection and try again.",
+      PROFESSIONAL_INVITE_RATE_LIMITED: "Too many e-mails sent right now. Try again in a few minutes.",
       PROFESSIONAL_REQUEST_FAILED: "Unable to complete the professional request.",
       CUSTOMER_EMAIL_INVALID: "Enter a valid email or leave it blank.",
       CUSTOMER_NAME_REQUIRED: "Enter the customer's name.",

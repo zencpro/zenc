@@ -1220,6 +1220,7 @@ export const pt: DeepStringRecord<typeof en> = {
       PROFESSIONAL_INVITE_CONFLICT: "Este profissional já tem conta ou o e-mail já está em uso.",
       PROFESSIONAL_NOT_LINKED: "Esta conta não está vinculada a um profissional ativo.",
       PROFESSIONAL_INVITE_FAILED: "Não foi possível enviar o convite. Verifique a conexão e tente de novo.",
+      PROFESSIONAL_INVITE_RATE_LIMITED: "Muitos e-mails enviados agora. Tente de novo em alguns minutos.",
       PROFESSIONAL_REQUEST_FAILED: "Não foi possível concluir a solicitação do profissional.",
       CUSTOMER_EMAIL_INVALID: "Informe um email válido ou deixe em branco.",
       CUSTOMER_NAME_REQUIRED: "Informe o nome do cliente.",

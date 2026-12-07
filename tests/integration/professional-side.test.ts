@@ -220,6 +220,7 @@ describe("invite-professional client", () => {
   it.each([
     [409, "PROFESSIONAL_INVITE_CONFLICT"],
     [403, "BOOKING_FORBIDDEN"],
+    [429, "PROFESSIONAL_INVITE_RATE_LIMITED"],
     [500, "PROFESSIONAL_INVITE_FAILED"],
   ])("maps HTTP %s to %s", async (status, code) => {
     const invoke = jest.fn().mockResolvedValue({ data: null, error: { context: { status } } });
