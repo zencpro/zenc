@@ -24,3 +24,37 @@ jobs:
       - run: npm ci
       - run: npx supabase start
       - run: npm run verify
+
+  # The web e2e suite: the static export served on 4173 and driven by Chromium. Supabase is mocked in every spec (page.route on
+  # example.supabase.co), so no `supabase start` here. The shop is the first host label (shop-a.localhost), which Chromium resolves to loopback.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: CI=1 npm run e2e:export
+
+      - name: Serve the export
+        run: |
+          node scripts/serve-web-static.mjs .e2e-dist 4173 &
+          for _ in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:4173/ && exit 0; sleep 1; done
+          echo "static server did not start" >&2
+          exit 1
+
+      - run: npx playwright test
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

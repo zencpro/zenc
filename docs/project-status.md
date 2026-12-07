@@ -22,8 +22,8 @@ environment yet. The per-task history below is kept as the record of how it was 
 - **Not in `main`:** the professional payouts and commission-balance work (migrations `0061`-`0063`, `src/features/payouts`),
   which lives on the `feat-payouts-0N-*` branches and needs to be rebased onto the renamed code before it can land.
 - **Latest verification (main at `ea88100`):** typecheck and ESLint clean; Jest 155 suites / 855 tests; pgTAP 45 files /
-  664 tests on a reset database; Node runner tests 6/6; CI `verify` green. The web e2e suite is not part of CI and is run
-  by hand (see `docs/testing.md`).
+  664 tests on a reset database; Node runner tests 6/6; CI `verify` green. The web e2e suite was not part of CI then; it now runs there
+  as the `e2e` job (see `docs/testing.md`).
 - **Migrations policy** (decision `018`): migrations may be rewritten in place only until the first hosted deploy;
   after it they are append-only. Nothing is hosted yet, so this is still allowed.
 - **Open:** splash screen, in-app wordmark component, trademark search for ZENC, store identifiers for `com.zencpro.app`,
