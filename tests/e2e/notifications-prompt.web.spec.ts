@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 
 import { json, mockCustomerRest, signInAsCustomer } from "./customer-helpers";
-import { stubPushSubscription } from "./web-push-helpers";
+import { stubNotificationPermission, stubPushSubscription } from "./web-push-helpers";
 
 test.use({ notificationsPrompt: true, serviceWorkers: "allow" });
 // Playwright's WebKit (a Linux port) cannot run these: (1) context.grantPermissions(["notifications"]) is a silent no-op, so the permission
@@ -12,6 +12,7 @@ test.skip(({ browserName }) => browserName === "webkit", "push and service worke
 test("the first sign-in on a device asks once to turn notifications on", async ({ page }) => {
   let registered: Record<string, unknown> | null = null;
 
+  await stubNotificationPermission(page);
   await stubPushSubscription(page);
   await signInAsCustomer(page);
   await mockCustomerRest(page, async (route, url) => {
@@ -21,11 +22,6 @@ test("the first sign-in on a device asks once to turn notifications on", async (
       return json(route, [{ active: true }]), true;
     }
   });
-  await page.addInitScript(() => {
-    // Chrome in automation answers the permission prompt itself: grant it when asked so Turn on completes.
-    Object.defineProperty(Notification, "requestPermission", { configurable: true, value: async () => "granted" });
-  });
-
   await page.goto("/profile");
   await expect(page.getByTestId("notifications-prompt")).toBeVisible();
   await page.getByTestId("notifications-prompt-enable").click();
@@ -35,6 +31,7 @@ test("the first sign-in on a device asks once to turn notifications on", async (
 });
 
 test("Not now closes it and a reload does not bring it back", async ({ page }) => {
+  await stubNotificationPermission(page);
   await signInAsCustomer(page);
   await mockCustomerRest(page);
 
