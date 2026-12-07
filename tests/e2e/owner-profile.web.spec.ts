@@ -9,6 +9,15 @@ const ownerId = "55555555-5555-4555-8555-555555555555";
 const shop = "11111111-1111-4111-8111-111111111111";
 const myProfessionalId = "99999999-9999-4999-8999-999999999999";
 
+// The switch is disabled while the owner's professional row loads (and while a toggle saves); react-native-web puts `disabled` on the
+// inner <input role="switch">, not on the testID element, so wait for that input before tapping or the tap is silently ignored.
+async function tapAsProfessional(page: Page) {
+  const toggle = page.getByTestId("owner-as-professional");
+
+  await expect(toggle.getByRole("switch")).toBeEnabled();
+  await toggle.click();
+}
+
 async function signInAsOwner(page: Page) {
   await page.addInitScript(({ id }) => {
     const now = Math.floor(Date.now() / 1000);
@@ -142,7 +151,7 @@ test("Serve as a professional creates a professional linked to the owner and ope
   await mockOwnerRest(page, state);
 
   await page.goto("/settings");
-  await page.getByTestId("owner-as-professional").click();
+  await tapAsProfessional(page);
   await expect.poll(() => state.calls.create).toMatchObject({ name: "Liv", shop_id: shop, user_id: ownerId });
 
   await page.getByTestId("menu-my-professional").click();
@@ -154,7 +163,7 @@ test("Serve as a professional creates a professional linked to the owner and ope
   // Wait for the professional row to load: toggling before it arrives would try to create another one.
   await expect(page.getByTestId("menu-my-professional")).toBeVisible();
 
-  await page.getByTestId("owner-as-professional").click();
+  await tapAsProfessional(page);
   await expect.poll(() => (state.calls.patch as { active?: boolean } | undefined)?.active).toBe(false);
 });
 
@@ -202,7 +211,7 @@ test.describe("serving as a professional copies the shop hours once and guides w
     await signInAsOwner(page);
     await mockOwnerRest(page, state);
     await page.goto("/settings");
-    await page.getByTestId("owner-as-professional").click();
+    await tapAsProfessional(page);
 
     await expect.poll(() => state.posted?.length).toBe(2);
     expect(state.posted).toEqual([
@@ -219,15 +228,15 @@ test.describe("serving as a professional copies the shop hours once and guides w
     await signInAsOwner(page);
     await mockOwnerRest(page, state);
     await page.goto("/settings");
-    await page.getByTestId("owner-as-professional").click();
+    await tapAsProfessional(page);
     await expect.poll(() => state.posted?.length).toBe(1);
     await expect(page.getByTestId("menu-my-professional")).toBeVisible();
 
-    await page.getByTestId("owner-as-professional").click();
+    await tapAsProfessional(page);
     await expect.poll(() => state.active).toBe(false);
     // The switch is disabled while the previous change settles: a click before that is ignored (flaky under load).
     await expect(page.getByTestId("owner-as-professional").locator("input")).toBeEnabled();
-    await page.getByTestId("owner-as-professional").click();
+    await tapAsProfessional(page);
     await expect.poll(() => state.active).toBe(true);
     await page.waitForTimeout(500);
 
@@ -240,7 +249,7 @@ test.describe("serving as a professional copies the shop hours once and guides w
     await signInAsOwner(page);
     await mockOwnerRest(page, state);
     await page.goto("/settings");
-    await page.getByTestId("owner-as-professional").click();
+    await tapAsProfessional(page);
     await expect.poll(() => state.active).toBe(true);
     await page.waitForTimeout(500);
 
@@ -253,7 +262,7 @@ test.describe("serving as a professional copies the shop hours once and guides w
     await signInAsOwner(page);
     await mockOwnerRest(page, state);
     await page.goto("/settings");
-    await page.getByTestId("owner-as-professional").click();
+    await tapAsProfessional(page);
 
     await expect(page.getByTestId("owner-guide-hours")).toBeVisible();
     await expect(page.getByText("Add your working hours to appear in booking.")).toBeVisible();
@@ -285,7 +294,7 @@ test.describe("serving as a professional copies the shop hours once and guides w
     await expect(page.getByTestId("owner-guide-hours")).toHaveCount(0);
     await expect(page.getByTestId("owner-guide-services")).toHaveCount(0);
 
-    await page.getByTestId("owner-as-professional").click();
+    await tapAsProfessional(page);
     await expect.poll(() => state.active).toBe(false);
     await expect(page.getByTestId("owner-guide-hours")).toHaveCount(0);
   });
