@@ -319,6 +319,9 @@ export const en = {
     title: "What to book?",
   },
   professionalBook: {
+    askForServices: "Ask the person in charge of the business to assign your services.",
+    noFit: "No service fits this time before the next appointment.",
+    noServices: "You have no services to book yet.",
     changeTime: "Change date and time",
     newCustomer: "New customer",
     price: "Price",

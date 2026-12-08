@@ -277,4 +277,34 @@ describe("the professional's stepped booking", () => {
       expect(view.getByTestId("stub-date")).toBeTruthy();
     });
   });
+
+  describe("with nothing to book", () => {
+    const slot = { from: "type", localDate: "2099-12-10", localTime: "10:00:00", startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:10:00Z" };
+
+    it("says so at the start, before asking for a customer, when no service is assigned", async () => {
+      jest.mocked(listMyProfessionalServices).mockResolvedValue([{ ...cut, active: false }] as never);
+      const view = await renderFlow();
+
+      await waitFor(() => expect(view.getByText("Você ainda não tem serviços para agendar.")).toBeTruthy());
+      expect(view.getByText("Peça ao responsável pelo estabelecimento para atribuir seus serviços.")).toBeTruthy();
+      expect(view.queryByTestId("professional-book-name")).toBeNull();
+      expect(view.queryByTestId("professional-book-search")).toBeNull();
+      await fireEvent.press(view.getByTestId("back"));
+      expect(mockBack).toHaveBeenCalled();
+    });
+
+    it("when no service fits the tapped slot, says why and lets another time be chosen", async () => {
+      mockParams = slot;
+      const view = await renderFlow();
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByText("Nenhum serviço cabe neste horário antes do próximo agendamento.")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("professional-book-other-time"));
+      // Without the slot every service is offered again, and the date and time steps follow.
+      await fireEvent.press(view.getByTestId("option-ps2"));
+      expect(view.getByTestId("stub-date")).toBeTruthy();
+    });
+  });
 });
+

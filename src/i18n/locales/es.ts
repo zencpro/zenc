@@ -318,6 +318,9 @@ export const es: DeepStringRecord<typeof en> = {
     title: "¿Qué agendar?",
   },
   professionalBook: {
+    askForServices: "Pide al responsable del establecimiento que te asigne tus servicios.",
+    noFit: "Ningún servicio cabe en este horario antes de la próxima cita.",
+    noServices: "Todavía no tienes servicios para agendar.",
     changeTime: "Cambiar fecha y hora",
     newCustomer: "Nuevo cliente",
     price: "Valor",
