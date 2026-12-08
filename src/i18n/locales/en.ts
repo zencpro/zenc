@@ -319,6 +319,9 @@ export const en = {
     title: "What to book?",
   },
   professionalBook: {
+    askForServices: "Ask the person in charge of the business to assign your services.",
+    noFit: "No service fits this time before the next appointment.",
+    noServices: "You have no services to book yet.",
     changeTime: "Change date and time",
     newCustomer: "New customer",
     price: "Price",
@@ -337,6 +340,12 @@ export const en = {
       time: "Pick the time",
       review: "Review and book",
     },
+  },
+  duplicateCustomer: {
+    createAnyway: "Create another anyway",
+    title: "{{name}} already exists",
+    use: "Use this customer",
+    useThis: "Use this one",
   },
   packages: {
     customer: {
@@ -712,6 +721,11 @@ export const en = {
       viewWeek: "Week",
     },
     appointmentForm: {
+      noServices: "No professional has services to book.",
+      assignServices: "Assign services",
+      newCustomer: "New customer",
+      pickFromList: "Choose from the list",
+      newCustomerError: "Could not add the customer.",
       professionalTitle: "Choose the professional",
       searchCustomer: "Search customers",
       backToAgenda: "Back to agenda",
@@ -779,6 +793,7 @@ export const en = {
       updateError: "Unable to update professional.",
     },
     customers: {
+      noEmailHint: "Without an e-mail the customer will not see their appointments in the app.",
       newTitle: "New customer",
       editTitle: "Edit customer",
       notFound: "Customer not found.",

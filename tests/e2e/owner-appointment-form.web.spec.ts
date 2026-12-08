@@ -19,21 +19,30 @@ async function signInAsOwner(page: Page) {
 
 const slotStart = new Date(Date.now() + 3 * 60 * 60 * 1000);
 
-async function mockOwnerRest(page: Page, calls: Record<string, unknown>, bookFails = false) {
+async function mockOwnerRest(page: Page, calls: Record<string, unknown>, bookFails = false, options: { matches?: unknown[]; nobodyOffers?: boolean } = {}) {
+  const customers: Array<{ active: boolean; archived_at: null; email: string | null; full_name: string; id: string; phone: string | null; shop_id: string; user_id: null }> = [
+    { active: true, archived_at: null, email: "ana@x.com", full_name: "Ana Customer", id: "c1", phone: null, shop_id: shop, user_id: null },
+    { active: true, archived_at: null, email: null, full_name: "Caio Customer", id: "c2", phone: "11999990000", shop_id: shop, user_id: null },
+  ];
+
   await page.route("**/rest/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
 
     if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
     if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
     if (path.endsWith("/rpc/list_owner_professionals")) return json(route, [{ active: true, archived_at: null, id: "b1", name: "Bruno Professional", shop_id: shop, user_id: null }]);
-    if (path.endsWith("/customers")) {
-      return json(route, [
-        { active: true, archived_at: null, email: "ana@x.com", full_name: "Ana Customer", id: "c1", phone: null, shop_id: shop, user_id: null },
-        { active: true, archived_at: null, email: null, full_name: "Caio Customer", id: "c2", phone: "11999990000", shop_id: shop, user_id: null },
-      ]);
+    if (path.endsWith("/customers")) return json(route, customers);
+    if (path.endsWith("/rpc/find_customers_by_name")) return json(route, options.matches ?? []);
+    if (path.endsWith("/rpc/owner_find_or_create_customer")) {
+      calls.create = route.request().postDataJSON();
+      customers.push({ active: true, archived_at: null, email: null, full_name: "Zeca Walk-in", id: "c3", phone: null, shop_id: shop, user_id: null });
+
+      return json(route, [{ full_name: "Zeca Walk-in", has_account: false, id: "c3" }]);
     }
     if (path.endsWith("/services")) return json(route, [{ active: true, archived_at: null, description: null, duration_minutes: 30, id: "s1", is_standard: true, name: "Cut", price_cents: 4000, shop_id: shop }]);
     if (path.endsWith("/professional_services")) {
+      if (options.nobodyOffers) return json(route, []);
+
       return json(route, [{ active: true, archived_at: null, professional_id: "b1", duration_override_minutes: null, id: "bs1", price_override_cents: null, service_id: "s1", shop_id: shop }]);
     }
     if (path.endsWith("/rpc/get_available_slots")) {
@@ -182,4 +191,61 @@ test("the form opens on the customer step again after leaving it mid-way and aft
   await page.getByTestId("owner-new-appointment").click();
   await page.getByTestId("booking-type-service").click();
   await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
+});
+
+async function toReview(page: Page) {
+  await page.getByTestId("option-s1").click();
+  await page.getByTestId("option-bs1").click();
+  await page.getByTestId("owner-continue").click();
+  await page.getByRole("button", { name: "10:30" }).click();
+  await page.getByTestId("owner-continue").click();
+}
+
+test("the owner books a new customer who is just a name, without leaving the booking", async ({ page }) => {
+  const calls: Record<string, unknown> = {};
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, calls);
+
+  await page.goto("/appointment-form");
+  await page.getByTestId("owner-new-customer").click();
+  await page.getByTestId("owner-new-customer-name").fill("Zeca Walk-in");
+  await page.getByTestId("owner-new-customer-customer-continue").click();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 7 · Service");
+  expect(calls.create).toEqual({ target_email: null, target_name: "Zeca Walk-in", target_phone: null, target_shop_id: shop });
+
+  await toReview(page);
+  await expect(page.getByTestId("owner-summary")).toContainText("Zeca Walk-in");
+  await page.getByTestId("owner-form-create").click();
+  await expect(page.getByText("Appointment created.")).toBeVisible();
+  expect(calls.book).toMatchObject({ customer_id: "c3" });
+});
+
+test("a name that already exists is offered before creating another", async ({ page }) => {
+  const calls: Record<string, unknown> = {};
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, calls, false, { matches: [{ full_name: "Caio Customer", id: "c2", phone: "11999990000" }] });
+
+  await page.goto("/appointment-form");
+  await page.getByTestId("owner-new-customer").click();
+  await page.getByTestId("owner-new-customer-name").fill("caio customer");
+  await page.getByTestId("owner-new-customer-customer-continue").click();
+  await page.getByText("Use this customer").click();
+  await toReview(page);
+  await expect(page.getByTestId("owner-summary")).toContainText("Caio Customer");
+  await page.getByTestId("owner-form-create").click();
+  await expect(page.getByText("Appointment created.")).toBeVisible();
+  expect(calls.create).toBeUndefined();
+  expect(calls.book).toMatchObject({ customer_id: "c2" });
+});
+
+test("with nobody offering a service the form says so and leads to the professionals", async ({ page }) => {
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {}, false, { nobodyOffers: true });
+
+  await page.goto("/appointment-form");
+  await expect(page.getByText("No professional has services to book.")).toBeVisible();
+  await page.getByTestId("owner-assign-services").click();
+  await expect(page).toHaveURL(/\/professionals/);
 });

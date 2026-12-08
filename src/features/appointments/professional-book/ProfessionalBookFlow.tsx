@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { EmptyState } from "../../../components/domain/EmptyState";
 import { RadioBlock } from "../../../components/domain/RadioBlock";
 import { ScreenHeader } from "../../../components/domain/ScreenHeader";
 import { StepBar } from "../../../components/domain/StepBar";
@@ -22,6 +23,7 @@ import { useSupabaseSession } from "../../../providers/AppProviders";
 import { DateStep, TimeStep } from "../../availability/steps";
 import { fitsBefore, parsePresets } from "../../booking-type/presets";
 import { getMyClient } from "../../clients/api";
+import { findCustomersByName } from "../../customers/api";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../professionals/api";
 import { priceText } from "../../services/price-text";
 import { AgreedPriceFields } from "../AgreedPriceFields";
@@ -73,7 +75,8 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const customers = useQuery({ queryFn: () => searchMyCustomers(supabase, term), queryKey: ["professional-customers", term] });
   const client = useQuery({ enabled: presets.customerId !== null, queryFn: () => getMyClient(supabase, presets.customerId ?? ""), queryKey: ["my-client", presets.customerId] });
   // At a tapped slot only the services that end before the next appointment are offered.
-  const activeServices = (services.data ?? []).filter((service) => service.active && (!slotPreset || !presets.startsAt || fitsBefore(presets.startsAt, presets.until, service.durationMinutes)));
+  const assigned = (services.data ?? []).filter((service) => service.active);
+  const activeServices = assigned.filter((service) => !slotPreset || !presets.startsAt || fitsBefore(presets.startsAt, presets.until, service.durationMinutes));
   const service = activeServices.find((candidate) => candidate.professionalServiceId === professionalServiceId) ?? null;
   const onRequest = service !== null && service.priceCents === null;
   const agreed = onRequest && service ? parseAgreedPrice(agreedPrice, agreedDuration, service.durationMinutes) : null;
@@ -119,6 +122,21 @@ function BookSteps({ onDone }: { onDone: () => void }) {
 
   const customerName = customer?.name || client.data?.customer.fullName || "";
 
+  // Nothing to book at all: say it before asking for anything.
+  if (services.data && assigned.length === 0) {
+    return (
+      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+        <View className="items-center p-5">
+          <View className="w-full max-w-[420px] gap-4">
+            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.agenda.book")} />
+            <EmptyState title={t("professionalBook.noServices")} />
+            <Text className="text-center text-sm font-sans text-neutral-600">{t("professionalBook.askForServices")}</Text>
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
@@ -134,9 +152,17 @@ function BookSteps({ onDone }: { onDone: () => void }) {
             />
             <StepError message={error} testID="professional-book-error" />
 
-            {step === "customer" ? <CustomerStep customers={customers.data ?? []} onPick={(picked) => { setCustomer(picked); go("service"); }} onSearch={setTerm} /> : null}
+            {step === "customer" ? <CustomerStep customers={customers.data ?? []} findByName={(name) => findCustomersByName(supabase, name)} onPick={(picked) => { setCustomer(picked); go("service"); }} onSearch={setTerm} /> : null}
 
-            {step === "service" ? (
+            {step === "service" && slotPreset && services.data && activeServices.length === 0 ? (
+              <>
+                <EmptyState title={t("professionalBook.noFit")} />
+                {/* Without the tapped slot every service is offered again, followed by the date and time steps. */}
+                <Button label={t("bookingType.chooseOtherTime")} onPress={() => { setReschedule(true); setStartsAt(null); }} testID="professional-book-other-time" />
+              </>
+            ) : null}
+
+            {step === "service" && activeServices.length > 0 ? (
               <RadioBlock
                 items={activeServices.map((option) => ({
                   key: option.professionalServiceId,

@@ -4,7 +4,8 @@ import React from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useRouter: () => ({ navigate: jest.fn(), push: jest.fn() }) }));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useRouter: () => ({ navigate: jest.fn(), push: mockPush }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop-1", error: null, isLoading: false }) }));
@@ -22,6 +23,7 @@ jest.mock("../../src/features/services/api", () => ({
 }));
 
 import OwnerAppointmentFormScreen from "../../app/(owner)/appointment-form";
+import { listOwnerProfessionalServices } from "../../src/features/services/api";
 import i18n from "../../src/i18n";
 
 const renderForm = () =>
@@ -75,5 +77,26 @@ describe("owner appointment form: service then professional", () => {
 
     expect(view.getByTestId("month-calendar")).toBeTruthy();
     expect(view.getByTestId("step-label").props.children).toContain("Step 4 of 7");
+  });
+
+  it("says at the start why there is nothing to book, with the way to fix it", async () => {
+    (listOwnerProfessionalServices as jest.Mock).mockResolvedValueOnce([]);
+    const view = await renderForm();
+
+    await waitFor(() => expect(view.getByText("No professional has services to book.")).toBeTruthy());
+    expect(view.queryByTestId("owner-customer-search")).toBeNull();
+    await fireEvent.press(view.getByTestId("owner-assign-services"));
+    expect(mockPush).toHaveBeenCalledWith("/professionals");
+  });
+
+  it("does not offer a service only an inactive professional does", async () => {
+    (listOwnerProfessionalServices as jest.Mock).mockResolvedValueOnce([
+      { active: true, id: "ps1", professionalId: "p1", serviceId: "s1" },
+      { active: true, id: "ps9", professionalId: "gone", serviceId: "s2" },
+    ]);
+    const view = await toServiceStep();
+
+    expect(view.getByText("Haircut")).toBeTruthy();
+    expect(view.queryByText("Beard")).toBeNull();
   });
 });

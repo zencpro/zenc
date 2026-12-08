@@ -318,6 +318,9 @@ export const pt: DeepStringRecord<typeof en> = {
     title: "O que agendar?",
   },
   professionalBook: {
+    askForServices: "Peça ao responsável pelo estabelecimento para atribuir seus serviços.",
+    noFit: "Nenhum serviço cabe neste horário antes do próximo agendamento.",
+    noServices: "Você ainda não tem serviços para agendar.",
     changeTime: "Alterar data e hora",
     newCustomer: "Novo cliente",
     price: "Valor",
@@ -336,6 +339,12 @@ export const pt: DeepStringRecord<typeof en> = {
       time: "Escolha o horário",
       review: "Revise e agende",
     },
+  },
+  duplicateCustomer: {
+    createAnyway: "Criar outro mesmo assim",
+    title: "Já existe {{name}}",
+    use: "Usar este cliente",
+    useThis: "Usar este",
   },
   packages: {
     customer: {
@@ -711,6 +720,11 @@ export const pt: DeepStringRecord<typeof en> = {
       viewWeek: "Semana",
     },
     appointmentForm: {
+      noServices: "Nenhum profissional tem serviços para agendar.",
+      assignServices: "Atribuir serviços",
+      newCustomer: "Novo cliente",
+      pickFromList: "Escolher da lista",
+      newCustomerError: "Não foi possível cadastrar o cliente.",
       professionalTitle: "Escolha o profissional",
       searchCustomer: "Buscar clientes",
       backToAgenda: "Voltar para a agenda",
@@ -778,6 +792,7 @@ export const pt: DeepStringRecord<typeof en> = {
       updateError: "Não foi possível atualizar o profissional.",
     },
     customers: {
+      noEmailHint: "Sem email, o cliente não verá os agendamentos no app.",
       newTitle: "Novo cliente",
       editTitle: "Editar cliente",
       notFound: "Cliente não encontrado.",

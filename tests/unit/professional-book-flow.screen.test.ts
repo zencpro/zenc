@@ -4,6 +4,7 @@ import React from "react";
 
 import ProfessionalBookScreen from "../../app/(professional)/professional-book";
 import { bookAsProfessional } from "../../src/features/appointments/professional-booking";
+import { findCustomersByName } from "../../src/features/customers/api";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../src/features/professionals/api";
 import i18n from "../../src/i18n";
 import { hardwareBack } from "./hardware-back";
@@ -30,6 +31,7 @@ jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () =>
 jest.mock("../../src/features/professionals/api", () => ({ getMyProfessionalProfile: jest.fn(), listMyProfessionalServices: jest.fn() }));
 jest.mock("../../src/features/appointments/professional-booking", () => ({ bookAsProfessional: jest.fn(), searchMyCustomers: jest.fn().mockResolvedValue([{ email: null, fullName: "Ana Souza", hasAccount: false, id: "c1", phone: null }]) }));
 jest.mock("../../src/features/clients/api", () => ({ getMyClient: jest.fn().mockResolvedValue({ customer: { email: null, fullName: "Bia Client", hasAccount: false, id: "c9", phone: null }, stats: { favoriteService: null } }) }));
+jest.mock("../../src/features/customers/api", () => ({ findCustomersByName: jest.fn().mockResolvedValue([]) }));
 // The calendar and the times are covered elsewhere: stubs that continue, and pick a fixed time.
 jest.mock("../../src/features/availability/steps", () => ({
   DateStep: ({ onContinue }: { onContinue: () => void }) => jest.requireActual("react").createElement(jest.requireActual("react-native").Pressable, { onPress: onContinue, testID: "stub-date" }),
@@ -89,6 +91,24 @@ describe("the professional's stepped booking", () => {
     await fireEvent.press(view.getByTestId("professional-book-confirm"));
 
     await waitFor(() => expect(bookAsProfessional).toHaveBeenCalledWith({}, expect.objectContaining({ customer: { email: "", name: "Walk In", phone: "" } })));
+  });
+
+  it("warns about a customer of the shop with the same name, and books the existing one when chosen", async () => {
+    jest.mocked(findCustomersByName).mockResolvedValueOnce([{ fullName: "João da Silva", id: "c7", phone: null }]);
+    const view = await renderFlow();
+
+    await waitFor(() => expect(view.getByTestId("professional-book-name")).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId("professional-book-name"), "joao da silva");
+    await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
+    await fireEvent.press(await view.findByTestId("duplicate-use-c7"));
+    await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("option-ps1"));
+    await fireEvent.press(view.getByTestId("stub-date"));
+    await fireEvent.press(view.getByTestId("stub-time"));
+    await fireEvent.press(view.getByTestId("professional-book-confirm"));
+
+    await waitFor(() => expect(bookAsProfessional).toHaveBeenCalledWith({}, expect.objectContaining({ customer: { id: "c7" } })));
+    expect(findCustomersByName).toHaveBeenCalledWith({}, "joao da silva");
   });
 
   it("asks for the agreed price of a price-on-request service before booking", async () => {
@@ -257,4 +277,34 @@ describe("the professional's stepped booking", () => {
       expect(view.getByTestId("stub-date")).toBeTruthy();
     });
   });
+
+  describe("with nothing to book", () => {
+    const slot = { from: "type", localDate: "2099-12-10", localTime: "10:00:00", startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:10:00Z" };
+
+    it("says so at the start, before asking for a customer, when no service is assigned", async () => {
+      jest.mocked(listMyProfessionalServices).mockResolvedValue([{ ...cut, active: false }] as never);
+      const view = await renderFlow();
+
+      await waitFor(() => expect(view.getByText("Você ainda não tem serviços para agendar.")).toBeTruthy());
+      expect(view.getByText("Peça ao responsável pelo estabelecimento para atribuir seus serviços.")).toBeTruthy();
+      expect(view.queryByTestId("professional-book-name")).toBeNull();
+      expect(view.queryByTestId("professional-book-search")).toBeNull();
+      await fireEvent.press(view.getByTestId("back"));
+      expect(mockBack).toHaveBeenCalled();
+    });
+
+    it("when no service fits the tapped slot, says why and lets another time be chosen", async () => {
+      mockParams = slot;
+      const view = await renderFlow();
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByText("Nenhum serviço cabe neste horário antes do próximo agendamento.")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("professional-book-other-time"));
+      // Without the slot every service is offered again, and the date and time steps follow.
+      await fireEvent.press(view.getByTestId("option-ps2"));
+      expect(view.getByTestId("stub-date")).toBeTruthy();
+    });
+  });
 });
+
