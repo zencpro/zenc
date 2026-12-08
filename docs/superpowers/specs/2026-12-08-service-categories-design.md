@@ -82,3 +82,14 @@ No functional dependency on block A (booking with less friction), but both edit 
 - pgTAP 080: who reads and writes; unique and blank names; a foreign shop's category refused; delete empties the service's category; reorder, including another owner's call changing nothing.
 - Jest: grouping (order, "Outros", no headers); management screen (create, duplicate, rename, delete text and confirm, ↑↓); form field; Oferece / Não oferece; "Feito por" and the warning; headers in the three booking flows.
 - Playwright: the owner creates a category and puts a service in it; the customer booking shows the section.
+
+## Revision 2026-12-08: multi-category
+
+User decision after the phone test: a service can belong to **several** categories ("Corte + barba" shows under "Corte" and "Barba"). This replaces the single category of sections 1, 3 and 4 and the delete text of section 2.
+
+- **Data:** `services.category_id` is gone. `service_category_links (shop_id, service_id, category_id)`, primary key `(service_id, category_id)`, foreign keys `(shop_id, service_id)` and `(shop_id, category_id)` with `on delete cascade`, so both ends are in the same shop and deleting either removes only the link. Read by everyone, inserted and deleted by the owner. `set_service_categories(service_id, category_ids[])` (security invoker) replaces a service's links in one transaction. Migration 0097 is rewritten in place (not on any hosted database).
+- **Booking lists** (customer, owner and staff booking): the service appears in **every** section of its categories.
+- **Management lists** (owner Serviços, professional profile Oferece / Não oferece, Meus serviços, package and plan forms): the service appears **once**, in the section of its first category in the owner's order, with a tag for each of its categories. No category: "Outros", no tags.
+- **Service form:** the pop-up is a multi-select (tap to toggle, ✓). Each tap counts at once; "Concluir", the X or a tap outside keeps the selection. The field shows "Corte, Barba" or "Sem categoria". A category created there starts selected and the pop-up stays open. The choice is saved with the form; if a **new** service is created but its categories fail to save, the screen says so (the owner edits the service), instead of letting a second tap create a duplicate.
+- **Delete confirmation:** how many services lose the category and how many of those end up in "Outros".
+

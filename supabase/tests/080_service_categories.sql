@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(43);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at)
 values
@@ -32,8 +32,14 @@ select throws_ok($$ insert into public.service_categories (shop_id, name) values
 select throws_ok($$ insert into public.service_categories (shop_id, name) values ('caa00000-0000-0000-0000-000000000001', repeat('a', 41)) $$, '23514', null, 'so is one over 40 characters');
 select lives_ok($$ update public.service_categories set name = 'Cabelos' where id = 'cad00000-0000-0000-0000-000000000001' $$, 'the owner renames');
 select throws_ok($$ insert into public.service_categories (shop_id, name) values ('caa00000-0000-0000-0000-000000000002', 'Intrusa') $$, '42501', null, 'but cannot add to another shop');
-select lives_ok($$ update public.services set category_id = 'cad00000-0000-0000-0000-000000000002' where id = 'cac00000-0000-0000-0000-000000000001' $$, 'a service takes a category of its shop');
-select throws_ok($$ update public.services set category_id = 'cad00000-0000-0000-0000-000000000009' where id = 'cac00000-0000-0000-0000-000000000001' $$, '23503', null, 'never one of another shop');
+select lives_ok($$ select public.set_service_categories('cac00000-0000-0000-0000-000000000001', array['cad00000-0000-0000-0000-000000000001', 'cad00000-0000-0000-0000-000000000002']::uuid[]) $$, 'a service takes several categories of its shop');
+select is((select count(*)::int from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001'), 2, 'one link each');
+select lives_ok($$ select public.set_service_categories('cac00000-0000-0000-0000-000000000001', array['cad00000-0000-0000-0000-000000000002', 'cad00000-0000-0000-0000-000000000003']::uuid[]) $$, 'setting them again replaces the list');
+select is((select string_agg(category_id::text, ',' order by category_id) from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001'), 'cad00000-0000-0000-0000-000000000002,cad00000-0000-0000-0000-000000000003', 'exactly the new ones');
+select throws_ok($$ select public.set_service_categories('cac00000-0000-0000-0000-000000000001', array['cad00000-0000-0000-0000-000000000009']::uuid[]) $$, '23503', null, 'never a category of another shop');
+select is((select count(*)::int from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001'), 2, 'and the failed call changed nothing');
+select throws_ok($$ insert into public.service_category_links (shop_id, service_id, category_id) values ('caa00000-0000-0000-0000-000000000001', 'cac00000-0000-0000-0000-000000000001', 'cad00000-0000-0000-0000-000000000002') $$, '23505', null, 'a pair exists once');
+select throws_ok($$ insert into public.service_category_links (shop_id, service_id, category_id) values ('caa00000-0000-0000-0000-000000000002', 'cac00000-0000-0000-0000-000000000001', 'cad00000-0000-0000-0000-000000000009') $$, '42501', null, 'the owner cannot link inside another shop');
 select lives_ok($$ select public.reorder_service_categories('caa00000-0000-0000-0000-000000000001', array['cad00000-0000-0000-0000-000000000003', 'cad00000-0000-0000-0000-000000000001', 'cad00000-0000-0000-0000-000000000002']::uuid[]) $$, 'the owner reorders');
 select is((select string_agg(name, ',' order by position) from public.service_categories where shop_id = 'caa00000-0000-0000-0000-000000000001'), 'Da outra,Cabelos,Barba', 'in the order given');
 
@@ -43,15 +49,22 @@ select is((select string_agg(name, ',' order by position) from public.service_ca
 update public.service_categories set name = 'Tomada' where shop_id = 'caa00000-0000-0000-0000-000000000001';
 delete from public.service_categories where shop_id = 'caa00000-0000-0000-0000-000000000001';
 select is((select string_agg(name, ',' order by position) from public.service_categories where shop_id = 'caa00000-0000-0000-0000-000000000001'), 'Da outra,Cabelos,Barba', 'nor can they rename or delete');
+select lives_ok($$ select public.set_service_categories('cac00000-0000-0000-0000-000000000001', array[]::uuid[]) $$, 'clearing another shop''s service is not an error');
+select is((select count(*)::int from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001'), 2, 'but removes nothing');
+select throws_ok($$ select public.set_service_categories('cac00000-0000-0000-0000-000000000001', array['cad00000-0000-0000-0000-000000000001']::uuid[]) $$, '42501', null, 'and they cannot add a link there');
 
 select set_config('request.jwt.claim.sub', 'ca900000-0000-0000-0000-000000000002', true);
 select is((select count(*)::int from public.service_categories where shop_id = 'caa00000-0000-0000-0000-000000000001'), 3, 'a professional reads them');
+select is((select count(*)::int from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001'), 2, 'and the links');
+delete from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001';
+select is((select count(*)::int from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001'), 2, 'but cannot remove a link');
 select throws_ok($$ insert into public.service_categories (shop_id, name) values ('caa00000-0000-0000-0000-000000000001', 'Nova') $$, '42501', null, 'and cannot add');
 delete from public.service_categories where shop_id = 'caa00000-0000-0000-0000-000000000001';
 select is((select count(*)::int from public.service_categories where shop_id = 'caa00000-0000-0000-0000-000000000001'), 3, 'nor delete');
 
 select set_config('request.jwt.claim.sub', 'ca900000-0000-0000-0000-000000000004', true);
 select is((select count(*)::int from public.service_categories where shop_id = 'caa00000-0000-0000-0000-000000000001'), 3, 'a customer reads them');
+select throws_ok($$ insert into public.service_category_links (shop_id, service_id, category_id) values ('caa00000-0000-0000-0000-000000000001', 'cac00000-0000-0000-0000-000000000001', 'cad00000-0000-0000-0000-000000000001') $$, '42501', null, 'and cannot link');
 select throws_ok($$ insert into public.service_categories (shop_id, name) values ('caa00000-0000-0000-0000-000000000001', 'Nova') $$, '42501', null, 'and cannot add');
 update public.service_categories set name = 'Tomada' where shop_id = 'caa00000-0000-0000-0000-000000000001';
 select is((select count(*)::int from public.service_categories where name = 'Tomada'), 0, 'nor rename');
@@ -61,6 +74,9 @@ set local role anon;
 select set_config('request.jwt.claim.role', 'anon', true);
 select set_config('request.jwt.claim.sub', '', true);
 select is((select count(*)::int from public.service_categories where shop_id = 'caa00000-0000-0000-0000-000000000001'), 3, 'anyone reads them, as they read services');
+select is((select count(*)::int from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001'), 2, 'and the links');
+select throws_ok($$ delete from public.service_category_links $$, '42501', null, 'anon cannot remove links');
+select throws_ok($$ select public.set_service_categories('cac00000-0000-0000-0000-000000000001', array[]::uuid[]) $$, '42501', null, 'nor set them');
 select throws_ok($$ insert into public.service_categories (shop_id, name) values ('caa00000-0000-0000-0000-000000000001', 'Nova') $$, '42501', null, 'anon cannot add');
 select throws_ok($$ select public.reorder_service_categories('caa00000-0000-0000-0000-000000000001', array[]::uuid[]) $$, '42501', null, 'nor reorder');
 reset role;
@@ -69,9 +85,13 @@ set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', 'ca900000-0000-0000-0000-000000000001', true);
 select lives_ok($$ delete from public.service_categories where id = 'cad00000-0000-0000-0000-000000000002' $$, 'the owner deletes a category that is in use');
-select is((select count(*)::int from public.services where id = 'cac00000-0000-0000-0000-000000000001'), 1, 'the service stays');
-select is((select category_id from public.services where id = 'cac00000-0000-0000-0000-000000000001'), null::uuid, 'with no category');
-select is((select shop_id from public.services where id = 'cac00000-0000-0000-0000-000000000001'), 'caa00000-0000-0000-0000-000000000001'::uuid, 'and still in its shop');
+select is((select string_agg(category_id::text, ',') from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001'), 'cad00000-0000-0000-0000-000000000003', 'only its link goes: the service keeps the other category');
+select is((select count(*)::int from public.services where id = 'cac00000-0000-0000-0000-000000000001'), 1, 'and the service stays');
+reset role;
+delete from public.services where id = 'cac00000-0000-0000-0000-000000000001';
+select is((select count(*)::int from public.service_category_links where service_id = 'cac00000-0000-0000-0000-000000000001'), 0, 'deleting a service removes its links');
+select is((select count(*)::int from public.service_categories where id = 'cad00000-0000-0000-0000-000000000003'), 1, 'and keeps the category');
+set local role authenticated;
 reset role;
 select is((select count(*)::int from public.service_categories where shop_id = 'caa00000-0000-0000-0000-000000000002'), 1, 'the other shop was never touched');
 

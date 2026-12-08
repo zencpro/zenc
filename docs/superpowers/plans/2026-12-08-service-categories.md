@@ -289,3 +289,17 @@ npx jest
 - Spec coverage: §1 T1; §2 T3; §3 T4; §4 T2, T5, T7, T8; §5 T6; §6 T5; tests T1–T9; "What stays ungrouped" needs no task.
 - Names: `ServiceCategory`, `listServiceCategories`, `useServiceCategories`, `groupByCategory`, `CategorySections`, `CategoryPicker`, `offeredBy`, `reorderServiceCategories` / `reorder_service_categories`.
 - B1 only adds or drops T8. B2 is one line in `groupByCategory` and one test.
+
+## Revision 2026-12-08: multi-category
+
+Spec: the section of the same name. TDD, inline, on `feat-service-categories`.
+
+- [ ] pgTAP 080: replace the `category_id` cases with the link table (who reads and writes, both ends in one shop, unique, cascade from service and category, `set_service_categories`). Rewrite `0097_service_categories.sql`; patch the local database by hand (copy `category_id` into links before dropping the column).
+- [ ] `categories.ts`: list through `service_category_links(service_id)`; `setServiceCategories`. `Service.categoryId` goes away.
+- [ ] `group-by-category.ts`: `once` option for management lists; `categoryNames(categories, serviceId)` for tags; `CategoryTags`.
+- [ ] `CategoryPicker` multi-select (`RadioBlock multiple`); service form saves the links.
+- [ ] Management lists: `once` + tags. Booking lists stay as they are (they already list per category).
+- [ ] Delete text with both counts.
+- [ ] Playwright: both sections in customer booking; once with two tags on Serviços.
+- [ ] Gates; merge into `feat-fixed-salary` and run its gates.
+
