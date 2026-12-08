@@ -83,6 +83,7 @@ export function CompensationEditor({ professional, onFeedback }: { professional:
               <>
                 <MoneyInput label={t("owner.professionals.salaryAmountLabel")} onChangeValue={setSalary} testID="comp-salary" value={salary} />
                 <PercentInput label={t("owner.professionals.salaryCommissionLabel")} onChangeValue={setSalaryPercent} testID="comp-salary-percent" value={salaryPercent} />
+                <Text className="text-sm font-sans-medium text-ink">{t("payouts.schedule.label")}</Text>
                 <ScheduleFields allowNone={false} onChange={setPayDays} value={payDays} />
               </>
             ) : compType === "commission" ? (
