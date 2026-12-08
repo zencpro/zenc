@@ -86,6 +86,37 @@ test("an authenticated customer can select a slot and submit a booking", async (
   expect(bookingPayload).toMatchObject({ customer_id: customerId, source: "customer", starts_at: "2026-08-17T12:00:00Z" });
 });
 
+test("the customer's service step shows the categories, and the booking finishes", async ({ page }) => {
+  let bookingPayload: Record<string, unknown> | null = null;
+  await signInAsCustomer(page);
+  await bookingRest(page, (payload) => { bookingPayload = payload; }, 200, async (route, url) => {
+    if (url.pathname.endsWith("/professional_services")) {
+      await json(route, [
+        { duration_override_minutes: null, id: professionalServiceId, price_override_cents: null, service_id: "service-1", services: { duration_minutes: 30, name: "Browser Cut", price_cents: 4000 } },
+        { duration_override_minutes: null, id: "professional-service-2", price_override_cents: null, service_id: "service-2", services: { duration_minutes: 20, name: "Browser Shave", price_cents: 3000 } },
+      ]);
+      return true;
+    }
+    if (url.pathname.endsWith("/service_categories")) {
+      await json(route, [{ id: "hair", name: "Hair", position: 1, services: [{ id: "service-1" }] }]);
+      return true;
+    }
+  });
+
+  await page.goto("/book");
+  await page.getByRole("button", { name: "Browser Professional" }).click();
+  await expect(page.getByTestId("category-hair")).toHaveText("Hair");
+  await expect(page.getByTestId("category-other")).toHaveText("Other");
+  await page.getByRole("button", { name: "Browser Cut" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "09:00" }).click();
+  await page.getByTestId("book-time-continue").click();
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+
+  await expect(page).toHaveURL(/\/home/);
+  expect(bookingPayload).toMatchObject({ professional_service_id: professionalServiceId, starts_at: slot.starts_at });
+});
+
 test("a new booking appears on Home and Agenda without reloading", async ({ page }) => {
   let booked = false;
   await signInAsCustomer(page);
