@@ -52,7 +52,7 @@ export default function ProfessionalServicesScreen() {
               <Text className="text-sm font-sans text-danger-500">{errorMessage(options.error, t, t("professional.myServices.loadError"))}</Text>
             ) : null}
             {options.data?.length === 0 ? <EmptyState title={t("professional.myServices.empty")} /> : null}
-            <CategorySections groups={groupByCategory(options.data ?? [], (service) => service.serviceId, categories.data ?? [], t("categories.other"), { once: true })}>
+            <CategorySections groups={groupByCategory(options.data ?? [], (service) => service.serviceId, categories.data ?? [], t("categories.other"))}>
               {(services) =>
                 services.map((service) => (
                   <Card key={service.serviceId} variant="outlined">

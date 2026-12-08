@@ -34,16 +34,12 @@ describe("a service in several categories", () => {
   const categories = [cat("a", ["both", "s2"]), cat("b", ["both", "s3"])];
   const items = ["s2", "both", "s3", "s4"];
 
-  it("booking lists show it in every section", () => {
-    expect(group(items, categories)).toEqual([["A", ["s2", "both"]], ["B", ["both", "s3"]], ["Outros", ["s4"]]]);
+  it("is listed once, in its first category", () => {
+    expect(groupByCategory(items, (id) => id, categories, "Outros").map((g) => [g.title, g.items])).toEqual([["A", ["s2", "both"]], ["B", ["s3"]], ["Outros", ["s4"]]]);
   });
 
-  it("management lists show it once, in its first category", () => {
-    expect(groupByCategory(items, (id) => id, categories, "Outros", { once: true }).map((g) => [g.title, g.items])).toEqual([["A", ["s2", "both"]], ["B", ["s3"]], ["Outros", ["s4"]]]);
-  });
-
-  it("management lists drop a section that only had services already shown", () => {
-    expect(groupByCategory(["both"], (id) => id, categories, "Outros", { once: true }).map((g) => g.title)).toEqual(["A"]);
+  it("leaves out a section that only had services already shown", () => {
+    expect(groupByCategory(["both"], (id) => id, categories, "Outros").map((g) => g.title)).toEqual(["A"]);
   });
 
   it("names a service's categories in the owner's order, for its tags", () => {

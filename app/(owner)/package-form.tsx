@@ -133,7 +133,7 @@ export default function PackageFormScreen() {
 
                 <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.packages.services")}</Text>
                 {services.length === 0 && !loading ? <Text className="text-sm font-sans text-neutral-600">{t("owner.packages.servicesEmpty")}</Text> : null}
-                <CategorySections groups={groupByCategory(services, (service) => service.id, categories.data ?? [], t("categories.other"), { once: true })}>
+                <CategorySections groups={groupByCategory(services, (service) => service.id, categories.data ?? [], t("categories.other"))}>
                   {(group, key) => (
                     <View className="overflow-hidden rounded-[20px] border border-neutral-200 bg-surface" testID={key === "all" ? "package-services" : `package-services-${key}`}>
                       {group.map((service, index) => {

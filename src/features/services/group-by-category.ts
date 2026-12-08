@@ -2,19 +2,18 @@ import type { ServiceCategory } from "./categories";
 
 export type CategoryGroup<T> = { items: T[]; key: string; title: string | null };
 
-// A service can be in several categories. Booking lists show it in every one of them; management lists pass `once`, which keeps it
-// only in the first (its tags name the others).
+// The headings of the management lists (booking asks for the category first, see category-step). A service in several categories
+// appears once, under the first; its tags name the others.
 export function groupByCategory<T>(
   items: T[],
   serviceIdOf: (item: T) => string,
   categories: ServiceCategory[],
   otherTitle: string,
-  { once = false }: { once?: boolean } = {},
 ): CategoryGroup<T>[] {
   const placed = new Set<T>();
   const groups: CategoryGroup<T>[] = categories
     .map((category) => {
-      const inside = items.filter((item) => category.serviceIds.includes(serviceIdOf(item)) && !(once && placed.has(item)));
+      const inside = items.filter((item) => category.serviceIds.includes(serviceIdOf(item)) && !placed.has(item));
       inside.forEach((item) => placed.add(item));
 
       return { items: inside, key: category.id, title: category.name };
