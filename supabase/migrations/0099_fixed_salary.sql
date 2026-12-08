@@ -248,3 +248,274 @@ begin
   end if;
 end;
 $$;
+
+------------------------------------------------------------------ what is owed, and paying it
+
+-- How much of each payment was salary, decided when it is recorded so that it never moves later.
+alter table public.professional_payouts add column salary_cents integer not null default 0;
+alter table public.professional_payouts add constraint professional_payouts_salary_part check (salary_cents between 0 and amount_cents);
+
+-- Computed, never stored: the full amount on every due date of each salaried period, from its first day to the day before the next change.
+create function public.salary_due_cents(target uuid, from_date date, to_date date, tz text)
+returns integer
+language sql stable security definer set search_path = pg_catalog, public, pg_temp
+as $$
+  with terms as (
+    select (t.effective_from at time zone tz)::date as since,
+      lead((t.effective_from at time zone tz)::date) over (order by t.effective_from) as next_since,
+      t.compensation_type, t.salary_amount_cents, t.schedule, t.day_1, t.day_2
+    from public.professional_pay_terms t where t.professional_id = target
+  )
+  select coalesce(sum(t.salary_amount_cents), 0)::int
+  from terms t
+  cross join lateral public.payout_due_dates(t.schedule, t.day_1, t.day_2, greatest(t.since, from_date), least(coalesce(t.next_since - 1, to_date), to_date)) d
+  where t.compensation_type = 'salary';
+$$;
+
+-- Commission on completed work, leaving out the periods in which they paid rent instead.
+create function public.payout_commission_cents(target_professional uuid, from_date date, tz text)
+returns integer
+language sql stable security definer set search_path = pg_catalog, public, pg_temp
+as $$
+  select round(coalesce(sum(a.service_price_cents_snapshot * public.commission_percent_at(a.professional_id, a.starts_at)), 0) / 100)::int
+  from public.appointments a
+  where a.professional_id = target_professional and a.status = 'completed'
+    and a.starts_at >= from_date::timestamp at time zone tz
+    and public.pay_type_at(a.professional_id, a.starts_at) <> 'chair_rental';
+$$;
+revoke all on function public.salary_due_cents(uuid, date, date, text) from public, anon, authenticated;
+revoke all on function public.payout_commission_cents(uuid, date, text) from public, anon, authenticated;
+
+create or replace function public.payout_earned_cents(target_professional uuid, from_date date, tz text)
+returns integer
+language sql stable security definer set search_path = pg_catalog, public, pg_temp
+as $$
+  select public.payout_commission_cents(target_professional, from_date, tz)
+    + public.salary_due_cents(target_professional, from_date, (clock_timestamp() at time zone tz)::date, tz);
+$$;
+
+-- The salary falling due on the closing date is already closed.
+create or replace function public.payout_earned_between_cents(target_professional uuid, from_date date, before_date date, tz text)
+returns integer
+language sql stable security definer set search_path = pg_catalog, public, pg_temp
+as $$
+  select (
+    select round(coalesce(sum(a.service_price_cents_snapshot * public.commission_percent_at(a.professional_id, a.starts_at)), 0) / 100)::int
+    from public.appointments a
+    where a.professional_id = target_professional and a.status = 'completed'
+      and a.starts_at >= from_date::timestamp at time zone tz
+      and a.starts_at < before_date::timestamp at time zone tz
+      and public.pay_type_at(a.professional_id, a.starts_at) <> 'chair_rental'
+  ) + public.salary_due_cents(target_professional, from_date, before_date, tz);
+$$;
+
+create or replace function public.record_professional_payout(
+  target_professional_id uuid,
+  payout_amount_cents integer,
+  payout_paid_on date,
+  payout_note text default null
+)
+returns public.professional_payouts
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+  sh public.shops%rowtype;
+  target public.professionals%rowtype;
+  result public.professional_payouts;
+  clean_note text := nullif(btrim(payout_note), '');
+  inbox_key text;
+  start_date date;
+  commission_open integer;
+  salary_part integer := 0;
+begin
+  select * into sh from public.shops where owner_user_id = auth.uid() order by created_at, id limit 1;
+  if not found then
+    raise exception using errcode = 'P0029', message = 'REPORT_FORBIDDEN';
+  end if;
+
+  -- Locked: two payments at once must not both count the same open commission.
+  select * into target from public.professionals b where b.id = target_professional_id and b.shop_id = sh.id for update;
+  if not found or payout_amount_cents is null or payout_amount_cents <= 0 or payout_paid_on is null
+    or (clean_note is not null and char_length(clean_note) > 200)
+    -- Chair rent has payouts only while something from before the switch is being tracked.
+    or (target.compensation_type = 'chair_rental' and target.payout_tracking_start is null)
+  then
+    raise exception using errcode = 'P0040', message = 'PAYOUT_INVALID';
+  end if;
+
+  if exists (select 1 from public.professional_pay_terms t where t.professional_id = target.id and t.compensation_type = 'salary') then
+    start_date := coalesce(target.payout_tracking_start, (target.created_at at time zone sh.timezone)::date);
+    -- The commission still open is covered first; the rest is salary.
+    commission_open := greatest(public.payout_commission_cents(target.id, start_date, sh.timezone)
+      - (select coalesce(sum(p.amount_cents - p.salary_cents), 0)::int from public.professional_payouts p where p.professional_id = target.id and p.paid_on >= start_date), 0);
+    salary_part := greatest(payout_amount_cents - commission_open, 0);
+
+    -- No salary to pay ahead of once they are off it: only what is still owed.
+    if target.compensation_type <> 'salary' then
+      salary_part := least(salary_part, greatest(
+        public.salary_due_cents(target.id, start_date, (clock_timestamp() at time zone sh.timezone)::date, sh.timezone)
+        - (select coalesce(sum(p.salary_cents), 0)::int from public.professional_payouts p where p.professional_id = target.id and p.paid_on >= start_date), 0));
+    end if;
+  end if;
+
+  insert into public.professional_payouts (shop_id, professional_id, amount_cents, paid_on, note, salary_cents)
+  values (sh.id, target_professional_id, payout_amount_cents, payout_paid_on, clean_note, salary_part)
+  returning * into result;
+
+  if target.user_id is not null and target.user_id is distinct from auth.uid() then
+    inbox_key := 'payout_paid:' || result.id;
+
+    insert into public.notifications (user_id, kind, params, event_key)
+    values (target.user_id, 'payout_paid', jsonb_build_object('amount_cents', result.amount_cents, 'paid_on', result.paid_on), inbox_key)
+    on conflict (event_key) do nothing;
+
+    insert into public.notification_outbox (event_key, event_type, recipient_user_id, payload)
+    values ('push:' || inbox_key, 'payout.paid', target.user_id, jsonb_build_object('amount_cents', result.amount_cents, 'paid_on', result.paid_on))
+    on conflict (event_key) do nothing;
+  end if;
+
+  return result;
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_payout_overview()
+ RETURNS TABLE(professional_id uuid, professional_name text, payout_schedule payout_schedule, payout_day_1 smallint, payout_day_2 smallint, tracking_start date, earned_cents integer, paid_cents integer, balance_cents integer, last_due_date date, next_due_date date, status text, period_start date, prior_open_cents integer, current_open_cents integer)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+declare
+  sh public.shops%rowtype;
+  today date;
+begin
+  select * into sh from public.shops where owner_user_id = auth.uid() order by created_at, id limit 1;
+  if not found then
+    raise exception using errcode = 'P0029', message = 'REPORT_FORBIDDEN';
+  end if;
+  today := (clock_timestamp() at time zone sh.timezone)::date;
+
+  return query
+  with base as (
+    select
+      br.id,
+      br.name,
+      br.active,
+      br.compensation_type,
+      br.payout_schedule,
+      br.payout_day_1,
+      br.payout_day_2,
+      coalesce(br.payout_tracking_start, (br.created_at at time zone sh.timezone)::date) as start_date
+    from public.professionals br
+    where br.shop_id = sh.id and (br.compensation_type <> 'chair_rental' or br.payout_tracking_start is not null)
+  ), money as (
+    select
+      b.*,
+      public.payout_earned_cents(b.id, b.start_date, sh.timezone) as earned,
+      public.payout_paid_cents(b.id, b.start_date) as paid
+    from base b
+  ), due as (
+    select
+      m.*,
+      (select max(x) from public.payout_due_dates(m.payout_schedule, m.payout_day_1, m.payout_day_2, m.start_date, today) x) as last_due,
+      (select min(x) from public.payout_due_dates(m.payout_schedule, m.payout_day_1, m.payout_day_2, today, today + 62) x) as next_due
+    from money m
+  ), split as (
+    select d.*, public.payout_prior_open_cents(d.id, d.start_date, d.last_due, sh.timezone) as prior_open
+    from due d
+  )
+  select
+    s.id,
+    s.name,
+    s.payout_schedule,
+    s.payout_day_1,
+    s.payout_day_2,
+    s.start_date,
+    s.earned,
+    s.paid,
+    s.earned - s.paid,
+    s.last_due,
+    s.next_due,
+    case
+      when s.payout_schedule = 'none' then 'no_schedule'
+      when s.prior_open = 0 then 'ok'
+      when s.last_due = today then 'due_today'
+      else 'pending'
+    end,
+    case when s.payout_schedule = 'none' then null else coalesce(s.last_due, s.start_date) end,
+    s.prior_open,
+    s.earned - s.paid - s.prior_open
+  from split s
+  -- Chair rent stays listed only while something from before the switch is open.
+  where (s.active and s.compensation_type <> 'chair_rental') or s.earned - s.paid <> 0
+  order by s.name;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_my_payout_summary()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  me public.professionals%rowtype;
+  tz text;
+  today date;
+  start_date date;
+begin
+  select * into me from public.professionals where user_id = auth.uid() and active;
+  if not found then
+    raise exception using errcode = 'P0019', message = 'PROFESSIONAL_NOT_LINKED';
+  end if;
+  select s.timezone into tz from public.shops s where s.id = me.shop_id;
+  today := (clock_timestamp() at time zone tz)::date;
+  start_date := coalesce(me.payout_tracking_start, (me.created_at at time zone tz)::date);
+
+  -- Chair rent: nothing to show unless something from before the switch is open.
+  if me.compensation_type = 'chair_rental'
+    and (me.payout_tracking_start is null or public.payout_earned_cents(me.id, start_date, tz) = public.payout_paid_cents(me.id, start_date)) then
+    return null;
+  end if;
+
+  -- Never returns gross revenue: only what is left to receive, the schedule and the professional's own payouts.
+  return jsonb_build_object(
+    'schedule', me.payout_schedule,
+    'day_1', me.payout_day_1,
+    'day_2', me.payout_day_2,
+    'tracking_start', start_date,
+    'balance_cents', public.payout_earned_cents(me.id, start_date, tz) - public.payout_paid_cents(me.id, start_date),
+    'next_due_date', (select min(x) from public.payout_due_dates(me.payout_schedule, me.payout_day_1, me.payout_day_2, today, today + 62) x),
+    'past_unmarked_count', (
+      select count(*)::int from public.appointments a
+      where a.professional_id = me.id and a.status in ('scheduled', 'confirmed')
+        and a.starts_at >= start_date::timestamp at time zone tz and a.starts_at < clock_timestamp()
+    ),
+    'payouts', coalesce((
+      select jsonb_agg(jsonb_build_object('id', p.id, 'paid_on', p.paid_on, 'amount_cents', p.amount_cents, 'note', p.note) order by p.paid_on desc, p.created_at desc)
+      from (
+        select * from public.professional_payouts p0 where p0.professional_id = me.id order by p0.paid_on desc, p0.created_at desc limit 50
+      ) p
+    ), '[]'::jsonb)
+  );
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.payout_due_professionals(target_shop uuid, local_date date)
+ RETURNS TABLE(professional_id uuid, professional_name text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+  select b.id, b.name
+  from public.professionals b
+  join public.shops s on s.id = b.shop_id
+  where b.shop_id = target_shop
+    and b.active
+    and b.compensation_type in ('commission', 'salary')
+    and b.payout_schedule <> 'none'
+    and b.payout_tracking_start <= local_date
+    and exists (select 1 from public.payout_due_dates(b.payout_schedule, b.payout_day_1, b.payout_day_2, local_date, local_date))
+    and public.payout_prior_open_cents(b.id, b.payout_tracking_start, local_date, s.timezone) > 0
+  order by b.name;
+$function$;

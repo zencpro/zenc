@@ -116,5 +116,126 @@ select results_eq(
   $$ values ('none', null::int, true) $$,
   'drops the schedule and the amount, and keeps tracking what is still owed');
 
+------------------------------------------------------------------ what falls due (fixed dates)
+insert into public.professionals (id, shop_id, name, commission_percent, active, archived_at) values
+  ('5ab00000-0000-0000-0000-000000000004', '5aa00000-0000-0000-0000-000000000001', 'Cal', 0, false, now()),
+  ('5ab00000-0000-0000-0000-000000000005', '5aa00000-0000-0000-0000-000000000001', 'Cal two', 0, false, now());
+insert into public.professional_pay_terms (shop_id, professional_id, effective_from, compensation_type, salary_amount_cents, schedule, day_1, day_2) values
+  ('5aa00000-0000-0000-0000-000000000001', '5ab00000-0000-0000-0000-000000000004', 'epoch', 'commission', null, 'none', null, null),
+  ('5aa00000-0000-0000-0000-000000000001', '5ab00000-0000-0000-0000-000000000004', '2027-01-10 15:00+00', 'salary', 100000, 'monthly', 5, null),
+  ('5aa00000-0000-0000-0000-000000000001', '5ab00000-0000-0000-0000-000000000004', '2027-03-05 15:00+00', 'salary', 120000, 'monthly', 5, null),
+  ('5aa00000-0000-0000-0000-000000000001', '5ab00000-0000-0000-0000-000000000004', '2027-05-20 15:00+00', 'chair_rental', null, 'none', null, null),
+  ('5aa00000-0000-0000-0000-000000000001', '5ab00000-0000-0000-0000-000000000005', '2027-01-01 15:00+00', 'salary', 50000, 'biweekly', 29, 31);
+
+select is(public.salary_due_cents('5ab00000-0000-0000-0000-000000000004', '2027-01-01', '2027-12-31', 'America/Sao_Paulo'), 460000,
+  'full amount on each due date from the day it is set or changed: 100000 + 3 x 120000, nothing after leaving the salary');
+select is(public.salary_due_cents('5ab00000-0000-0000-0000-000000000004', '2027-03-06', '2027-12-31', 'America/Sao_Paulo'), 240000, 'counted from the date asked');
+select is(public.salary_due_cents('5ab00000-0000-0000-0000-000000000004', '2027-01-01', '2027-02-04', 'America/Sao_Paulo'), 0, 'nothing before the first due date');
+select is(public.salary_due_cents('5ab00000-0000-0000-0000-000000000005', '2027-02-01', '2027-02-28', 'America/Sao_Paulo'), 50000, 'days 29 and 31 fall together at the end of February');
+select is(public.salary_due_cents('5ab00000-0000-0000-0000-000000000005', '2027-03-01', '2027-03-31', 'America/Sao_Paulo'), 100000, 'and are two in March');
+
+------------------------------------------------------------------ balance and payments
+-- Sal: a salary of 200000 + 10% since 10 days ago, due 3 days ago, with an account. Com: plain commission. Gone: salaried, to leave for chair rent.
+delete from public.professionals where id in ('5ab00000-0000-0000-0000-000000000004', '5ab00000-0000-0000-0000-000000000005');
+update public.professionals set user_id = null where id = '5ab00000-0000-0000-0000-000000000001';
+insert into public.professionals (id, shop_id, user_id, name, commission_percent, created_at) values
+  ('5ab00000-0000-0000-0000-000000000006', '5aa00000-0000-0000-0000-000000000001', '5a900000-0000-0000-0000-000000000002', 'Sal', 0, now() - interval '200 days'),
+  ('5ab00000-0000-0000-0000-000000000007', '5aa00000-0000-0000-0000-000000000001', null, 'Com', 50, now() - interval '200 days'),
+  ('5ab00000-0000-0000-0000-000000000008', '5aa00000-0000-0000-0000-000000000001', null, 'Gone', 0, now() - interval '200 days');
+insert into public.customers (id, shop_id, full_name, email) values ('5ac00000-0000-0000-0000-000000000001', '5aa00000-0000-0000-0000-000000000001', 'Client', 't81-c@example.com');
+insert into public.services (id, shop_id, name, duration_minutes, price_cents) values ('5ad00000-0000-0000-0000-000000000001', '5aa00000-0000-0000-0000-000000000001', 'Big job', 30, 300000);
+insert into public.professional_services (shop_id, professional_id, service_id)
+select '5aa00000-0000-0000-0000-000000000001', p, '5ad00000-0000-0000-0000-000000000001'
+from unnest(array['5ab00000-0000-0000-0000-000000000006', '5ab00000-0000-0000-0000-000000000007', '5ab00000-0000-0000-0000-000000000008']::uuid[]) p
+on conflict do nothing;
+
+create function pg_temp.appt(pro uuid, days_back integer) returns void language sql as $$
+  insert into public.appointments (
+    shop_id, professional_id, customer_id, professional_service_id, service_id, starts_at, ends_at, occupied_until, status,
+    service_name_snapshot, service_duration_minutes_snapshot, service_price_cents_snapshot, professional_buffer_minutes_snapshot)
+  select bs.shop_id, bs.professional_id, '5ac00000-0000-0000-0000-000000000001', bs.id, bs.service_id,
+    (pg_temp.today() - days_back + time '10:00') at time zone 'America/Sao_Paulo',
+    (pg_temp.today() - days_back + time '10:30') at time zone 'America/Sao_Paulo',
+    (pg_temp.today() - days_back + time '10:30') at time zone 'America/Sao_Paulo',
+    'completed', 'Big job', 30, 300000, 0
+  from public.professional_services bs where bs.professional_id = pro
+$$;
+
+-- Pay set through the app's function, then moved back to `days_back` days ago.
+create function pg_temp.salaried_since(pro uuid, percent numeric, due date, days_back integer) returns void language plpgsql as $$
+declare
+  start_at timestamptz := (pg_temp.today() - days_back + time '00:00') at time zone 'America/Sao_Paulo';
+begin
+  perform pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+  perform public.set_professional_compensation(pro, 'salary', percent, null, null, false, 200000, 'monthly', extract(day from due)::smallint);
+  perform set_config('role', 'postgres', true);
+  update public.professional_pay_terms set effective_from = start_at where professional_id = pro and effective_from > 'epoch';
+  update public.professional_commission_rates set effective_from = start_at where professional_id = pro and effective_from > 'epoch';
+  update public.professionals set payout_tracking_start = pg_temp.today() - 30 where id = pro;
+end;
+$$;
+
+select pg_temp.salaried_since('5ab00000-0000-0000-0000-000000000006', 10, pg_temp.today() - 3, 10);
+select pg_temp.appt('5ab00000-0000-0000-0000-000000000006', 5);
+-- Before the salary, at 0%: adds nothing.
+select pg_temp.appt('5ab00000-0000-0000-0000-000000000006', 20);
+
+create function pg_temp.overview(pro uuid) returns table (earned integer, balance integer, status text, prior_open integer) language sql as $$
+  select earned_cents, balance_cents, status, prior_open_cents from public.get_payout_overview() where professional_id = pro
+$$;
+
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select results_eq($$ select * from pg_temp.overview('5ab00000-0000-0000-0000-000000000006') $$, $$ values (230000, 230000, 'pending', 230000) $$,
+  'owed: the salary that fell due plus the commission since it');
+reset role;
+
+-- The same salary due today instead.
+update public.professional_pay_terms set day_1 = extract(day from pg_temp.today())::smallint where professional_id = '5ab00000-0000-0000-0000-000000000006' and compensation_type = 'salary';
+update public.professionals set payout_day_1 = extract(day from pg_temp.today())::smallint where id = '5ab00000-0000-0000-0000-000000000006';
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select results_eq($$ select status, prior_open from pg_temp.overview('5ab00000-0000-0000-0000-000000000006') $$, $$ values ('due_today', 230000) $$, 'on payday it is what is due');
+reset role;
+select is((select count(*)::int from public.payout_due_professionals('5aa00000-0000-0000-0000-000000000001', pg_temp.today()) where professional_id = '5ab00000-0000-0000-0000-000000000006'), 1, 'and the owner is reminded');
+
+-- A payment covers the commission still open first; the rest is salary.
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select is((select salary_cents from public.record_professional_payout('5ab00000-0000-0000-0000-000000000006', 200000, pg_temp.today())), 170000, '30000 of commission were open, the rest is salary');
+select is((select salary_cents from public.record_professional_payout('5ab00000-0000-0000-0000-000000000006', 30000, pg_temp.today())), 30000, 'with no commission open, all of it is salary');
+select results_eq($$ select balance, status from pg_temp.overview('5ab00000-0000-0000-0000-000000000006') $$, $$ values (0, 'ok') $$, 'paid up');
+reset role;
+select is((select count(*)::int from public.payout_due_professionals('5aa00000-0000-0000-0000-000000000001', pg_temp.today()) where professional_id = '5ab00000-0000-0000-0000-000000000006'), 0, 'no reminder once paid');
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select is((select salary_cents from public.record_professional_payout('5ab00000-0000-0000-0000-000000000006', 1000, pg_temp.today())), 1000, 'paying ahead of a salary is salary too');
+select is((select balance from pg_temp.overview('5ab00000-0000-0000-0000-000000000006')), -1000, 'and shows as paid over');
+select is((select salary_cents from public.record_professional_payout('5ab00000-0000-0000-0000-000000000007', 5000, pg_temp.today())), 0, 'a commission payment has no salary in it');
+
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000002');
+select is((public.get_my_payout_summary() ->> 'balance_cents')::int, -1000, 'the professional sees the same balance');
+select ok(public.get_my_payout_summary()::text not like '%300000%', 'and never the revenue');
+select throws_ok($$ select public.salary_due_cents('5ab00000-0000-0000-0000-000000000006', current_date, current_date, 'UTC') $$, '42501', null, 'the helpers are not callable');
+select throws_ok($$ select public.payout_commission_cents('5ab00000-0000-0000-0000-000000000006', current_date, 'UTC') $$, '42501', null, 'neither of them');
+reset role;
+
+------------------------------------------------------------------ leaving a salary
+select pg_temp.salaried_since('5ab00000-0000-0000-0000-000000000008', 0, pg_temp.today() - 3, 10);
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select lives_ok($$ select * from public.set_professional_compensation('5ab00000-0000-0000-0000-000000000008', 'chair_rental', null, 30000, 'monthly') $$, 'Gone moves to chair rent, still owed a salary');
+select results_eq($$ select earned, balance, status from pg_temp.overview('5ab00000-0000-0000-0000-000000000008') $$, $$ values (200000, 200000, 'no_schedule') $$, 'and stays in the payouts while it is open');
+reset role;
+-- Work done while paying rent never counts as commission.
+select pg_temp.appt('5ab00000-0000-0000-0000-000000000008', -1);
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select is((select earned from pg_temp.overview('5ab00000-0000-0000-0000-000000000008')), 200000, 'work in a chair-rent period is not commission');
+select is((select amount_cents from public.record_professional_payout('5ab00000-0000-0000-0000-000000000008', 150000, pg_temp.today())), 150000, 'it can still be paid');
+select is((select salary_cents from public.record_professional_payout('5ab00000-0000-0000-0000-000000000008', 60000, pg_temp.today())), 50000, 'for someone no longer salaried, only the salary still owed counts as salary');
+select is((select balance from pg_temp.overview('5ab00000-0000-0000-0000-000000000008')), -10000, 'the rest shows as paid over');
+reset role;
+
+-- Archived on payday: that day's salary is not owed.
+select pg_temp.salaried_since('5ab00000-0000-0000-0000-000000000007', 0, pg_temp.today(), 10);
+select is(public.salary_due_cents('5ab00000-0000-0000-0000-000000000007', pg_temp.today() - 30, pg_temp.today(), 'America/Sao_Paulo'), 200000, 'due today');
+update public.professionals set active = false, archived_at = now() where id = '5ab00000-0000-0000-0000-000000000007';
+select is(public.salary_due_cents('5ab00000-0000-0000-0000-000000000007', pg_temp.today() - 30, pg_temp.today(), 'America/Sao_Paulo'), 0, 'archiving stops it');
+
 select * from finish();
 rollback;
