@@ -20,7 +20,7 @@ const SHOP = "shop-1";
 const professional = (id: string, name: string) => ({ active: true, id, name }) as OwnerProfessional;
 const ana = professional("pro-ana", "Ana");
 const bia = professional("pro-bia", "Bia");
-const service = (over: Partial<Service> = {}): Service => ({ active: true, archivedAt: null, categoryId: null, description: null, durationMinutes: 30, id: "svc-1", isStandard: false, name: "Corte", priceCents: 4000, priceOnRequest: false, shopId: SHOP, ...over });
+const service = (over: Partial<Service> = {}): Service => ({ active: true, archivedAt: null, description: null, durationMinutes: 30, id: "svc-1", isStandard: false, name: "Corte", priceCents: 4000, priceOnRequest: false, shopId: SHOP, ...over });
 const assignment = (over: Partial<ProfessionalService> = {}): ProfessionalService => ({ active: true, archivedAt: null, durationOverrideMinutes: null, id: "ps-ana", priceOverrideCents: null, professionalId: "pro-ana", serviceId: "svc-1", shopId: SHOP, ...over });
 
 function setup(props: { professionalServices?: ProfessionalService[]; professionals?: OwnerProfessional[]; service?: Service } = {}) {

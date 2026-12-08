@@ -12,6 +12,7 @@ import { centsToReaisInput, parseReaisToCents } from "../../../lib/money";
 import { useSupabaseSession } from "../../../providers/AppProviders";
 import { createProfessionalService, listOwnerProfessionalServices, listOwnerServices, setProfessionalServiceActive, updateProfessionalService } from "../../services/api";
 import { CategorySections } from "../../services/CategorySections";
+import { CategoryTags } from "../../services/CategoryTags";
 import { groupByCategory } from "../../services/group-by-category";
 import type { ProfessionalService, Service } from "../../services/types";
 import { useServiceCategories } from "../../services/use-service-categories";
@@ -82,6 +83,7 @@ export function ProfessionalServicesEditor({ professional, onFeedback }: { profe
       <Card key={service.id} testID={`professional-service-${service.id}`} variant="outlined">
         <View className="gap-2">
           <Text className="text-base font-sans-semibold text-ink">{service.name}</Text>
+          <CategoryTags categories={categories.data ?? []} serviceId={service.id} />
           {offered ? (
             <Text className="text-sm font-sans text-neutral-600">
               {t("owner.services.assignmentSummary", { minutes: assignment?.durationOverrideMinutes ?? service.durationMinutes, price: priceText(t, assignment?.priceOverrideCents ?? service.priceCents, service.priceOnRequest) })}
@@ -122,7 +124,7 @@ export function ProfessionalServicesEditor({ professional, onFeedback }: { profe
     <View className="gap-3" testID={testID}>
       <Text accessibilityRole="header" className="text-base font-sans-semibold text-ink">{title}</Text>
       {list.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("owner.professionals.offersNothing")}</Text> : null}
-      <CategorySections groups={groupByCategory(list, (service) => service.id, categories.data ?? [], t("categories.other"))}>
+      <CategorySections groups={groupByCategory(list, (service) => service.id, categories.data ?? [], t("categories.other"), { once: true })}>
         {(items) => items.map(card)}
       </CategorySections>
     </View>

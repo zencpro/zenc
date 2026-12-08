@@ -133,20 +133,36 @@ describe("service categories screen", () => {
   });
 
   it.each([
-    ["a", "2 serviços vão para Outros."],
-    ["b", "1 serviço vai para Outros."],
+    ["a", "2 serviços perdem esta categoria. 2 vão para Outros."],
+    ["b", "1 serviço perde esta categoria. 1 vai para Outros."],
     ["c", "Nenhum serviço usa esta categoria."],
   ])("asks before deleting %s, saying what happens to its services", async (id, body) => {
     const view = await open();
     await waitFor(() => expect(view.getByTestId(`category-row-${id}`)).toBeTruthy());
 
     await fireEvent.press(view.getByTestId(`category-delete-${id}`));
-    expect(view.getByTestId("confirm-dialog")).toHaveTextContent(new RegExp(body.replace(".", "\\.")));
+    expect(view.getByTestId("confirm-dialog")).toHaveTextContent(new RegExp(body.replaceAll(".", "\\.")));
     expect(mockDelete).not.toHaveBeenCalled();
     await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
 
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(mockSupabase, id));
     await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
+  });
+
+  it.each([
+    ["a", "2 serviços perdem esta categoria. 1 vai para Outros."],
+    ["b", "1 serviço perde esta categoria. Nenhum vai para Outros."],
+  ])("only counts as Outros a service that has no other category (%s)", async (id, body) => {
+    mockList.mockResolvedValue([
+      { id: "a", name: "Cabelo", position: 1, serviceIds: ["s1", "s2"] },
+      { id: "b", name: "Barba", position: 2, serviceIds: ["s2"] },
+    ]);
+    const view = await open();
+    await waitFor(() => expect(view.getByTestId(`category-row-${id}`)).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId(`category-delete-${id}`));
+
+    expect(view.getByTestId("confirm-dialog")).toHaveTextContent(new RegExp(body.replaceAll(".", "\\.")));
   });
 
   it("moves a category with the arrows; the ends have only one", async () => {
