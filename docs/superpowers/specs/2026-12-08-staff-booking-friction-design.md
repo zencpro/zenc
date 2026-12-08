@@ -1,6 +1,6 @@
 # Booking by the business: less friction (Block A, 2026-12-08)
 
-Status: the user approved the design in chat on 2026-12-08. Revised the same day after checking it against the code (see "What was checked"). Three points wait for the user (marked **D1–D3**); each states the default the plan uses. Plan: `docs/superpowers/plans/2026-12-08-staff-booking-friction.md`. No implementation before the go.
+Status: the user approved the design in chat on 2026-12-08. Revised the same day after checking it against the code (see "What was checked"). The user approved the three points marked **D1–D3** on 2026-12-08, each as written below. Plan: `docs/superpowers/plans/2026-12-08-staff-booking-friction.md`.
 
 ## Why
 
@@ -21,14 +21,14 @@ Every customer already has its own id. Two customers with the same name are two 
 - **App:** remove the refine from `customerSchema`; `canSubmitCustomerForm` needs only a name. The owner customer form saves with a name only.
 - **No e-mail hint:** shown wherever the business types a new customer and the e-mail is empty.
   - Booking steps: the existing text, "Sem email, o cliente não verá este agendamento no app."
-  - **D3** — customer form, where there is no appointment: default "Sem email, o cliente não verá os agendamentos no app."
+  - **D3** — customer form, where there is no appointment: approved: "Sem email, o cliente não verá os agendamentos no app."
 - **Customer form starts fresh:** it is a hidden tab that stays mounted and keeps the typed values after saving, so the next "+" opens filled with the previous person. It restarts on every focus (`useFreshOnFocus`, as `professional-new` does).
 
 ## 2. New customer inside the owner booking
 
 The owner appointment form's customer step gets a **"Novo cliente"** section with the same fields as the staff flow (name required; e-mail and phone optional; the hint). **Continuar** creates or reuses the customer, selects them and moves to the service step.
 
-- **Placement (D2):** the owner's list shows every active customer of the shop (the staff list shows at most 8), so a section below it can be many screens away. Default: a **"Novo cliente"** button between the search field and the list; it opens the section in place of the list, and "Escolher da lista" brings the list back.
+- **Placement (D2):** the owner's list shows every active customer of the shop (the staff list shows at most 8), so a section below it can be many screens away. Approved: a **"Novo cliente"** button between the search field and the list; it opens the section in place of the list, and "Escolher da lista" brings the list back.
 - **Creation goes through a new RPC**, `owner_find_or_create_customer(target_shop_id, target_name, target_email, target_phone)`, not a direct insert:
   - the staff flow's rules live in `professional_find_or_create_customer`, which refuses a caller who is not an active professional (an owner who does not serve gets `BOOKING_FORBIDDEN`);
   - those rules reuse the shop's customer with that e-mail **and link a confirmed customer account with that e-mail**. A direct insert cannot do the second part, and the account holder would not see the booking (the later claim in `ensure_my_customer` only runs while `app_settings.email_claim_enabled` is on, and it ships off);
@@ -56,7 +56,7 @@ The owner appointment form's customer step gets a **"Novo cliente"** section wit
 - The caller's own shop: the one they own, else the one where they are an active professional. Anyone else: `P0008 BOOKING_FORBIDDEN`.
 - At most 5 rows, most recently created first.
 - Normalization with `unaccent` (extension in the `extensions` schema).
-- **D1 — which phone a professional sees.** Today a professional's search only returns customers they served or created (0032), and 0034 deliberately stops handing back another person's phone for a probed e-mail. This lookup would give name and phone of any customer of the shop to whoever types the exact name. Default: the **owner** gets the full phone; a **professional** gets the full phone for their own customers and only the last 4 digits ("•••• 0001") for the others.
+- **D1 — which phone a professional sees.** Today a professional's search only returns customers they served or created (0032), and 0034 deliberately stops handing back another person's phone for a probed e-mail. This lookup would give name and phone of any customer of the shop to whoever types the exact name. Approved: the **owner** gets the full phone; a **professional** gets the full phone for their own customers and only the last 4 digits ("•••• 0001") for the others.
 
 ## 4. Empty states in booking
 
