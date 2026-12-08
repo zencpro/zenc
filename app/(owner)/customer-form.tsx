@@ -22,10 +22,18 @@ import { canSubmitCustomerForm } from "../../src/features/customers/validation";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 // Create (no `id`) or edit (`?id=`) a customer.
 export default function OwnerCustomerFormScreen() {
+  // A hidden tab stays mounted: without this the next "new customer" would open with the last one's typing.
+  const { generation } = useFreshOnFocus();
+
+  return <CustomerForm key={generation} />;
+}
+
+function CustomerForm() {
   const { t } = useTranslation();
   const back = useBack();
   const router = useRouter();
@@ -106,6 +114,7 @@ export default function OwnerCustomerFormScreen() {
                   <Input {...field(0)} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
                   <Input {...field(1)} autoCapitalize="none" autoComplete="email" keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
                   <PhoneInput {...field(2)} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
+                  {fullName.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID="customer-no-email">{t("owner.customers.noEmailHint")}</Text> : null}
                   <Button
                     disabled={!canSubmitCustomerForm({ fullName, isLoading: loading, isSaving: save.isPending, shopId })}
                     label={id ? t("owner.customers.save") : t("owner.customers.add")}

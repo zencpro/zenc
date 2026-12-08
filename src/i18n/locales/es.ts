@@ -792,6 +792,7 @@ export const es: DeepStringRecord<typeof en> = {
       updateError: "No se pudo actualizar el profesional.",
     },
     customers: {
+      noEmailHint: "Sin correo, el cliente no verá sus citas en la app.",
       newTitle: "Nuevo cliente",
       editTitle: "Editar cliente",
       notFound: "Cliente no encontrado.",

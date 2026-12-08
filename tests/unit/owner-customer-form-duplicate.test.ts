@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 import OwnerCustomerFormScreen from "../../app/(owner)/customer-form";
@@ -8,10 +8,17 @@ import i18n from "../../src/i18n";
 
 const mockSetParams = jest.fn();
 let mockParams: Record<string, string> = {};
+const mockFocus: Array<() => void> = [];
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ setParams: (...args: unknown[]) => mockSetParams(...args) }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]);
+  },
+  useLocalSearchParams: () => mockParams, useRouter: () => ({ setParams: (...args: unknown[]) => mockSetParams(...args) }),
+}));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", error: null, isLoading: false }) }));
@@ -90,5 +97,27 @@ describe("owner customer form: a name that already exists", () => {
 
     await waitFor(() => expect(updateCustomer).toHaveBeenCalled());
     expect(findCustomersByName).not.toHaveBeenCalled();
+  });
+
+  it("says what a customer without an e-mail misses, and stops saying it once there is one", async () => {
+    const view = await renderForm();
+
+    expect(view.queryByTestId("customer-no-email")).toBeNull();
+    await fireEvent.changeText(view.getByTestId("customer-name"), "Zeca");
+    expect(view.getByText("Sem email, o cliente não verá os agendamentos no app.")).toBeTruthy();
+    await fireEvent.changeText(view.getByTestId("customer-email"), "z@x.com");
+    expect(view.queryByTestId("customer-no-email")).toBeNull();
+  });
+
+  it("starts empty again each time the screen is opened", async () => {
+    mockFocus.length = 0;
+    const view = await renderForm();
+
+    await typeName(view);
+    await view.findByTestId("duplicate-customer");
+    await act(async () => mockFocus[mockFocus.length - 1]());
+
+    expect(view.getByTestId("customer-name").props.value).toBe("");
+    expect(view.queryByTestId("duplicate-customer")).toBeNull();
   });
 });
