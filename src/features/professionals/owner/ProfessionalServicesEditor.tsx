@@ -11,7 +11,10 @@ import { errorMessage } from "../../../i18n/errors";
 import { centsToReaisInput, parseReaisToCents } from "../../../lib/money";
 import { useSupabaseSession } from "../../../providers/AppProviders";
 import { createProfessionalService, listOwnerProfessionalServices, listOwnerServices, setProfessionalServiceActive, updateProfessionalService } from "../../services/api";
+import { CategorySections } from "../../services/CategorySections";
+import { groupByCategory } from "../../services/group-by-category";
 import type { ProfessionalService, Service } from "../../services/types";
+import { useServiceCategories } from "../../services/use-service-categories";
 import { isIntegerInput, parseIntegerInput } from "../../services/validation";
 import type { OwnerProfessional } from "../types";
 
@@ -23,6 +26,7 @@ export function ProfessionalServicesEditor({ professional, onFeedback }: { profe
   const [overrideId, setOverrideId] = useState<string | null>(null);
   const [overridePrice, setOverridePrice] = useState("");
   const [overrideDuration, setOverrideDuration] = useState("");
+  const categories = useServiceCategories(professional.shopId);
 
   const catalog = useQuery({
     queryFn: async () => {
@@ -66,55 +70,74 @@ export function ProfessionalServicesEditor({ professional, onFeedback }: { profe
 
   const busy = change.isPending || saveOverride.isPending;
   const services = catalog.data?.services ?? [];
+  const assignmentOf = (service: Service) => catalog.data?.professionalServices.find((item) => item.serviceId === service.id) ?? null;
+  const offeredList = services.filter((service) => assignmentOf(service)?.active);
+  const notOfferedList = services.filter((service) => !assignmentOf(service)?.active);
+
+  const card = (service: Service) => {
+    const assignment = assignmentOf(service);
+    const offered = assignment?.active ?? false;
+
+    return (
+      <Card key={service.id} testID={`professional-service-${service.id}`} variant="outlined">
+        <View className="gap-2">
+          <Text className="text-base font-sans-semibold text-ink">{service.name}</Text>
+          {offered ? (
+            <Text className="text-sm font-sans text-neutral-600">
+              {t("owner.services.assignmentSummary", { minutes: assignment?.durationOverrideMinutes ?? service.durationMinutes, price: priceText(t, assignment?.priceOverrideCents ?? service.priceCents, service.priceOnRequest) })}
+            </Text>
+          ) : null}
+          <View className="flex-row flex-wrap gap-2">
+            {offered && assignment ? (
+              <>
+                <Button disabled={busy} label={t("owner.services.overrideEdit")} onPress={() => startOverride(assignment)} size="sm" testID={`professional-override-edit-${service.id}`} variant="outline" />
+                <Button disabled={busy} label={t("owner.services.unassign")} onPress={() => change.mutate(() => setProfessionalServiceActive(supabase, assignment.id, false))} size="sm" testID={`professional-unassign-${service.id}`} variant="outline" />
+              </>
+            ) : (
+              <Button
+                disabled={busy}
+                label={t("owner.services.assign")}
+                onPress={() => change.mutate(() => (assignment ? setProfessionalServiceActive(supabase, assignment.id, true) : createProfessionalService(supabase, { professionalId: professional.id, serviceId: service.id, shopId: professional.shopId })))}
+                size="sm"
+                testID={`professional-assign-${service.id}`}
+              />
+            )}
+          </View>
+          {overrideId !== null && overrideId === assignment?.id ? (
+            <View className="gap-2">
+              {service.priceOnRequest ? null : <MoneyInput label={t("owner.services.overridePrice")} onChangeValue={setOverridePrice} testID="professional-override-price" value={overridePrice} />}
+              <IntegerInput label={t("owner.services.overrideDuration")} maxDigits={4} onChangeValue={setOverrideDuration} placeholder={t("examples.minutes")} testID="professional-override-duration" value={overrideDuration} />
+              <Text className="text-xs font-sans text-neutral-500">{t("owner.services.overrideHint")}</Text>
+              <View className="flex-row gap-2">
+                <Button disabled={busy} label={t("owner.services.overrideSave")} onPress={() => saveOverride.mutate()} size="sm" testID="professional-override-save" />
+                <Button label={t("common.cancel")} onPress={() => setOverrideId(null)} size="sm" variant="outline" />
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </Card>
+    );
+  };
+  const part = (testID: string, title: string, list: Service[]) => (
+    <View className="gap-3" testID={testID}>
+      <Text accessibilityRole="header" className="text-base font-sans-semibold text-ink">{title}</Text>
+      {list.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("owner.professionals.offersNothing")}</Text> : null}
+      <CategorySections groups={groupByCategory(list, (service) => service.id, categories.data ?? [], t("categories.other"))}>
+        {(items) => items.map(card)}
+      </CategorySections>
+    </View>
+  );
 
   return (
     <View className="gap-3" testID="professional-services-editor">
       <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.professionals.servicesTitle")}</Text>
       {catalog.data && services.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("owner.professionals.noServices")}</Text> : null}
-      {services.map((service: Service) => {
-        const assignment = catalog.data?.professionalServices.find((item) => item.serviceId === service.id) ?? null;
-        const offered = assignment?.active ?? false;
-
-        return (
-          <Card key={service.id} testID={`professional-service-${service.id}`} variant="outlined">
-            <View className="gap-2">
-              <Text className="text-base font-sans-semibold text-ink">{service.name}</Text>
-              <Text className="text-sm font-sans text-neutral-600">
-                {offered
-                  ? t("owner.services.assignmentSummary", { minutes: assignment?.durationOverrideMinutes ?? service.durationMinutes, price: priceText(t, assignment?.priceOverrideCents ?? service.priceCents, service.priceOnRequest) })
-                  : t("owner.services.notOffered")}
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {offered && assignment ? (
-                  <>
-                    <Button disabled={busy} label={t("owner.services.overrideEdit")} onPress={() => startOverride(assignment)} size="sm" testID={`professional-override-edit-${service.id}`} variant="outline" />
-                    <Button disabled={busy} label={t("owner.services.unassign")} onPress={() => change.mutate(() => setProfessionalServiceActive(supabase, assignment.id, false))} size="sm" testID={`professional-unassign-${service.id}`} variant="outline" />
-                  </>
-                ) : (
-                  <Button
-                    disabled={busy}
-                    label={t("owner.services.assign")}
-                    onPress={() => change.mutate(() => (assignment ? setProfessionalServiceActive(supabase, assignment.id, true) : createProfessionalService(supabase, { professionalId: professional.id, serviceId: service.id, shopId: professional.shopId })))}
-                    size="sm"
-                    testID={`professional-assign-${service.id}`}
-                  />
-                )}
-              </View>
-              {overrideId !== null && overrideId === assignment?.id ? (
-                <View className="gap-2">
-                  {service.priceOnRequest ? null : <MoneyInput label={t("owner.services.overridePrice")} onChangeValue={setOverridePrice} testID="professional-override-price" value={overridePrice} />}
-                  <IntegerInput label={t("owner.services.overrideDuration")} maxDigits={4} onChangeValue={setOverrideDuration} placeholder={t("examples.minutes")} testID="professional-override-duration" value={overrideDuration} />
-                  <Text className="text-xs font-sans text-neutral-500">{t("owner.services.overrideHint")}</Text>
-                  <View className="flex-row gap-2">
-                    <Button disabled={busy} label={t("owner.services.overrideSave")} onPress={() => saveOverride.mutate()} size="sm" testID="professional-override-save" />
-                    <Button label={t("common.cancel")} onPress={() => setOverrideId(null)} size="sm" variant="outline" />
-                  </View>
-                </View>
-              ) : null}
-            </View>
-          </Card>
-        );
-      })}
+      {catalog.data && services.length > 0 ? (
+        <>
+          {part("professional-offers", t("owner.professionals.offers"), offeredList)}
+          {notOfferedList.length > 0 ? part("professional-not-offers", t("owner.professionals.doesNotOffer"), notOfferedList) : null}
+        </>
+      ) : null}
     </View>
   );
 }
