@@ -247,7 +247,7 @@ testIDs: `category-new-name`, `category-add`, `category-row-<id>`, `category-up-
 
 ---
 
-### Task 8 (only if B1 is approved): the other pickers
+### Task 8: the other pickers (B1, approved)
 
 **Files:**
 - Modify: `app/(professional)/my-profile/services.tsx` (shop id from `getMyProfessionalProfile`, key `["my-professional-profile", profile?.userId]`), `app/(owner)/package-form.tsx`, `app/(owner)/recurrence-plan-form.tsx`

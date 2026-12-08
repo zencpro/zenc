@@ -6,10 +6,10 @@ Block B of the 2026-12-08 feedback. Decisions approved by the user; checked agai
 
 The services of a business are one flat list everywhere. The owner cannot organise them, cannot see who does each one, and cannot tell that a service has nobody to do it.
 
-## Open decisions (the design uses the default)
+## Decided on 2026-12-08 (B1 and B2, approved as recommended)
 
-- **B1 — other service pickers.** The approved list is: owner Serviços, owner professional profile, customer booking, owner booking, staff booking. Four other places also pick a service: the professional's own "Meus serviços" (`app/(professional)/my-profile/services.tsx`), the package form (`app/(owner)/package-form.tsx`), the plan form (`app/(owner)/recurrence-plan-form.tsx`) and the package booking step (`src/features/packages/BookingSteps.tsx`). Default: group the first three too (they list the catalogue), leave the package booking step as is (it lists only the package's few services).
-- **B2 — a lone "Outros".** The shop has categories, but nothing in this list is in one (say, a professional who only does uncategorized services). Default: no header, the list looks as today.
+- **B1 — other service pickers.** The approved list is: owner Serviços, owner professional profile, customer booking, owner booking, staff booking. Four other places also pick a service: the professional's own "Meus serviços" (`app/(professional)/my-profile/services.tsx`), the package form (`app/(owner)/package-form.tsx`), the plan form (`app/(owner)/recurrence-plan-form.tsx`) and the package booking step (`src/features/packages/BookingSteps.tsx`). Approved: group the first three too (they list the catalogue), leave the package booking step as is (it lists only the package's few services).
+- **B2 — a lone "Outros".** The shop has categories, but nothing in this list is in one (say, a professional who only does uncategorized services). Approved: no header, the list looks as today.
 
 ## 1. Categories (data)
 
