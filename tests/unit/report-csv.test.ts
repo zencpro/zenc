@@ -18,7 +18,7 @@ describe("toCsv", () => {
 
 const labels = {
   professional: "Professional", professionalShare: "Professional share", cancelled: "Cancelled", completed: "Completed", date: "Date", earnings: "Earnings",
-  noShow: "No-show", rentEstimate: "Rent (estimate)", rentPaid: "Rent paid", revenue: "Revenue", service: "Service", upcoming: "Upcoming",
+  noShow: "No-show", rentEstimate: "Rent (estimate)", rentPaid: "Rent paid", salary: "Fixed salary", salaryPaid: "Salary paid", revenue: "Revenue", service: "Service", upcoming: "Upcoming",
   customer: "Customer", package: "Package", paidOn: "Paid on",
   averageTicket: "Average ticket", packages: "Packages", plans: "Plans", single: "Single services", total: "Total revenue",
 };
@@ -94,7 +94,7 @@ describe("ownerReportCsv summary", () => {
 describe("ownerReportCsv salary", () => {
   const person = { completed: 1, grossCents: 10_000, name: "Ana", packageShareCents: 0, professionalId: "p", professionalShareCents: 1_000, rentEstimateCents: 0, rentPaidCents: 0 };
   const csvOf = (compensationType: "commission" | "salary", salaryPaidCents: number) =>
-    ownerReportCsv({ days: [], packages: { count: 0, items: [], paidCents: 0 }, professionals: [{ ...person, compensationType, salaryPaidCents }], services: [] }, { ...labels, salaryPaid: "Salary paid" });
+    ownerReportCsv({ days: [], packages: { count: 0, items: [], paidCents: 0 }, professionals: [{ ...person, compensationType, salaryPaidCents }], services: [] }, labels);
 
   it("adds the salary column only when someone has a salary", () => {
     expect(csvOf("salary", 3_000)).toContain(";Rent paid;Salary paid\r\nAna;1;100,00;10,00;0,00;0,00;30,00");

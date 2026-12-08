@@ -15,6 +15,7 @@ import { StatTile } from "../../src/components/domain/StatTile";
 import { Button } from "../../src/components/ui/Button";
 import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
+import { MyPayoutSection } from "../../src/features/payouts/professional/MyPayoutSection";
 import { getMyProfessionalProfile } from "../../src/features/professionals/api";
 import { dailySeries, percentChange, previousRange, sumDays, topServices, weekdayCounts, WEEKLY_THRESHOLD_DAYS, daysBetween } from "../../src/features/reports/build-report";
 import { getMyProfessionalReport } from "../../src/features/reports/api";
@@ -75,6 +76,9 @@ export default function ProfessionalReportsScreen() {
 
     return change === null ? t("professional.reports.noPrevious") : `${change > 0 ? "+" : ""}${change}% ${t("professional.reports.vsPrevious")}`;
   };
+  // The salary is not work of one day: it joins the total, never the charts.
+  const earned = (totals?.earningsCents ?? 0) + (report?.salaryCents ?? 0);
+  const previousEarned = before.data && previousTotals ? previousTotals.earningsCents + before.data.salaryCents : undefined;
   const hasActivity = totals ? totals.completed + totals.cancelled + totals.noShow + totals.upcoming > 0 : false;
 
   const grouped = daysBetween(range.start, range.end) > WEEKLY_THRESHOLD_DAYS;
@@ -116,7 +120,10 @@ export default function ProfessionalReportsScreen() {
             {report && totals ? (
               <>
                 <View className="flex-row flex-wrap gap-3">
-                  <StatTile label={t("professional.reports.earned")} sublabel={delta(totals.earningsCents, previousTotals?.earningsCents)} testID="stat-earned" value={money(totals.earningsCents)} />
+                  <StatTile label={t("professional.reports.earned")} sublabel={delta(earned, previousEarned)} testID="stat-earned" value={money(earned)} />
+                  {compensation?.type === "salary" || report.salaryCents > 0 ? (
+                    <StatTile label={t("professional.reports.salary")} testID="stat-salary" value={money(report.salaryCents)} />
+                  ) : null}
                   <StatTile label={t("professional.reports.completed")} sublabel={delta(totals.completed, previousTotals?.completed)} testID="stat-completed" value={String(totals.completed)} />
                   <StatTile
                     label={t("professional.reports.cancellationRate")}
@@ -128,6 +135,8 @@ export default function ProfessionalReportsScreen() {
                     <StatTile label={t("professional.reports.rentDue")} sublabel={t(`professional.frequency.${compensation.frequency}`)} testID="stat-rent" value={money(compensation.amountCents)} />
                   ) : null}
                 </View>
+
+                {compensation?.type === "salary" ? <MyPayoutSection /> : null}
 
                 {!hasActivity ? <EmptyState title={t("professional.reports.empty")} /> : null}
                 {hasActivity ? (

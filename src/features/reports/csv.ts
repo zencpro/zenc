@@ -4,7 +4,7 @@ import type { ProfessionalReport } from "./build-report";
 
 export type CsvLabels = {
   professional: string; professionalShare: string; cancelled: string; completed: string; date: string; earnings: string; noShow: string;
-  rentEstimate: string; rentPaid: string; salaryPaid: string; revenue: string; service: string; upcoming: string;
+  rentEstimate: string; rentPaid: string; salary: string; salaryPaid: string; revenue: string; service: string; upcoming: string;
   customer: string; package: string; paidOn: string;
   averageTicket: string; packages: string; plans: string; single: string; total: string;
 };
@@ -58,6 +58,7 @@ export function professionalReportCsv(report: ProfessionalReport, l: CsvLabels) 
     [l.date, l.completed, l.cancelled, l.noShow, l.upcoming, l.earnings],
     ...report.days.map((d) => [d.date, d.completed, d.cancelled, d.noShow, d.upcoming, reais(d.earningsCents)]),
     [],
+    ...(report.salaryCents > 0 ? [[l.salary, reais(report.salaryCents)], []] : []),
     [l.service, l.completed],
     ...report.services.map((s) => [s.name, s.completed]),
   ]);
