@@ -73,7 +73,7 @@ The owner appointment form's customer step gets a **"Novo cliente"** section wit
 ## What was checked
 
 - **Privacy export and anonymization:** both act on the signed-in account's own rows; a name-only customer has no account.
-- **Reminders and notifications:** `enqueue_email_reminders` (0082) joins the customer's account, so a name-only customer never gets a job and `dispatch-notifications` never sees one. Push and inbox notifications go to the customer's `user_id` only.
+- **Reminders and notifications:** `enqueue_notification_reminders` (0082) joins the customer's account, so a name-only customer never gets a job and `dispatch-notifications` never sees one. Push and inbox notifications go to the customer's `user_id` only.
 - **Owner customers list and search:** show "sem e-mail · sem telefone" and search by name.
 - **CSV:** there is no customers export; the revenue CSV only lists names of package buyers.
 - **Monthly customers and recurrence conflicts:** work without contact; the WhatsApp action already says there is no phone.
@@ -90,7 +90,7 @@ The owner appointment form's customer step gets a **"Novo cliente"** section wit
 - owner name-only insert; e-mail uniqueness per shop; staff find-or-create unchanged (018/024 stay green);
 - `owner_find_or_create_customer`: name only; reuse by e-mail; links a confirmed account; archived e-mail refused; another shop's owner, a professional, a customer and anon refused;
 - `find_customers_by_name`: normalization, own shop only, archived excluded, 5-row cap, phone masking (D1), customer and anon refused;
-- `enqueue_email_reminders` queues nothing for a name-only customer;
+- `enqueue_notification_reminders` queues nothing for a name-only customer;
 - compare `npm run test:db` failures with main exactly.
 
 **Jest:** name-only validation; owner booking "Novo cliente" (created and selected, e-mail reuse, warning, reset); warning in all three places; the empty states; the customer form restarting.
