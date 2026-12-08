@@ -338,6 +338,12 @@ export const en = {
       review: "Review and book",
     },
   },
+  duplicateCustomer: {
+    createAnyway: "Create another anyway",
+    title: "{{name}} already exists",
+    use: "Use this customer",
+    useThis: "Use this one",
+  },
   packages: {
     customer: {
       book: "Book",

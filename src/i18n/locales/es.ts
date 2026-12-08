@@ -337,6 +337,12 @@ export const es: DeepStringRecord<typeof en> = {
       review: "Revisa y agenda",
     },
   },
+  duplicateCustomer: {
+    createAnyway: "Crear otro de todos modos",
+    title: "Ya existe {{name}}",
+    use: "Usar este cliente",
+    useThis: "Usar este",
+  },
   packages: {
     customer: {
       book: "Reservar",

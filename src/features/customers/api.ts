@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { toDomainError } from "../../lib/errors/domain-errors";
 import type { Customer, CustomerInput, CustomerRow } from "./types";
 import { parseCustomerInput, parseCustomerUpdateInput } from "./validation";
 
@@ -127,4 +128,14 @@ export async function setCustomerActive(
   }
 
   return toCustomer(data as CustomerRow);
+}
+
+export type CustomerNameMatch = { fullName: string; id: string; phone: string | null };
+
+// The customers of the caller's own shop with the same name (case, accents and spaces apart): asked before creating one without an e-mail.
+export async function findCustomersByName(supabase: Pick<SupabaseClient, "rpc">, name: string): Promise<CustomerNameMatch[]> {
+  const { data, error } = await supabase.rpc("find_customers_by_name", { target_name: name });
+  if (error) throw toDomainError(error);
+
+  return ((data ?? []) as Array<{ full_name: string; id: string; phone: string | null }>).map((row) => ({ fullName: row.full_name, id: row.id, phone: row.phone }));
 }
