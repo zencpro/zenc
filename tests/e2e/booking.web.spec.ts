@@ -98,7 +98,10 @@ test("the customer's service step shows the categories, and the booking finishes
       return true;
     }
     if (url.pathname.endsWith("/service_categories")) {
-      await json(route, [{ id: "hair", name: "Hair", position: 1, services: [{ id: "service-1" }] }]);
+      await json(route, [
+        { id: "hair", name: "Hair", position: 1, service_category_links: [{ service_id: "service-1" }] },
+        { id: "beard", name: "Beard", position: 2, service_category_links: [{ service_id: "service-1" }] },
+      ]);
       return true;
     }
   });
@@ -106,8 +109,11 @@ test("the customer's service step shows the categories, and the booking finishes
   await page.goto("/book");
   await page.getByRole("button", { name: "Browser Professional" }).click();
   await expect(page.getByTestId("category-hair")).toHaveText("Hair");
+  await expect(page.getByTestId("category-beard")).toHaveText("Beard");
   await expect(page.getByTestId("category-other")).toHaveText("Other");
-  await page.getByRole("button", { name: "Browser Cut" }).click();
+  // One service in two categories is offered under each.
+  await expect(page.getByRole("button", { name: "Browser Cut" })).toHaveCount(2);
+  await page.getByRole("button", { name: "Browser Cut" }).last().click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "09:00" }).click();
   await page.getByTestId("book-time-continue").click();

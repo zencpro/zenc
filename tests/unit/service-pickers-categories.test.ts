@@ -79,6 +79,23 @@ describe("the other service pickers by category", () => {
     expect(view.getByTestId("package-qty-s2")).toHaveTextContent("1");
   });
 
+  it.each([
+    ["the professional's own services", () => MyServicesScreen],
+    ["the package form", () => PackageFormScreen],
+    ["the plan form", () => RecurrencePlanFormScreen],
+  ])("%s: a service with two categories appears once, with both tags", async (_name, screen) => {
+    mockCategories.mockResolvedValue([
+      { id: "c1", name: "Cabelo", position: 1, serviceIds: ["s1"] },
+      { id: "c2", name: "Barba", position: 2, serviceIds: ["s1"] },
+    ]);
+    const view = await open(screen());
+
+    expect(view.getByTestId("category-tags-s1")).toHaveTextContent("CabeloBarba");
+    expect(view.getAllByText("Corte")).toHaveLength(1);
+    expect(view.queryByTestId("category-c2")).toBeNull();
+    expect(view.queryByTestId("category-tags-s2")).toBeNull();
+  });
+
   it("the plan form: sections, and the choice still works", async () => {
     const view = await open(RecurrencePlanFormScreen);
 

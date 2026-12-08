@@ -4,8 +4,9 @@ import {
   listServiceCategories,
   renameServiceCategory,
   reorderServiceCategories,
+  setServiceCategories,
 } from "../../src/features/services/categories";
-import { groupByCategory } from "../../src/features/services/group-by-category";
+import { categoryNames, groupByCategory } from "../../src/features/services/group-by-category";
 
 const cat = (id: string, serviceIds: string[]) => ({ id, name: id.toUpperCase(), position: 0, serviceIds });
 const group = (items: string[], categories = [cat("a", ["s2"]), cat("b", ["s3", "s1"]), cat("empty", [])]) =>
@@ -26,6 +27,28 @@ describe("groupByCategory", () => {
 
   it("has no header when nothing in this list is categorised", () => {
     expect(group(["s9"])).toEqual([[null, ["s9"]]]);
+  });
+});
+
+describe("a service in several categories", () => {
+  const categories = [cat("a", ["both", "s2"]), cat("b", ["both", "s3"])];
+  const items = ["s2", "both", "s3", "s4"];
+
+  it("booking lists show it in every section", () => {
+    expect(group(items, categories)).toEqual([["A", ["s2", "both"]], ["B", ["both", "s3"]], ["Outros", ["s4"]]]);
+  });
+
+  it("management lists show it once, in its first category", () => {
+    expect(groupByCategory(items, (id) => id, categories, "Outros", { once: true }).map((g) => [g.title, g.items])).toEqual([["A", ["s2", "both"]], ["B", ["s3"]], ["Outros", ["s4"]]]);
+  });
+
+  it("management lists drop a section that only had services already shown", () => {
+    expect(groupByCategory(["both"], (id) => id, categories, "Outros", { once: true }).map((g) => g.title)).toEqual(["A"]);
+  });
+
+  it("names a service's categories in the owner's order, for its tags", () => {
+    expect(categoryNames(categories, "both")).toEqual(["A", "B"]);
+    expect(categoryNames(categories, "s4")).toEqual([]);
   });
 });
 
@@ -50,14 +73,14 @@ const failed = { data: null, error: taken };
 
 describe("service categories client", () => {
   it("lists the shop's categories in order, each with its services' ids", async () => {
-    const { calls, client, from } = fakeClient(found([{ id: "c1", name: "Barba", position: 1, services: [{ id: "s1" }, { id: "s2" }] }, { id: "c2", name: "Cabelo", position: 2, services: null }]));
+    const { calls, client, from } = fakeClient(found([{ id: "c1", name: "Barba", position: 1, service_category_links: [{ service_id: "s1" }, { service_id: "s2" }] }, { id: "c2", name: "Cabelo", position: 2, service_category_links: null }]));
 
     await expect(listServiceCategories(client, "shop")).resolves.toEqual([
       { id: "c1", name: "Barba", position: 1, serviceIds: ["s1", "s2"] },
       { id: "c2", name: "Cabelo", position: 2, serviceIds: [] },
     ]);
     expect(from).toHaveBeenCalledWith("service_categories");
-    expect(calls).toEqual([["select", "id, name, position, services(id)"], ["eq", "shop_id", "shop"], ["order", "position"], ["order", "name"]]);
+    expect(calls).toEqual([["select", "id, name, position, service_category_links(service_id)"], ["eq", "shop_id", "shop"], ["order", "position"], ["order", "name"]]);
   });
 
   it("creates with the trimmed name and returns the new id", async () => {
@@ -77,6 +100,14 @@ describe("service categories client", () => {
     expect(removed.calls).toEqual([["delete"], ["eq", "id", "c1"]]);
   });
 
+  it("sets a service's whole list of categories through the database function", async () => {
+    const { client, rpc } = fakeClient(found(null));
+
+    await setServiceCategories(client, "s1", ["c2", "c1"]);
+
+    expect(rpc).toHaveBeenCalledWith("set_service_categories", { category_ids: ["c2", "c1"], target_service_id: "s1" });
+  });
+
   it("reorders through the database function", async () => {
     const { client, rpc } = fakeClient(found(null));
 
@@ -91,5 +122,6 @@ describe("service categories client", () => {
     await expect(renameServiceCategory(fakeClient(failed).client, "c1", "Barba")).rejects.toBe(taken);
     await expect(deleteServiceCategory(fakeClient(failed).client, "c1")).rejects.toBe(taken);
     await expect(reorderServiceCategories(fakeClient(failed).client, "shop", [])).rejects.toBe(taken);
+    await expect(setServiceCategories(fakeClient(failed).client, "s1", [])).rejects.toBe(taken);
   });
 });

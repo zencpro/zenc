@@ -16,7 +16,7 @@ jest.mock("../../src/features/services/use-owner-catalog", () => ({ useOwnerServ
 import OwnerServicesScreen from "../../app/(owner)/services";
 import i18n from "../../src/i18n";
 
-const service = (id: string, name: string, over: object = {}) => ({ active: true, archivedAt: null, categoryId: null, description: null, durationMinutes: 30, id, isStandard: false, name, priceCents: 4000, priceOnRequest: false, shopId: "shop-1", ...over });
+const service = (id: string, name: string, over: object = {}) => ({ active: true, archivedAt: null, description: null, durationMinutes: 30, id, isStandard: false, name, priceCents: 4000, priceOnRequest: false, shopId: "shop-1", ...over });
 const professional = (id: string, name: string) => ({ active: true, avatarUrl: null, id, name });
 const assignment = (professionalId: string, serviceId: string, active = true) => ({ active, id: `${professionalId}-${serviceId}`, professionalId, serviceId });
 
@@ -79,9 +79,26 @@ describe("owner services list", () => {
     const view = await open();
 
     await waitFor(() => expect(view.getByTestId("category-c2")).toHaveTextContent("Barba"));
-    expect(view.getAllByTestId(/^(category-|owner-service-)/).map((node) => node.props.testID)).toEqual([
+    expect(view.getAllByTestId(/^(category-c|category-other|owner-service-)/).map((node) => node.props.testID)).toEqual([
       "category-c2", "owner-service-s2", "category-c1", "owner-service-s1", "category-other", "owner-service-s3",
     ]);
     expect(view.getByTestId("category-other")).toHaveTextContent("Outros");
+  });
+
+  it("shows a service with two categories once, in the first, with a tag for each", async () => {
+    mockList.mockResolvedValue([
+      { id: "c1", name: "Corte", position: 1, serviceIds: ["s1"] },
+      { id: "c2", name: "Barba", position: 2, serviceIds: ["s1", "s2"] },
+    ]);
+    catalogOf({ professionalServices: [], professionals: [], services: [service("s1", "Corte + barba"), service("s2", "Navalha"), service("s3", "Pigmentação")] });
+    const view = await open();
+
+    await waitFor(() => expect(view.getByTestId("category-c1")).toBeTruthy());
+    expect(view.getAllByTestId(/^(category-c|category-other|owner-service-)/).map((node) => node.props.testID)).toEqual([
+      "category-c1", "owner-service-s1", "category-c2", "owner-service-s2", "category-other", "owner-service-s3",
+    ]);
+    expect(view.getByTestId("category-tags-s1")).toHaveTextContent("CorteBarba");
+    expect(view.getByTestId("category-tags-s2")).toHaveTextContent("Barba");
+    expect(view.queryByTestId("category-tags-s3")).toBeNull();
   });
 });

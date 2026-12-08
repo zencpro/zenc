@@ -83,6 +83,18 @@ describe("what a professional does and does not offer", () => {
     expect(view.getByTestId("professional-not-offers")).toHaveTextContent(/Não oferece.*Cabelo.*Pezinho.*Outros.*Barba/);
   });
 
+  it("shows a service with two categories once in its part, with both tags", async () => {
+    mockCategories.mockResolvedValue([
+      { id: "c1", name: "Cabelo", position: 1, serviceIds: ["s1"] },
+      { id: "c2", name: "Barbearia", position: 2, serviceIds: ["s1"] },
+    ]);
+    const view = await open();
+
+    await waitFor(() => expect(view.getByTestId("category-tags-s1")).toHaveTextContent("CabeloBarbearia"));
+    expect(view.getAllByTestId("professional-service-s1")).toHaveLength(1);
+    expect(view.queryByTestId("category-c2")).toBeNull();
+  });
+
   it("assigns, unassigns and saves an override as before", async () => {
     const view = await open();
 

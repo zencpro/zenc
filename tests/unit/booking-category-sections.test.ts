@@ -48,4 +48,16 @@ describe("the customer's service step by category", () => {
     await fireEvent.press(view.getByTestId("service-card-ps1"));
     expect(mockPush).toHaveBeenCalledWith("/book/date?shopId=shop-1&professionalId=pro1&professionalServiceId=ps1");
   });
+
+  it("offers a service with two categories in both sections", async () => {
+    mockCategories.mockResolvedValue([
+      { id: "c1", name: "Cabelo", position: 1, serviceIds: ["s1"] },
+      { id: "c2", name: "Barba", position: 2, serviceIds: ["s1", "s2"] },
+    ]);
+    const view = await open();
+
+    await waitFor(() => expect(view.getByTestId("category-c2")).toBeTruthy());
+    expect(view.getAllByTestId("service-card-ps1").length).toBeGreaterThanOrEqual(2);
+    expect(view.queryByTestId("category-tags-s1")).toBeNull();
+  });
 });

@@ -13,6 +13,7 @@ import { Screen } from "../../../src/components/ui/Screen";
 import { Toggle } from "../../../src/components/ui/Toggle";
 import { getMyProfessionalProfile, listMyServiceOptions, setMyServiceEnabled } from "../../../src/features/professionals/api";
 import { CategorySections } from "../../../src/features/services/CategorySections";
+import { CategoryTags } from "../../../src/features/services/CategoryTags";
 import { groupByCategory } from "../../../src/features/services/group-by-category";
 import { useServiceCategories } from "../../../src/features/services/use-service-categories";
 import { errorMessage } from "../../../src/i18n/errors";
@@ -51,13 +52,14 @@ export default function ProfessionalServicesScreen() {
               <Text className="text-sm font-sans text-danger-500">{errorMessage(options.error, t, t("professional.myServices.loadError"))}</Text>
             ) : null}
             {options.data?.length === 0 ? <EmptyState title={t("professional.myServices.empty")} /> : null}
-            <CategorySections groups={groupByCategory(options.data ?? [], (service) => service.serviceId, categories.data ?? [], t("categories.other"))}>
+            <CategorySections groups={groupByCategory(options.data ?? [], (service) => service.serviceId, categories.data ?? [], t("categories.other"), { once: true })}>
               {(services) =>
                 services.map((service) => (
                   <Card key={service.serviceId} variant="outlined">
                     <View className="flex-row items-center justify-between gap-3">
                       <View className="flex-1 gap-1">
                         <Text className="text-base font-sans-semibold text-ink">{service.serviceName}</Text>
+                        <CategoryTags categories={categories.data ?? []} serviceId={service.serviceId} />
                         <Text className="text-sm font-sans text-neutral-600" style={{ fontVariant: ["tabular-nums"] }}>
                           {t("professional.profile.serviceLine", { duration: service.durationMinutes, price: priceText(t, service.priceCents) })}
                         </Text>

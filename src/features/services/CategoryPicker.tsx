@@ -13,8 +13,8 @@ import { useSupabaseSession } from "../../providers/AppProviders";
 import { createServiceCategory } from "./categories";
 import { useServiceCategories } from "./use-service-categories";
 
-// The service form's category field: it opens a floating window to choose one or create it on the spot.
-export function CategoryPicker({ onChange, shopId, value }: { onChange: (id: string | null) => void; shopId: string; value: string | null }) {
+// The service form's category field: it opens a floating window to tick any number of them, or create one on the spot.
+export function CategoryPicker({ onChange, shopId, value }: { onChange: (ids: string[]) => void; shopId: string; value: string[] }) {
   const { t } = useTranslation();
   const colors = useColors();
   const { supabase } = useSupabaseSession();
@@ -29,10 +29,7 @@ export function CategoryPicker({ onChange, shopId, value }: { onChange: (id: str
     setName("");
     setProblem(null);
   };
-  const choose = (id: string | null) => {
-    onChange(id);
-    close();
-  };
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((chosen) => chosen !== id) : [...value, id]);
   const create = useMutation({
     mutationFn: () => createServiceCategory(supabase, { name, position: Math.max(0, ...list.map((c) => c.position)) + 1, shopId }),
     onError: (error) =>
@@ -41,11 +38,12 @@ export function CategoryPicker({ onChange, shopId, value }: { onChange: (id: str
       ),
     onSuccess: (id) => {
       void queryClient.invalidateQueries({ queryKey: ["service-categories"] });
-      choose(id);
+      onChange([...value, id]);
+      setName("");
     },
   });
   const label = t("owner.categories.field");
-  const current = list.find((category) => category.id === value)?.name ?? t("owner.categories.none");
+  const current = list.filter((category) => value.includes(category.id)).map((category) => category.name).join(", ") || t("owner.categories.none");
 
   return (
     <View className="gap-1">
@@ -72,16 +70,17 @@ export function CategoryPicker({ onChange, shopId, value }: { onChange: (id: str
                 </Pressable>
               </View>
               <ScrollView className="max-h-[280px]" keyboardShouldPersistTaps="handled">
-                <RadioBlock
-                  items={[
-                    { key: "none", label: t("owner.categories.none"), onPress: () => choose(null), selected: value === null },
-                    ...list.map((category) => ({ key: category.id, label: category.name, onPress: () => choose(category.id), selected: value === category.id })),
-                  ]}
-                />
+                {list.length > 0 ? (
+                  <RadioBlock
+                    items={list.map((category) => ({ key: category.id, label: category.name, onPress: () => toggle(category.id), selected: value.includes(category.id) }))}
+                    multiple
+                  />
+                ) : null}
               </ScrollView>
               <Input label={t("owner.categories.newName")} maxLength={40} onChangeText={setName} placeholder={t("examples.categoryName")} testID="category-picker-new-name" value={name} />
               {problem ? <Text accessibilityRole="alert" className="text-sm font-sans text-danger-500">{problem}</Text> : null}
               <Button disabled={!name.trim() || create.isPending} label={t("owner.categories.create")} onPress={() => { setProblem(null); create.mutate(); }} testID="category-picker-create" variant="outline" />
+              <Button label={t("owner.categories.done")} onPress={close} testID="category-picker-done" />
             </Pressable>
           </Pressable>
         </Modal>

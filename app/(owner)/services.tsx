@@ -6,6 +6,7 @@ import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { CategorySections } from "../../src/features/services/CategorySections";
+import { CategoryTags } from "../../src/features/services/CategoryTags";
 import { groupByCategory } from "../../src/features/services/group-by-category";
 import { offeredBy } from "../../src/features/services/offered-by";
 import { priceText } from "../../src/features/services/price-text";
@@ -63,7 +64,7 @@ export default function OwnerServicesScreen() {
               </View>
             ) : null}
 
-            <CategorySections groups={groupByCategory(catalog.data?.services ?? [], (service) => service.id, categories.data ?? [], t("categories.other"))}>
+            <CategorySections groups={groupByCategory(catalog.data?.services ?? [], (service) => service.id, categories.data ?? [], t("categories.other"), { once: true })}>
               {(services) =>
                 services.map((service) => (
                   <Card key={service.id} testID={`owner-service-${service.id}`} variant="outlined">
@@ -73,6 +74,7 @@ export default function OwnerServicesScreen() {
                           {service.name}{service.active ? "" : ` ${t("common.archived")}`}{service.isStandard ? ` · ${t("owner.services.standardBadge")}` : ""}
                         </Text>
                         <Text className="text-sm font-sans text-neutral-600" style={{ fontVariant: ["tabular-nums"] }}>{service.durationMinutes} min · {priceText(t, service.priceCents, service.priceOnRequest)}</Text>
+                        <CategoryTags categories={categories.data ?? []} serviceId={service.id} />
                         {service.description ? <Text className="text-sm font-sans text-neutral-500">{service.description}</Text> : null}
                         {service.active ? doneBy(service) : null}
                       </View>

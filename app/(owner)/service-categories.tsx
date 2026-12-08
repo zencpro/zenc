@@ -61,6 +61,10 @@ function Categories() {
   };
   const list = categories.data ?? [];
   const ids = list.map((category) => category.id);
+  // What deleting does: every service of the category loses it, and only those with no other one end up in "Outros".
+  const losing = removing?.serviceIds ?? [];
+  const toOther = losing.filter((serviceId) => !list.some((other) => other.id !== removing?.id && other.serviceIds.includes(serviceId))).length;
+  const deleteBody = [t("owner.categories.deleteBody", { count: losing.length }), losing.length > 0 ? t("owner.categories.deleteToOther", { count: toOther }) : ""].filter(Boolean).join(" ");
   const move = (index: number, step: -1 | 1) => {
     const next = [...ids];
     [next[index], next[index + step]] = [next[index + step], next[index]];
@@ -161,7 +165,7 @@ function Categories() {
       ) : null}
 
       <ConfirmDialog
-        body={t("owner.categories.deleteBody", { count: removing?.serviceIds.length ?? 0 })}
+        body={deleteBody}
         busy={change.isPending}
         cancelLabel={t("common.cancel")}
         confirmLabel={t("owner.categories.remove")}

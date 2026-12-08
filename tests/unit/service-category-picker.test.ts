@@ -20,14 +20,22 @@ const two = [
   { id: "b", name: "Barba", position: 4, serviceIds: [] },
 ];
 
-async function open(value: string | null = null) {
+// The picker is controlled, so the harness holds the selection like the form does.
+async function open(initial: string[] = []) {
   const onChange = jest.fn();
+  function Form() {
+    const [value, setValue] = React.useState(initial);
+
+    return React.createElement(CategoryPicker, { onChange: (ids: string[]) => (onChange(ids), setValue(ids)), shopId: "shop-1", value });
+  }
   const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
-  const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(CategoryPicker, { onChange, shopId: "shop-1", value })));
+  const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(Form)));
   await waitFor(() => expect(mockList).toHaveBeenCalled());
 
   return { onChange, view };
 }
+
+const checked = (view: Awaited<ReturnType<typeof open>>["view"], id: string) => view.getByTestId(`option-${id}`).props.accessibilityState.checked;
 
 describe("CategoryPicker", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
@@ -37,30 +45,48 @@ describe("CategoryPicker", () => {
     mockCreate.mockResolvedValue("new");
   });
 
-  it("shows 'Sem categoria' or the current name", async () => {
-    const none = await open(null);
+  it("shows 'Sem categoria', or the chosen names in the owner's order", async () => {
+    const none = await open();
     expect(none.view.getByTestId("service-category")).toHaveTextContent(/Sem categoria/);
 
-    const chosen = await open("b");
-    await waitFor(() => expect(chosen.view.getByTestId("service-category")).toHaveTextContent(/Barba/));
+    const chosen = await open(["b", "a"]);
+    await waitFor(() => expect(chosen.view.getByTestId("service-category")).toHaveTextContent(/Cabelo, Barba/));
   });
 
-  it("chooses one, or none, and closes", async () => {
-    const { onChange, view } = await open("b");
-    await waitFor(() => expect(view.getByTestId("service-category")).toHaveTextContent(/Barba/));
-
+  it("toggles each category on and off and stays open", async () => {
+    const { onChange, view } = await open(["b"]);
     await fireEvent.press(view.getByTestId("service-category"));
+    await waitFor(() => expect(view.getByTestId("option-a")).toBeTruthy());
+
     await fireEvent.press(view.getByTestId("option-a"));
-    expect(onChange).toHaveBeenLastCalledWith("a");
-    expect(view.queryByTestId("category-picker")).toBeNull();
+    expect(onChange).toHaveBeenLastCalledWith(["b", "a"]);
+    expect(checked(view, "a")).toBe(true);
+    expect(checked(view, "b")).toBe(true);
 
-    await fireEvent.press(view.getByTestId("service-category"));
-    await fireEvent.press(view.getByTestId("option-none"));
-    expect(onChange).toHaveBeenLastCalledWith(null);
+    await fireEvent.press(view.getByTestId("option-b"));
+    expect(onChange).toHaveBeenLastCalledWith(["a"]);
+    expect(checked(view, "b")).toBe(false);
+    expect(view.getByTestId("category-picker")).toBeTruthy();
+    expect(view.getByTestId("option-a").props.accessibilityRole).toBe("checkbox");
   });
 
-  it("creates a category after the last one, chooses it and closes", async () => {
-    const { onChange, view } = await open();
+  it("keeps the selection when closed by Concluir, the X or a tap outside", async () => {
+    const { view } = await open();
+
+    for (const [id, button] of [["a", "category-picker-done"], ["b", "category-picker-close"], ["a", "category-picker-backdrop"]]) {
+      await fireEvent.press(view.getByTestId("service-category"));
+      await waitFor(() => expect(view.getByTestId(`option-${id}`)).toBeTruthy());
+      await fireEvent.press(view.getByTestId(`option-${id}`));
+      await fireEvent.press(view.getByTestId(button));
+      expect(view.queryByTestId("category-picker")).toBeNull();
+    }
+    // a on, b on, a off.
+    expect(view.getByTestId("service-category")).toHaveTextContent(/Barba/);
+    expect(view.getByTestId("service-category")).not.toHaveTextContent(/Cabelo/);
+  });
+
+  it("creates a category after the last one, selected, and stays open", async () => {
+    const { onChange, view } = await open(["a"]);
 
     await fireEvent.press(view.getByTestId("service-category"));
     await waitFor(() => expect(view.getByTestId("option-b")).toBeTruthy());
@@ -69,11 +95,12 @@ describe("CategoryPicker", () => {
     await fireEvent.press(view.getByTestId("category-picker-create"));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalledWith(mockSupabase, { name: "Unhas", position: 5, shopId: "shop-1" }));
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith("new"));
-    expect(view.queryByTestId("category-picker")).toBeNull();
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(["a", "new"]));
+    expect(view.getByTestId("category-picker")).toBeTruthy();
+    expect(view.getByTestId("category-picker-new-name").props.value).toBe("");
   });
 
-  it("says when the name is taken and stays open", async () => {
+  it("says when the name is taken and changes nothing", async () => {
     mockCreate.mockRejectedValue({ code: "23505" });
     const { onChange, view } = await open();
 
@@ -82,19 +109,6 @@ describe("CategoryPicker", () => {
     await fireEvent.press(view.getByTestId("category-picker-create"));
 
     await waitFor(() => expect(view.getByTestId("category-picker")).toHaveTextContent(/Já existe uma categoria com esse nome\./));
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it("closes with the X or a tap outside, changing nothing", async () => {
-    const { onChange, view } = await open();
-
-    await fireEvent.press(view.getByTestId("service-category"));
-    await fireEvent.press(view.getByTestId("category-picker-close"));
-    expect(view.queryByTestId("category-picker")).toBeNull();
-
-    await fireEvent.press(view.getByTestId("service-category"));
-    await fireEvent.press(view.getByTestId("category-picker-backdrop"));
-    expect(view.queryByTestId("category-picker")).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
 });
