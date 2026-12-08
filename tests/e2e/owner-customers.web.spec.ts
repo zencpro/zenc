@@ -77,7 +77,7 @@ test("the list has no form at the top: a search with an X and a + button", async
   await expect(page.getByTestId(`owner-customer-${C1}`)).toBeVisible();
 });
 
-test("the + button opens the registration screen; it needs a name and a contact", async ({ page }) => {
+test("the + button opens the registration screen; only the name is required", async ({ page }) => {
   const calls: Record<string, unknown> = {};
 
   await signInAsOwner(page);
@@ -88,7 +88,7 @@ test("the + button opens the registration screen; it needs a name and a contact"
   await expect(page).toHaveURL(/\/customer-form/);
   await expect(page.getByTestId("customer-save")).toBeDisabled();
   await page.getByTestId("customer-name").fill("Dani Costa");
-  await expect(page.getByTestId("customer-save")).toBeDisabled();
+  await expect(page.getByTestId("customer-save")).toBeEnabled();
   await page.getByTestId("customer-email").fill("dani@x.com");
   await page.getByTestId("customer-phone").pressSequentially("11912345678");
   await expect(page.getByTestId("customer-phone")).toHaveValue("(11) 91234-5678");
@@ -96,6 +96,24 @@ test("the + button opens the registration screen; it needs a name and a contact"
 
   await expect.poll(() => calls.create).toMatchObject({ email: "dani@x.com", full_name: "Dani Costa", phone: "11912345678", shop_id: shop });
   await expect(page).toHaveURL(/\/customers/);
+});
+
+test("a name-only customer whose name exists is warned about; 'Use this customer' opens the existing one", async ({ page }) => {
+  const calls: Record<string, unknown> = {};
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, calls);
+  await page.route("**/rest/v1/rpc/find_customers_by_name", (route) => json(route, [{ full_name: "Ana Souza", id: C1, phone: null }]));
+
+  await page.goto("/customer-form");
+  await page.getByTestId("customer-name").fill("ana souza");
+  await page.getByTestId("customer-save").click();
+  await expect(page.getByTestId("duplicate-customer")).toContainText("Ana Souza already exists");
+  await page.getByTestId(`duplicate-use-${C1}`).click();
+
+  await expect(page).toHaveURL(new RegExp(`/customer-form\\?id=${C1}`));
+  await expect(page.getByTestId("customer-name")).toHaveValue("Ana Souza");
+  expect(calls.create).toBeUndefined();
 });
 
 test("the owner edits a customer on its own screen and deactivates from the list (red button)", async ({ page }) => {
