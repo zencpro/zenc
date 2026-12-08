@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 
 import { EmptyState } from "../../../../src/components/domain/EmptyState";
 import { ServiceCard } from "../../../../src/components/domain/ServiceCard";
@@ -31,7 +31,8 @@ export default function BookServiceScreen() {
 
   return (
     <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
-      <View className="flex-1 items-center gap-4 p-5">
+      <ScrollView className="flex-1">
+      <View className="items-center gap-4 p-5">
         <View className="w-full max-w-[420px]">
           <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.serviceTitle")} />
         </View>
@@ -67,6 +68,7 @@ export default function BookServiceScreen() {
           </CategorySections>
         </View>
       </View>
+      </ScrollView>
     </Screen>
   );
 }

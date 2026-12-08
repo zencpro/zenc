@@ -285,3 +285,33 @@ test("the step indicator marks the current step and completed steps lead back", 
   await expect(active(page, "step-label")).toHaveText("Step 3 of 6 · Date");
   await expect(page.getByTestId("month-calendar-title")).toHaveCount(1);
 });
+
+// Categories make the list longer (a heading per category, and a service once in each of its categories), so on a phone the last
+// services only exist for the customer if the step scrolls.
+test("the customer's service step scrolls to the last service on a phone", async ({ page }) => {
+  await page.setViewportSize({ height: 640, width: 360 });
+  await signInAsCustomer(page);
+  await bookingRest(page, () => {}, 200, async (route, url) => {
+    if (url.pathname.endsWith("/professional_services")) {
+      await json(route, [1, 2, 3, 4].map((n) => ({
+        duration_override_minutes: null, id: `professional-service-${n}`, price_override_cents: null, service_id: `service-${n}`,
+        services: { duration_minutes: 30, name: `Service ${n}`, price_cents: 4000 },
+      })));
+      return true;
+    }
+    if (url.pathname.endsWith("/service_categories")) {
+      await json(route, ["Hair", "Beard", "Combo"].map((name, position) => ({ id: name, name, position, service_category_links: [{ service_id: "service-1" }] })));
+      return true;
+    }
+  });
+
+  await page.goto("/book");
+  await page.getByRole("button", { name: "Browser Professional" }).click();
+  const last = page.getByTestId("service-card-professional-service-4");
+  await expect(page.getByTestId("category-other")).toBeAttached();
+  await expect(last).not.toBeInViewport();
+  // The wheel, not scrollIntoView: only a real scroll container answers it.
+  await page.mouse.move(180, 400);
+  await page.mouse.wheel(0, 2000);
+  await expect(last).toBeInViewport({ ratio: 1 });
+});
