@@ -54,6 +54,14 @@ describe("parentOf", () => {
     expect(parentOf("/book/review", params)).toBe("/book/time?shopId=s1&professionalId=b1&professionalServiceId=bs1&localDate=2026-11-02");
   });
 
+  it("the service step goes back to the categories when one was chosen, and keeps it further on", () => {
+    const params = { categoryId: "c1", professionalId: "b1", professionalServiceId: "bs1", localDate: "2026-11-02", shopId: "s1" };
+
+    expect(parentOf("/book/category", params)).toBe("/book/professional?shopId=s1");
+    expect(parentOf("/book/service", params)).toBe("/book/category?shopId=s1&professionalId=b1");
+    expect(parentOf("/book/date", params)).toBe("/book/service?shopId=s1&professionalId=b1&categoryId=c1");
+  });
+
   it("roots and unknown routes have no parent", () => {
     expect(parentOf("/home")).toBeNull();
     expect(parentOf("/my-agenda")).toBeNull();

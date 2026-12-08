@@ -17,6 +17,7 @@ export const ROOT_ROUTES = new Set([
 export const HISTORY_ROUTES = new Set(["/legal", "/privacidade", "/termos", "/contrato", "/reset-password"]);
 
 const bookingIds = (params: RouteParams) => ({
+  categoryId: text(params.categoryId),
   professionalId: text(params.professionalId),
   professionalServiceId: text(params.professionalServiceId),
   localDate: text(params.localDate),
@@ -46,7 +47,8 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
 
   // customer
   "/book/professional": "/home",
-  "/book/service": (params) => stepHref("professional", bookingIds(params)),
+  "/book/category": (params) => stepHref("professional", bookingIds(params)),
+  "/book/service": (params) => stepHref(text(params.categoryId) ? "category" : "professional", bookingIds(params)),
   "/book/date": (params) => stepHref("service", bookingIds(params)),
   "/book/time": (params) => stepHref("date", bookingIds(params)),
   "/book/review": (params) => stepHref("time", bookingIds(params)),
