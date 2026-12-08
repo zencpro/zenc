@@ -9,6 +9,7 @@ import { EmptyState } from "../../../components/domain/EmptyState";
 import { RadioBlock } from "../../../components/domain/RadioBlock";
 import { ScreenHeader } from "../../../components/domain/ScreenHeader";
 import { StepBar } from "../../../components/domain/StepBar";
+import { SkeletonBlock } from "../../../components/domain/SkeletonLoader";
 import { StepError } from "../../../components/domain/StepError";
 import { Button } from "../../../components/ui/Button";
 import { Screen } from "../../../components/ui/Screen";
@@ -25,7 +26,10 @@ import { fitsBefore, parsePresets } from "../../booking-type/presets";
 import { getMyClient } from "../../clients/api";
 import { findCustomersByName } from "../../customers/api";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../professionals/api";
+import { CategoryCards } from "../../services/CategoryCards";
+import { categoryCards, servicesIn } from "../../services/category-step";
 import { priceText } from "../../services/price-text";
+import { useServiceCategories } from "../../services/use-service-categories";
 import { AgreedPriceFields } from "../AgreedPriceFields";
 import { parseAgreedPrice } from "../agreed-price";
 import { bookAsProfessional, searchMyCustomers } from "../professional-booking";
@@ -34,7 +38,8 @@ import type { CustomerChoice } from "./CustomerStep";
 import { bookSteps } from "./flow";
 import type { BookStep } from "./flow";
 
-// The professional's "Serviço comum": customer > service > date > time > review, on their own calendar (no professional step).
+// The professional's "Serviço comum": customer > category > service > date > time > review, on their own calendar (no professional step).
+// The category is part of the "service" step (it only exists when some service on offer is in one), kept in `categoryId`.
 export function ProfessionalBookFlow() {
   const { generation, restart } = useFreshOnFocus();
 
@@ -66,12 +71,12 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   // A ref, not state: two taps in the same frame both see the stale "pending" and each would book.
   const inFlight = useRef(false);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const go = (next: BookStep) => setTrail((existing) => [...existing, next]);
-  const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : back());
-  useStepBack(trail.length > 1, goBack);
 
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
   const services = useQuery({ queryFn: () => listMyProfessionalServices(supabase), queryKey: ["my-professional-services"] });
+  const categories = useServiceCategories(professional.data?.shopId);
   const customers = useQuery({ queryFn: () => searchMyCustomers(supabase, term), queryKey: ["professional-customers", term] });
   const client = useQuery({ enabled: presets.customerId !== null, queryFn: () => getMyClient(supabase, presets.customerId ?? ""), queryKey: ["my-client", presets.customerId] });
   // At a tapped slot only the services that end before the next appointment are offered.
@@ -81,6 +86,27 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const onRequest = service !== null && service.priceCents === null;
   const agreed = onRequest && service ? parseAgreedPrice(agreedPrice, agreedDuration, service.durationMinutes) : null;
   const chosen = startsAt ? formatInstantInShopTime(new Date(startsAt)) : null;
+
+  // Cards and lists are of what is on offer now: at a tapped slot, only what fits there.
+  const cards = categoryCards(activeServices, (option) => option.serviceId, categories.data ?? []);
+  const listIn = (id: string | null) => servicesIn(activeServices, (option) => option.serviceId, (option) => option.serviceName, categories.data ?? [], id);
+  const loadingCategories = professional.isLoading || categories.pending;
+  const view = step === "service" && cards.length > 0 && categoryId === null ? "category" : step;
+  const flow: readonly (BookStep | "category")[] = cards.length > 0 ? steps.flatMap((key) => (key === "service" ? (["category", key] as const) : [key])) : steps;
+  // Back from a category's services returns to the cards before it leaves the step.
+  const inCategory = step === "service" && cards.length > 0 && categoryId !== null;
+  const goBack = () => {
+    if (inCategory) setCategoryId(null);
+    else if (trail.length > 1) setTrail((existing) => existing.slice(0, -1));
+    else back();
+  };
+  useStepBack(inCategory || trail.length > 1, goBack);
+  const chooseCategory = (id: string) => {
+    setCategoryId(id);
+    if (listIn(id).some((option) => option.professionalServiceId === professionalServiceId)) return;
+    setProfessionalServiceId(null);
+    if (!slotPreset) setStartsAt(null);
+  };
 
   const book = useMutation({
     mutationFn: () => {
@@ -142,17 +168,20 @@ function BookSteps({ onDone }: { onDone: () => void }) {
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={t(`professionalBook.titles.${step}`)} />
+            <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={t(`professionalBook.titles.${view}`)} />
             <StepBar
-              canSelect={(key) => trail.includes(key as BookStep)}
-              currentKey={step}
-              label={t("book.stepOf", { current: steps.indexOf(step) + 1, name: t(`professionalBook.steps.${step}`), total: steps.length })}
-              onSelect={(key) => setTrail((existing) => existing.slice(0, existing.indexOf(key as BookStep) + 1))}
-              steps={steps.map((key) => ({ key, label: t(`professionalBook.steps.${key}`) }))}
+              canSelect={(key) => trail.includes(key === "category" ? "service" : (key as BookStep))}
+              currentKey={view}
+              label={t("book.stepOf", { current: flow.indexOf(view) + 1, name: t(`professionalBook.steps.${view}`), total: flow.length })}
+              onSelect={(key) => {
+                if (key === "category") setCategoryId(null);
+                setTrail((existing) => existing.slice(0, existing.indexOf(key === "category" ? "service" : (key as BookStep)) + 1));
+              }}
+              steps={flow.map((key) => ({ key, label: t(`professionalBook.steps.${key}`) }))}
             />
             <StepError message={error} testID="professional-book-error" />
 
-            {step === "customer" ? <CustomerStep customers={customers.data ?? []} findByName={(name) => findCustomersByName(supabase, name)} onPick={(picked) => { setCustomer(picked); go("service"); }} onSearch={setTerm} /> : null}
+            {step === "customer" ? <CustomerStep customers={customers.data ?? []} findByName={(name) => findCustomersByName(supabase, name)} onPick={(picked) => { setCustomer(picked); setCategoryId(null); go("service"); }} onSearch={setTerm} /> : null}
 
             {step === "service" && slotPreset && services.data && activeServices.length === 0 ? (
               <>
@@ -162,9 +191,11 @@ function BookSteps({ onDone }: { onDone: () => void }) {
               </>
             ) : null}
 
-            {step === "service" && activeServices.length > 0 ? (
+            {step === "service" && loadingCategories ? <SkeletonBlock height={96} width={320} /> : null}
+            {view === "category" ? <CategoryCards cards={cards} onChoose={chooseCategory} /> : null}
+            {view === "service" && !loadingCategories && activeServices.length > 0 ? (
               <RadioBlock
-                items={activeServices.map((option) => ({
+                items={listIn(categoryId).map((option) => ({
                   key: option.professionalServiceId,
                   label: `${option.serviceName} · ${option.durationMinutes} min · ${priceText(t, option.priceCents)}`,
                   onPress: () => {

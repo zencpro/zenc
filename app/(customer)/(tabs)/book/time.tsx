@@ -25,7 +25,8 @@ function param(value: string | string[] | undefined) {
 }
 
 export default function BookTimeScreen() {
-  const params = useLocalSearchParams<{ professionalId?: string; professionalServiceId?: string; localDate?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string; localDate?: string }>();
+  const categoryId = param(params.categoryId);
   const professionalId = param(params.professionalId);
   const professionalServiceId = param(params.professionalServiceId);
   const localDate = param(params.localDate);
@@ -54,7 +55,7 @@ export default function BookTimeScreen() {
 
   const next = () =>
     router.push(
-      `/book/review?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professionalId)}&professionalServiceId=${encodeURIComponent(professionalServiceId)}&localDate=${encodeURIComponent(localDate)}&startsAt=${encodeURIComponent(startsAt ?? "")}`,
+      `/book/review?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professionalId)}&professionalServiceId=${encodeURIComponent(professionalServiceId)}&localDate=${encodeURIComponent(localDate)}&startsAt=${encodeURIComponent(startsAt ?? "")}${categoryId ? `&categoryId=${encodeURIComponent(categoryId)}` : ""}`,
     );
 
   return (
@@ -64,7 +65,7 @@ export default function BookTimeScreen() {
           <View className="w-full max-w-[420px]">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.timeTitle")} />
           </View>
-          <StepIndicator current="time" ids={{ professionalId, professionalServiceId, localDate, shopId }} />
+          <StepIndicator current="time" ids={{ categoryId, professionalId, professionalServiceId, localDate, shopId }} />
           <Text className="w-full max-w-[420px] text-base font-sans text-neutral-600">{localDate ? formatDateNumeric(localDate, language) : ""}</Text>
           <View className="w-full max-w-[420px] gap-2">
             {availability.isLoading ? (

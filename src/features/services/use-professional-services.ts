@@ -7,6 +7,7 @@ type Row = {
   duration_override_minutes: number | null;
   id: string;
   price_override_cents: number | null;
+  service_id: string;
   services: { duration_minutes: number; name: string; price_cents: number | null; price_on_request?: boolean } | null;
 };
 
@@ -16,6 +17,7 @@ export type ProfessionalServiceOption = {
   name: string | null;
   priceCents: number | null;
   priceOnRequest: boolean;
+  serviceId: string;
 };
 
 export function useProfessionalServices(professionalId: string) {
@@ -26,7 +28,7 @@ export function useProfessionalServices(professionalId: string) {
     queryFn: async (): Promise<ProfessionalServiceOption[]> => {
       const { data, error } = await supabase
         .from("professional_services")
-        .select("id, duration_override_minutes, price_override_cents, services(name, duration_minutes, price_cents, price_on_request)")
+        .select("id, service_id, duration_override_minutes, price_override_cents, services(name, duration_minutes, price_cents, price_on_request)")
         .eq("professional_id", professionalId)
         .order("id");
       if (error) throw error;
@@ -42,6 +44,7 @@ export function useProfessionalServices(professionalId: string) {
         priceOnRequest: row.services?.price_on_request ?? false,
         professionalServiceId: row.id,
         name: row.services?.name ?? null,
+        serviceId: row.service_id,
       }));
     },
     queryKey: ["public-professional-services", professionalId],

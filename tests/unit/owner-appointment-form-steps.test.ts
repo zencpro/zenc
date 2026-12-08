@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 const mockPush = jest.fn();
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useRouter: () => ({ navigate: jest.fn(), push: mockPush }) }));
+const mockCategories = jest.fn().mockResolvedValue([]);
+jest.mock("../../src/features/services/categories", () => ({ listServiceCategories: (...args: unknown[]) => mockCategories(...args) }));
+jest.mock("expo-router", () => ({ useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(callback, [callback]), useRouter: () => ({ navigate: jest.fn(), push: mockPush }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop-1", error: null, isLoading: false }) }));
@@ -25,6 +27,9 @@ jest.mock("../../src/features/services/api", () => ({
 import OwnerAppointmentFormScreen from "../../app/(owner)/appointment-form";
 import { listOwnerProfessionalServices } from "../../src/features/services/api";
 import i18n from "../../src/i18n";
+import { hardwareBack } from "./hardware-back";
+
+const back = hardwareBack();
 
 const renderForm = () =>
   render(React.createElement(GestureHandlerRootView, null, React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) }, React.createElement(OwnerAppointmentFormScreen))));
@@ -40,6 +45,7 @@ async function toServiceStep() {
 
 describe("owner appointment form: service then professional", () => {
   beforeAll(async () => i18n.changeLanguage("en"));
+  beforeEach(() => back.install());
 
   it("lists each service once, without professionals", async () => {
     const view = await toServiceStep();
@@ -48,6 +54,74 @@ describe("owner appointment form: service then professional", () => {
     expect(view.getByText("Beard")).toBeTruthy();
     expect(view.queryByText(/Bruno/)).toBeNull();
     expect(view.getByTestId("step-label").props.children).toContain("Step 2 of 7");
+  });
+
+  describe("with categories", () => {
+    const categories = [
+      { id: "c2", name: "Face", position: 1, serviceIds: ["s2"] },
+      { id: "c1", name: "Hair", position: 2, serviceIds: ["s1"] },
+    ];
+    beforeEach(() => mockCategories.mockResolvedValue(categories));
+    afterAll(() => mockCategories.mockResolvedValue([]));
+    const label = (view: Awaited<ReturnType<typeof renderForm>>) => view.getByTestId("step-label").props.children;
+    async function toCards() {
+      const view = await toServiceStep();
+      await waitFor(() => expect(view.getByTestId("category-card-c1")).toBeTruthy());
+
+      return view;
+    }
+
+    it("asks for the category first, then lists only its services", async () => {
+      const view = await toCards();
+
+      expect(view.getByTestId("category-card-c1")).toHaveTextContent("Hair · 1 service");
+      expect(view.getByTestId("category-card-all")).toHaveTextContent("See all services");
+      expect(view.queryByText("Haircut")).toBeNull();
+      expect(label(view)).toContain("Step 2 of 8");
+
+      await fireEvent.press(view.getByTestId("category-card-c1"));
+      expect(view.getByTestId("owner-service-list")).toHaveTextContent("Haircut");
+      expect(view.queryByText("Beard")).toBeNull();
+      expect(label(view)).toContain("Step 3 of 8");
+    });
+
+    it("lists every service once, alphabetical, under Ver todos", async () => {
+      const view = await toCards();
+
+      await fireEvent.press(view.getByTestId("category-card-all"));
+
+      expect(view.getAllByTestId(/^option-s/).map((node) => node.props.testID).filter((id, i, all) => all.indexOf(id) === i)).toEqual(["option-s2", "option-s1"]);
+    });
+
+    it("goes back to the cards from the list, with the screen's Back, Android's and the step bar", async () => {
+      const view = await toCards();
+
+      await fireEvent.press(view.getByTestId("category-card-c1"));
+      await fireEvent.press(view.getByLabelText("Back"));
+      expect(view.getByTestId("category-card-c1")).toBeTruthy();
+
+      await fireEvent.press(view.getByTestId("category-card-c1"));
+      await act(async () => void back.press());
+      expect(view.getByTestId("category-card-c1")).toBeTruthy();
+
+      await fireEvent.press(view.getByTestId("category-card-c1"));
+      await fireEvent.press(view.getByText("Haircut"));
+      await fireEvent.press(view.getByLabelText("Category"));
+      expect(view.getByTestId("category-card-c1")).toBeTruthy();
+    });
+
+    it("forgets the picked service when it is not in the newly chosen category", async () => {
+      const view = await toCards();
+      await fireEvent.press(view.getByTestId("category-card-c1"));
+      await fireEvent.press(view.getByText("Haircut"));
+      await fireEvent.press(view.getByLabelText("Category"));
+
+      await fireEvent.press(view.getByTestId("category-card-c2"));
+      await fireEvent.press(view.getByLabelText("Back"));
+      await fireEvent.press(view.getByTestId("category-card-all"));
+
+      expect(view.getByTestId("option-s1").props.accessibilityState.checked).toBe(false);
+    });
   });
 
   it("then offers only the professionals who offer the chosen service", async () => {
