@@ -86,7 +86,7 @@ describe("the owner revenue screen", () => {
   });
 
   describe("the package payout caption", () => {
-    const withShare = { ...current, professionals: [{ compensationType: "commission" as const, completed: 1, grossCents: 8_000, name: "Ana", packageShareCents: 3_428, professionalId: "b1", professionalShareCents: 3_428, rentEstimateCents: 0, rentPaidCents: 0 }] };
+    const withShare = { ...current, professionals: [{ compensationType: "commission" as const, completed: 1, grossCents: 8_000, name: "Ana", packageShareCents: 3_428, professionalId: "b1", professionalShareCents: 3_428, rentEstimateCents: 0, rentPaidCents: 0, salaryPaidCents: 0 }] };
 
     it("is one short line under the shop income, with an info button", async () => {
       const view = await renderScreen(withShare, before);
@@ -127,7 +127,7 @@ describe("the owner revenue screen", () => {
   });
 
   describe("the info hints sit in the top-right corner of their tile or card", () => {
-    const withShare = { ...current, professionals: [{ compensationType: "chair_rental" as const, completed: 1, grossCents: 5_000, name: "Bruno", packageShareCents: 3_428, professionalId: "b2", professionalShareCents: 5_000, rentEstimateCents: 7_000, rentPaidCents: 0 }] };
+    const withShare = { ...current, professionals: [{ compensationType: "chair_rental" as const, completed: 1, grossCents: 5_000, name: "Bruno", packageShareCents: 3_428, professionalId: "b2", professionalShareCents: 5_000, rentEstimateCents: 7_000, rentPaidCents: 0, salaryPaidCents: 0 }] };
     const corner = (view: Awaited<ReturnType<typeof renderScreen>>, id: string) => view.getByTestId(id).props.className as string;
 
     it("the ticket's ⓘ is pinned in its tile, and the tile's title leaves room for it", async () => {
@@ -179,7 +179,7 @@ describe("the owner revenue screen", () => {
     });
 
     it("the rent estimate is explained by an ⓘ next to its label, not by a note on the page", async () => {
-      const withRent = { ...current, professionals: [{ compensationType: "chair_rental" as const, completed: 1, grossCents: 5_000, name: "Bruno", packageShareCents: 0, professionalId: "b2", professionalShareCents: 5_000, rentEstimateCents: 7_000, rentPaidCents: 0 }] };
+      const withRent = { ...current, professionals: [{ compensationType: "chair_rental" as const, completed: 1, grossCents: 5_000, name: "Bruno", packageShareCents: 0, professionalId: "b2", professionalShareCents: 5_000, rentEstimateCents: 7_000, rentPaidCents: 0, salaryPaidCents: 0 }] };
       const view = await renderScreen(withRent, before);
 
       await waitFor(() => expect(view.getByTestId("rent-hint-b2-info")).toBeTruthy());

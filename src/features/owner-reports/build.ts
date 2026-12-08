@@ -7,9 +7,11 @@ export type ShopDay = {
   singleCents: number; singleCompleted: number; upcoming: number;
 };
 export type ShopProfessional = {
-  professionalId: string; professionalShareCents: number; compensationType: "chair_rental" | "commission"; completed: number;
+  professionalId: string; professionalShareCents: number; compensationType: "chair_rental" | "commission" | "salary"; completed: number;
   // The part of professionalShareCents that comes from package visits (a package is revenue on its paid date, its visits are paid out when they happen).
   grossCents: number; name: string; packageShareCents: number; rentEstimateCents: number; rentPaidCents: number;
+  // Salary paid in the period (a cost on the day it is paid, like rent is income on that day).
+  salaryPaidCents: number;
 };
 export type ShopService = { completed: number; grossCents: number; name: string; serviceId: string };
 export type ShopPackage = { customerName: string; id: string; name: string; paidOn: string; priceCents: number };
@@ -18,7 +20,7 @@ export type ShopPackages = { count: number; items: ShopPackage[]; paidCents: num
 export type ShopReport = { professionals: ShopProfessional[]; days: ShopDay[]; services: ShopService[]; packages: ShopPackages };
 export type ShopTotals = {
   professionalShareCents: number; cancelled: number; cancellationRate: number | null; completed: number; grossCents: number;
-  noShow: number; packagesCents: number; rentEstimateCents: number; rentPaidCents: number; shopIncomeCents: number;
+  noShow: number; packagesCents: number; rentEstimateCents: number; rentPaidCents: number; salaryPaidCents: number; shopIncomeCents: number;
   // Revenue by type (grossCents = singleCents + planCents + packagesCents), the sales behind it and the average ticket: every single appointment,
   // plan visit and paid package counts once (package visits never do); null when nothing was sold.
   averageTicketCents: number | null; packageShareCents: number; planCents: number; sales: number; singleCents: number;
@@ -35,6 +37,7 @@ export function sumShopReport(report: ShopReport): ShopTotals {
   const professionalShareCents = report.professionals.reduce((sum, b) => sum + b.professionalShareCents, 0);
   const rentEstimateCents = report.professionals.reduce((sum, b) => sum + b.rentEstimateCents, 0);
   const rentPaidCents = report.professionals.reduce((sum, b) => sum + b.rentPaidCents, 0);
+  const salaryPaidCents = report.professionals.reduce((sum, b) => sum + b.salaryPaidCents, 0);
   const packageShareCents = report.professionals.reduce((sum, b) => sum + b.packageShareCents, 0);
   const closed = days.completed + days.cancelled + days.noShow;
 
@@ -56,7 +59,8 @@ export function sumShopReport(report: ShopReport): ShopTotals {
     cancellationRate: closed === 0 ? null : (days.cancelled + days.noShow) / closed,
     rentEstimateCents,
     rentPaidCents,
-    shopIncomeCents: grossCents - professionalShareCents + rentPaidCents,
+    salaryPaidCents,
+    shopIncomeCents: grossCents - professionalShareCents + rentPaidCents - salaryPaidCents,
   };
 }
 
@@ -77,7 +81,7 @@ export function breakdown(totals: ShopTotals, previous: ShopTotals | null): Brea
 }
 
 export function professionalRows(report: ShopReport) {
-  return report.professionals.map((b) => ({ ...b, shopShareCents: b.grossCents - b.professionalShareCents + b.rentPaidCents }));
+  return report.professionals.map((b) => ({ ...b, shopShareCents: b.grossCents - b.professionalShareCents + b.rentPaidCents - b.salaryPaidCents }));
 }
 
 export function payoutsPaidByProfessional(payouts: Array<{ amountCents: number; professionalId: string }>) {

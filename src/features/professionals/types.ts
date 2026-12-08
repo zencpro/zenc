@@ -11,7 +11,9 @@ export type PublicProfessional = {
 
 export type ProfessionalCompensation =
   | { commissionPercent: number; type: "commission" }
-  | { amountCents: number; frequency: ChairRentalFrequency; type: "chair_rental" };
+  | { amountCents: number; frequency: ChairRentalFrequency; type: "chair_rental" }
+  // The schedule is the professional's payout schedule. commissionPercent (0 or more) is paid on top.
+  | { amountCents: number; commissionPercent: number; config: PayoutScheduleConfig; type: "salary" };
 
 export type ChairRentalFrequency = "weekly" | "monthly";
 
@@ -56,7 +58,12 @@ export type CompensationRow = {
   chair_rental_amount_cents?: number | null;
   chair_rental_frequency?: ChairRentalFrequency | null;
   commission_percent?: number | string | null;
-  compensation_type?: "commission" | "chair_rental";
+  compensation_type?: "commission" | "chair_rental" | "salary";
+  // The own profile has the period only, not the pay days.
+  payout_day_1?: number | null;
+  payout_day_2?: number | null;
+  payout_schedule?: PayoutSchedule;
+  salary_amount_cents?: number | null;
 };
 
 export type ProfessionalInput = {
@@ -78,9 +85,6 @@ export type OwnerProfessionalRow = PublicProfessionalRow &
   CompensationRow & {
     bio?: string | null;
     invited_at?: string | null;
-    payout_day_1?: number | null;
-    payout_day_2?: number | null;
-    payout_schedule?: PayoutSchedule;
     payout_tracking_start?: string | null;
     user_id: string | null;
   };

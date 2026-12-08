@@ -20,7 +20,7 @@ describe("owner shop report client", () => {
     });
 
     await expect(getShopReport({ rpc } as never, "2026-10-01", "2026-10-07")).resolves.toEqual({
-      professionals: [{ professionalId: "b1", professionalShareCents: 4400, compensationType: "commission", completed: 3, grossCents: 11000, name: "Ana", packageShareCents: 1500, rentEstimateCents: 0, rentPaidCents: 1200 }],
+      professionals: [{ professionalId: "b1", professionalShareCents: 4400, compensationType: "commission", completed: 3, grossCents: 11000, name: "Ana", packageShareCents: 1500, rentEstimateCents: 0, rentPaidCents: 1200, salaryPaidCents: 0 }],
       days: [{ cancelled: 1, completed: 3, date: "2026-10-01", grossCents: 11000, noShow: 0, planCents: 3000, planCompleted: 1, singleCents: 8000, singleCompleted: 2, upcoming: 2 }],
       services: [{ completed: 3, grossCents: 11000, name: "Cut", serviceId: "s1" }],
       packages: { count: 1, items: [{ customerName: "Ana", id: "cp1", name: "Pacote Noiva", paidOn: "2026-10-03", priceCents: 20000 }], paidCents: 20000 },
