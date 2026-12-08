@@ -81,7 +81,7 @@ export default function OwnerCustomerFormScreen() {
                   <Input {...field(1)} autoCapitalize="none" autoComplete="email" keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
                   <PhoneInput {...field(2)} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
                   <Button
-                    disabled={!canSubmitCustomerForm({ editingId: id ?? null, email, fullName, isLoading: loading, isSaving: save.isPending, phone, shopId })}
+                    disabled={!canSubmitCustomerForm({ fullName, isLoading: loading, isSaving: save.isPending, shopId })}
                     label={id ? t("owner.customers.save") : t("owner.customers.add")}
                     onPress={() => save.mutate()}
                     testID="customer-save"
