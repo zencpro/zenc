@@ -21,6 +21,7 @@ import { addressFromColumns, EMPTY_ADDRESS } from "../../src/features/shops/addr
 import type { ShopAddress } from "../../src/features/shops/address";
 import { lookupCep, mergeCepResult } from "../../src/features/shops/cep";
 import { BookingWindowSection } from "../../src/features/shops/BookingWindowSection";
+import { SelfBookingCard } from "../../src/features/shops/SelfBookingCard";
 import { useBookingWindow } from "../../src/features/shops/use-booking-window";
 import { ClosedDatesCard } from "../../src/features/shops/ClosedDatesCard";
 import { closedDates, copyDayToOthers } from "../../src/features/shops/day-tools";
@@ -59,6 +60,7 @@ export default function OwnerShopScreen() {
   const bookingWindow = useBookingWindow(supabase, shop?.id ?? "", shop?.bookingWindowDays ?? DEFAULT_BOOKING_WINDOW_DAYS);
   const pendingPeriods = useRef<ShopPeriod[] | null>(null);
   const [windowKey, setWindowKey] = useState(0);
+  const [selfBooking, setSelfBooking] = useState(true);
   const [days, setDays] = useState<Record<number, DayDraft>>({});
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -101,6 +103,9 @@ export default function OwnerShopScreen() {
   });
 
   useEffect(() => {
+    if (shop) setSelfBooking(shop.selfBooking);
+  }, [shop]);
+  useEffect(() => {
     if (shop) setContact({ address: addressFromColumns(shop), phone: phoneDigits(shop.phone ?? ""), whatsapp: phoneDigits(shop.whatsapp ?? "") });
   }, [shop]);
   useEffect(() => {
@@ -142,7 +147,7 @@ export default function OwnerShopScreen() {
 
   const persist = async (periods: ShopPeriod[]) => {
     await saveShopHours(supabase, periods);
-    if (shop) await updateShopContact(supabase, shop.id, { ...contact, bookingWindowDays: bookingWindow.value ?? undefined });
+    if (shop) await updateShopContact(supabase, shop.id, { ...contact, bookingWindowDays: bookingWindow.value ?? undefined, selfBooking });
     await queryClient.invalidateQueries({ queryKey: ["current-shop"] });
     await queryClient.invalidateQueries({ queryKey: ["shop-hours"] });
     setFeedback({ message: t("owner.shop.saved"), variant: "success" });
@@ -267,6 +272,7 @@ export default function OwnerShopScreen() {
                 </Card>
               );
             })}
+            <SelfBookingCard onChange={setSelfBooking} value={selfBooking} />
             <BookingWindowSection key={`${shop?.bookingWindowDays}-${windowKey}`} onChange={bookingWindow.setValue} saved={shop?.bookingWindowDays ?? DEFAULT_BOOKING_WINDOW_DAYS} />
             <ClosedDatesCard busy={closeShop.isPending || reopen.isPending} dates={closure.data?.dates ?? []} disabled={!closure.data} onClose={(date) => closeShop.mutate(date)} onReopen={(date) => reopen.mutate(date)} today={today} />
             <Button disabled={isSaving} label={t("owner.shop.save")} onPress={() => void save()} testID="shop-save" />
