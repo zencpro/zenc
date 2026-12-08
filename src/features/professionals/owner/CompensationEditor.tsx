@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
 import { ConfirmDialog } from "../../../components/domain/ConfirmDialog";
-import { formatPriceBRL } from "../../../components/domain/ServiceCard";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { MoneyInput, PercentInput } from "../../../components/ui/MaskedInputs";
@@ -13,7 +12,10 @@ import { centsToReaisInput, parseReaisToCents } from "../../../lib/money";
 import { useSupabaseSession } from "../../../providers/AppProviders";
 import { setProfessionalCompensation } from "../api";
 import { ScheduleEditor } from "../../payouts/owner/ScheduleEditor";
+import { ScheduleFields, toScheduleConfig, toScheduleDraft } from "../../payouts/owner/ScheduleFields";
+import { isValidSchedule } from "../../payouts/schedule";
 import { needsCommissionChoice } from "../commission-change";
+import { compensationSummary } from "../summary";
 import type { ProfessionalCompensation, OwnerProfessional } from "../types";
 
 export function CompensationEditor({ professional, onFeedback }: { professional: OwnerProfessional; onFeedback: (message: string, variant: "error" | "success") => void }) {
@@ -26,13 +28,20 @@ export function CompensationEditor({ professional, onFeedback }: { professional:
   const [rent, setRent] = useState(professional.compensation.type === "chair_rental" ? centsToReaisInput(professional.compensation.amountCents) : "");
   const [rentFrequency, setRentFrequency] = useState<"weekly" | "monthly">(professional.compensation.type === "chair_rental" ? professional.compensation.frequency : "monthly");
 
+  const salaried = professional.compensation.type === "salary" ? professional.compensation : null;
+  const [salary, setSalary] = useState(salaried ? centsToReaisInput(salaried.amountCents) : "");
+  const [salaryPercent, setSalaryPercent] = useState(salaried?.commissionPercent ? String(salaried.commissionPercent) : "");
+  const [payDays, setPayDays] = useState(() => toScheduleDraft(salaried?.config ?? { day1: null, day2: null, schedule: "monthly" }));
   const [choosing, setChoosing] = useState(false);
+  const salaryConfig = toScheduleConfig(payDays);
+  const salaryReady = Boolean(parseReaisToCents(salary)) && isValidSchedule(salaryConfig);
 
   const save = useMutation({
     mutationFn: (retroactive: boolean) => {
       if (compType === "commission") return setProfessionalCompensation(supabase, professional.id, { commissionPercent: Number(percent), type: "commission" }, { applyRetroactively: retroactive });
-      const amountCents = parseReaisToCents(rent);
+      const amountCents = parseReaisToCents(compType === "salary" ? salary : rent);
       if (amountCents === null) throw Object.assign(new Error("invalid"), { code: "P0021" });
+      if (compType === "salary") return setProfessionalCompensation(supabase, professional.id, { amountCents, commissionPercent: Number(salaryPercent), config: salaryConfig, type: "salary" });
 
       return setProfessionalCompensation(supabase, professional.id, { amountCents, frequency: rentFrequency, type: "chair_rental" });
     },
@@ -54,9 +63,7 @@ export function CompensationEditor({ professional, onFeedback }: { professional:
     save.mutate(false);
   };
 
-  const summary = professional.compensation.type === "commission"
-    ? t("owner.professionals.summaryCommission", { percent: professional.compensation.commissionPercent })
-    : t("owner.professionals.summaryChairRental", { amount: formatPriceBRL(professional.compensation.amountCents), frequency: t(`professional.frequency.${professional.compensation.frequency}`) });
+  const summary = compensationSummary(t, professional.compensation);
 
   return (
     <Card variant="outlined">
@@ -65,11 +72,18 @@ export function CompensationEditor({ professional, onFeedback }: { professional:
         <Text className="text-sm font-sans text-neutral-600" testID="professional-comp-summary">{summary}</Text>
         {editing ? (
           <View className="gap-2">
-            <View className="flex-row gap-2">
+            <View className="flex-row flex-wrap gap-2">
               <Button label={t("owner.professionals.commissionTab")} onPress={() => setCompType("commission")} size="sm" testID="comp-type-commission" variant={compType === "commission" ? "dark" : "outline"} />
               <Button label={t("owner.professionals.chairRentalTab")} onPress={() => setCompType("chair_rental")} size="sm" testID="comp-type-chair_rental" variant={compType === "chair_rental" ? "dark" : "outline"} />
+              <Button label={t("owner.professionals.salaryTab")} onPress={() => setCompType("salary")} size="sm" testID="comp-type-salary" variant={compType === "salary" ? "dark" : "outline"} />
             </View>
-            {compType === "commission" ? (
+            {compType === "salary" ? (
+              <>
+                <MoneyInput label={t("owner.professionals.salaryAmountLabel")} onChangeValue={setSalary} testID="comp-salary" value={salary} />
+                <PercentInput label={t("owner.professionals.salaryCommissionLabel")} onChangeValue={setSalaryPercent} testID="comp-salary-percent" value={salaryPercent} />
+                <ScheduleFields allowNone={false} onChange={setPayDays} value={payDays} />
+              </>
+            ) : compType === "commission" ? (
               <PercentInput label={t("owner.professionals.commissionPercentLabel")} onChangeValue={setPercent} testID="comp-percent" value={percent} />
             ) : (
               <>
@@ -82,7 +96,7 @@ export function CompensationEditor({ professional, onFeedback }: { professional:
               </>
             )}
             <View className="flex-row gap-2">
-              <Button disabled={save.isPending} label={t("owner.professionals.saveCompensation")} onPress={requestSave} size="sm" testID="comp-save" />
+              <Button disabled={save.isPending || (compType === "salary" && !salaryReady)} label={t("owner.professionals.saveCompensation")} onPress={requestSave} size="sm" testID="comp-save" />
               <Button label={t("common.cancel")} onPress={() => setEditing(false)} size="sm" variant="outline" />
             </View>
           </View>

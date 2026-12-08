@@ -7,7 +7,6 @@ import { ScrollView, Text, View } from "react-native";
 import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
-import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
@@ -16,6 +15,7 @@ import { FabAdd } from "../../src/components/ui/FabAdd";
 import { Screen } from "../../src/components/ui/Screen";
 import { setProfessionalActive } from "../../src/features/professionals/api";
 import { splitByActive } from "../../src/features/professionals/owner-list";
+import { compensationSummary } from "../../src/features/professionals/summary";
 import { useOwnerProfessionals } from "../../src/features/professionals/owner/use-owner-professionals";
 import type { OwnerProfessional } from "../../src/features/professionals/types";
 import { errorMessage } from "../../src/i18n/errors";
@@ -44,10 +44,6 @@ export default function OwnerProfessionalsScreen() {
 
   const accountStatus = (professional: OwnerProfessional) =>
     !professional.userId ? "owner.professionals.statusNone" : professionals.data?.signedIn[professional.id] ? "owner.professionals.statusActive" : "owner.professionals.statusInvited";
-  const compensationSummary = (professional: OwnerProfessional) =>
-    professional.compensation.type === "commission"
-      ? t("owner.professionals.summaryCommission", { percent: professional.compensation.commissionPercent })
-      : t("owner.professionals.summaryChairRental", { amount: formatPriceBRL(professional.compensation.amountCents), frequency: t(`professional.frequency.${professional.compensation.frequency}`) });
 
   const row = (professional: OwnerProfessional) => (
     <Card key={professional.id} testID={`owner-professional-${professional.id}`} variant="outlined">
@@ -57,7 +53,7 @@ export default function OwnerProfessionalsScreen() {
           <View className="flex-1 gap-0.5">
             <Text className="text-base font-sans-semibold text-ink">{professional.name}{professional.active ? "" : ` ${t("common.archived")}`}</Text>
             <Text className="text-sm font-sans text-neutral-600">{t(accountStatus(professional))}</Text>
-            <Text className="text-sm font-sans text-neutral-600">{compensationSummary(professional)}</Text>
+            <Text className="text-sm font-sans text-neutral-600">{compensationSummary(t, professional.compensation)}</Text>
           </View>
         </View>
         <View className="flex-row flex-wrap gap-2">
