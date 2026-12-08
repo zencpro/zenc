@@ -14,7 +14,7 @@ import { createServiceCategory } from "./categories";
 import { useServiceCategories } from "./use-service-categories";
 
 // The service form's category field: it opens a floating window to tick any number of them, or create one on the spot.
-export function CategoryPicker({ onChange, shopId, value }: { onChange: (ids: string[]) => void; shopId: string; value: string[] }) {
+export function CategoryPicker({ onChange, saveLabel, shopId, value }: { onChange: (ids: string[]) => void; saveLabel: string; shopId: string; value: string[] }) {
   const { t } = useTranslation();
   const colors = useColors();
   const { supabase } = useSupabaseSession();
@@ -80,6 +80,7 @@ export function CategoryPicker({ onChange, shopId, value }: { onChange: (ids: st
               <Input label={t("owner.categories.newName")} maxLength={40} onChangeText={setName} placeholder={t("examples.categoryName")} testID="category-picker-new-name" value={name} />
               {problem ? <Text accessibilityRole="alert" className="text-sm font-sans text-danger-500">{problem}</Text> : null}
               <Button disabled={!name.trim() || create.isPending} label={t("owner.categories.create")} onPress={() => { setProblem(null); create.mutate(); }} testID="category-picker-create" variant="outline" />
+              <Text className="text-sm font-sans text-neutral-600" testID="category-picker-hint">{t("owner.categories.applyHint", { button: saveLabel })}</Text>
               <Button label={t("owner.categories.done")} onPress={close} testID="category-picker-done" />
             </Pressable>
           </Pressable>

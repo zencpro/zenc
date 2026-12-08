@@ -925,6 +925,7 @@ export const en = {
       newName: "New category",
       create: "Create",
       save: "Save",
+      applyHint: "Categories are only applied when you tap {{button}}.",
     },
     services: {
       newTitle: "New service",

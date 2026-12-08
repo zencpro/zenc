@@ -36,8 +36,8 @@ jest.mock("../../src/features/services/CategoryPicker", () => {
   const { createElement } = jest.requireActual("react");
 
   return {
-    CategoryPicker: ({ onChange, value }: { onChange: (ids: string[]) => void; value: string[] }) =>
-      createElement(Pressable, { onPress: () => onChange(["b"]), testID: "picker" }, createElement(Text, null, value.join("+"))),
+    CategoryPicker: ({ onChange, saveLabel, value }: { onChange: (ids: string[]) => void; saveLabel: string; value: string[] }) =>
+      createElement(Pressable, { accessibilityHint: saveLabel, onPress: () => onChange(["b"]), testID: "picker" }, createElement(Text, null, value.join("+"))),
   };
 });
 jest.mock("../../src/features/services/use-owner-catalog", () => {
@@ -79,6 +79,13 @@ describe("the service form and its categories", () => {
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
     expect(mockSet).not.toHaveBeenCalled();
+  });
+
+  it("names the form's own button to the picker: save when editing, add when creating", async () => {
+    expect((await open()).getByTestId("picker").props.accessibilityHint).toBe("Salvar serviço");
+
+    mockId = undefined;
+    expect((await open()).getByTestId("picker").props.accessibilityHint).toBe("Adicionar serviço");
   });
 
   it("saves a changed choice together with the form", async () => {

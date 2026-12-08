@@ -924,6 +924,7 @@ export const es: DeepStringRecord<typeof en> = {
       newName: "Nueva categoría",
       create: "Crear",
       save: "Guardar",
+      applyHint: "Las categorías solo se aplican al tocar {{button}}.",
     },
     services: {
       newTitle: "Nuevo servicio",

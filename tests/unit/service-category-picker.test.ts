@@ -26,7 +26,7 @@ async function open(initial: string[] = []) {
   function Form() {
     const [value, setValue] = React.useState(initial);
 
-    return React.createElement(CategoryPicker, { onChange: (ids: string[]) => (onChange(ids), setValue(ids)), shopId: "shop-1", value });
+    return React.createElement(CategoryPicker, { onChange: (ids: string[]) => (onChange(ids), setValue(ids)), saveLabel: "Salvar serviço", shopId: "shop-1", value });
   }
   const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
   const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(Form)));
@@ -51,6 +51,13 @@ describe("CategoryPicker", () => {
 
     const chosen = await open(["b", "a"]);
     await waitFor(() => expect(chosen.view.getByTestId("service-category")).toHaveTextContent(/Cabelo, Barba/));
+  });
+
+  it("says inside the window that the choice is only applied by the form's button", async () => {
+    const { view } = await open();
+    await fireEvent.press(view.getByTestId("service-category"));
+
+    expect(view.getByTestId("category-picker-hint")).toHaveTextContent("As categorias só são aplicadas ao tocar em Salvar serviço.");
   });
 
   it("toggles each category on and off and stays open", async () => {

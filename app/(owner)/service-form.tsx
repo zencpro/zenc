@@ -108,6 +108,7 @@ export default function OwnerServiceFormScreen() {
 
   const loading = shop.isLoading || catalog.isLoading;
   const busy = save.isPending || change.isPending;
+  const saveLabel = id ? t("owner.services.save") : t("owner.services.add");
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -125,7 +126,7 @@ export default function OwnerServiceFormScreen() {
               <Card>
                 <View className="gap-3">
                   <Input {...field(0)} label={t("owner.services.nameLabel")} onChangeText={setName} placeholder={t("examples.serviceName")} testID="service-name" value={name} />
-                  {shopId ? <CategoryPicker onChange={(ids) => setPicked({ form: formKey, ids })} shopId={shopId} value={categoryIds} /> : null}
+                  {shopId ? <CategoryPicker onChange={(ids) => setPicked({ form: formKey, ids })} saveLabel={saveLabel} shopId={shopId} value={categoryIds} /> : null}
                   <IntegerInput {...field(1)} label={t(priceOnRequest ? "owner.services.estimatedDurationLabel" : "owner.services.durationLabel")} maxDigits={4} onChangeValue={setDurationMinutes} placeholder={t("examples.minutes")} testID="service-duration" value={durationMinutes} />
                   <View className="flex-row items-center justify-between gap-3">
                     <Text className="flex-1 text-base font-sans-medium text-ink">{t("owner.services.priceOnRequestLabel")}</Text>
@@ -133,7 +134,7 @@ export default function OwnerServiceFormScreen() {
                   </View>
                   {priceOnRequest ? <Text className="text-sm font-sans text-neutral-600">{t("owner.services.priceOnRequestHint")}</Text> : <MoneyInput {...field(2)} label={t("owner.services.priceLabel")} onChangeValue={setPrice} testID="service-price" value={price} />}
                   <Input {...field(3)} label={t("owner.services.descriptionLabel")} onChangeText={setDescription} placeholder={t("examples.description")} testID="service-description" value={description} />
-                  <Button disabled={!validForm || loading || busy || !shopId} label={id ? t("owner.services.save") : t("owner.services.add")} onPress={() => save.mutate()} testID="service-save" />
+                  <Button disabled={!validForm || loading || busy || !shopId} label={saveLabel} onPress={() => save.mutate()} testID="service-save" />
                 </View>
               </Card>
             ) : null}
