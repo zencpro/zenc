@@ -51,3 +51,24 @@ test("a chair-rental professional sees no payout section", async ({ page }) => {
 
   await expect(page.getByTestId("my-payout-balance")).toHaveCount(0);
 });
+
+test("a salaried professional reads the salary and sees the payments in Reports", async ({ page }) => {
+  await signIn(page, professionalUserId);
+  await page.route("**/rest/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+
+    if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Browser Professional", role: "professional", user_id: professionalUserId }]);
+    if (path.endsWith("/rpc/get_my_professional_profile")) return json(route, [{ ...profile, commission_percent: "10.00", compensation_type: "salary", payout_schedule: "monthly", salary_amount_cents: 200000 }]);
+    if (path.endsWith("/rpc/get_my_professional_report")) return json(route, { days: [], salary_cents: 200000, services: [] });
+    if (path.endsWith("/rpc/get_my_payout_summary")) return json(route, { ...summary, balance_cents: 200000, day_1: 5, schedule: "monthly" });
+    await route.abort();
+  });
+
+  await page.goto("/my-profile/compensation");
+  await expect(page.getByTestId("professional-compensation")).toContainText("Fixed salary: R$ 2.000,00 (monthly). Plus 10% of each completed service.");
+
+  await page.goto("/earnings");
+  await expect(page.getByTestId("stat-salary")).toContainText("R$ 2.000,00");
+  await expect(page.getByTestId("stat-earned")).toContainText("R$ 2.000,00");
+  await expect(page.getByTestId("my-payout-balance")).toContainText("R$ 2.000,00");
+});
