@@ -139,3 +139,13 @@ export async function findCustomersByName(supabase: Pick<SupabaseClient, "rpc">,
 
   return ((data ?? []) as Array<{ full_name: string; id: string; phone: string | null }>).map((row) => ({ fullName: row.full_name, id: row.id, phone: row.phone }));
 }
+
+// The owner's booking adds a customer on the spot: an e-mail already in the shop is that customer, a confirmed account gets linked.
+export async function ownerFindOrCreateCustomer(supabase: Pick<SupabaseClient, "rpc">, input: { email: string; name: string; phone: string; shopId: string }): Promise<{ fullName: string; id: string }> {
+  const { data, error } = await supabase.rpc("owner_find_or_create_customer", { target_email: input.email.trim() || null, target_name: input.name, target_phone: input.phone || null, target_shop_id: input.shopId });
+  if (error) throw toDomainError(error);
+
+  const row = (data as Array<{ full_name: string; id: string }>)[0];
+
+  return { fullName: row.full_name, id: row.id };
+}
