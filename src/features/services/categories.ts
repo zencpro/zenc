@@ -1,0 +1,50 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type ServiceCategory = { id: string; name: string; position: number; serviceIds: string[] };
+
+type Client = Pick<SupabaseClient, "from">;
+type Row = { id: string; name: string; position: number; services: { id: string }[] | null };
+
+// Errors go up as they are: the screens read `code === "23505"` for a name that is taken.
+export async function listServiceCategories(supabase: Client, shopId: string): Promise<ServiceCategory[]> {
+  const { data, error } = await supabase
+    .from("service_categories")
+    .select("id, name, position, services(id)")
+    .eq("shop_id", shopId)
+    .order("position")
+    .order("name");
+  if (error) throw error;
+
+  return ((data ?? []) as unknown as Row[]).map((row) => ({
+    id: row.id,
+    name: row.name,
+    position: row.position,
+    serviceIds: (row.services ?? []).map((service) => service.id),
+  }));
+}
+
+export async function createServiceCategory(supabase: Client, input: { name: string; position: number; shopId: string }) {
+  const { data, error } = await supabase
+    .from("service_categories")
+    .insert({ name: input.name.trim(), position: input.position, shop_id: input.shopId })
+    .select("id")
+    .single();
+  if (error) throw error;
+
+  return (data as { id: string }).id;
+}
+
+export async function renameServiceCategory(supabase: Client, id: string, name: string) {
+  const { error } = await supabase.from("service_categories").update({ name: name.trim() }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteServiceCategory(supabase: Client, id: string) {
+  const { error } = await supabase.from("service_categories").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function reorderServiceCategories(supabase: Pick<SupabaseClient, "rpc">, shopId: string, ids: string[]) {
+  const { error } = await supabase.rpc("reorder_service_categories", { ordered_ids: ids, target_shop_id: shopId });
+  if (error) throw error;
+}
