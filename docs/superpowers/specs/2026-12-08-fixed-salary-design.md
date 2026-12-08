@@ -62,14 +62,14 @@ For a salaried professional: the appointments count 100% to the business; the co
 
 ## 6. Ganhos and the professional's screens
 
-- Ganhos "Ganho no período" = commission of the period + salary fallen due in the period (up to today); a "Salário fixo" tile shows the second part; the CSV gets one "Salário fixo" line. Plus C4.
+- Ganhos "Ganho no período" = commission of the period + salary fallen due in the period (up to today); a "Salário fixo" tile shows the second part; the CSV gets one "Salário fixo" line. The per-day and per-week charts show the commission only (the salary is not work of one day). Plus C4.
 - Remuneração text: "Salário fixo: R$ 2.000,00 (mensal)" and, with a percent, "+ 10% de comissão".
 
 ## 7. Migration safety
 
 `alter type … add value` cannot be used in the transaction that adds it, so the enum value is its own migration (**0098**) and everything else follows (**0099**). Tests: **081**.
 
-Nothing changes for commission and chair-rent professionals who never switch: 081 compares their report, payout overview and summary before and after, and the existing 013, 021, 023, 028, 042, 043, 044, 072 and 078 must pass untouched.
+Nothing changes for commission and chair-rent professionals who never switch. Proof: the same fixtures are read on a scratch database before and after the two migrations (shop report, professional report, payout overview and summary) and must match; 081 asserts the numbers; and the existing 013, 021, 023, 028, 042, 043, 044, 072 and 078 must pass untouched. The only new key in those outputs is zero salary.
 
 ## Out of scope
 
