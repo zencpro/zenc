@@ -11,7 +11,10 @@ import { Toast } from "../../../src/components/domain/Toast";
 import { Card } from "../../../src/components/ui/Card";
 import { Screen } from "../../../src/components/ui/Screen";
 import { Toggle } from "../../../src/components/ui/Toggle";
-import { listMyServiceOptions, setMyServiceEnabled } from "../../../src/features/professionals/api";
+import { getMyProfessionalProfile, listMyServiceOptions, setMyServiceEnabled } from "../../../src/features/professionals/api";
+import { CategorySections } from "../../../src/features/services/CategorySections";
+import { groupByCategory } from "../../../src/features/services/group-by-category";
+import { useServiceCategories } from "../../../src/features/services/use-service-categories";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useBack } from "../../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
@@ -20,9 +23,11 @@ export default function ProfessionalServicesScreen() {
   const { t } = useTranslation();
   const back = useBack();
   const queryClient = useQueryClient();
-  const { supabase } = useSupabaseSession();
+  const { profile, supabase } = useSupabaseSession();
   const [error, setError] = useState<string | null>(null);
   const options = useQuery({ queryFn: () => listMyServiceOptions(supabase), queryKey: ["my-service-options"] });
+  const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
+  const categories = useServiceCategories(professional.data?.shopId);
 
   const toggle = useMutation({
     mutationFn: (input: { enabled: boolean; id: string }) => setMyServiceEnabled(supabase, input.id, input.enabled),
@@ -46,34 +51,38 @@ export default function ProfessionalServicesScreen() {
               <Text className="text-sm font-sans text-danger-500">{errorMessage(options.error, t, t("professional.myServices.loadError"))}</Text>
             ) : null}
             {options.data?.length === 0 ? <EmptyState title={t("professional.myServices.empty")} /> : null}
-            {(options.data ?? []).map((service) => (
-              <Card key={service.serviceId} variant="outlined">
-                <View className="flex-row items-center justify-between gap-3">
-                  <View className="flex-1 gap-1">
-                    <Text className="text-base font-sans-semibold text-ink">{service.serviceName}</Text>
-                    <Text className="text-sm font-sans text-neutral-600" style={{ fontVariant: ["tabular-nums"] }}>
-                      {t("professional.profile.serviceLine", { duration: service.durationMinutes, price: priceText(t, service.priceCents) })}
-                    </Text>
-                    <Text className="text-xs font-sans text-neutral-600">
-                      {service.isStandard ? t("professional.myServices.standardHint") : t("professional.myServices.optionalHint")}
-                    </Text>
-                  </View>
-                  {service.isStandard ? (
-                    <Text className="text-xs font-sans-semibold uppercase text-primary-600" testID={`service-standard-${service.serviceId}`}>
-                      {t("professional.myServices.standard")}
-                    </Text>
-                  ) : (
-                    <Toggle
-                      accessibilityLabel={service.serviceName}
-                      disabled={toggle.isPending}
-                      onValueChange={(enabled) => toggle.mutate({ enabled, id: service.serviceId })}
-                      testID={`service-switch-${service.serviceId}`}
-                      value={service.enabled}
-                    />
-                  )}
-                </View>
-              </Card>
-            ))}
+            <CategorySections groups={groupByCategory(options.data ?? [], (service) => service.serviceId, categories.data ?? [], t("categories.other"))}>
+              {(services) =>
+                services.map((service) => (
+                  <Card key={service.serviceId} variant="outlined">
+                    <View className="flex-row items-center justify-between gap-3">
+                      <View className="flex-1 gap-1">
+                        <Text className="text-base font-sans-semibold text-ink">{service.serviceName}</Text>
+                        <Text className="text-sm font-sans text-neutral-600" style={{ fontVariant: ["tabular-nums"] }}>
+                          {t("professional.profile.serviceLine", { duration: service.durationMinutes, price: priceText(t, service.priceCents) })}
+                        </Text>
+                        <Text className="text-xs font-sans text-neutral-600">
+                          {service.isStandard ? t("professional.myServices.standardHint") : t("professional.myServices.optionalHint")}
+                        </Text>
+                      </View>
+                      {service.isStandard ? (
+                        <Text className="text-xs font-sans-semibold uppercase text-primary-600" testID={`service-standard-${service.serviceId}`}>
+                          {t("professional.myServices.standard")}
+                        </Text>
+                      ) : (
+                        <Toggle
+                          accessibilityLabel={service.serviceName}
+                          disabled={toggle.isPending}
+                          onValueChange={(enabled) => toggle.mutate({ enabled, id: service.serviceId })}
+                          testID={`service-switch-${service.serviceId}`}
+                          value={service.enabled}
+                        />
+                      )}
+                    </View>
+                  </Card>
+                ))
+              }
+            </CategorySections>
             <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
           </View>
         </View>
