@@ -669,6 +669,7 @@ export const en = {
       byWeek: "Revenue by week",
       colProfessionalShare: "Professional share",
       payoutsPaid: "Payouts paid",
+      payoutsPaidWithSalary: "Payouts paid (salary included)",
       viewPayouts: "View payouts",
       colCompleted: "Completed",
       colRevenue: "Revenue",

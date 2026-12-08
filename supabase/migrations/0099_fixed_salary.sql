@@ -327,6 +327,9 @@ declare
   start_date date;
   commission_open integer;
   salary_part integer := 0;
+  salary_paid integer;
+  salary_owed integer;
+  today date;
 begin
   select * into sh from public.shops where owner_user_id = auth.uid() order by created_at, id limit 1;
   if not found then
@@ -350,11 +353,20 @@ begin
       - (select coalesce(sum(p.amount_cents - p.salary_cents), 0)::int from public.professional_payouts p where p.professional_id = target.id and p.paid_on >= start_date), 0);
     salary_part := greatest(payout_amount_cents - commission_open, 0);
 
-    -- No salary to pay ahead of once they are off it: only what is still owed.
-    if target.compensation_type <> 'salary' then
-      salary_part := least(salary_part, greatest(
-        public.salary_due_cents(target.id, start_date, (clock_timestamp() at time zone sh.timezone)::date, sh.timezone)
-        - (select coalesce(sum(p.salary_cents), 0)::int from public.professional_payouts p where p.professional_id = target.id and p.paid_on >= start_date), 0));
+    -- Never more salary than is owed. With a commission, money above it is commission paid ahead: Revenue counts that when the work
+    -- is done, so calling it salary here would charge it twice. Without a commission there is nothing to count it again.
+    if target.compensation_type <> 'salary' or target.commission_percent > 0 then
+      today := (clock_timestamp() at time zone sh.timezone)::date;
+      select coalesce(sum(p.salary_cents), 0)::int into salary_paid from public.professional_payouts p
+      where p.professional_id = target.id and p.paid_on >= start_date;
+      salary_owed := public.salary_due_cents(target.id, start_date, today, sh.timezone) - salary_paid;
+      -- Nothing overdue and still salaried: this may be the next salary, paid early.
+      if salary_owed <= 0 and target.compensation_type = 'salary' then
+        salary_owed := public.salary_due_cents(target.id, start_date, (
+          select min(d) from public.payout_due_dates(target.payout_schedule, target.payout_day_1, target.payout_day_2, today + 1, today + 62) d
+        ), sh.timezone) - salary_paid;
+      end if;
+      salary_part := least(salary_part, greatest(salary_owed, 0));
     end if;
   end if;
 

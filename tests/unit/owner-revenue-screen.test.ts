@@ -202,6 +202,8 @@ describe("the owner revenue screen", () => {
       await waitFor(() => expect(view.getByTestId("revenue-payouts-paid-b3")).toBeTruthy());
       expect(view.getByTestId("stat-shop-income")).toHaveTextContent(/R\$\s60,00/);
       expect(view.queryByText("Aluguel pago")).toBeNull();
+      // The payouts total contains the salary above: the label says so, or the two read as two payments.
+      expect(view.getByText("Repasses pagos no período (inclui o salário)")).toBeTruthy();
     });
 
     it("keeps the rent already paid in sight after the professional left the chair rental", async () => {
@@ -217,6 +219,7 @@ describe("the owner revenue screen", () => {
       await waitFor(() => expect(view.getByTestId("professional-row-b3")).toBeTruthy());
       expect(view.queryByTestId("revenue-salary-paid-b3")).toBeNull();
       expect(view.queryByText("Salário pago")).toBeNull();
+      expect(await view.findByText("Repasses pagos no período")).toBeTruthy();
     });
   });
 });

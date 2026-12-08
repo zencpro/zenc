@@ -342,7 +342,7 @@ export default function OwnerRevenueScreen() {
                       ) : null}
                       {hasPayouts(row) && payouts.data ? (
                         <View className="flex-row justify-between">
-                          <Text className="flex-1 text-sm font-sans text-neutral-600">{t("owner.revenue.payoutsPaid")}</Text>
+                          <Text className="flex-1 text-sm font-sans text-neutral-600">{t(row.salaryPaidCents > 0 ? "owner.revenue.payoutsPaidWithSalary" : "owner.revenue.payoutsPaid")}</Text>
                           <Text className="text-sm font-sans-medium text-ink" testID={`revenue-payouts-paid-${row.professionalId}`}>{money(paidOut[row.professionalId] ?? 0)}</Text>
                         </View>
                       ) : null}

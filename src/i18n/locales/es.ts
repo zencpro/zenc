@@ -668,6 +668,7 @@ export const es: DeepStringRecord<typeof en> = {
       byWeek: "Facturación por semana",
       colProfessionalShare: "Pago al profesional",
       payoutsPaid: "Pagos a profesionales en el período",
+      payoutsPaidWithSalary: "Pagos a profesionales en el período (incluye el salario)",
       viewPayouts: "Ver pagos a profesionales",
       colCompleted: "Completados",
       colRevenue: "Facturación",

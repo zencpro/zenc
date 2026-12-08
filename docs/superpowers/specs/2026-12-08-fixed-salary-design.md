@@ -20,6 +20,9 @@ Salary needs "applies from the date" (decision 2), so the type needs a history.
 - **C3 — no pro-rata.** The full amount falls due on every due date from the day it is set or changed (that day included); nothing for dates before. A monthly salary set on the 6th with day 5 is first due next month.
 - **C4 — payments and balance in Ganhos.** Commission professionals see them in Perfil → Remuneração, not in Ganhos. Salaried professionals see the same card in both places; nothing changes for the others.
 
+- **C1, refined 2026-12-08 (double count).** "The rest is salary" charged some money twice: with salary **and** commission, a payment above what was open (rounded up, an advance, or made before the work was marked completed) became "Salário pago", and Revenue charged that commission again when it accrued. Now the salary part is never above the salary owed: what is overdue, or, when nothing is, the next one. The rest is commission paid ahead. With 0% commission nothing changes. Known limit: with a commission, paying more than one salary in advance leaves the extra out of "Salário pago".
+- "Repasses pagos no período" is information only (no total uses it) and contains the salary; its label says so when there is salary in the period.
+
 ## 1. The third type
 
 "Salário fixo": amount (> 0), commission % (0–100, default 0) and when it is paid: weekly (weekday), biweekly (two fixed days of the month) or monthly (day). That schedule *is* the professional's payout schedule, the one Repasse already has, so there is one place and one rule; a salaried professional cannot have "no schedule". Days past the end of a month fall on its last day, as today.

@@ -289,5 +289,35 @@ select is((public.get_my_professional_report(pg_temp.today(), pg_temp.today() + 
 select is((select sum((d ->> 'earnings_cents')::int)::int from jsonb_array_elements(public.get_my_professional_report(pg_temp.today() - 30, pg_temp.today()) -> 'days') d), 30000, 'the days show the commission only');
 reset role;
 
+------------------------------------------------------------------ never the same money twice
+-- Salary + commission: money above the salary owed is commission paid ahead. Revenue counts that commission when the work is done, so
+-- calling it salary would charge it twice.
+reset role;
+insert into public.professionals (id, shop_id, name, commission_percent) values
+  ('5ab00000-0000-0000-0000-00000000000a', '5aa00000-0000-0000-0000-000000000001', 'Extra', 0),
+  ('5ab00000-0000-0000-0000-00000000000b', '5aa00000-0000-0000-0000-000000000001', 'Early', 0);
+insert into public.professional_services (shop_id, professional_id, service_id)
+select '5aa00000-0000-0000-0000-000000000001', p, '5ad00000-0000-0000-0000-000000000001'
+from unnest(array['5ab00000-0000-0000-0000-00000000000a', '5ab00000-0000-0000-0000-00000000000b']::uuid[]) p
+on conflict do nothing;
+select pg_temp.salaried_since('5ab00000-0000-0000-0000-00000000000a', 10, pg_temp.today() - 3, 10);
+select pg_temp.salaried_since('5ab00000-0000-0000-0000-00000000000b', 10, pg_temp.today() + 3, 10);
+select pg_temp.appt('5ab00000-0000-0000-0000-00000000000a', 5);
+
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select is((select salary_cents from public.record_professional_payout('5ab00000-0000-0000-0000-00000000000a', 260000, pg_temp.today())), 200000,
+  'owed 200000 + 30000, paid 260000: only the salary owed is salary');
+select is((select salary_cents from public.record_professional_payout('5ab00000-0000-0000-0000-00000000000b', 230000, pg_temp.today())), 200000,
+  'paid before payday, with work not marked yet: one salary, the rest is commission ahead');
+reset role;
+select pg_temp.appt('5ab00000-0000-0000-0000-00000000000a', 2);
+select pg_temp.appt('5ab00000-0000-0000-0000-00000000000b', 2);
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select is((select (r ->> 'professional_share_cents')::int + (r ->> 'salary_paid_cents')::int
+  from pg_temp.row_of('5ab00000-0000-0000-0000-00000000000a', pg_temp.today() - 30, pg_temp.today()) r), 260000,
+  'once that work is marked, Revenue charges exactly what was paid');
+select is((select balance from pg_temp.overview('5ab00000-0000-0000-0000-00000000000a')), 0, 'and nothing is left');
+reset role;
+
 select * from finish();
 rollback;
