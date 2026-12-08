@@ -1,6 +1,6 @@
 # Fixed salary Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans, INLINE in the worker session, task by task, no subagents. Steps use checkbox (`- [ ]`) syntax. **Do not start before the orchestrator's go**; apply the user's answers to C1–C4 first.
+> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans, INLINE in the worker session, task by task, no subagents. Steps use checkbox (`- [ ]`) syntax. Go given on 2026-12-08: C1–C4 approved as written.
 
 **Goal:** A professional can be paid a fixed salary, optionally plus commission, with payouts, earnings and revenue following it, and no past number moving when pay changes.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Branch `feat-fixed-salary`. Before Task 1: block B should be in main; `git rebase origin/main`.
+- Branch `feat-fixed-salary`, stacked on `feat-service-categories` (block B is not in main yet).
 - Migrations **0098** (enum value only) and **0099**; pgTAP **081**. Apply with `npx supabase migration up`, never `db reset`.
 - One commit per task, red test first, no push. Test constants never contain "password".
 - Existing pgTAP 013, 021, 023, 028, 042, 043, 044, 072, 078 are not edited. If one fails, the change is wrong (or the user must hear about it).

@@ -13,12 +13,12 @@ A professional is paid by commission or pays chair rent. Some businesses pay a f
 
 Salary needs "applies from the date" (decision 2), so the type needs a history.
 
-## Open decisions (the design uses the default)
+## Decisions (approved by the user, 2026-12-08)
 
-- **C1 — which part of a payment is salary?** Revenue counts the fixed part when it is paid, but a payment is one number. Default: a payment covers the commission still open first; the rest is salary. The split is stored on the payment when it is recorded, so it never moves later.
-- **C2 — every type switch from the date, or only to/from salary?** Default: every switch, including commission ↔ chair rent. Past reports and open balances stay as they were. It changes today's behaviour for that pair (for the better).
-- **C3 — no pro-rata.** Default: the full amount falls due on every due date from the day it is set or changed (that day included); nothing for dates before. A monthly salary set on the 6th with day 5 is first due next month.
-- **C4 — payments and balance in Ganhos.** Commission professionals see them in Perfil → Remuneração, not in Ganhos. Default: salaried professionals see the same card in both places; nothing changes for the others.
+- **C1 — which part of a payment is salary?** Revenue counts the fixed part when it is paid, but a payment is one number. A payment covers the commission still open first; the rest is salary. The split is stored on the payment when it is recorded, so it never moves later.
+- **C2 — every type switch applies from its date,** commission ↔ chair rent included. Past reports and open balances stay as they were. It changes today's behaviour for that pair and fixes the history bug above.
+- **C3 — no pro-rata.** The full amount falls due on every due date from the day it is set or changed (that day included); nothing for dates before. A monthly salary set on the 6th with day 5 is first due next month.
+- **C4 — payments and balance in Ganhos.** Commission professionals see them in Perfil → Remuneração, not in Ganhos. Salaried professionals see the same card in both places; nothing changes for the others.
 
 ## 1. The third type
 
@@ -77,7 +77,7 @@ Labour charges (férias, 13º, INSS, FGTS), deductions and absences, payslips, p
 
 ## Order of work
 
-Implement after block B: it uses the migration numbers after B's 0097 (block A has 0096).
+Implement after block B (the branch is stacked on it): it uses the migration numbers after B's 0097 (block A has 0096).
 
 ## Found on the way (not fixed here)
 
