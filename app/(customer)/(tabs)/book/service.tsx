@@ -29,7 +29,7 @@ export default function BookServiceScreen() {
   const back = useBack();
   const services = useProfessionalServices(professionalId);
   const categories = useServiceCategories(shopId);
-  const loading = services.isLoading || categories.isLoading;
+  const loading = services.isLoading || categories.pending;
   const list = servicesIn(services.data ?? [], (service) => service.serviceId, (service) => service.name ?? "", categories.data ?? [], categoryId || null);
 
   return (

@@ -267,9 +267,9 @@ export default function OwnerAppointmentFormScreen() {
               </>
             ) : null}
 
-            {step === "service" && categories.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
+            {step === "service" && categories.pending ? <SkeletonBlock height={96} width={320} /> : null}
             {view === "category" ? <CategoryCards cards={cards} onChoose={chooseCategory} /> : null}
-            {view === "service" && !categories.isLoading ? (
+            {view === "service" && !categories.pending ? (
               <RadioBlock
                 items={listIn(categoryId).map((option) => ({
                   key: option.id,

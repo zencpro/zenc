@@ -12,7 +12,9 @@ export async function listServiceCategories(supabase: Client, shopId: string): P
     .select("id, name, position, service_category_links(service_id)")
     .eq("shop_id", shopId)
     .order("position")
-    .order("name");
+    .order("name")
+    // Booking waits for this read, and supabase-js would spend seconds retrying it on its own. React Query still retries.
+    .retry(false);
   if (error) throw error;
 
   return ((data ?? []) as unknown as Row[]).map((row) => ({

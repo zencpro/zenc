@@ -90,7 +90,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   // Cards and lists are of what is on offer now: at a tapped slot, only what fits there.
   const cards = categoryCards(activeServices, (option) => option.serviceId, categories.data ?? []);
   const listIn = (id: string | null) => servicesIn(activeServices, (option) => option.serviceId, (option) => option.serviceName, categories.data ?? [], id);
-  const loadingCategories = professional.isLoading || categories.isLoading;
+  const loadingCategories = professional.isLoading || categories.pending;
   const view = step === "service" && cards.length > 0 && categoryId === null ? "category" : step;
   const flow: readonly (BookStep | "category")[] = cards.length > 0 ? steps.flatMap((key) => (key === "service" ? (["category", key] as const) : [key])) : steps;
   // Back from a category's services returns to the cards before it leaves the step.

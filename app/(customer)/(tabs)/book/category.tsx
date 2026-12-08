@@ -23,7 +23,7 @@ export default function BookCategoryScreen() {
   const back = useBack();
   const services = useProfessionalServices(professionalId);
   const categories = useServiceCategories(shopId);
-  const loading = !shopId || services.isLoading || categories.isLoading;
+  const loading = !shopId || services.isLoading || categories.pending;
   const cards = categoryCards(services.data ?? [], (service) => service.serviceId, categories.data ?? []);
 
   // Nothing to choose from: this step does not exist, and Back from the services goes to the professional.

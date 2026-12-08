@@ -54,7 +54,7 @@ function fakeClient(result: { data: unknown; error: unknown }) {
   const chain: Record<string, unknown> = {
     then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
   };
-  for (const name of ["delete", "eq", "insert", "order", "select", "single", "update"]) {
+  for (const name of ["delete", "eq", "insert", "order", "retry", "select", "single", "update"]) {
     chain[name] = (...args: unknown[]) => (calls.push([name, ...args]), chain);
   }
   const from = jest.fn(() => chain);
@@ -76,7 +76,7 @@ describe("service categories client", () => {
       { id: "c2", name: "Cabelo", position: 2, serviceIds: [] },
     ]);
     expect(from).toHaveBeenCalledWith("service_categories");
-    expect(calls).toEqual([["select", "id, name, position, service_category_links(service_id)"], ["eq", "shop_id", "shop"], ["order", "position"], ["order", "name"]]);
+    expect(calls).toEqual([["select", "id, name, position, service_category_links(service_id)"], ["eq", "shop_id", "shop"], ["order", "position"], ["order", "name"], ["retry", false]]);
   });
 
   it("creates with the trimmed name and returns the new id", async () => {

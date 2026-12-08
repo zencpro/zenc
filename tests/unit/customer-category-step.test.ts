@@ -71,6 +71,16 @@ describe("the customer's Category step", () => {
     await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith("/book/service?shopId=shop-1&professionalId=pro1"));
   });
 
+  it("does not wait for the read's retries: after the first failure the booking goes on without categories", async () => {
+    mockCategories.mockRejectedValue(new Error("offline"));
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: 3, retryDelay: 60_000 } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(BookCategoryScreen)));
+
+    await waitFor(() => expect(mockRedirect).toHaveBeenCalledWith("/book/service?shopId=shop-1&professionalId=pro1"));
+    await view.unmount();
+    client.clear();
+  });
+
   it("the service step then lists that category flat and alphabetical, and keeps it in the address", async () => {
     mockParams = { categoryId: "c2", professionalId: "pro1" };
     const view = await open(BookServiceScreen);
