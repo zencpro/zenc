@@ -330,6 +330,7 @@ export const en = {
     price: "Price",
     searchCustomer: "Search customer",
     steps: {
+      category: "Category",
       customer: "Customer",
       service: "Service",
       date: "Date",
@@ -337,6 +338,7 @@ export const en = {
       review: "Review",
     },
     titles: {
+      category: "Which category?",
       customer: "Who is the customer?",
       service: "Which service?",
       date: "Pick the day",

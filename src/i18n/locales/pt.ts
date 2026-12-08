@@ -329,6 +329,7 @@ export const pt: DeepStringRecord<typeof en> = {
     price: "Valor",
     searchCustomer: "Buscar cliente",
     steps: {
+      category: "Categoria",
       customer: "Cliente",
       service: "Serviço",
       date: "Data",
@@ -336,6 +337,7 @@ export const pt: DeepStringRecord<typeof en> = {
       review: "Revisão",
     },
     titles: {
+      category: "Qual categoria?",
       customer: "Quem é o cliente?",
       service: "Qual serviço?",
       date: "Escolha o dia",
