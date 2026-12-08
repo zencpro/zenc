@@ -20,7 +20,7 @@ async function signInAsOwner(page: Page) {
 const slotStart = new Date(Date.now() + 3 * 60 * 60 * 1000);
 
 async function mockOwnerRest(page: Page, calls: Record<string, unknown>, bookFails = false, options: { matches?: unknown[]; nobodyOffers?: boolean } = {}) {
-  const customers = [
+  const customers: Array<{ active: boolean; archived_at: null; email: string | null; full_name: string; id: string; phone: string | null; shop_id: string; user_id: null }> = [
     { active: true, archived_at: null, email: "ana@x.com", full_name: "Ana Customer", id: "c1", phone: null, shop_id: shop, user_id: null },
     { active: true, archived_at: null, email: null, full_name: "Caio Customer", id: "c2", phone: "11999990000", shop_id: shop, user_id: null },
   ];
