@@ -33,7 +33,7 @@ export const pt: DeepStringRecord<typeof en> = {
   notificationsPrompt: { body: "Receba pedidos, confirmações e mudanças de agendamento assim que acontecerem.", close: "Fechar", enable: "Ativar", installBody: "No iPhone, as notificações funcionam depois de adicionar o Zenc à Tela de Início.", installButton: "Como instalar", later: "Agora não", title: "Ativar notificações?" },
   notificationsSwitch: { installHint: "No iPhone, adicione o Zenc à Tela de Início primeiro.", label: "Notificações", offHint: "Desativadas neste aparelho.", onHint: "Ativadas neste aparelho." },
   agendaCard: { professional: "Profissional", close: "Fechar", customer: "Cliente", notes: "Observações" },
-  categories: { other: "Outros" },
+  categories: { all: "Ver todos os serviços", count_one: "{{count}} serviço", count_other: "{{count}} serviços", other: "Outros" },
   common: {
     moreInfo: "Mais informações",
     priceOnRequest: "A combinar",
@@ -182,7 +182,8 @@ export const pt: DeepStringRecord<typeof en> = {
     customerMissing: "Não encontramos um cadastro de cliente ativo para sua conta.",
     continueToCheckout: "Ir para o checkout",
     stepOf: "Passo {{current}} de {{total}} · {{name}}",
-    steps: { professional: "Profissional", confirm: "Confirmar", date: "Data", review: "Revisão", service: "Serviço", time: "Horário" },
+    categoryTitle: "Escolha uma categoria",
+    steps: { category: "Categoria", professional: "Profissional", confirm: "Confirmar", date: "Data", review: "Revisão", service: "Serviço", time: "Horário" },
     timeTitle: "Escolha um horário",
     dateTitle: "Escolha uma data",
     error: "Não foi possível fazer este agendamento.",
@@ -328,6 +329,7 @@ export const pt: DeepStringRecord<typeof en> = {
     price: "Valor",
     searchCustomer: "Buscar cliente",
     steps: {
+      category: "Categoria",
       customer: "Cliente",
       service: "Serviço",
       date: "Data",
@@ -335,6 +337,7 @@ export const pt: DeepStringRecord<typeof en> = {
       review: "Revisão",
     },
     titles: {
+      category: "Qual categoria?",
       customer: "Quem é o cliente?",
       service: "Qual serviço?",
       date: "Escolha o dia",
@@ -738,8 +741,9 @@ export const pt: DeepStringRecord<typeof en> = {
       customerTitle: "Escolha o cliente",
       dateTitle: "Escolha a data",
       reviewTitle: "Revise o agendamento",
+      categoryTitle: "Escolha a categoria",
       serviceTitle: "Escolha o serviço",
-      steps: { professional: "Profissional", confirm: "Confirmar", customer: "Cliente", date: "Data", review: "Revisão", service: "Serviço", time: "Horário" },
+      steps: { category: "Categoria", professional: "Profissional", confirm: "Confirmar", customer: "Cliente", date: "Data", review: "Revisão", service: "Serviço", time: "Horário" },
       timeTitle: "Escolha o horário",
     },
     professionals: {
@@ -930,6 +934,7 @@ export const pt: DeepStringRecord<typeof en> = {
       newName: "Nova categoria",
       create: "Criar",
       save: "Salvar",
+      applyHint: "As categorias só são aplicadas ao tocar em {{button}}.",
     },
     services: {
       newTitle: "Novo serviço",

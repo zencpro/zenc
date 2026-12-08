@@ -124,7 +124,7 @@ export function ProfessionalServicesEditor({ professional, onFeedback }: { profe
     <View className="gap-3" testID={testID}>
       <Text accessibilityRole="header" className="text-base font-sans-semibold text-ink">{title}</Text>
       {list.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("owner.professionals.offersNothing")}</Text> : null}
-      <CategorySections groups={groupByCategory(list, (service) => service.id, categories.data ?? [], t("categories.other"), { once: true })}>
+      <CategorySections groups={groupByCategory(list, (service) => service.id, categories.data ?? [], t("categories.other"))}>
         {(items) => items.map(card)}
       </CategorySections>
     </View>

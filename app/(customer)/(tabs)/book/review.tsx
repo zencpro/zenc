@@ -34,8 +34,9 @@ function param(value: string | string[] | undefined) {
 }
 
 export default function BookReviewScreen() {
-  const params = useLocalSearchParams<{ professionalId?: string; professionalServiceId?: string; localDate?: string; startsAt?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string; localDate?: string; startsAt?: string }>();
   const shopId = useBookingShopId();
+  const categoryId = param(params.categoryId);
   const professionalId = param(params.professionalId);
   const professionalServiceId = param(params.professionalServiceId);
   const localDate = param(params.localDate);
@@ -116,7 +117,7 @@ export default function BookReviewScreen() {
           <View className="w-full max-w-[420px]">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.reviewTitle")} />
           </View>
-          <StepIndicator current="review" ids={{ professionalId, professionalServiceId, localDate, shopId }} />
+          <StepIndicator current="review" ids={{ categoryId, professionalId, professionalServiceId, localDate, shopId }} />
           {option && professional && localDate ? (
             <View className="w-full max-w-[420px]">
               <BookingSummary

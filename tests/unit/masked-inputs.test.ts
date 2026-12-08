@@ -32,6 +32,15 @@ describe("CepInput", () => {
 describe("PhoneInput", () => {
   beforeAll(async () => i18n.changeLanguage("en"));
 
+  it("replaces the number when another one is pasted after it", async () => {
+    const onChangeValue = jest.fn();
+    const view = await render(React.createElement(PhoneInput, { label: "Phone", onChangeValue, testID: "phone", value: "11912345678" }));
+
+    await fireEvent.changeText(view.getByTestId("phone"), "(11) 91234-5678+55 21 98888-7777");
+
+    expect(onChangeValue).toHaveBeenLastCalledWith("21988887777");
+  });
+
   it("shows the stored digits formatted", async () => {
     const view = await render(React.createElement(PhoneInput, { label: "Phone", onChangeValue: jest.fn(), testID: "phone", value: "11912345678" }));
 

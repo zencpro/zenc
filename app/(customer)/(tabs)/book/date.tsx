@@ -12,6 +12,7 @@ import { useBack } from "../../../../src/lib/navigation/use-back";
 import { useNow } from "../../../../src/lib/use-now";
 import { AvailabilityCalendar } from "../../../../src/features/availability/AvailabilityCalendar";
 import { useAvailabilitySelection } from "../../../../src/features/availability/use-availability-selection";
+import { stepHref } from "../../../../src/features/booking/steps";
 import { useBookingShopId } from "../../../../src/features/booking/use-booking-shop-id";
 
 function param(value: string | string[] | undefined) {
@@ -19,8 +20,9 @@ function param(value: string | string[] | undefined) {
 }
 
 export default function BookDateScreen() {
-  const params = useLocalSearchParams<{ professionalId?: string; professionalServiceId?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string }>();
   const router = useRouter();
+  const categoryId = param(params.categoryId);
   const professionalId = param(params.professionalId);
   const professionalServiceId = param(params.professionalServiceId);
   const shopId = useBookingShopId();
@@ -37,15 +39,13 @@ export default function BookDateScreen() {
         <View className="w-full max-w-[420px]">
           <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.dateTitle")} />
         </View>
-        <StepIndicator current="date" ids={{ professionalId, professionalServiceId, shopId }} />
+        <StepIndicator current="date" ids={{ categoryId, professionalId, professionalServiceId, shopId }} />
         <AvailabilityCalendar selection={selection} today={today} />
         <View className="w-full max-w-[420px]">
           <Button
             disabled={!selection.canContinue}
             label={t("book.continue")}
-            onPress={() => router.push(
-              `/book/time?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professionalId)}&professionalServiceId=${encodeURIComponent(professionalServiceId)}&localDate=${encodeURIComponent(localDate)}`,
-            )}
+            onPress={() => router.push(stepHref("time", { categoryId, localDate, professionalId, professionalServiceId, shopId }) as never)}
           />
         </View>
       </View>

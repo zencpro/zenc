@@ -64,7 +64,7 @@ export default function OwnerServicesScreen() {
               </View>
             ) : null}
 
-            <CategorySections groups={groupByCategory(catalog.data?.services ?? [], (service) => service.id, categories.data ?? [], t("categories.other"), { once: true })}>
+            <CategorySections groups={groupByCategory(catalog.data?.services ?? [], (service) => service.id, categories.data ?? [], t("categories.other"))}>
               {(services) =>
                 services.map((service) => (
                   <Card key={service.id} testID={`owner-service-${service.id}`} variant="outlined">

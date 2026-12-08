@@ -33,7 +33,7 @@ export const es: DeepStringRecord<typeof en> = {
   notificationsPrompt: { body: "Recibe solicitudes, confirmaciones y cambios de reservas en cuanto ocurran.", close: "Cerrar", enable: "Activar", installBody: "En iPhone, las notificaciones funcionan cuando Zenc está en tu pantalla de inicio.", installButton: "Cómo instalar", later: "Ahora no", title: "¿Activar notificaciones?" },
   notificationsSwitch: { installHint: "En iPhone, añade Zenc a tu pantalla de inicio primero.", label: "Notificaciones", offHint: "Desactivadas en este dispositivo.", onHint: "Activadas en este dispositivo." },
   agendaCard: { professional: "Profesional", close: "Cerrar", customer: "Cliente", notes: "Notas" },
-  categories: { other: "Otros" },
+  categories: { all: "Ver todos los servicios", count_one: "{{count}} servicio", count_other: "{{count}} servicios", other: "Otros" },
   common: {
     moreInfo: "Más información",
     priceOnRequest: "A convenir",
@@ -182,7 +182,8 @@ export const es: DeepStringRecord<typeof en> = {
     customerMissing: "No encontramos un perfil de cliente activo para tu cuenta.",
     continueToCheckout: "Ir al pago",
     stepOf: "Paso {{current}} de {{total}} · {{name}}",
-    steps: { professional: "Profesional", confirm: "Confirmar", date: "Fecha", review: "Revisión", service: "Servicio", time: "Hora" },
+    categoryTitle: "Elige una categoría",
+    steps: { category: "Categoría", professional: "Profesional", confirm: "Confirmar", date: "Fecha", review: "Revisión", service: "Servicio", time: "Hora" },
     timeTitle: "Elige un horario",
     dateTitle: "Elige una fecha",
     error: "No se pudo hacer esta reserva.",
@@ -328,6 +329,7 @@ export const es: DeepStringRecord<typeof en> = {
     price: "Valor",
     searchCustomer: "Buscar cliente",
     steps: {
+      category: "Categoría",
       customer: "Cliente",
       service: "Servicio",
       date: "Fecha",
@@ -335,6 +337,7 @@ export const es: DeepStringRecord<typeof en> = {
       review: "Revisión",
     },
     titles: {
+      category: "¿Qué categoría?",
       customer: "¿Quién es el cliente?",
       service: "¿Qué servicio?",
       date: "Elige el día",
@@ -738,8 +741,9 @@ export const es: DeepStringRecord<typeof en> = {
       customerTitle: "Elige el cliente",
       dateTitle: "Elige la fecha",
       reviewTitle: "Revisa la cita",
+      categoryTitle: "Elige la categoría",
       serviceTitle: "Elige el servicio",
-      steps: { professional: "Profesional", confirm: "Confirmar", customer: "Cliente", date: "Fecha", review: "Revisión", service: "Servicio", time: "Hora" },
+      steps: { category: "Categoría", professional: "Profesional", confirm: "Confirmar", customer: "Cliente", date: "Fecha", review: "Revisión", service: "Servicio", time: "Hora" },
       timeTitle: "Elige la hora",
     },
     professionals: {
@@ -930,6 +934,7 @@ export const es: DeepStringRecord<typeof en> = {
       newName: "Nueva categoría",
       create: "Crear",
       save: "Guardar",
+      applyHint: "Las categorías solo se aplican al tocar {{button}}.",
     },
     services: {
       newTitle: "Nuevo servicio",

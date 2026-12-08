@@ -34,7 +34,7 @@ export const en = {
   notificationsPrompt: { body: "Get booking requests, confirmations and changes as soon as they happen.", close: "Close", enable: "Turn on", installBody: "On iPhone, notifications work once Zenc is on your Home Screen.", installButton: "How to install", later: "Not now", title: "Turn on notifications?" },
   notificationsSwitch: { installHint: "On iPhone, add Zenc to your Home Screen first.", label: "Notifications", offHint: "Off for this device.", onHint: "On for this device." },
   agendaCard: { professional: "Professional", close: "Close", customer: "Customer", notes: "Notes" },
-  categories: { other: "Other" },
+  categories: { all: "See all services", count_one: "{{count}} service", count_other: "{{count}} services", other: "Other" },
   common: {
     moreInfo: "More information",
     priceOnRequest: "On request",
@@ -183,7 +183,8 @@ export const en = {
     customerMissing: "We couldn't find an active customer profile for your account.",
     continueToCheckout: "Continue to checkout",
     stepOf: "Step {{current}} of {{total}} · {{name}}",
-    steps: { professional: "Professional", confirm: "Confirm", date: "Date", review: "Review", service: "Service", time: "Time" },
+    categoryTitle: "Choose a category",
+    steps: { category: "Category", professional: "Professional", confirm: "Confirm", date: "Date", review: "Review", service: "Service", time: "Time" },
     timeTitle: "Choose a time",
     dateTitle: "Choose a date",
     error: "Unable to book this appointment.",
@@ -329,6 +330,7 @@ export const en = {
     price: "Price",
     searchCustomer: "Search customer",
     steps: {
+      category: "Category",
       customer: "Customer",
       service: "Service",
       date: "Date",
@@ -336,6 +338,7 @@ export const en = {
       review: "Review",
     },
     titles: {
+      category: "Which category?",
       customer: "Who is the customer?",
       service: "Which service?",
       date: "Pick the day",
@@ -739,8 +742,9 @@ export const en = {
       customerTitle: "Choose the customer",
       dateTitle: "Choose the date",
       reviewTitle: "Review the appointment",
+      categoryTitle: "Choose the category",
       serviceTitle: "Choose the service",
-      steps: { professional: "Professional", confirm: "Confirm", customer: "Customer", date: "Date", review: "Review", service: "Service", time: "Time" },
+      steps: { category: "Category", professional: "Professional", confirm: "Confirm", customer: "Customer", date: "Date", review: "Review", service: "Service", time: "Time" },
       timeTitle: "Choose the time",
     },
     professionals: {
@@ -931,6 +935,7 @@ export const en = {
       newName: "New category",
       create: "Create",
       save: "Save",
+      applyHint: "Categories are only applied when you tap {{button}}.",
     },
     services: {
       newTitle: "New service",

@@ -93,3 +93,44 @@ User decision after the phone test: a service can belong to **several** categori
 - **Service form:** the pop-up is a multi-select (tap to toggle, ✓). Each tap counts at once; "Concluir", the X or a tap outside keeps the selection. The field shows "Corte, Barba" or "Sem categoria". A category created there starts selected and the pop-up stays open. The choice is saved with the form; if a **new** service is created but its categories fail to save, the screen says so (the owner edits the service), instead of letting a second tap create a duplicate.
 - **Delete confirmation:** how many services lose the category and how many of those end up in "Outros".
 
+
+## Revision 2026-12-08 (2): a Category step in booking
+
+User decision after the phone test of the grouped list: "Corte + barba" repeated under Cabelo, Barba and Combo was confusing. **Booking no longer groups with headings.** It asks for the category first. This replaces the booking bullet of the revision above and the booking places of section 4. Management lists keep headings, once per service, with tags. The save hint, the scroll fix, the multi-category links and the reorder stay.
+
+Flows: customer booking, owner "Novo agendamento" (`app/(owner)/appointment-form.tsx`) and staff booking (`ProfessionalBookFlow`).
+
+### The Category step
+
+Comes right before the Service step.
+
+- one card per category that has a service **in the list being booked**, in the owner's order, with the count ("Cabelo · 3 serviços");
+- "Outros" only when some service of the list has no category;
+- "Ver todos os serviços" always last.
+
+When nothing in the list is in a category (or the categories cannot be loaded) the step does not exist: the Service step is as before categories, and the counter has one step fewer. The "list" is: customer, the chosen professional's services; owner, the services someone offers; staff, own active services, or only those that fit when a free slot was tapped.
+
+On the customer's Professional step there is no list yet, so the counter counts the Category step when any service of the business is in a category. For a professional with no categorised service the total then drops by one on the next screen.
+
+### The Service step
+
+A flat list, no headings. A category shows its services, "Outros" the uncategorized ones, "Ver todos" every service once. All three are alphabetical. Without a Category step the list keeps its old order.
+
+Back from the Service step returns to the Category step. Choosing another category forgets the picked service when it is not in the new one.
+
+### Customer addresses
+
+Back goes to a fixed parent (`route-parents`), not to history, so the choice travels in the address:
+
+- new route `/book/category?shopId&professionalId`; it replaces itself with `/book/service` when there is nothing to choose from;
+- `categoryId` (an id, `other` or `all`) is carried by `/book/service`, `date`, `time` and `review`;
+- parent of `/book/service`: `/book/category` when `categoryId` is there, otherwise `/book/professional`;
+- entering `/book/date` from an old appointment carries no `categoryId`: Back shows every service, then the professional.
+
+Owner and staff keep the choice in the screen's state; on-screen Back, Android Back and the step bar all return to the cards.
+
+### Checked against the other flows (no conflict)
+
+- **Booking type step ("O que agendar?"):** it sits in front of the flows; "Serviço comum" leads to the two staff flows, where the new step comes after the customer. Back from a flow's first step still returns to it, including when that first step is the Category step (client preset).
+- **Free slot tapped (staff):** cards and counts only include the services that fit. If none fits there is no Category step and the existing "nenhum serviço cabe" message shows.
+- **Packages:** selling and booking a package use `BookingSteps`, which lists only the package's services and stays without categories (B1). Plans (`ManualRecurrenceFlow`) pick a plan, not a service.

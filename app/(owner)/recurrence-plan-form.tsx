@@ -88,7 +88,7 @@ export default function RecurrencePlanFormScreen() {
             {!id || plan ? (
               <>
                 <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.plans.service")}</Text>
-                <CategorySections groups={groupByCategory(services, (service) => service.id, categories.data ?? [], t("categories.other"), { once: true })}>
+                <CategorySections groups={groupByCategory(services, (service) => service.id, categories.data ?? [], t("categories.other"))}>
                   {(group) => <RadioBlock items={group.map((service) => ({ below: <CategoryTags categories={categories.data ?? []} serviceId={service.id} />, key: `plan-service-${service.id}`, label: service.name, onPress: () => setServiceId(service.id), selected: service.id === serviceId }))} />}
                 </CategorySections>
                 <Input {...field(0)} error={nameTouched && !nameValid ? t("owner.plans.nameRequired") : undefined} label={t("owner.plans.name")} onChangeText={(value) => { setNameTouched(true); setName(value.slice(0, 60)); }} placeholder={t("examples.planTitle")} testID="plan-name" value={name} />
