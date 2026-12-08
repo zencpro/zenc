@@ -26,6 +26,7 @@ function toService(row: ServiceRow): Service {
   return {
     active: row.active,
     archivedAt: row.archived_at,
+    categoryId: row.category_id ?? null,
     description: row.description ?? null,
     durationMinutes: row.duration_minutes,
     id: row.id,
@@ -66,7 +67,7 @@ function toResolvedService(row: ResolvedServiceRow): ResolvedService {
 }
 
 const serviceColumns =
-  "id, shop_id, name, description, duration_minutes, price_cents, price_on_request, active, archived_at, is_standard";
+  "id, shop_id, name, description, duration_minutes, price_cents, price_on_request, active, archived_at, is_standard, category_id";
 const professionalServiceColumns =
   "id, shop_id, professional_id, service_id, duration_override_minutes, price_override_cents, active, archived_at";
 
@@ -99,6 +100,7 @@ export async function createService(
   const { data, error } = await supabase
     .from("services")
     .insert({
+      category_id: parsed.categoryId,
       description: parsed.description,
       duration_minutes: parsed.durationMinutes,
       name: parsed.name,
@@ -129,6 +131,7 @@ export async function updateService(
   const { data, error } = await supabase
     .from("services")
     .update({
+      category_id: parsed.categoryId,
       description: parsed.description,
       duration_minutes: parsed.durationMinutes,
       name: parsed.name,

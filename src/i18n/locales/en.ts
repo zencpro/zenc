@@ -912,6 +912,10 @@ export const en = {
       nameTaken: "There is already a category with that name.",
       empty: "No categories yet.",
       saveError: "Could not save the category.",
+      field: "Category",
+      none: "No category",
+      newName: "New category",
+      create: "Create",
       save: "Save",
     },
     services: {

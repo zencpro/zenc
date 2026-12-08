@@ -16,6 +16,7 @@ import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { IntegerInput, MoneyInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
 import { createService, setServiceActive, setServiceStandard, updateService } from "../../src/features/services/api";
+import { CategoryPicker } from "../../src/features/services/CategoryPicker";
 import { ServiceAssignments } from "../../src/features/services/ServiceAssignments";
 import { useOwnerServiceCatalog } from "../../src/features/services/use-owner-catalog";
 import { isIntegerInput, parseIntegerInput } from "../../src/features/services/validation";
@@ -38,16 +39,19 @@ export default function OwnerServiceFormScreen() {
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const [durationMinutes, setDurationMinutes] = useState("30");
   const [price, setPrice] = useState("25,00");
   const [priceOnRequest, setPriceOnRequest] = useState(false);
   const notify = (message: string, variant: "error" | "success") => setFeedback({ message, variant });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["owner-services"] });
+  // The categories carry their services' ids, so saving a service changes them too.
+  const refresh = () => Promise.all([["owner-services"], ["service-categories"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
   useEffect(() => {
     if (!service) return;
     setName(service.name);
     setDescription(service.description ?? "");
+    setCategoryId(service.categoryId);
     setDurationMinutes(String(service.durationMinutes));
     setPrice(service.priceCents === null ? "" : centsToReaisInput(service.priceCents));
     setPriceOnRequest(service.priceOnRequest);
@@ -59,7 +63,7 @@ export default function OwnerServiceFormScreen() {
   const { fromSetup, returnToSetup } = useFromSetup();
   const save = useMutation({
     mutationFn: () => {
-      const payload = { description: description.trim() || null, durationMinutes: parseIntegerInput(durationMinutes, "Duration"), name, priceCents: priceOnRequest ? null : priceCents, priceOnRequest };
+      const payload = { categoryId, description: description.trim() || null, durationMinutes: parseIntegerInput(durationMinutes, "Duration"), name, priceCents: priceOnRequest ? null : priceCents, priceOnRequest };
 
       return id ? updateService(supabase, id, payload) : createService(supabase, { ...payload, shopId: shopId ?? "" });
     },
@@ -97,6 +101,7 @@ export default function OwnerServiceFormScreen() {
               <Card>
                 <View className="gap-3">
                   <Input {...field(0)} label={t("owner.services.nameLabel")} onChangeText={setName} placeholder={t("examples.serviceName")} testID="service-name" value={name} />
+                  {shopId ? <CategoryPicker onChange={setCategoryId} shopId={shopId} value={categoryId} /> : null}
                   <IntegerInput {...field(1)} label={t(priceOnRequest ? "owner.services.estimatedDurationLabel" : "owner.services.durationLabel")} maxDigits={4} onChangeValue={setDurationMinutes} placeholder={t("examples.minutes")} testID="service-duration" value={durationMinutes} />
                   <View className="flex-row items-center justify-between gap-3">
                     <Text className="flex-1 text-base font-sans-medium text-ink">{t("owner.services.priceOnRequestLabel")}</Text>

@@ -1,6 +1,7 @@
 export type Service = {
   active: boolean;
   archivedAt: string | null;
+  categoryId: string | null;
   description: string | null;
   durationMinutes: number;
   id: string;
@@ -13,6 +14,7 @@ export type Service = {
 };
 
 export type ServiceInput = {
+  categoryId?: string | null;
   description?: string | null;
   durationMinutes: number;
   name: string;
@@ -56,6 +58,7 @@ export type ResolvedService = {
 export type ServiceRow = {
   active: boolean;
   archived_at: string | null;
+  category_id?: string | null;
   description: string | null;
   duration_minutes: number;
   id: string;

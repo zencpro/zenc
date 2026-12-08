@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 const mockMaybeSingle = jest.fn();
+const mockUpdate = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
@@ -10,13 +11,14 @@ jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: "22222222-2
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/setup/from-setup", () => ({ useFromSetup: () => ({ fromSetup: false, returnToSetup: jest.fn() }) }));
 jest.mock("../../src/providers/AppProviders", () => ({
-  useSupabaseSession: () => ({ supabase: { from: () => ({ update: () => ({ eq: () => ({ select: () => ({ maybeSingle: mockMaybeSingle }) }) }) }) } }),
+  useSupabaseSession: () => ({ supabase: { from: () => ({ update: (values: unknown) => (mockUpdate(values), { eq: () => ({ select: () => ({ maybeSingle: mockMaybeSingle }) }) }) }) } }),
 }));
 jest.mock("../../src/features/services/ServiceAssignments", () => ({ ServiceAssignments: () => null }));
+jest.mock("../../src/features/services/CategoryPicker", () => ({ CategoryPicker: () => null }));
 jest.mock("../../src/features/services/use-owner-catalog", () => ({
   useOwnerServiceCatalog: () => ({
     catalog: {
-      data: { professionalServices: [], professionals: [], services: [{ active: true, archivedAt: null, description: null, durationMinutes: 30, id: "22222222-2222-4222-8222-222222222222", isStandard: false, name: "Corte + barba", priceCents: 5000, priceOnRequest: false }] },
+      data: { professionalServices: [], professionals: [], services: [{ active: true, archivedAt: null, description: null, categoryId: "44444444-4444-4444-8444-444444444444", durationMinutes: 30, id: "22222222-2222-4222-8222-222222222222", isStandard: false, name: "Corte + barba", priceCents: 5000, priceOnRequest: false }] },
       error: null,
       isLoading: false,
     },
@@ -53,6 +55,17 @@ describe("saving a service that is refused", () => {
     const ids = order(view.toJSON() as unknown as Node);
 
     expect(ids.indexOf("service-toast")).toBeLessThan(ids.indexOf("service-save"));
+  });
+
+  it("saving an edited service sends its category", async () => {
+    mockMaybeSingle.mockResolvedValue({ data: null, error: { code: "42501" } });
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(OwnerServiceFormScreen)));
+
+    await waitFor(() => expect(view.getByTestId("service-save")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("service-save"));
+
+    await waitFor(() => expect(mockUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ category_id: "44444444-4444-4444-8444-444444444444" })));
   });
 
   it("falls back to the generic message for any other failure", async () => {

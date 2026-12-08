@@ -911,6 +911,10 @@ export const pt: DeepStringRecord<typeof en> = {
       nameTaken: "Já existe uma categoria com esse nome.",
       empty: "Nenhuma categoria ainda.",
       saveError: "Não foi possível salvar a categoria.",
+      field: "Categoria",
+      none: "Sem categoria",
+      newName: "Nova categoria",
+      create: "Criar",
       save: "Salvar",
     },
     services: {

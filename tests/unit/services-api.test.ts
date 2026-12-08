@@ -34,8 +34,8 @@ function fakeClient(result: { data: unknown; error: unknown }) {
   return { calls, client: { from, rpc } as never, from, rpc };
 }
 
-const serviceRow = { active: true, archived_at: null, description: "Na régua", duration_minutes: 30, id: SVC, is_standard: true, name: "Corte", price_cents: 4000, price_on_request: false, shop_id: SHOP };
-const service = { active: true, archivedAt: null, description: "Na régua", durationMinutes: 30, id: SVC, isStandard: true, name: "Corte", priceCents: 4000, priceOnRequest: false, shopId: SHOP };
+const serviceRow = { active: true, archived_at: null, category_id: null, description: "Na régua", duration_minutes: 30, id: SVC, is_standard: true, name: "Corte", price_cents: 4000, price_on_request: false, shop_id: SHOP };
+const service = { active: true, archivedAt: null, categoryId: null, description: "Na régua", durationMinutes: 30, id: SVC, isStandard: true, name: "Corte", priceCents: 4000, priceOnRequest: false, shopId: SHOP };
 const assignmentRow = { active: true, archived_at: null, duration_override_minutes: 45, id: "ps1", price_override_cents: 5000, professional_id: PRO, service_id: SVC, shop_id: SHOP };
 const assignment = { active: true, archivedAt: null, durationOverrideMinutes: 45, id: "ps1", priceOverrideCents: 5000, professionalId: PRO, serviceId: SVC, shopId: SHOP };
 const found = (data: unknown) => ({ data, error: null });
@@ -91,7 +91,7 @@ describe("createService", () => {
 
     await expect(createService(client, input)).resolves.toEqual(service);
     expect(from).toHaveBeenCalledWith("services");
-    expect(calls[0]).toEqual(["insert", { description: "Na régua", duration_minutes: 30, name: "Corte", price_cents: 4000, price_on_request: false, shop_id: SHOP }]);
+    expect(calls[0]).toEqual(["insert", { category_id: null, description: "Na régua", duration_minutes: 30, name: "Corte", price_cents: 4000, price_on_request: false, shop_id: SHOP }]);
   });
 
   it("a price on request is stored without a price, whatever was typed", async () => {
@@ -133,7 +133,7 @@ describe("updateService", () => {
     const { calls, client } = fakeClient(found({ ...serviceRow, duration_minutes: 45, price_cents: 5000 }));
 
     await expect(updateService(client, SVC, input)).resolves.toMatchObject({ durationMinutes: 45, priceCents: 5000 });
-    expect(calls[0]).toEqual(["update", { description: null, duration_minutes: 45, name: "Corte", price_cents: 5000, price_on_request: false }]);
+    expect(calls[0]).toEqual(["update", { category_id: null, description: null, duration_minutes: 45, name: "Corte", price_cents: 5000, price_on_request: false }]);
     expect(calls).toContainEqual(["eq", "id", SVC]);
   });
 
@@ -167,6 +167,22 @@ describe("updateService", () => {
 
   it("fails when no row comes back (not the owner's service)", async () => {
     await expect(updateService(fakeClient(found(null)).client, SVC, input)).rejects.toThrow("Service update returned no row.");
+  });
+});
+
+describe("a service's category", () => {
+  const CATEGORY = "44444444-4444-4444-8444-444444444444";
+  const input = { categoryId: CATEGORY, durationMinutes: 30, name: "Corte", priceCents: 4000, priceOnRequest: false };
+
+  it("is read, and sent on create and on update", async () => {
+    const created = fakeClient(found({ ...serviceRow, category_id: CATEGORY }));
+    await expect(createService(created.client, { ...input, shopId: SHOP })).resolves.toMatchObject({ categoryId: CATEGORY });
+    expect(created.calls[0][1]).toMatchObject({ category_id: CATEGORY });
+    expect(created.calls.find(([name]) => name === "select")?.[1]).toContain("category_id");
+
+    const updated = fakeClient(found({ ...serviceRow, category_id: CATEGORY }));
+    await updateService(updated.client, SVC, input);
+    expect(updated.calls[0][1]).toMatchObject({ category_id: CATEGORY });
   });
 });
 
