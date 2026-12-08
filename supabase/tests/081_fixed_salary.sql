@@ -237,5 +237,57 @@ select is(public.salary_due_cents('5ab00000-0000-0000-0000-000000000007', pg_tem
 update public.professionals set active = false, archived_at = now() where id = '5ab00000-0000-0000-0000-000000000007';
 select is(public.salary_due_cents('5ab00000-0000-0000-0000-000000000007', pg_temp.today() - 30, pg_temp.today(), 'America/Sao_Paulo'), 0, 'archiving stops it');
 
+------------------------------------------------------------------ reports
+create function pg_temp.row_of(pro uuid, from_date date, to_date date) returns jsonb language sql as $$
+  select b from jsonb_array_elements(public.get_shop_report(from_date, to_date) -> 'professionals') b where b ->> 'professional_id' = pro::text
+$$;
+
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select is((pg_temp.row_of('5ab00000-0000-0000-0000-000000000006', pg_temp.today() - 30, pg_temp.today()) ->> 'professional_share_cents')::int, 30000, 'a salaried share is the commission only');
+select is((pg_temp.row_of('5ab00000-0000-0000-0000-000000000006', pg_temp.today() - 30, pg_temp.today()) ->> 'salary_paid_cents')::int, 201000, 'the salary part counts on the day it was paid');
+select is((pg_temp.row_of('5ab00000-0000-0000-0000-000000000006', pg_temp.today() - 30, pg_temp.today() - 1) ->> 'salary_paid_cents')::int, 0, 'and not in another period');
+select is((pg_temp.row_of('5ab00000-0000-0000-0000-000000000008', pg_temp.today(), pg_temp.today() + 2) ->> 'professional_share_cents')::int, 300000, 'work done while paying rent is theirs in full, as chair rent is');
+reset role;
+
+-- Idle: paid a salary and archived, with no appointment at all.
+insert into public.professionals (id, shop_id, name, commission_percent) values ('5ab00000-0000-0000-0000-000000000009', '5aa00000-0000-0000-0000-000000000001', 'Idle', 0);
+select pg_temp.salaried_since('5ab00000-0000-0000-0000-000000000009', 0, pg_temp.today() - 3, 10);
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select lives_ok($$ select public.record_professional_payout('5ab00000-0000-0000-0000-000000000009', 200000, pg_temp.today()) $$, 'Idle is paid');
+reset role;
+update public.professionals set active = false, archived_at = now() where id = '5ab00000-0000-0000-0000-000000000009';
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select is((pg_temp.row_of('5ab00000-0000-0000-0000-000000000009', pg_temp.today() - 30, pg_temp.today()) ->> 'salary_paid_cents')::int, 200000, 'an archived salaried professional keeps the cost in the report');
+reset role;
+
+-- Old: 50% commission with past work, then a salary. The past must not move.
+insert into public.professionals (id, shop_id, user_id, name, commission_percent, created_at) values
+  ('5ab00000-0000-0000-0000-000000000010', '5aa00000-0000-0000-0000-000000000001', null, 'Old', 50, now() - interval '200 days');
+insert into public.professional_services (shop_id, professional_id, service_id) values ('5aa00000-0000-0000-0000-000000000001', '5ab00000-0000-0000-0000-000000000010', '5ad00000-0000-0000-0000-000000000001') on conflict do nothing;
+select pg_temp.appt('5ab00000-0000-0000-0000-000000000010', 20);
+select pg_temp.appt('5ab00000-0000-0000-0000-000000000010', 15);
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+create temporary table t81_old as select pg_temp.row_of('5ab00000-0000-0000-0000-000000000010', pg_temp.today() - 30, pg_temp.today() - 12) as row;
+reset role;
+select pg_temp.salaried_since('5ab00000-0000-0000-0000-000000000010', 0, pg_temp.today() - 3, 10);
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000001');
+select is(
+  pg_temp.row_of('5ab00000-0000-0000-0000-000000000010', pg_temp.today() - 30, pg_temp.today() - 12) - 'compensation_type',
+  (select row - 'compensation_type' from t81_old),
+  'a past period reads the same after the switch to salary');
+select is((select (row ->> 'professional_share_cents')::int from t81_old), 300000, 'which was 50% of two jobs');
+
+select is(
+  (select salary_amount_cents from public.list_owner_professionals('5aa00000-0000-0000-0000-000000000001') where id = '5ab00000-0000-0000-0000-000000000006'),
+  200000, 'the owner lists the salary');
+
+select pg_temp.as_user('5a900000-0000-0000-0000-000000000002');
+select results_eq($$ select compensation_type::text, salary_amount_cents, payout_schedule::text from public.get_my_professional_profile() $$, $$ values ('salary', 200000, 'monthly') $$, 'the professional reads their salary and when it is paid');
+select is((public.get_my_professional_report(pg_temp.today() - 30, pg_temp.today()) ->> 'salary_cents')::int, 200000, 'earnings include the salary that fell due in the period');
+select is((public.get_my_professional_report(pg_temp.today() - 30, pg_temp.today() - 1) ->> 'salary_cents')::int, 0, 'only in it');
+select is((public.get_my_professional_report(pg_temp.today(), pg_temp.today() + 60) ->> 'salary_cents')::int, 200000, 'and never what has not fallen due yet');
+select is((select sum((d ->> 'earnings_cents')::int)::int from jsonb_array_elements(public.get_my_professional_report(pg_temp.today() - 30, pg_temp.today()) -> 'days') d), 30000, 'the days show the commission only');
+reset role;
+
 select * from finish();
 rollback;

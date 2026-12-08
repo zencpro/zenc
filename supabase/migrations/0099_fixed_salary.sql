@@ -519,3 +519,246 @@ AS $function$
     and public.payout_prior_open_cents(b.id, b.payout_tracking_start, local_date, s.timezone) > 0
   order by b.name;
 $function$;
+
+------------------------------------------------------------------ reports and lists
+
+CREATE OR REPLACE FUNCTION public.get_shop_report(period_start date, period_end date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  sh public.shops%rowtype;
+  range_start timestamptz;
+  range_end timestamptz;
+  period_days integer;
+begin
+  select * into sh from public.shops where owner_user_id = auth.uid() order by created_at, id limit 1;
+  if not found then
+    raise exception using errcode = 'P0029', message = 'REPORT_FORBIDDEN';
+  end if;
+  if period_end < period_start or period_end - period_start > 91 then
+    raise exception using errcode = 'P0022', message = 'EARNINGS_INVALID_RANGE';
+  end if;
+
+  period_days := period_end - period_start + 1;
+  range_start := period_start::timestamp at time zone sh.timezone;
+  range_end := (period_end + 1)::timestamp at time zone sh.timezone;
+
+  return jsonb_build_object(
+    'days', coalesce((
+      select jsonb_agg(to_jsonb(d) order by d."date")
+      from (
+        select
+          (a.starts_at at time zone sh.timezone)::date as "date",
+          (count(*) filter (where a.status = 'completed'))::int as completed,
+          -- Package appointments are not service revenue: the package total counts on its paid date (the "packages" key below).
+          coalesce(sum(a.service_price_cents_snapshot) filter (where a.status = 'completed' and a.customer_package_item_id is null), 0)::int as gross_cents,
+          coalesce(sum(a.service_price_cents_snapshot) filter (where a.status = 'completed' and a.customer_package_item_id is null and a.source <> 'recurrence'), 0)::int as single_cents,
+          coalesce(sum(a.service_price_cents_snapshot) filter (where a.status = 'completed' and a.customer_package_item_id is null and a.source = 'recurrence'), 0)::int as plan_cents,
+          (count(*) filter (where a.status = 'completed' and a.customer_package_item_id is null and a.source <> 'recurrence'))::int as single_completed,
+          (count(*) filter (where a.status = 'completed' and a.customer_package_item_id is null and a.source = 'recurrence'))::int as plan_completed,
+          (count(*) filter (where a.status = 'cancelled'))::int as cancelled,
+          (count(*) filter (where a.status = 'no_show'))::int as no_show,
+          (count(*) filter (where a.status in ('scheduled', 'confirmed')))::int as upcoming
+        from public.appointments a
+        where a.shop_id = sh.id and a.starts_at >= range_start and a.starts_at < range_end
+        group by 1
+      ) d
+    ), '[]'::jsonb),
+    'professionals', coalesce((
+      select jsonb_agg(to_jsonb(b) order by b.gross_cents desc, b.name)
+      from (
+        select
+          br.id as professional_id,
+          br.name,
+          br.compensation_type::text as compensation_type,
+          (count(a.id) filter (where a.status = 'completed'))::int as completed,
+          coalesce(sum(a.service_price_cents_snapshot) filter (where a.status = 'completed'), 0)::int as gross_cents,
+          round(coalesce(sum(a.service_price_cents_snapshot * (case when public.pay_type_at(br.id, a.starts_at) = 'chair_rental' then 100 else public.commission_percent_at(br.id, a.starts_at) end)) filter (where a.status = 'completed'), 0) / 100)::int as professional_share_cents,
+          -- The part of that share that comes from package visits: a package is revenue on its paid date, but each visit is paid out when it happens.
+          round(coalesce(sum(a.service_price_cents_snapshot * (case when public.pay_type_at(br.id, a.starts_at) = 'chair_rental' then 100 else public.commission_percent_at(br.id, a.starts_at) end)) filter (where a.status = 'completed' and a.customer_package_item_id is not null), 0) / 100)::int as package_share_cents,
+          (case
+            when br.compensation_type = 'chair_rental'
+              then round(br.chair_rental_amount_cents::numeric * period_days / (case when br.chair_rental_frequency = 'weekly' then 7 else 30 end))
+            else 0
+          end)::int as rent_estimate_cents,
+          coalesce((
+            select sum(p.amount_cents) from public.chair_rent_payments p
+            where p.professional_id = br.id and p.paid_on between period_start and period_end
+          ), 0)::int as rent_paid_cents,
+          -- The fixed part of the payments is a cost on the day it was paid.
+          coalesce((
+            select sum(p.salary_cents) from public.professional_payouts p
+            where p.professional_id = br.id and p.paid_on between period_start and period_end
+          ), 0)::int as salary_paid_cents
+        from public.professionals br
+        left join public.appointments a
+          on a.professional_id = br.id and a.starts_at >= range_start and a.starts_at < range_end
+        where br.shop_id = sh.id
+        group by br.id
+        having br.active or count(a.id) > 0
+          or exists (select 1 from public.professional_payouts p where p.professional_id = br.id and p.salary_cents > 0 and p.paid_on between period_start and period_end)
+      ) b
+    ), '[]'::jsonb),
+    'services', coalesce((
+      select jsonb_agg(to_jsonb(s) order by s.gross_cents desc, s.name)
+      from (
+        select
+          a.service_id,
+          a.service_name_snapshot as name,
+          count(*)::int as completed,
+          sum(a.service_price_cents_snapshot)::int as gross_cents
+        from public.appointments a
+        where a.shop_id = sh.id and a.status = 'completed' and a.customer_package_item_id is null and a.starts_at >= range_start and a.starts_at < range_end
+        group by a.service_id, a.service_name_snapshot
+      ) s
+    ), '[]'::jsonb),
+    'packages', (
+      select jsonb_build_object(
+        'count', count(*)::int,
+        'paid_cents', coalesce(sum(cp.price_cents), 0)::int,
+        'items', coalesce(jsonb_agg(jsonb_build_object('id', cp.id, 'name', cp.name, 'customer_name', c.full_name, 'price_cents', cp.price_cents, 'paid_at', cp.paid_at, 'paid_on', (cp.paid_at at time zone sh.timezone)::date) order by cp.paid_at, cp.id), '[]'::jsonb)
+      )
+      from public.customer_packages cp
+      join public.customers c on c.id = cp.customer_id and c.shop_id = cp.shop_id
+      where cp.shop_id = sh.id and cp.paid_at is not null
+        and (cp.paid_at at time zone sh.timezone)::date between period_start and period_end
+    )
+  );
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_my_professional_report(period_start date, period_end date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  me public.professionals%rowtype;
+  tz text;
+  range_start timestamptz;
+  range_end timestamptz;
+begin
+  select * into me from public.professionals where user_id = auth.uid() and active;
+  if not found then
+    raise exception using errcode = 'P0019', message = 'PROFESSIONAL_NOT_LINKED';
+  end if;
+  if period_end < period_start or period_end - period_start > 91 then
+    raise exception using errcode = 'P0022', message = 'EARNINGS_INVALID_RANGE';
+  end if;
+
+  select s.timezone into tz from public.shops s where s.id = me.shop_id;
+  range_start := period_start::timestamp at time zone tz;
+  range_end := (period_end + 1)::timestamp at time zone tz;
+  -- The professional's own share per appointment: the commission percent in force then, or the whole amount for chair rental. Gross is never returned.
+
+  return jsonb_build_object(
+    -- What fell due in the period, up to today. The days below are the commission only: a salary is not the work of one day.
+    'salary_cents', public.salary_due_cents(me.id, greatest(period_start, coalesce(me.payout_tracking_start, period_start)), least(period_end, (clock_timestamp() at time zone tz)::date), tz),
+    'days', coalesce((
+      select jsonb_agg(to_jsonb(d) order by d."date")
+      from (
+        select
+          (a.starts_at at time zone tz)::date as "date",
+          (count(*) filter (where a.status = 'completed'))::int as completed,
+          round(coalesce(sum(a.service_price_cents_snapshot * (case when public.pay_type_at(me.id, a.starts_at) = 'chair_rental' then 100 else public.commission_percent_at(me.id, a.starts_at) end)) filter (where a.status = 'completed'), 0) / 100)::int as earnings_cents,
+          (count(*) filter (where a.status = 'cancelled'))::int as cancelled,
+          (count(*) filter (where a.status = 'no_show'))::int as no_show,
+          (count(*) filter (where a.status in ('scheduled', 'confirmed')))::int as upcoming
+        from public.appointments a
+        where a.professional_id = me.id and a.starts_at >= range_start and a.starts_at < range_end
+        group by 1
+      ) d
+    ), '[]'::jsonb),
+    'services', coalesce((
+      select jsonb_agg(to_jsonb(s) order by s.completed desc, s.name)
+      from (
+        select a.service_id, a.service_name_snapshot as name, count(*)::int as completed
+        from public.appointments a
+        where a.professional_id = me.id and a.status = 'completed' and a.starts_at >= range_start and a.starts_at < range_end
+        group by a.service_id, a.service_name_snapshot
+      ) s
+    ), '[]'::jsonb)
+  );
+end;
+$function$;
+
+drop function public.list_owner_professionals(uuid);
+CREATE FUNCTION public.list_owner_professionals(target_shop_id uuid)
+ RETURNS TABLE(id uuid, shop_id uuid, user_id uuid, name text, active boolean, archived_at timestamp with time zone, bio text, avatar_url text, compensation_type professional_compensation_type, commission_percent numeric, chair_rental_amount_cents integer, chair_rental_frequency chair_rental_frequency, invited_at timestamp with time zone, payout_schedule payout_schedule, payout_day_1 smallint, payout_day_2 smallint, payout_tracking_start date, salary_amount_cents integer)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'auth', 'pg_temp'
+AS $function$
+begin
+  if not public.is_shop_owner(target_shop_id) then
+    return;
+  end if;
+
+  return query
+  select
+    professionals.id,
+    professionals.shop_id,
+    professionals.user_id,
+    professionals.name,
+    professionals.active,
+    professionals.archived_at,
+    professionals.bio,
+    professionals.avatar_url,
+    professionals.compensation_type,
+    professionals.commission_percent,
+    professionals.chair_rental_amount_cents,
+    professionals.chair_rental_frequency,
+    professionals.invited_at,
+    professionals.payout_schedule,
+    professionals.payout_day_1,
+    professionals.payout_day_2,
+    professionals.payout_tracking_start,
+    professionals.salary_amount_cents
+  from public.professionals
+  where professionals.shop_id = target_shop_id
+  order by professionals.name asc;
+end;
+$function$;
+revoke all on function public.list_owner_professionals(uuid) from public, anon;
+grant execute on function public.list_owner_professionals(uuid) to authenticated;
+
+drop function public.get_my_professional_profile();
+CREATE FUNCTION public.get_my_professional_profile()
+ RETURNS TABLE(id uuid, shop_id uuid, name text, bio text, avatar_url text, compensation_type professional_compensation_type, commission_percent numeric, chair_rental_amount_cents integer, chair_rental_frequency chair_rental_frequency, salary_amount_cents integer, payout_schedule payout_schedule)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+begin
+  if auth.uid() is null then
+    raise exception using errcode = '42501', message = 'PROFESSIONAL_NOT_LINKED';
+  end if;
+
+  return query
+  select
+    professionals.id,
+    professionals.shop_id,
+    professionals.name,
+    professionals.bio,
+    professionals.avatar_url,
+    professionals.compensation_type,
+    professionals.commission_percent,
+    professionals.chair_rental_amount_cents,
+    professionals.chair_rental_frequency,
+    professionals.salary_amount_cents,
+    professionals.payout_schedule
+  from public.professionals
+  where professionals.user_id = auth.uid()
+    and professionals.active;
+
+  if not found then
+    raise exception using errcode = 'P0019', message = 'PROFESSIONAL_NOT_LINKED';
+  end if;
+end;
+$function$;
+revoke all on function public.get_my_professional_profile() from public, anon;
+grant execute on function public.get_my_professional_profile() to authenticated;
