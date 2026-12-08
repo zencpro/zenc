@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { formatPhone, phoneDigits } from "../../features/account/phone";
+import { formatPhone, phoneFromEdit } from "../../features/account/phone";
 import { useLanguage } from "../../i18n/use-language";
 import { formatDateNumeric } from "../../lib/i18n/format";
 import { formatCepInput, formatDateInput, formatIntegerInput, formatTimeInput, nextPercentState, parseDateInput, percentDisplay } from "../../lib/input-masks";
@@ -48,11 +48,12 @@ export function CepInput({ value, onChangeValue, placeholder, ...rest }: MaskedP
 }
 
 // Phone / WhatsApp: `value` is the stored DIGITS; the field shows them formatted and reports digits only (any other character typed or
-// pasted is dropped, a "+55" prefix too). One behaviour for every phone field in the app.
+// pasted is dropped, "+55" and long-distance prefixes too). One behaviour for every phone field in the app.
 export function PhoneInput({ value, onChangeValue, placeholder, ...rest }: MaskedProps) {
   const { t } = useTranslation();
+  const shown = formatPhone(value);
 
-  return <Input {...rest} autoComplete="tel" keyboardType="phone-pad" onChangeText={(text) => onChangeValue(phoneDigits(text))} placeholder={placeholder ?? t("examples.phone")} value={formatPhone(value)} />;
+  return <Input {...rest} autoComplete="tel" keyboardType="phone-pad" onChangeText={(text) => onChangeValue(phoneFromEdit(shown, text))} placeholder={placeholder ?? t("examples.phone")} value={shown} />;
 }
 
 // Money (BRL), cents-first: the user types digits and the field fills from the cents ("4500" -> "R$ 45,00"). `value` is the formatted
