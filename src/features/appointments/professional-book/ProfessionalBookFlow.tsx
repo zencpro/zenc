@@ -22,6 +22,7 @@ import { useSupabaseSession } from "../../../providers/AppProviders";
 import { DateStep, TimeStep } from "../../availability/steps";
 import { fitsBefore, parsePresets } from "../../booking-type/presets";
 import { getMyClient } from "../../clients/api";
+import { findCustomersByName } from "../../customers/api";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../professionals/api";
 import { priceText } from "../../services/price-text";
 import { AgreedPriceFields } from "../AgreedPriceFields";
@@ -134,7 +135,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
             />
             <StepError message={error} testID="professional-book-error" />
 
-            {step === "customer" ? <CustomerStep customers={customers.data ?? []} onPick={(picked) => { setCustomer(picked); go("service"); }} onSearch={setTerm} /> : null}
+            {step === "customer" ? <CustomerStep customers={customers.data ?? []} findByName={(name) => findCustomersByName(supabase, name)} onPick={(picked) => { setCustomer(picked); go("service"); }} onSearch={setTerm} /> : null}
 
             {step === "service" ? (
               <RadioBlock

@@ -44,3 +44,57 @@ describe("CustomerStep", () => {
     expect(onPick).toHaveBeenCalledWith({ email: "walk@in.com", name: "Walk In", phone: "11999990000" });
   });
 });
+
+describe("CustomerStep: a new customer with a name that already exists", () => {
+  beforeAll(async () => i18n.changeLanguage("pt"));
+
+  const joao = { fullName: "João da Silva", id: "c9", phone: "11999990001" };
+  const renderStep = async (findByName: jest.Mock, onPick = jest.fn()) => {
+    const view = await render(React.createElement(CustomerStep, { customers: [], findByName, onPick, onSearch: jest.fn() }));
+
+    await fireEvent.changeText(view.getByTestId("professional-book-name"), "joao da silva");
+
+    return { onPick, view };
+  };
+
+  it("warns before creating without an e-mail, and 'Usar este cliente' books the existing one", async () => {
+    const findByName = jest.fn().mockResolvedValue([joao]);
+    const { onPick, view } = await renderStep(findByName);
+
+    await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
+    expect(findByName).toHaveBeenCalledWith("joao da silva");
+    expect(onPick).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId("duplicate-use-c9"));
+    expect(onPick).toHaveBeenCalledWith({ id: "c9", name: "João da Silva" });
+    expect(view.queryByTestId("duplicate-customer")).toBeNull();
+  });
+
+  it("'Criar outro mesmo assim' goes on with the new customer", async () => {
+    const { onPick, view } = await renderStep(jest.fn().mockResolvedValue([joao]));
+
+    await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
+    await fireEvent.press(view.getByTestId("duplicate-create"));
+    expect(onPick).toHaveBeenCalledWith({ email: "", name: "joao da silva", phone: "" });
+  });
+
+  it("goes straight on when nobody has the name, or when the lookup fails (it is only a warning)", async () => {
+    for (const findByName of [jest.fn().mockResolvedValue([]), jest.fn().mockRejectedValue(new Error("offline"))]) {
+      const { onPick, view } = await renderStep(findByName);
+
+      await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
+      expect(onPick).toHaveBeenCalledWith({ email: "", name: "joao da silva", phone: "" });
+      expect(view.queryByTestId("duplicate-customer")).toBeNull();
+      await view.unmount();
+    }
+  });
+
+  it("does not ask when an e-mail is given: the e-mail match decides", async () => {
+    const findByName = jest.fn();
+    const { onPick, view } = await renderStep(findByName);
+
+    await fireEvent.changeText(view.getByTestId("professional-book-email"), "j@x.com");
+    await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
+    expect(findByName).not.toHaveBeenCalled();
+    expect(onPick).toHaveBeenCalledWith({ email: "j@x.com", name: "joao da silva", phone: "" });
+  });
+});
