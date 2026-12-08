@@ -54,6 +54,8 @@ export function CompensationEditor({ professional, onFeedback }: { professional:
       setEditing(false);
       onFeedback(t("owner.professionals.compensationSaved"), "success");
       void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
+      void queryClient.invalidateQueries({ queryKey: ["payout-overview"] });
+      void queryClient.invalidateQueries({ queryKey: ["owner-report"] });
     },
   });
 

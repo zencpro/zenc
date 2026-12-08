@@ -189,5 +189,34 @@ describe("the owner revenue screen", () => {
       expect(view.getByTestId("rent-hint-b2-popup")).toHaveTextContent(/Estimativa: semanal × dias ÷ 7, mensal × dias ÷ 30\. Só o aluguel registrado como pago entra na receita\./);
     });
   });
-});
 
+  describe("a salaried professional", () => {
+    const person = { completed: 1, grossCents: 10_000, name: "Ana", packageShareCents: 0, professionalId: "b3", professionalShareCents: 1_000, rentEstimateCents: 0 };
+    const base = report([day({ completed: 1, grossCents: 10_000, singleCents: 10_000, singleCompleted: 1 })], { count: 0, paidCents: 0 });
+
+    it("shows the salary paid and the payouts, and takes the salary out of the shop income", async () => {
+      const view = await renderScreen({ ...base, professionals: [{ ...person, compensationType: "salary", rentPaidCents: 0, salaryPaidCents: 3_000 }] }, before);
+
+      await waitFor(() => expect(view.getByTestId("professional-row-b3")).toBeTruthy());
+      expect(view.getByTestId("revenue-salary-paid-b3")).toHaveTextContent(/R\$\s30,00/);
+      await waitFor(() => expect(view.getByTestId("revenue-payouts-paid-b3")).toBeTruthy());
+      expect(view.getByTestId("stat-shop-income")).toHaveTextContent(/R\$\s60,00/);
+      expect(view.queryByText("Aluguel pago")).toBeNull();
+    });
+
+    it("keeps the rent already paid in sight after the professional left the chair rental", async () => {
+      const view = await renderScreen({ ...base, professionals: [{ ...person, compensationType: "salary", rentPaidCents: 500, salaryPaidCents: 0 }] }, before);
+
+      await waitFor(() => expect(view.getByTestId("professional-row-b3")).toBeTruthy());
+      expect(view.getByText("Aluguel pago")).toBeTruthy();
+    });
+
+    it("adds nothing to a commission row", async () => {
+      const view = await renderScreen({ ...base, professionals: [{ ...person, compensationType: "commission", rentPaidCents: 0, salaryPaidCents: 0 }] }, before);
+
+      await waitFor(() => expect(view.getByTestId("professional-row-b3")).toBeTruthy());
+      expect(view.queryByTestId("revenue-salary-paid-b3")).toBeNull();
+      expect(view.queryByText("Salário pago")).toBeNull();
+    });
+  });
+});

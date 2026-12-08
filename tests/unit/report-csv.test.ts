@@ -91,3 +91,14 @@ describe("ownerReportCsv summary", () => {
   });
 });
 
+describe("ownerReportCsv salary", () => {
+  const person = { completed: 1, grossCents: 10_000, name: "Ana", packageShareCents: 0, professionalId: "p", professionalShareCents: 1_000, rentEstimateCents: 0, rentPaidCents: 0 };
+  const csvOf = (compensationType: "commission" | "salary", salaryPaidCents: number) =>
+    ownerReportCsv({ days: [], packages: { count: 0, items: [], paidCents: 0 }, professionals: [{ ...person, compensationType, salaryPaidCents }], services: [] }, { ...labels, salaryPaid: "Salary paid" });
+
+  it("adds the salary column only when someone has a salary", () => {
+    expect(csvOf("salary", 3_000)).toContain(";Rent paid;Salary paid\r\nAna;1;100,00;10,00;0,00;0,00;30,00");
+    expect(csvOf("commission", 0)).not.toContain("Salary paid");
+    expect(csvOf("commission", 0)).toContain("Ana;1;100,00;10,00;0,00;0,00\r\n");
+  });
+});
