@@ -99,7 +99,7 @@ function Categories() {
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
 
             <View className="gap-2">
-              <Input label={t("owner.categories.name")} maxLength={40} onChangeText={setName} testID="category-new-name" value={name} />
+              <Input label={t("owner.categories.name")} maxLength={40} onChangeText={setName} placeholder={t("examples.categoryName")} testID="category-new-name" value={name} />
               <Button
                 disabled={!shopId || !name.trim() || change.isPending}
                 label={t("owner.categories.add")}
@@ -147,7 +147,7 @@ function Categories() {
                   <X color={colors.ink} size={22} />
                 </Pressable>
               </View>
-              <Input label={t("owner.categories.name")} maxLength={40} onChangeText={(value) => setRenaming({ id: renaming.id, name: value })} testID="category-rename-name" value={renaming.name} />
+              <Input label={t("owner.categories.name")} maxLength={40} onChangeText={(value) => setRenaming({ id: renaming.id, name: value })} placeholder={t("examples.categoryName")} testID="category-rename-name" value={renaming.name} />
               {problem ? <Text accessibilityRole="alert" className="text-sm font-sans text-danger-500">{problem}</Text> : null}
               <Button
                 disabled={!renaming.name.trim() || change.isPending}

@@ -79,7 +79,7 @@ export function CategoryPicker({ onChange, shopId, value }: { onChange: (id: str
                   ]}
                 />
               </ScrollView>
-              <Input label={t("owner.categories.newName")} maxLength={40} onChangeText={setName} testID="category-picker-new-name" value={name} />
+              <Input label={t("owner.categories.newName")} maxLength={40} onChangeText={setName} placeholder={t("examples.categoryName")} testID="category-picker-new-name" value={name} />
               {problem ? <Text accessibilityRole="alert" className="text-sm font-sans text-danger-500">{problem}</Text> : null}
               <Button disabled={!name.trim() || create.isPending} label={t("owner.categories.create")} onPress={() => { setProblem(null); create.mutate(); }} testID="category-picker-create" variant="outline" />
             </Pressable>
