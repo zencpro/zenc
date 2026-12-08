@@ -86,7 +86,7 @@ test("an authenticated customer can select a slot and submit a booking", async (
   expect(bookingPayload).toMatchObject({ customer_id: customerId, source: "customer", starts_at: "2026-08-17T12:00:00Z" });
 });
 
-test("the customer's service step shows the categories, and the booking finishes", async ({ page }) => {
+test("the customer picks a category, then a service, and the booking finishes", async ({ page }) => {
   let bookingPayload: Record<string, unknown> | null = null;
   await signInAsCustomer(page);
   await bookingRest(page, (payload) => { bookingPayload = payload; }, 200, async (route, url) => {
@@ -108,12 +108,21 @@ test("the customer's service step shows the categories, and the booking finishes
 
   await page.goto("/book");
   await page.getByRole("button", { name: "Browser Professional" }).click();
-  await expect(page.getByTestId("category-hair")).toHaveText("Hair");
-  await expect(page.getByTestId("category-beard")).toHaveText("Beard");
-  await expect(page.getByTestId("category-other")).toHaveText("Other");
-  // One service in two categories is offered under each.
-  await expect(page.getByRole("button", { name: "Browser Cut" })).toHaveCount(2);
-  await page.getByRole("button", { name: "Browser Cut" }).last().click();
+  await expect(active(page, "step-label")).toHaveText("Step 2 of 7 · Category");
+  await expect(page.getByTestId("category-card-hair")).toHaveText("Hair · 1 service");
+  await expect(page.getByTestId("category-card-beard")).toHaveText("Beard · 1 service");
+  await expect(page.getByTestId("category-card-other")).toHaveText("Other · 1 service");
+  await expect(page.getByTestId("category-card-all")).toHaveText("See all services");
+
+  await page.getByTestId("category-card-other").click();
+  await expect(active(page, "step-label")).toHaveText("Step 3 of 7 · Service");
+  await expect(page.getByRole("button", { name: "Browser Shave" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Browser Cut" })).toHaveCount(0);
+
+  // Back from the services returns to the cards.
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByTestId("category-card-beard").click();
+  await page.getByRole("button", { name: "Browser Cut" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "09:00" }).click();
   await page.getByTestId("book-time-continue").click();
@@ -286,14 +295,13 @@ test("the step indicator marks the current step and completed steps lead back", 
   await expect(page.getByTestId("month-calendar-title")).toHaveCount(1);
 });
 
-// Categories make the list longer (a heading per category, and a service once in each of its categories), so on a phone the last
-// services only exist for the customer if the step scrolls.
+// On a phone the last services only exist for the customer if the step scrolls.
 test("the customer's service step scrolls to the last service on a phone", async ({ page }) => {
   await page.setViewportSize({ height: 640, width: 360 });
   await signInAsCustomer(page);
   await bookingRest(page, () => {}, 200, async (route, url) => {
     if (url.pathname.endsWith("/professional_services")) {
-      await json(route, [1, 2, 3, 4].map((n) => ({
+      await json(route, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
         duration_override_minutes: null, id: `professional-service-${n}`, price_override_cents: null, service_id: `service-${n}`,
         services: { duration_minutes: 30, name: `Service ${n}`, price_cents: 4000 },
       })));
@@ -307,8 +315,9 @@ test("the customer's service step scrolls to the last service on a phone", async
 
   await page.goto("/book");
   await page.getByRole("button", { name: "Browser Professional" }).click();
-  const last = page.getByTestId("service-card-professional-service-4");
-  await expect(page.getByTestId("category-other")).toBeAttached();
+  const last = page.getByTestId("service-card-professional-service-9");
+  await page.getByTestId("category-card-all").click();
+  await expect(last).toBeAttached();
   await expect(last).not.toBeInViewport();
   // The wheel, not scrollIntoView: only a real scroll container answers it.
   await page.mouse.move(180, 400);
