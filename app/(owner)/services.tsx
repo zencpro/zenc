@@ -34,6 +34,11 @@ export default function OwnerServicesScreen() {
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.services.loadError"))}</Text> : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
+            {shop.data ? (
+              <View className="flex-row">
+                <Button label={t("owner.categories.button")} onPress={() => router.push("/service-categories")} size="sm" testID="services-categories" variant="outline" />
+              </View>
+            ) : null}
 
             {(catalog.data?.services ?? []).map((service: Service) => (
               <Card key={service.id} testID={`owner-service-${service.id}`} variant="outlined">

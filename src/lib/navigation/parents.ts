@@ -104,6 +104,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/professional-profile": "/professionals",
   "/services": "/manage",
   "/service-form": "/services",
+  "/service-categories": "/services",
   "/customers": "/manage",
   "/customer-form": "/customers",
   "/monthly-customers": "/manage",

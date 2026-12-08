@@ -33,6 +33,7 @@ describe("parentOf", () => {
     expect(parentOf("/professionals")).toBe("/manage");
     expect(parentOf("/professional-profile")).toBe("/professionals");
     expect(parentOf("/service-form")).toBe("/services");
+    expect(parentOf("/service-categories")).toBe("/services");
     expect(parentOf("/customer-form")).toBe("/customers");
     expect(parentOf("/recurrence-conflicts")).toBe("/monthly-customers");
   });

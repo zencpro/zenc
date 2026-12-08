@@ -11,7 +11,7 @@ import { useSetupPending } from "../../src/features/setup/use-setup-pending";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 // Screens reached from the Manage menu: not tabs themselves, and they keep "Manage" highlighted.
-const MANAGE_SCREENS = ["appointment-form", "professional-new", "professional-profile", "professionals", "conflict-reschedule", "customer-form", "customers", "monthly-customers", "payouts", "recurrence-conflicts", "recurrence-manual", "package-book", "package-detail", "package-form", "package-sell", "packages", "recurrence-plan-form", "recurrence-plans", "schedule", "service-form", "services", "shop", "shop-link", "appearance"] as const;
+const MANAGE_SCREENS = ["appointment-form", "professional-new", "professional-profile", "professionals", "conflict-reschedule", "customer-form", "customers", "monthly-customers", "payouts", "recurrence-conflicts", "recurrence-manual", "package-book", "package-detail", "package-form", "package-sell", "packages", "recurrence-plan-form", "recurrence-plans", "schedule", "service-categories", "service-form", "services", "shop", "shop-link", "appearance"] as const;
 // Reached from the Agenda tab (the bell).
 const AGENDA_SCREENS = ["book-type", "my-professional-agenda", "owner-notifications"] as const;
 // Reached from the Account tab.
