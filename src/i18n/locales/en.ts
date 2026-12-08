@@ -721,6 +721,9 @@ export const en = {
       viewWeek: "Week",
     },
     appointmentForm: {
+      newCustomer: "New customer",
+      pickFromList: "Choose from the list",
+      newCustomerError: "Could not add the customer.",
       professionalTitle: "Choose the professional",
       searchCustomer: "Search customers",
       backToAgenda: "Back to agenda",

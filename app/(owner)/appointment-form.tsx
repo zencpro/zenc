@@ -19,7 +19,9 @@ import { bookOwnerAppointment } from "../../src/features/appointments/owner-api"
 import { DateStep, TimeStep } from "../../src/features/availability/steps";
 import { listOwnerProfessionals } from "../../src/features/professionals/api";
 import type { OwnerProfessional } from "../../src/features/professionals/types";
-import { listOwnerCustomers } from "../../src/features/customers/api";
+import { findCustomersByName, listOwnerCustomers, ownerFindOrCreateCustomer } from "../../src/features/customers/api";
+import { NewCustomerForm } from "../../src/features/customers/NewCustomerForm";
+import type { NewCustomer } from "../../src/features/customers/NewCustomerForm";
 import { listOwnerProfessionalServices, listOwnerServices } from "../../src/features/services/api";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
@@ -53,6 +55,7 @@ export default function OwnerAppointmentFormScreen() {
   const [agreedPrice, setAgreedPrice] = useState("");
   const [agreedDuration, setAgreedDuration] = useState("");
   const [search, setSearch] = useState("");
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [selectedProfessionalServiceId, setSelectedProfessionalServiceId] = useState<string | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
@@ -71,6 +74,7 @@ export default function OwnerAppointmentFormScreen() {
         setLocalDate(formatInstantInShopTime(new Date()).localDate);
         setNotes("");
         setSearch("");
+        setAddingCustomer(false);
         setSelectedServiceId(null);
         setSelectedProfessionalServiceId(null);
         setSelectedCustomerId(null);
@@ -158,6 +162,21 @@ export default function OwnerAppointmentFormScreen() {
     },
   });
 
+  const chooseCustomer = (id: string) => {
+    setSelectedCustomerId(id);
+    setAddingCustomer(false);
+    go("service");
+  };
+  const addCustomer = useMutation({
+    mutationFn: (input: NewCustomer) => ownerFindOrCreateCustomer(supabase, { ...input, shopId: shopId ?? "" }),
+    onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.appointmentForm.newCustomerError")), variant: "error" }),
+    onSuccess: async (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
+      await catalog.refetch(); // The review reads the customer's name from the catalogue.
+      chooseCustomer(created.id);
+    },
+  });
+
   const title = t(`owner.appointmentForm.${step}Title`);
 
   return (
@@ -177,13 +196,27 @@ export default function OwnerAppointmentFormScreen() {
             {shop.error || catalog.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(shop.error ?? catalog.error, t, t("owner.appointmentForm.loadError"))}</Text> : null}
             {shop.data === null ? <Text className="text-sm font-sans text-neutral-600">{t("common.noShop")}</Text> : null}
 
-            {step === "customer" ? (
+            {step === "customer" && !addingCustomer ? (
               <>
                 <Input label={t("owner.appointmentForm.searchCustomer")} onChangeText={setSearch} placeholder={t("examples.search")} testID="owner-customer-search" value={search} />
+                {/* Above the list: the list is every customer of the business and can be many screens long. */}
+                <Button label={t("owner.appointmentForm.newCustomer")} onPress={() => setAddingCustomer(true)} testID="owner-new-customer" variant="outline" />
                 <RadioBlock
-                  items={customers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => { setSelectedCustomerId(candidate.id); go("service"); }, selected: candidate.id === selectedCustomerId }))}
+                  items={customers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => chooseCustomer(candidate.id), selected: candidate.id === selectedCustomerId }))}
                   testID="owner-customer-list"
                 />
+              </>
+            ) : null}
+            {step === "customer" && addingCustomer ? (
+              <>
+                <NewCustomerForm
+                  busy={addCustomer.isPending}
+                  findByName={(name) => findCustomersByName(supabase, name)}
+                  onCreate={(input) => addCustomer.mutate(input)}
+                  onUse={(match) => chooseCustomer(match.id)}
+                  testIDPrefix="owner-new-customer"
+                />
+                <Button label={t("owner.appointmentForm.pickFromList")} onPress={() => setAddingCustomer(false)} testID="owner-new-customer-back" variant="ghost" />
               </>
             ) : null}
 

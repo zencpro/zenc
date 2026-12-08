@@ -720,6 +720,9 @@ export const pt: DeepStringRecord<typeof en> = {
       viewWeek: "Semana",
     },
     appointmentForm: {
+      newCustomer: "Novo cliente",
+      pickFromList: "Escolher da lista",
+      newCustomerError: "Não foi possível cadastrar o cliente.",
       professionalTitle: "Escolha o profissional",
       searchCustomer: "Buscar clientes",
       backToAgenda: "Voltar para a agenda",
