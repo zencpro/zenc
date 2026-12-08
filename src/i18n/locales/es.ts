@@ -924,6 +924,8 @@ export const es: DeepStringRecord<typeof en> = {
       notFound: "Servicio no encontrado.",
       makeStandard: "Hacer estándar para todos los profesionales",
       removeStandard: "Quitar estándar",
+      doneBy: "Lo hace: {{names}}",
+      noOne: "Ningún profesional hace este servicio",
       standardBadge: "Estándar",
       add: "Añadir servicio",
       descriptionLabel: "Descripción (opcional)",

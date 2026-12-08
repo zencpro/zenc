@@ -925,6 +925,8 @@ export const en = {
       notFound: "Service not found.",
       makeStandard: "Make standard for all professionals",
       removeStandard: "Remove standard",
+      doneBy: "Done by: {{names}}",
+      noOne: "No professional does this service",
       standardBadge: "Standard",
       add: "Add service",
       descriptionLabel: "Description (optional)",
