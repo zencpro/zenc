@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { EmptyState } from "../../src/components/domain/EmptyState";
 import { RadioBlock } from "../../src/components/domain/RadioBlock";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -118,6 +119,9 @@ export default function OwnerAppointmentFormScreen() {
       .filter((choice) => choice.professional && choice.service);
   }, [catalog.data]);
 
+  // Nobody offers anything: say so at the start, instead of an empty service step after the customer was chosen.
+  const nothingToBook = catalog.data !== undefined && choices.length === 0;
+
   // Each service once (a service several professionals offer is one entry), in the order the catalogue lists them.
   const serviceOptions = useMemo(() => {
     const seen = new Map<string, string>();
@@ -178,6 +182,20 @@ export default function OwnerAppointmentFormScreen() {
   });
 
   const title = t(`owner.appointmentForm.${step}Title`);
+
+  if (nothingToBook) {
+    return (
+      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+        <View className="items-center p-5">
+          <View className="w-full max-w-[420px] gap-4">
+            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.agenda.newAppointment")} />
+            <EmptyState title={t("owner.appointmentForm.noServices")} />
+            <Button label={t("owner.appointmentForm.assignServices")} onPress={() => router.push("/professionals")} testID="owner-assign-services" />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
