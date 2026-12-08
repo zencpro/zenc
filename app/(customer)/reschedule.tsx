@@ -10,13 +10,22 @@ import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { useBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
+import { SelfBookingGate } from "../../src/features/shops/SelfBookingOff";
 
 function param(value: string | string[] | undefined) {
   return typeof value === "string" ? value : "";
 }
 
 // The customer's reschedule: date › time › review, with the step bar on top (see RescheduleFlow).
-export default function RescheduleScreen() {
+export default function RescheduleRoute() {
+  return (
+    <SelfBookingGate>
+      <RescheduleScreen />
+    </SelfBookingGate>
+  );
+}
+
+function RescheduleScreen() {
   const params = useLocalSearchParams<{ appointmentId?: string; professionalId?: string; professionalServiceId?: string }>();
   const appointmentId = param(params.appointmentId);
   const router = useRouter();

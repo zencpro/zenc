@@ -18,6 +18,7 @@ import { saveCalendarFile } from "../../../src/features/appointments/save-calend
 import { cancelAppointment, HISTORY_PAGE_SIZE, isLifecycleWindowOpen, listMyAppointments } from "../../../src/features/appointments/lifecycle";
 import type { Appointment } from "../../../src/features/appointments/types";
 import { useAppointmentCards } from "../../../src/features/appointments/use-appointment-cards";
+import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
 import { useShopInfo } from "../../../src/features/shops/use-shop-info";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
@@ -54,6 +55,7 @@ export default function AgendaScreen() {
   });
   const historyItems = useMemo(() => history.data?.pages.flat() ?? [], [history.data]);
   const { shop } = useShopInfo();
+  const bookingOff = useSelfBookingOff();
   const refresh = useRefresh([upcoming.refetch, history.refetch]);
   const toCardProps = useAppointmentCards([...(upcoming.data ?? []), ...historyItems]);
 
@@ -114,7 +116,7 @@ export default function AgendaScreen() {
                 testID={`appointment-calendar-${appointment.id}`}
                 variant="outline"
               />
-            ) : (
+            ) : bookingOff ? null : (
               <Button
                 label={t("appointments.bookAgain")}
                 onPress={() => router.push(
@@ -128,10 +130,10 @@ export default function AgendaScreen() {
               {!open ? (
                 <View className="gap-2">
                   <Text className="text-sm font-sans text-neutral-600">{t("appointments.locked")}</Text>
-                  {shop?.phone || shop?.whatsapp ? (
+                  {!bookingOff && (shop?.phone || shop?.whatsapp) ? (
                     <Text className="text-sm font-sans text-neutral-600">{t("shop.contactToChange")}</Text>
                   ) : null}
-                  {shop ? <ShopContactButtons phone={shop.phone} whatsapp={shop.whatsapp} /> : null}
+                  {!bookingOff && shop ? <ShopContactButtons phone={shop.phone} whatsapp={shop.whatsapp} /> : null}
                 </View>
               ) : null}
               {confirmingId === appointment.id ? (
@@ -147,6 +149,7 @@ export default function AgendaScreen() {
                 </>
               ) : (
                 <>
+                  {bookingOff ? <SelfBookingOffNotice /> : (
                   <Button
                     disabled={!open}
                     label={t("appointments.reschedule")}
@@ -156,6 +159,7 @@ export default function AgendaScreen() {
                     testID={`appointment-reschedule-${appointment.id}`}
                     variant="outline"
                   />
+                  )}
                   <Button
                     disabled={!open}
                     label={t("appointments.cancel")}
