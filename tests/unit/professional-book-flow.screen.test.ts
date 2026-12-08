@@ -15,6 +15,8 @@ const mockFocus: Array<() => void> = [];
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
 let mockParams: Record<string, string> = {};
+const mockCategories = jest.fn().mockResolvedValue([]);
+jest.mock("../../src/features/services/categories", () => ({ listServiceCategories: (...args: unknown[]) => mockCategories(...args) }));
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
@@ -76,6 +78,22 @@ describe("the professional's stepped booking", () => {
     await waitFor(() => expect(bookAsProfessional).toHaveBeenCalledTimes(1));
     expect(bookAsProfessional).toHaveBeenCalledWith({}, expect.objectContaining({ customer: { id: "c1" }, professionalServiceId: "ps1", startsAt: "2099-12-10T13:00:00Z" }));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ params: { booked: "1", date: "2099-12-10" }, pathname: "/my-agenda" }));
+  });
+
+  it("groups the services by category, and a pick in the second section goes on", async () => {
+    jest.mocked(getMyProfessionalProfile).mockResolvedValue({ id: "pro1", name: "Pro", shopId: "shop-1" } as never);
+    mockCategories.mockResolvedValue([{ id: "c1", name: "Cabelo", position: 1, serviceIds: ["s1"] }]);
+    const view = await renderFlow();
+
+    await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("option-c1"));
+    await waitFor(() => expect(view.getByTestId("category-c1")).toHaveTextContent("Cabelo"));
+    expect(view.getByTestId("professional-book-services-c1")).toHaveTextContent(/Corte/);
+    expect(view.getByTestId("professional-book-services-other")).toHaveTextContent(/Tranças/);
+    expect(mockCategories).toHaveBeenCalledWith({}, "shop-1");
+    await fireEvent.press(view.getByTestId("option-ps2"));
+    expect(view.getByTestId("stub-date")).toBeTruthy();
+    mockCategories.mockResolvedValue([]);
   });
 
   it("books a new customer typed inline", async () => {

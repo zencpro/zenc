@@ -25,7 +25,10 @@ import { fitsBefore, parsePresets } from "../../booking-type/presets";
 import { getMyClient } from "../../clients/api";
 import { findCustomersByName } from "../../customers/api";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../professionals/api";
+import { CategorySections } from "../../services/CategorySections";
+import { groupByCategory } from "../../services/group-by-category";
 import { priceText } from "../../services/price-text";
+import { useServiceCategories } from "../../services/use-service-categories";
 import { AgreedPriceFields } from "../AgreedPriceFields";
 import { parseAgreedPrice } from "../agreed-price";
 import { bookAsProfessional, searchMyCustomers } from "../professional-booking";
@@ -72,6 +75,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
 
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
   const services = useQuery({ queryFn: () => listMyProfessionalServices(supabase), queryKey: ["my-professional-services"] });
+  const categories = useServiceCategories(professional.data?.shopId);
   const customers = useQuery({ queryFn: () => searchMyCustomers(supabase, term), queryKey: ["professional-customers", term] });
   const client = useQuery({ enabled: presets.customerId !== null, queryFn: () => getMyClient(supabase, presets.customerId ?? ""), queryKey: ["my-client", presets.customerId] });
   // At a tapped slot only the services that end before the next appointment are offered.
@@ -163,21 +167,25 @@ function BookSteps({ onDone }: { onDone: () => void }) {
             ) : null}
 
             {step === "service" && activeServices.length > 0 ? (
-              <RadioBlock
-                items={activeServices.map((option) => ({
-                  key: option.professionalServiceId,
-                  label: `${option.serviceName} · ${option.durationMinutes} min · ${priceText(t, option.priceCents)}`,
-                  onPress: () => {
-                    setProfessionalServiceId(option.professionalServiceId);
-                    if (!slotPreset) setStartsAt(null);
-                    setAgreedPrice("");
-                    setAgreedDuration(String(option.durationMinutes));
-                    go(slotPreset ? "review" : "date");
-                  },
-                  selected: option.professionalServiceId === professionalServiceId,
-                }))}
-                testID="professional-book-services"
-              />
+              <CategorySections groups={groupByCategory(activeServices, (option) => option.serviceId, categories.data ?? [], t("categories.other"))}>
+                {(options, key) => (
+                  <RadioBlock
+                    items={options.map((option) => ({
+                      key: option.professionalServiceId,
+                      label: `${option.serviceName} · ${option.durationMinutes} min · ${priceText(t, option.priceCents)}`,
+                      onPress: () => {
+                        setProfessionalServiceId(option.professionalServiceId);
+                        if (!slotPreset) setStartsAt(null);
+                        setAgreedPrice("");
+                        setAgreedDuration(String(option.durationMinutes));
+                        go(slotPreset ? "review" : "date");
+                      },
+                      selected: option.professionalServiceId === professionalServiceId,
+                    }))}
+                    testID={key === "all" ? "professional-book-services" : `professional-book-services-${key}`}
+                  />
+                )}
+              </CategorySections>
             ) : null}
 
             {step === "date" ? <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setStartsAt(null); }} onContinue={() => go("time")} professionalId={professional.data?.id} testID="professional-book-continue-date" today={today} /> : null}

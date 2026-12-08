@@ -24,6 +24,9 @@ import { findCustomersByName, listOwnerCustomers, ownerFindOrCreateCustomer } fr
 import { NewCustomerForm } from "../../src/features/customers/NewCustomerForm";
 import type { NewCustomer } from "../../src/features/customers/NewCustomerForm";
 import { listOwnerProfessionalServices, listOwnerServices } from "../../src/features/services/api";
+import { CategorySections } from "../../src/features/services/CategorySections";
+import { groupByCategory } from "../../src/features/services/group-by-category";
+import { useServiceCategories } from "../../src/features/services/use-service-categories";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useLanguage } from "../../src/i18n/use-language";
@@ -47,6 +50,7 @@ export default function OwnerAppointmentFormScreen() {
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
+  const categories = useServiceCategories(shopId);
   const today = formatInstantInShopTime(new Date()).localDate;
   const [trail, setTrail] = useState<Step[]>(["customer"]);
   const step = trail[trail.length - 1];
@@ -239,20 +243,24 @@ export default function OwnerAppointmentFormScreen() {
             ) : null}
 
             {step === "service" ? (
-              <RadioBlock
-                items={serviceOptions.map((option) => ({
-                  key: option.id,
-                  label: option.name,
-                  onPress: () => {
-                    setSelectedServiceId(option.id);
-                    setSelectedProfessionalServiceId(null);
-                    setSelectedStartsAt(null);
-                    go("professional");
-                  },
-                  selected: option.id === selectedServiceId,
-                }))}
-                testID="owner-service-list"
-              />
+              <CategorySections groups={groupByCategory(serviceOptions, (option) => option.id, categories.data ?? [], t("categories.other"))}>
+                {(options, key) => (
+                  <RadioBlock
+                    items={options.map((option) => ({
+                      key: option.id,
+                      label: option.name,
+                      onPress: () => {
+                        setSelectedServiceId(option.id);
+                        setSelectedProfessionalServiceId(null);
+                        setSelectedStartsAt(null);
+                        go("professional");
+                      },
+                      selected: option.id === selectedServiceId,
+                    }))}
+                    testID={key === "all" ? "owner-service-list" : `owner-service-list-${key}`}
+                  />
+                )}
+              </CategorySections>
             ) : null}
 
             {step === "professional" ? (

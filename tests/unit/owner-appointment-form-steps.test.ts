@@ -5,6 +5,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 const mockPush = jest.fn();
+const mockCategories = jest.fn().mockResolvedValue([]);
+jest.mock("../../src/features/services/categories", () => ({ listServiceCategories: (...args: unknown[]) => mockCategories(...args) }));
 jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useRouter: () => ({ navigate: jest.fn(), push: mockPush }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
@@ -48,6 +50,18 @@ describe("owner appointment form: service then professional", () => {
     expect(view.getByText("Beard")).toBeTruthy();
     expect(view.queryByText(/Bruno/)).toBeNull();
     expect(view.getByTestId("step-label").props.children).toContain("Step 2 of 7");
+  });
+
+  it("groups the services by category, and a pick in the second section goes on", async () => {
+    mockCategories.mockResolvedValueOnce([{ id: "c1", name: "Hair", position: 1, serviceIds: ["s1"] }]);
+    const view = await toServiceStep();
+
+    await waitFor(() => expect(view.getByTestId("category-c1")).toHaveTextContent("Hair"));
+    expect(view.getByTestId("owner-service-list-c1")).toHaveTextContent("Haircut");
+    expect(view.getByTestId("owner-service-list-other")).toHaveTextContent("Beard");
+    expect(view.getByTestId("category-other")).toHaveTextContent("Other");
+    await fireEvent.press(view.getByText("Beard"));
+    expect(view.getByTestId("owner-professional-list")).toBeTruthy();
   });
 
   it("then offers only the professionals who offer the chosen service", async () => {
