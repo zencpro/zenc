@@ -739,8 +739,9 @@ export const en = {
       customerTitle: "Choose the customer",
       dateTitle: "Choose the date",
       reviewTitle: "Review the appointment",
+      categoryTitle: "Choose the category",
       serviceTitle: "Choose the service",
-      steps: { professional: "Professional", confirm: "Confirm", customer: "Customer", date: "Date", review: "Review", service: "Service", time: "Time" },
+      steps: { category: "Category", professional: "Professional", confirm: "Confirm", customer: "Customer", date: "Date", review: "Review", service: "Service", time: "Time" },
       timeTitle: "Choose the time",
     },
     professionals: {

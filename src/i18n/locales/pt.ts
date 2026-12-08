@@ -738,8 +738,9 @@ export const pt: DeepStringRecord<typeof en> = {
       customerTitle: "Escolha o cliente",
       dateTitle: "Escolha a data",
       reviewTitle: "Revise o agendamento",
+      categoryTitle: "Escolha a categoria",
       serviceTitle: "Escolha o serviço",
-      steps: { professional: "Profissional", confirm: "Confirmar", customer: "Cliente", date: "Data", review: "Revisão", service: "Serviço", time: "Horário" },
+      steps: { category: "Categoria", professional: "Profissional", confirm: "Confirmar", customer: "Cliente", date: "Data", review: "Revisão", service: "Serviço", time: "Horário" },
       timeTitle: "Escolha o horário",
     },
     professionals: {
