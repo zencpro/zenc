@@ -42,6 +42,12 @@ describe("DuplicateCustomerDialog", () => {
     expect(view.getByTestId("duplicate-create")).toBeTruthy();
   });
 
+  it("shows a masked phone as it came, without trying to format it", async () => {
+    const view = await render(show([{ ...joao, phone: "•••• 0001" }]));
+
+    expect(view.getByText("•••• 0001")).toBeTruthy();
+  });
+
   it("closes with the X and with a tap outside", async () => {
     const onClose = jest.fn();
     const view = await render(show([joao], { onClose }));

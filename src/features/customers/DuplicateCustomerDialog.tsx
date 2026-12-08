@@ -30,7 +30,8 @@ export function DuplicateCustomerDialog({ matches, onClose, onCreate, onUse }: {
             {matches.map((match) => (
               <View className="gap-2" key={match.id}>
                 {single ? null : <Text className="text-base font-sans-semibold text-ink">{match.fullName}</Text>}
-                {match.phone ? <Text className="text-sm font-sans text-neutral-600">{formatPhone(match.phone)}</Text> : null}
+                {/* A professional gets only the end of a stranger's phone ("•••• 0001"): that is shown as it came. */}
+                {match.phone ? <Text className="text-sm font-sans text-neutral-600">{/^\d+$/.test(match.phone) ? formatPhone(match.phone) : match.phone}</Text> : null}
                 <Button label={t(single ? "duplicateCustomer.use" : "duplicateCustomer.useThis")} onPress={() => onUse(match)} testID={`duplicate-use-${match.id}`} />
               </View>
             ))}
