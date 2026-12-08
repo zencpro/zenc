@@ -1,6 +1,6 @@
 # Shop partners and invites for existing accounts
 
-Date: 2026-12-06, revised 2026-12-08 against main 4f7a51d. Status: revised design, waiting for the answers in "Open questions"; not implemented.
+Date: 2026-12-06, revised 2026-12-08 against main 4f7a51d. Status: approved 2026-12-08 (see "Approved answers"); not implemented. Starts only after Blocks B, C and E are in main.
 
 ## Problem
 
@@ -50,7 +50,7 @@ A manager level is expected later. It must arrive without remodelling access aga
 - `has_shop_role(shop_id, roles)`; `is_shop_owner(shop_id)` becomes `has_shop_role(shop_id, '{partner}')`, same name and signature.
 - Every `owner_user_id = auth.uid()` lookup becomes `owner_user_id = my_primary_user_id()` (the primary partner of the caller's shop). The migration rewrites them mechanically (`pg_get_functiondef` + one regex, then `execute`), so signatures, security, search_path and grants stay, and functions added by later blocks are included. A test asserts none is left.
 - `shops_update_owner` becomes `using` and `with check (is_shop_owner(id))`. Without this a second partner cannot save the business screen.
-- **`owner_user_id` becomes the "primary partner" pointer** (open question 1): always a current partner who has signed in; when that person leaves, is demoted or removed, it moves to the oldest remaining one. The impersonation jobs, the `unique` and `restrict` constraints and `create_shop` keep working. Who created the business stays in `shop_member_events`.
+- **`owner_user_id` becomes the "primary partner" pointer**: always a current partner who has signed in; when that person leaves, is demoted or removed, it moves to the oldest remaining one. The impersonation jobs, the `unique` and `restrict` constraints and `create_shop` keep working. Who created the business stays in `shop_member_events`.
 - `create_shop` also inserts the membership and refuses an account that has one.
 - Owner notifications loop over `shop_partner_ids(shop_id)`. A shop with one partner produces exactly today's rows and keys.
 
@@ -65,7 +65,7 @@ A manager level is expected later. It must arrive without remodelling access aga
 
 ### Partners and removal
 
-- `promote_professional_to_partner`, `demote_partner` (creates the professional row if missing), `remove_partner`, `leave_business`, `remove_staff_access` (open question 2).
+- `promote_professional_to_partner`, `demote_partner` (creates the professional row if missing), `remove_partner`, `leave_business`, `remove_staff_access`.
 - Removing someone unlinks the account (`role = 'customer'`); the professional row, its agenda and history stay until someone deactivates it.
 - **Last-partner guard** counts only partners who have signed in, so a never-opened invite cannot leave the business without anyone able to enter.
 
@@ -103,7 +103,7 @@ Every action uses the standard confirmation pop-up. A partner's app is the owner
 
 ## Delivery
 
-Start after Blocks B, C and E are merged (C adds more owner lookups). Two PRs (open question 6):
+Start after Blocks B, C and E are merged (C adds more owner lookups). Two PRs:
 1. **Access** (nothing visible): `shop_members`, the rewrites, notification fan-out, the two deletion fixes. The production rehearsal happens here.
 2. **Team**: invites, partner management, screens, e-mail.
 
@@ -111,11 +111,13 @@ Start after Blocks B, C and E are merged (C adds more owner lookups). Two PRs (o
 
 Manager level; moving staff into `shop_members`; per-area permissions; dual-role accounts.
 
-## Open questions (recommendation first)
+## Approved answers (user, 2026-12-08)
 
-1. `owner_user_id` as a moving "primary partner" pointer (recommended: the jobs that impersonate the owner and the delete restriction keep working), or kept fixed as the creator (then both jobs and the foreign key must change, and a creator who leaves can never delete the account).
-2. Add "Remover acesso" for staff now (recommended: without it a customer who became staff never gets the customer area back), or later.
-3. Should invites to new e-mails also appear in "Convites pendentes" until first sign-in (recommended: yes, one list; Cancelar deletes the unused account)?
-4. A customer with an active recurring plan accepts: allow with the warning (recommended), or require cancelling the plan first?
-5. Someone whose professional link at another business is deactivated: free to be invited (recommended), or still "part of another business"?
-6. Two PRs (recommended) or one.
+1. `owner_user_id` points to the primary partner and moves if that person leaves.
+2. "Remover acesso" for staff is part of this delivery.
+3. Invites to new e-mails also appear in "Convites pendentes" until the first sign-in.
+4. A customer with an active recurring plan can accept, after the warning.
+5. Someone deactivated at another business can be invited.
+6. Two PRs: access first (invisible, with the rehearsal on the restored production backup), then the team screens.
+
+Also approved: the invite e-mail limits (one resend per invite per 10 minutes, 20 invites per business per day).
