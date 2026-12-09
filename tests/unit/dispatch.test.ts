@@ -21,6 +21,7 @@ function deps(patch: Partial<Deps> = {}) {
     sendWeb: async (subscription) => { calls.push(`web:${subscription.endpoint}`); return { status: 201 }; },
     sendEmail: async (email, key) => { calls.push(`email:${email.to}:${key}`); return { ok: true }; },
     appointmentsUrl: (slug) => `https://${slug}.zencpro.app/appointments`,
+    inviteUrl: () => "https://example/invite",
     ...patch,
   };
 

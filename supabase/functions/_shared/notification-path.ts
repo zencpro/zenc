@@ -8,6 +8,7 @@ const PAYOUTS: Record<Role, string> = { customer: "/appointments", owner: "/payo
 export function notificationPath(eventType: string, role: string | null): string {
   const key: Role = role === "owner" || role === "professional" ? role : "customer";
 
+  if (eventType.startsWith("team.")) return "/professionals";
   if (eventType.startsWith("payout.")) return PAYOUTS[key];
   if (eventType === "recurrence.conflict") return "/recurrence-conflicts";
 

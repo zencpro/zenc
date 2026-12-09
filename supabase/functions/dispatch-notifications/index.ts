@@ -72,10 +72,12 @@ function sendWeb(subscription: WebSubscription, message: { body: string; title: 
 const sendEmail = (email: OutgoingEmail, idempotencyKey: string) =>
   createResendSender({ apiKey: Deno.env.get("RESEND_API_KEY"), from: Deno.env.get("EMAIL_FROM") })(email, idempotencyKey);
 
-const appointmentsUrl = (slug: string | null) => buildShopUrl(Deno.env.get("SHOP_URL_TEMPLATE") ?? DEFAULT_SHOP_URL_TEMPLATE, slug ?? "app", "/appointments");
+const shopPage = (path: string) => (slug: string | null) => buildShopUrl(Deno.env.get("SHOP_URL_TEMPLATE") ?? DEFAULT_SHOP_URL_TEMPLATE, slug ?? "app", path);
+const appointmentsUrl = shopPage("/appointments");
 
 const dispatchRows = createDispatcher({
   appointmentsUrl,
+  inviteUrl: shopPage("/invite"),
   logoUrl: Deno.env.get("EMAIL_LOGO_URL"),
   deactivateExpo: async (token) => { await supabaseRpc("deactivate_notification_token", { target_expo_push_token: token }); },
   deactivateWeb: async (endpoint) => { await supabaseRpc("deactivate_web_subscription", { target_endpoint: endpoint }); },
