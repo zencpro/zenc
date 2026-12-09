@@ -157,6 +157,20 @@ const PAYOUT_TITLES: Record<string, Record<Locale, string>> = {
   "payout.paid": { en: "Payout received", es: "Pago recibido", pt: "Repasse recebido" },
 };
 
+// A partner is told how an invite ended.
+const TEAM: Record<string, Record<Locale, { body: (name: string) => string; title: string }>> = {
+  "team.invite_accepted": {
+    en: { body: (n) => `${n} is now part of the team.`, title: "Invite accepted" },
+    es: { body: (n) => `${n} ya forma parte del equipo.`, title: "Invitación aceptada" },
+    pt: { body: (n) => `${n} agora faz parte da equipe.`, title: "Convite aceito" },
+  },
+  "team.invite_declined": {
+    en: { body: (n) => `${n} declined the invite.`, title: "Invite declined" },
+    es: { body: (n) => `${n} rechazó la invitación.`, title: "Invitación rechazada" },
+    pt: { body: (n) => `${n} recusou o convite.`, title: "Convite recusado" },
+  },
+};
+
 function formatWhen(startsAt: unknown, locale: Locale, timeZone: string) {
   const date = new Date(String(startsAt));
 
@@ -188,6 +202,9 @@ export function buildMessage(
   timeZone: string = DEFAULT_TIME_ZONE,
 ) {
   const language = normalizeLocale(locale);
+  const team = TEAM[eventType]?.[language];
+
+  if (team) return { body: team.body(typeof payload.name === "string" ? payload.name : ""), title: team.title };
 
   if (eventType === "recurrence.conflict") {
     const template = CONFLICT[language];

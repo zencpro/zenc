@@ -20,6 +20,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { resolveAuthRedirect } from "../src/features/auth/session";
 import { useSetupPending } from "../src/features/setup/use-setup-pending";
 import { usePendingLegal } from "../src/features/legal/use-pending-legal";
+import { clearInviteEntry, hasInviteEntry } from "../src/features/team/invite-entry";
 import { CurrentShopProvider } from "../src/features/shops/CurrentShopProvider";
 import { NotificationsPromptGate } from "../src/features/notifications/NotificationsPromptGate";
 import { ShopGate } from "../src/features/shops/ShopGate";
@@ -56,6 +57,7 @@ export function RootNavigator() {
   const redirect = useMemo(
     () =>
       resolveAuthRedirect({
+        inviteEntry: hasInviteEntry(),
         ownerSetupPending: setupPending,
         pendingLegal,
         profileRole: profile?.role ?? null,
@@ -64,6 +66,11 @@ export function RootNavigator() {
       }),
     [pendingLegal, profile?.role, segments, session, setupPending],
   );
+
+  // Back on the invite screen: the intention is spent.
+  useEffect(() => {
+    if (session && (segments as string[])[0] === "invite") clearInviteEntry();
+  }, [segments, session]);
 
   useEffect(() => {
     // While the consents are loading `pending` is empty: redirecting then would bounce a blocked user off /accept-terms.

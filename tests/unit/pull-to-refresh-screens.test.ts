@@ -36,12 +36,13 @@ const KEEP = [
   "app/(professional)/clients/index.tsx",
   "src/features/packages/PackageDetailScreen.tsx",
   "src/features/packages/customer/CustomerPackageScreen.tsx",
+  // Equipe: partners and invites change when other people accept, decline or leave.
+  "app/(owner)/professionals.tsx",
 ];
 const REMOVED = [
   "app/(owner)/shop.tsx",
   "app/(owner)/schedule.tsx",
   "app/(owner)/services.tsx",
-  "app/(owner)/professionals.tsx",
   "app/(owner)/professional-profile.tsx",
   "app/(owner)/recurrence-plans.tsx",
   "app/(owner)/monthly-customers.tsx",

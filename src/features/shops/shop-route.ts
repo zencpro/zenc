@@ -47,7 +47,8 @@ export function resolveShopRoute({ canRedirect, currentSlug, mySlug, role, shopR
 const STAFF_PATHS = ["/login", "/forgot-password"];
 
 export const closedShopAllows = (pathname: string, staffEntry = false) =>
-  LEGAL_PATHS.includes(pathname) || pathname === "/reset-password" || (staffEntry && STAFF_PATHS.includes(pathname));
+  // /invite: a partner can be invited while the business is still being set up.
+  LEGAL_PATHS.includes(pathname) || pathname === "/reset-password" || pathname === "/invite" || (staffEntry && STAFF_PATHS.includes(pathname));
 
 // The one action on the closed page: staff of this business (the owner finishing the setup) sign in; anyone already signed in who is not
 // staff of it can only sign out.

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { inviteError } from "../team/api";
 import { DomainError, toDomainError } from "../../lib/errors/domain-errors";
 import type {
   ProfessionalCompensation,
@@ -325,18 +326,10 @@ export async function inviteProfessional(
     body: input.email ? { professionalId: input.professionalId, email: input.email } : { professionalId: input.professionalId },
   });
 
-  if (error) {
-    const status = (error as { context?: { status?: number } }).context?.status;
-    throw status === 409
-      ? new DomainError("PROFESSIONAL_INVITE_CONFLICT", "This professional already has an account or the email is in use.")
-      : status === 403
-        ? new DomainError("BOOKING_FORBIDDEN", "You cannot create this appointment.")
-        : status === 429
-          ? new DomainError("PROFESSIONAL_INVITE_RATE_LIMITED", "Too many e-mails sent right now. Try again in a few minutes.")
-          : new DomainError("PROFESSIONAL_INVITE_FAILED", "Unable to send the invite.");
-  }
+  if (error) throw await inviteError(error);
 
-  return data as { email?: string; userId: string };
+  // `invited`: the e-mail already has an account, which must accept; otherwise the account was created and linked.
+  return data as { email?: string; invited?: boolean; userId?: string };
 }
 
 export type WorkingPeriodView = { endTime: string; startTime: string; weekday: number };

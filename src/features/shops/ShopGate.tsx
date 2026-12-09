@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, Text, View } from "react-native";
 
 import { signOut } from "../auth/api";
 import { LegalFooter } from "../legal/LegalLinks";
+import { hasInviteEntry } from "../team/invite-entry";
 import { Button } from "../../components/ui/Button";
 import { Screen } from "../../components/ui/Screen";
 import { useSupabaseSession } from "../../providers/AppProviders";
@@ -75,7 +76,7 @@ export function ShopGate({ children }: PropsWithChildren) {
 
   if (route.kind === "coming-soon") {
     // The legal documents stay readable and the staff can reach the login (and password recovery) to finish the setup.
-    if (closedShopAllows(pathname, staffEntry) || entry !== null) return <>{children}</>;
+    if (closedShopAllows(pathname, staffEntry || hasInviteEntry()) || entry !== null) return <>{children}</>;
 
     const action = closedShopAction(session !== null);
 

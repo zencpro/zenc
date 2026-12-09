@@ -19,9 +19,13 @@ type Setup = {
   inviteStatus?: number;
   owner?: boolean;
   professional?: Record<string, unknown> | null;
+  // What the database says about the e-mail: an account invite was recorded, there is no account, or it refuses.
+  team?: { code?: string; result?: string };
+  member?: boolean;
+  memberStatus?: number;
 };
 
-function setup({ authUser = null, deleteStatus = 200, inviteBody, inviteStatus = 200, owner = true, professional = { active: true, id: ID, shop_id: SHOP, user_id: null } }: Setup = {}) {
+function setup({ authUser = null, deleteStatus = 200, inviteBody, inviteStatus = 200, owner = true, professional = { active: true, id: ID, shop_id: SHOP, user_id: null }, team = { result: "new_account" }, member = true, memberStatus = 201 }: Setup = {}) {
   const calls: Array<{ body?: string; method: string; url: string }> = [];
   const fetchFn = jest.fn(async (url: string, init: { body?: string; method?: string } = {}) => {
     const method = init.method ?? "GET";
@@ -29,8 +33,12 @@ function setup({ authUser = null, deleteStatus = 200, inviteBody, inviteStatus =
     const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
     if (url === "http://api/auth/v1/user") return reply(200, { id: "owner" });
-    if (url.includes("/rest/v1/professionals?id=eq.") && method === "GET") return reply(200, professional ? [professional] : []);
+    if (url.includes("/rest/v1/professionals?") && method === "GET") return reply(200, professional ? [professional] : []);
     if (url.endsWith("/rpc/is_shop_owner")) return reply(200, owner);
+    if (url.endsWith("/rpc/create_team_invite")) return team.code ? reply(400, { code: team.code, message: "x" }) : reply(200, team.result);
+    if (url.endsWith("/rpc/get_my_shop")) return reply(200, [{ shop_id: SHOP, slug: "ana" }]);
+    if (url.includes("/rest/v1/shop_members") && method === "GET") return reply(200, member ? [{ user_id: USER }] : []);
+    if (url.endsWith("/rest/v1/shop_members") && method === "POST") return reply(memberStatus, []);
     if (url.includes("/rest/v1/shops")) return reply(200, [{ name: "Barbearia Ana", slug: "ana" }]);
     if (url === `http://api/auth/v1/admin/users/${USER}` && method === "GET") return authUser ? reply(200, authUser) : reply(404, {});
     if (url === `http://api/auth/v1/admin/users/${USER}` && method === "DELETE") return reply(deleteStatus, {});
@@ -213,5 +221,99 @@ describe("invite-professional, diagnostics", () => {
     logged.mockClear();
     await setup().run({ email: "ana@example.com", professionalId: ID });
     expect(logged).not.toHaveBeenCalled();
+  });
+});
+
+const rpcBody = (calls: Array<{ body?: string; url: string }>) => JSON.parse(calls.find((c) => c.url.endsWith("/rpc/create_team_invite"))!.body!);
+
+describe("an e-mail that already has an account", () => {
+  it("records the invite in the database, with the caller's own token, and sends no account invite", async () => {
+    const { calls, isInvite, isLink, run } = setup({ team: { result: "invited" } });
+    const response = await run({ email: "ana@example.com", professionalId: ID });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: "ana@example.com", invited: true });
+    expect(rpcBody(calls)).toEqual({ p_email: "ana@example.com", p_level: "professional", p_professional_id: ID });
+    expect(calls.some(isInvite) || calls.some(isLink)).toBe(false);
+  });
+
+  it.each([
+    ["P0060", 409, "TEAM_OTHER_BUSINESS"],
+    ["P0061", 409, "TEAM_ALREADY_MEMBER"],
+    ["P0062", 409, "TEAM_INVITE_INVALID"],
+    ["P0063", 429, "TEAM_INVITE_RATE_LIMITED"],
+    ["42501", 403, "FORBIDDEN"],
+  ])("passes the refusal %s on", async (code, status, name) => {
+    const { calls, isInvite, run } = setup({ team: { code } });
+    const response = await run({ email: "ana@example.com", level: "partner" });
+
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ code: name });
+    expect(calls.some(isInvite)).toBe(false);
+  });
+});
+
+describe("a partner invited by a new e-mail", () => {
+  it("creates the account, makes it a partner and an owner; no professional is touched", async () => {
+    const { calls, isInvite, isLink, run } = setup();
+    const response = await run({ email: "bia@example.com", level: "partner" });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: "bia@example.com", userId: NEW_USER });
+    expect(rpcBody(calls)).toEqual({ p_email: "bia@example.com", p_level: "partner", p_professional_id: null });
+    expect(JSON.parse(calls.find(isInvite)!.body!)).toEqual({ data: { business_name: "Barbearia Ana", partner: true }, email: "bia@example.com" });
+    const joined = calls.find((c) => c.method === "POST" && c.url.endsWith("/rest/v1/shop_members"))!;
+    expect(JSON.parse(joined.body!)).toEqual({ invited_by: "owner", shop_id: SHOP, user_id: NEW_USER });
+    expect(JSON.parse(calls.find((c) => c.url.includes("/rest/v1/profiles"))!.body!)).toEqual({ role: "owner" });
+    expect(calls.some(isLink)).toBe(false);
+  });
+
+  it("removes the new account when it cannot join", async () => {
+    const { calls, run } = setup({ memberStatus: 409 });
+
+    expect((await run({ email: "bia@example.com", level: "partner" })).status).toBe(500);
+    expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith(NEW_USER))).toBe(true);
+  });
+
+  it("is forbidden for someone who is not a partner", async () => {
+    const { calls, isInvite, run } = setup({ owner: false });
+
+    expect((await run({ email: "bia@example.com", level: "partner" })).status).toBe(403);
+    expect(calls.some(isInvite)).toBe(false);
+  });
+
+  it("resends to a partner who never used the invite: the old account goes, the same e-mail is invited", async () => {
+    const { calls, index, isDelete, isInvite, run } = setup({ authUser: neverSignedIn });
+    const response = await run({ level: "partner", userId: USER });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: "ana@example.com", userId: NEW_USER });
+    expect(index(isDelete)).toBeLessThan(index(isInvite));
+    expect(calls.some((c) => c.url.endsWith("/rpc/create_team_invite"))).toBe(false);
+  });
+});
+
+describe("cancelling an invite to a new e-mail", () => {
+  it("deletes the account that was never used", async () => {
+    const { calls, isDelete, isInvite, run } = setup({ authUser: neverSignedIn });
+    const response = await run({ action: "cancel", userId: USER });
+
+    expect(response.status).toBe(200);
+    expect(calls.some(isDelete)).toBe(true);
+    expect(calls.some(isInvite)).toBe(false);
+  });
+
+  it("never deletes an account someone has used", async () => {
+    const { calls, isDelete, run } = setup({ authUser: { ...neverSignedIn, last_sign_in_at: "2026-12-01T00:00:00Z" } });
+
+    expect((await run({ action: "cancel", userId: USER })).status).toBe(409);
+    expect(calls.some(isDelete)).toBe(false);
+  });
+
+  it("never touches an account of another business", async () => {
+    const { calls, isDelete, run } = setup({ authUser: neverSignedIn, member: false, professional: null });
+
+    expect((await run({ action: "cancel", userId: USER })).status).toBe(403);
+    expect(calls.some(isDelete)).toBe(false);
   });
 });

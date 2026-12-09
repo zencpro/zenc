@@ -81,7 +81,7 @@ subject = "Confirme seu novo e-mail na Zenc"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.invite]
-subject = "Você foi convidado para {{ .Data.business_name }} na Zenc"
+subject = "{{ if .Data.partner }}Você foi convidado para ser sócio de {{ .Data.business_name }} na Zenc{{ else }}Você foi convidado para {{ .Data.business_name }} na Zenc{{ end }}"
 content_path = "./supabase/templates/invite.html"
 
 [auth.sms]

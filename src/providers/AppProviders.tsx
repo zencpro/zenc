@@ -3,6 +3,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import React, {
   createContext,
   type PropsWithChildren,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -25,6 +26,8 @@ import { bindQueryFocusToAppState } from "../lib/query-focus";
 type SessionContextValue = {
   isLoading: boolean;
   profile: Profile | null;
+  // After something changed the account's role (a team invite accepted, leaving a business).
+  refreshProfile: () => Promise<void>;
   session: Session | null;
   supabase: SupabaseClient;
 };
@@ -51,6 +54,9 @@ export function AppProviders({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const syncSequence = useRef(0);
   const syncedUserId = useRef<string | null>(null);
+  const refreshProfile = useCallback(async () => {
+    setProfile(await getCurrentProfile(supabase));
+  }, [supabase]);
 
   useEffect(() => {
     let active = true;
@@ -159,7 +165,7 @@ export function AppProviders({ children }: PropsWithChildren) {
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
         <SessionContext.Provider
-          value={{ isLoading: isLoading || !languageReady, profile, session, supabase }}
+          value={{ isLoading: isLoading || !languageReady, profile, refreshProfile, session, supabase }}
         >
           <KeyboardProvider>{children}</KeyboardProvider>
         </SessionContext.Provider>

@@ -5,6 +5,8 @@ import React from "react";
 const mockRpc = jest.fn();
 const mockShop = { id: "shop1", name: "Studio", phone: "1133334444", ready: true, selfBooking: false, whatsapp: "11912345678" };
 
+// The invite card has its own tests (it reads the database and refreshes on focus).
+jest.mock("../../src/features/team/InviteCard", () => ({ InviteCard: () => null }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useRouter: () => ({ push: jest.fn(), replace: jest.fn() }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));

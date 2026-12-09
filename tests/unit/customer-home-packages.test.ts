@@ -5,6 +5,8 @@ import React from "react";
 const mockPush = jest.fn();
 const mockRpc = jest.fn();
 
+// The invite card has its own tests; this one counts the package calls.
+jest.mock("../../src/features/team/InviteCard", () => ({ InviteCard: () => null }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useRouter: () => ({ push: mockPush }) }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));

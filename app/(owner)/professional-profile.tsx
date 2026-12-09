@@ -20,6 +20,7 @@ import { CompensationEditor } from "../../src/features/professionals/owner/Compe
 import { useOwnerProfessionals } from "../../src/features/professionals/owner/use-owner-professionals";
 import { errorMessage } from "../../src/i18n/errors";
 import { useFromSetup } from "../../src/features/setup/from-setup";
+import { TeamAccess } from "../../src/features/team/TeamAccess";
 import { useBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
@@ -59,7 +60,8 @@ export default function OwnerProfessionalProfileScreen() {
     onError: (error) => setInviteStatus({ message: errorMessage(error, t, t("owner.professionals.inviteError")), variant: "error" }),
     onSuccess: (result, variables) => {
       setInviteEmail("");
-      setInviteStatus({ message: t("owner.professionals.inviteSentTo", { email: result.email ?? variables }), variant: "success" });
+      // Someone who already has an account has to accept before they are linked.
+      setInviteStatus({ message: t(result.invited ? "team.partners.invitedAccount" : "owner.professionals.inviteSentTo", { email: result.email ?? variables }), variant: "success" });
       void refresh();
     },
   });
@@ -117,6 +119,8 @@ export default function OwnerProfessionalProfileScreen() {
                     </View>
                   </Card>
                 ) : null}
+
+                {professional.userId && signedIn && professional.active ? <TeamAccess onRemoved={back} professionalId={professional.id} userId={professional.userId} /> : null}
 
                 <CompensationEditor professional={professional} onFeedback={notify} />
                 <ProfessionalServicesEditor professional={professional} onFeedback={notify} />

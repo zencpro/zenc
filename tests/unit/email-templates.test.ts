@@ -71,6 +71,17 @@ describe("template specifics", () => {
     for (const name of ["confirmation", "recovery", "email_change"]) expect(html(name)).not.toContain("business_name");
   });
 
+  // The subject lives in config.toml, not in the template: it needs its own partner wording.
+  it("a partner's invite says so in the subject too, and staff's stays as it was", () => {
+    const subject = readFileSync("supabase/config.toml", "utf8").match(/\[auth\.email\.template\.invite\]\nsubject = "(.*)"/)![1];
+
+    expect(subject).toBe(
+      "{{ if .Data.partner }}Você foi convidado para ser sócio de {{ .Data.business_name }} na Zenc{{ else }}Você foi convidado para {{ .Data.business_name }} na Zenc{{ end }}",
+    );
+    // The same two sentences head the e-mail.
+    expect(html("invite")).toContain(subject);
+  });
+
   it("the invite names the business", () => {
     expect(html("invite")).toContain("Você foi convidado para {{ .Data.business_name }} na Zenc");
   });

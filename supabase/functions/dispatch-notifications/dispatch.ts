@@ -1,11 +1,12 @@
 import { notificationPath } from "../_shared/notification-path.ts";
-import { buildReminderEmail } from "./email.ts";
-import type { ReminderPayload } from "./email.ts";
+import { buildInviteEmail, buildReminderEmail } from "./email.ts";
+import type { InvitePayload, ReminderPayload } from "./email.ts";
 import { buildMessage, withShopName } from "./messages.ts";
 import type { EmailSendResult, OutgoingEmail } from "./resend.ts";
 
 // The reminder e-mail is its own outbox row (see migration 0082): it is only ever sent as e-mail, and a retry never touches push.
 export const EMAIL_REMINDER_EVENT = "appointment.reminder_email";
+export const TEAM_INVITE_EVENT = "team.invite_email";
 
 export type WebSubscription = { endpoint: string; keys: { auth: string; p256dh: string } };
 
@@ -30,6 +31,7 @@ export type Message = { body: string; title: string; url?: string };
 
 export type Deps = {
   appointmentsUrl: (slug: string | null) => string;
+  inviteUrl: (slug: string | null) => string;
   // Optional address of the e-mail logo (EMAIL_LOGO_URL); production uses the default.
   logoUrl?: string;
   deactivateExpo: (token: string) => Promise<void>;
@@ -81,10 +83,14 @@ export function createDispatcher(deps: Deps) {
   // One attempt per token row; it only deactivates dead tokens and reports what happened. The notification's own state is decided
   // once per outbox id by the caller (mark_notification_sent/failed act only on a row still "sending": the first call would win).
   async function attempt(row: ClaimedNotification): Promise<Attempt> {
-    if (row.event_type === EMAIL_REMINDER_EVENT) {
+    if (row.event_type === EMAIL_REMINDER_EVENT || row.event_type === TEAM_INVITE_EVENT) {
       if (!row.recipient_email) return { outcome: "skipped" };
 
-      const email = buildReminderEmail(row.payload as ReminderPayload, deps.appointmentsUrl(row.shop_slug), deps.logoUrl);
+      const asCustomer = row.recipient_role !== "owner" && row.recipient_role !== "professional";
+      const email =
+        row.event_type === TEAM_INVITE_EVENT
+          ? buildInviteEmail(row.payload as InvitePayload, deps.inviteUrl(row.shop_slug), deps.logoUrl)
+          : buildReminderEmail(row.payload as ReminderPayload, deps.appointmentsUrl(row.shop_slug), deps.logoUrl, asCustomer);
       const result = await deps.sendEmail({ ...email, to: row.recipient_email }, row.id);
 
       if (!result.ok) return { error: result.error ?? "E-mail delivery failed", outcome: "failed" };

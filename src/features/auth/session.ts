@@ -3,6 +3,8 @@ import type { Session } from "@supabase/supabase-js";
 import type { AppRole } from "./types";
 
 type ResolveAuthRedirectInput = {
+  // They signed in from the invite screen: return there instead of the home.
+  inviteEntry?: boolean;
   // An owner whose business is not open yet is kept on the setup checklist instead of the panel.
   ownerSetupPending?: boolean;
   // A legal document the user has not accepted in its current version: the app is blocked behind /accept-terms.
@@ -33,6 +35,7 @@ const GROUP_ROLE: Record<string, AppRole> = {
 };
 
 export function resolveAuthRedirect({
+  inviteEntry = false,
   ownerSetupPending = false,
   pendingLegal = false,
   profileRole,
@@ -44,6 +47,9 @@ export function resolveAuthRedirect({
   }
 
   const group = getTopLevelGroup(segments);
+
+  // The invite screen says "sign in" itself.
+  if (!session && segments[0] === "invite") return null;
 
   if (!session) {
     return group === "(auth)" ? null : LOGIN_ROUTE;
@@ -58,7 +64,7 @@ export function resolveAuthRedirect({
   }
 
   if (group === "(auth)") {
-    return HOME_ROUTE;
+    return inviteEntry ? "/invite" : HOME_ROUTE;
   }
 
   if (profileRole === "owner" && group === "(owner)") {
