@@ -33,6 +33,7 @@ import {
 } from "../../../src/features/recurrence/requests-api";
 import type { RecurrenceRequest } from "../../../src/features/recurrence/requests-api";
 import { useCurrentShop } from "../../../src/features/shops/CurrentShopProvider";
+import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
@@ -66,6 +67,7 @@ export default function CustomerRecurrenceScreen() {
   const [cancelTarget, setCancelTarget] = useState<RecurrenceRequest | null>(null);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
+  const bookingOff = useSelfBookingOff();
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : back());
 
   const shopId = useCurrentShop().shop?.id ?? "";
@@ -196,7 +198,7 @@ export default function CustomerRecurrenceScreen() {
 
             {step === "list" ? (
               <>
-                {currentPlans.length === 0 ? <Button label={t("recurrence.request")} onPress={() => startFlow(false)} testID="recurrence-request" /> : null}
+                {bookingOff ? <SelfBookingOffNotice /> : currentPlans.length === 0 ? <Button label={t("recurrence.request")} onPress={() => startFlow(false)} testID="recurrence-request" /> : null}
                 {requests.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
                 {requests.data && requests.data.length === 0 ? <EmptyState title={t("recurrence.empty")} /> : null}
                 {currentPlans.map((request) => requestCard(request, false))}
@@ -284,7 +286,7 @@ export default function CustomerRecurrenceScreen() {
           </View>
         </View>
       </ScrollView>
-      {showBar ? (
+      {showBar && !bookingOff ? (
         <BottomActionBar>
           <Button label={t("recurrence.changePlan")} onPress={() => startFlow(true)} testID="plan-change" />
         </BottomActionBar>

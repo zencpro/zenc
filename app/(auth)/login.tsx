@@ -11,6 +11,7 @@ import { Screen } from "../../src/components/ui/Screen";
 import { Wordmark } from "../../src/components/domain/Wordmark";
 import { signInWithPassword } from "../../src/features/auth/api";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
+import { SelfBookingOffBusiness } from "../../src/features/shops/SelfBookingOff";
 import { errorMessage } from "../../src/i18n/errors";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
@@ -53,6 +54,7 @@ export default function LoginScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <Wordmark />
+            {shop?.ready && shop.selfBooking === false ? <SelfBookingOffBusiness /> : null}
             <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{t("auth.login.title")}</Text>
             <Text className="text-base font-sans text-neutral-600">{bare ? `${t("shopGate.bareTitle")}. ${t("shopGate.staffLoginHint")}` : t("auth.login.subtitle")}</Text>
             <Input {...field(0)} autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" label={t("common.email")} onChangeText={setEmail} placeholder={t("examples.email")} testID="login-email" value={email} />

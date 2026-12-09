@@ -18,6 +18,7 @@ import { useMyProfile } from "../../../src/features/account/use-my-profile";
 import { HomePackageCard } from "../../../src/features/packages/customer/HomePackageCard";
 import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
 import { useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
+import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
 import { useShopInfo } from "../../../src/features/shops/use-shop-info";
 import { listMyCustomers } from "../../../src/features/customers/api";
 import { useRefresh } from "../../../src/lib/use-refresh";
@@ -44,6 +45,7 @@ export default function CustomerHomeScreen() {
   const packages = useMyPackages();
   const currentPackages = (packages.data ?? []).filter(isCurrentPackage);
   const next = upcoming.data?.[0];
+  const bookingOff = useSelfBookingOff();
   const profile = useMyProfile();
   const { hours, shop } = useShopInfo();
   const refresh = useRefresh([upcoming.refetch, customers.refetch, packages.refetch]);
@@ -61,8 +63,8 @@ export default function CustomerHomeScreen() {
             {!upcoming.isLoading && !upcoming.error && !next ? <EmptyState title={t("home.empty")} /> : null}
             {next ? <AppointmentCard {...toCardProps(next)} onPress={() => router.push("/appointments")} testID="home-next-appointment" /> : null}
             {currentPackages.map((sold) => <HomePackageCard key={sold.id} onPress={() => router.push(`/me/package?id=${sold.id}` as never)} sold={sold} />)}
-            <Button label={t("home.bookCta")} onPress={() => router.push("/book")} size="lg" />
-            {shop ? <ShopInfoCard hours={hours} shop={shop} /> : null}
+            {bookingOff ? <SelfBookingOffNotice /> : <Button label={t("home.bookCta")} onPress={() => router.push("/book")} size="lg" />}
+            {shop ? <ShopInfoCard hideContact={bookingOff} hours={hours} shop={shop} /> : null}
           </View>
           <Toast message={t("home.bookingScheduled")} onDismiss={() => setConfirmed(false)} variant="success" visible={confirmed} />
         </View>
