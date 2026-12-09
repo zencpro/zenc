@@ -21,10 +21,13 @@ import { useSupabaseSession } from "../../providers/AppProviders";
 import { fitsBefore } from "../booking-type/presets";
 import { sellPackage } from "./api";
 import { PackageBookingSteps } from "./BookingSteps";
+import { StepBar } from "../../components/domain/StepBar";
 import type { BookingChoice } from "./rules";
+import { sellSteps } from "./sell-steps";
 import type { Package } from "./types";
 
 type Phase = "customer" | "package" | "booking";
+const PHASE_STEP = { customer: "customer", package: "package" } as const;
 export type SellCustomer = { email?: string | null; fullName: string; id: string };
 
 // "Vender pacote": customer > package > the first booking (service, professional, date, time, review). The sale and the first appointment are
@@ -70,6 +73,9 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
     () => (chosen ? choices.filter((choice) => chosen.items.some((item) => item.serviceId === choice.serviceId) && (!preset || choice.durationMinutes === undefined || fitsBefore(preset.startsAt, preset.until, choice.durationMinutes))) : []),
     [choices, chosen, preset],
   );
+  // The bar of the whole sale, the same on every screen of it.
+  const all = sellSteps({ fixedCustomer: Boolean(fixedCustomer), slotPreset: Boolean(preset) });
+  const leading = all.slice(0, all.indexOf("service"));
   const backFromPackage = fixedCustomer ? back : () => setPhase("customer");
   // Android Back: the booking steps (a child, asked first) pop their own steps; this walks the phases back (booking > package > customer) and lets the
   // press through on the first one.
@@ -81,6 +87,15 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             {phase !== "booking" ? <ScreenHeader backLabel={t("common.back")} onBack={phase === "package" ? backFromPackage : back} title={t(`owner.packages.sellTitles.${phase}`)} /> : null}
+            {phase !== "booking" ? (
+              <StepBar
+                canSelect={(key) => key === "customer"}
+                currentKey={phase}
+                label={t("book.stepOf", { current: all.indexOf(PHASE_STEP[phase]) + 1, name: t(`owner.packages.sellSteps.${phase}`), total: all.length })}
+                onSelect={(key) => key === "customer" && setPhase("customer")}
+                steps={all.map((key) => ({ key, label: t(`owner.packages.sellSteps.${key}`) }))}
+              />
+            ) : null}
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(error, t, t("owner.packages.sellError"))}</Text> : null}
 
@@ -115,6 +130,8 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
             {phase === "booking" && customer && chosen && (!preset || firstChoices.length > 0) ? (
               <PackageBookingSteps
                 choices={firstChoices}
+                leading={leading}
+                onLeadingSelect={(key) => setPhase(key === "customer" ? "customer" : "package")}
                 presetStartsAt={preset?.startsAt}
                 confirmLabel={t("owner.packages.sellCreate")}
                 errorFallback={t("owner.packages.sellError")}

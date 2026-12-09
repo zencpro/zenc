@@ -14,6 +14,7 @@ import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../lib/i18n/format";
 import { useStepBack } from "../../lib/navigation/use-step-back";
 import { DateStep, TimeStep } from "../availability/steps";
+import type { SellStep } from "./sell-steps";
 import type { BookingChoice } from "./rules";
 
 type Step = "date" | "professional" | "review" | "service" | "time";
@@ -25,13 +26,17 @@ export type PackageBooking = { notes: string; professionalServiceId: string; sta
 // service > professional > date > time > review. `choices` are the professional services that can be booked; `summary` rows (customer, package...)
 // come first in the review. A failed `onConfirm` (the time may have been taken) returns to the times and shows why at the top, where it is seen
 // without scrolling, until another time is chosen.
-export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, onConfirm, onExit, presetStartsAt, reviewNote, reviewTitle, summary = [], testIDPrefix }: {
+export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, leading = [], onConfirm, onExit, onLeadingSelect, presetStartsAt, reviewNote, reviewTitle, summary = [], testIDPrefix }: {
   choices: BookingChoice[];
   confirmLabel: string;
   errorFallback: string;
   initialServiceId?: string;
+  // The steps of the screen around that came before these (a sale: customer, package): they are counted in the bar, and tapping one calls
+  // `onLeadingSelect`.
+  leading?: SellStep[];
   onConfirm: (booking: PackageBooking) => Promise<void>;
   onExit: () => void;
+  onLeadingSelect?: (key: SellStep) => void;
   // A free slot was picked beforehand: date and time are skipped and the first booking is at this time.
   presetStartsAt?: string;
   reviewNote?: string;
@@ -88,11 +93,11 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
     <>
       <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={step === "review" && reviewTitle ? reviewTitle : t(`owner.packages.sellTitles.${step}`)} />
       <StepBar
-        canSelect={(key) => trail.includes(key as Step)}
+        canSelect={(key) => (leading.includes(key as SellStep) ? Boolean(onLeadingSelect) : trail.includes(key as Step))}
         currentKey={step}
-        label={t("book.stepOf", { current: flow.indexOf(step) + 1, name: t(`owner.packages.sellSteps.${step}`), total: flow.length })}
-        onSelect={(key) => setTrail((existing) => existing.slice(0, existing.indexOf(key as Step) + 1))}
-        steps={flow.map((key) => ({ key, label: t(`owner.packages.sellSteps.${key}`) }))}
+        label={t("book.stepOf", { current: leading.length + flow.indexOf(step) + 1, name: t(`owner.packages.sellSteps.${step}`), total: leading.length + flow.length })}
+        onSelect={(key) => (leading.includes(key as SellStep) ? onLeadingSelect?.(key as SellStep) : setTrail((existing) => existing.slice(0, existing.indexOf(key as Step) + 1)))}
+        steps={[...leading, ...flow].map((key) => ({ key, label: t(`owner.packages.sellSteps.${key}`) }))}
       />
 
       <StepError message={feedback} testID={`${testIDPrefix}-error`} />
