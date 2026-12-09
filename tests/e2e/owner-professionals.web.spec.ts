@@ -308,3 +308,24 @@ test.describe("inviting a professional by e-mail", () => {
     await expect(page).toHaveURL(/\/professionals/);
   });
 });
+
+test("the owner puts a professional on a fixed salary with a percent on top", async ({ page }) => {
+  const calls: Record<string, unknown> = {};
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, calls);
+  await page.goto("/professional-profile?id=b1");
+  await page.getByTestId("professional-comp-edit").click();
+  await page.getByTestId("comp-type-salary").click();
+  await expect(page.getByTestId("payout-schedule-none")).toHaveCount(0);
+  await page.getByTestId("comp-salary").fill("200000");
+  await expect(page.getByTestId("comp-salary")).toHaveValue("R$ 2.000,00");
+  await page.getByTestId("comp-salary-percent").fill("10");
+  await page.getByTestId("payout-day-1").fill("5");
+  await page.getByTestId("comp-save").click();
+
+  await expect.poll(() => calls.compensation).toMatchObject({
+    new_commission_percent: 10, new_day_1: 5, new_salary_amount_cents: 200000, new_schedule: "monthly", new_type: "salary",
+  });
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+});

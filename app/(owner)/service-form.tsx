@@ -16,8 +16,11 @@ import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { IntegerInput, MoneyInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
 import { createService, setServiceActive, setServiceStandard, updateService } from "../../src/features/services/api";
+import { setServiceCategories } from "../../src/features/services/categories";
+import { CategoryPicker } from "../../src/features/services/CategoryPicker";
 import { ServiceAssignments } from "../../src/features/services/ServiceAssignments";
 import { useOwnerServiceCatalog } from "../../src/features/services/use-owner-catalog";
+import { useServiceCategories } from "../../src/features/services/use-service-categories";
 import { isIntegerInput, parseIntegerInput } from "../../src/features/services/validation";
 import { errorMessage } from "../../src/i18n/errors";
 import { centsToReaisInput, parseReaisToCents } from "../../src/lib/money";
@@ -38,11 +41,18 @@ export default function OwnerServiceFormScreen() {
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  // Only what the owner changed, and in which form: a hidden tab stays mounted and moves from one service to another.
+  const [picked, setPicked] = useState<{ form: string; ids: string[] } | null>(null);
+  const categories = useServiceCategories(shopId);
+  const formKey = id ?? "new";
+  const changed = picked?.form === formKey ? picked.ids : null;
+  const categoryIds = changed ?? (id ? (categories.data ?? []).filter((category) => category.serviceIds.includes(id)).map((category) => category.id) : []);
   const [durationMinutes, setDurationMinutes] = useState("30");
   const [price, setPrice] = useState("25,00");
   const [priceOnRequest, setPriceOnRequest] = useState(false);
   const notify = (message: string, variant: "error" | "success") => setFeedback({ message, variant });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["owner-services"] });
+  // The categories carry their services' ids, so saving a service changes them too.
+  const refresh = () => Promise.all([["owner-services"], ["service-categories"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
   useEffect(() => {
     if (!service) return;
@@ -58,14 +68,32 @@ export default function OwnerServiceFormScreen() {
 
   const { fromSetup, returnToSetup } = useFromSetup();
   const save = useMutation({
-    mutationFn: () => {
+    // `lost`: a new service exists but its categories were not saved. Not an error to retry: that would create it twice.
+    mutationFn: async () => {
       const payload = { description: description.trim() || null, durationMinutes: parseIntegerInput(durationMinutes, "Duration"), name, priceCents: priceOnRequest ? null : priceCents, priceOnRequest };
 
-      return id ? updateService(supabase, id, payload) : createService(supabase, { ...payload, shopId: shopId ?? "" });
+      const saved = id ? await updateService(supabase, id, payload) : await createService(supabase, { ...payload, shopId: shopId ?? "" });
+      if (!changed) return { lost: false };
+      try {
+        await setServiceCategories(supabase, saved.id, changed);
+      } catch (error) {
+        if (id) throw error;
+
+        return { lost: true };
+      }
+
+      return { lost: false };
     },
     onError: (error) => notify(errorMessage(error, t, t("owner.services.saveError")), "error"),
-    onSuccess: () => {
-      void refresh();
+    onSuccess: ({ lost }) => {
+      void refresh().then(() => setPicked(null));
+      if (lost) {
+        setName("");
+        setDescription("");
+        notify(t("owner.services.categoriesNotSaved"), "error");
+
+        return;
+      }
       if (id) notify(t("owner.services.saved"), "success");
       else if (!fromSetup) back();
       returnToSetup();
@@ -80,6 +108,7 @@ export default function OwnerServiceFormScreen() {
 
   const loading = shop.isLoading || catalog.isLoading;
   const busy = save.isPending || change.isPending;
+  const saveLabel = id ? t("owner.services.save") : t("owner.services.add");
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -97,6 +126,7 @@ export default function OwnerServiceFormScreen() {
               <Card>
                 <View className="gap-3">
                   <Input {...field(0)} label={t("owner.services.nameLabel")} onChangeText={setName} placeholder={t("examples.serviceName")} testID="service-name" value={name} />
+                  {shopId ? <CategoryPicker onChange={(ids) => setPicked({ form: formKey, ids })} saveLabel={saveLabel} shopId={shopId} value={categoryIds} /> : null}
                   <IntegerInput {...field(1)} label={t(priceOnRequest ? "owner.services.estimatedDurationLabel" : "owner.services.durationLabel")} maxDigits={4} onChangeValue={setDurationMinutes} placeholder={t("examples.minutes")} testID="service-duration" value={durationMinutes} />
                   <View className="flex-row items-center justify-between gap-3">
                     <Text className="flex-1 text-base font-sans-medium text-ink">{t("owner.services.priceOnRequestLabel")}</Text>
@@ -104,7 +134,7 @@ export default function OwnerServiceFormScreen() {
                   </View>
                   {priceOnRequest ? <Text className="text-sm font-sans text-neutral-600">{t("owner.services.priceOnRequestHint")}</Text> : <MoneyInput {...field(2)} label={t("owner.services.priceLabel")} onChangeValue={setPrice} testID="service-price" value={price} />}
                   <Input {...field(3)} label={t("owner.services.descriptionLabel")} onChangeText={setDescription} placeholder={t("examples.description")} testID="service-description" value={description} />
-                  <Button disabled={!validForm || loading || busy || !shopId} label={id ? t("owner.services.save") : t("owner.services.add")} onPress={() => save.mutate()} testID="service-save" />
+                  <Button disabled={!validForm || loading || busy || !shopId} label={saveLabel} onPress={() => save.mutate()} testID="service-save" />
                 </View>
               </Card>
             ) : null}

@@ -5,19 +5,24 @@ import { addressToColumns } from "./address";
 import type { ShopAddress, ShopAddressColumns } from "./address";
 import type { ShopPeriod } from "./hours";
 
-export type PublicShop = ShopAddressColumns & { bookingWindowDays: number; id: string; name: string; phone: string | null; ready: boolean; slug: string; whatsapp: string | null };
+export type PublicShop = ShopAddressColumns & { bookingWindowDays: number; id: string; name: string; phone: string | null; ready: boolean; selfBooking: boolean; slug: string; whatsapp: string | null };
 
 const PUBLIC_SHOP_COLUMNS =
-  "id, name, slug, phone, whatsapp, setup_completed_at, booking_window_days, address_cep, address_street, address_number, address_complement, address_district, address_city, address_state, address_city_ibge";
+  "id, name, slug, phone, whatsapp, setup_completed_at, booking_window_days, self_booking_enabled, address_cep, address_street, address_number, address_complement, address_district, address_city, address_state, address_city_ibge";
 
 // How far ahead a business is open when it has not chosen (and while older rows or mocks carry no value).
 export const DEFAULT_BOOKING_WINDOW_DAYS = 30;
 
 // A row without the column (older mocks) counts as open: only an explicit null means "not open yet".
 function toPublicShop(row: Record<string, unknown>): PublicShop {
-  const { booking_window_days: windowDays, setup_completed_at: completedAt, ...rest } = row;
+  const { booking_window_days: windowDays, self_booking_enabled: selfBooking, setup_completed_at: completedAt, ...rest } = row;
 
-  return { ...(rest as Omit<PublicShop, "bookingWindowDays" | "ready">), bookingWindowDays: Number(windowDays ?? DEFAULT_BOOKING_WINDOW_DAYS), ready: completedAt !== null };
+  return {
+    ...(rest as Omit<PublicShop, "bookingWindowDays" | "ready" | "selfBooking">),
+    bookingWindowDays: Number(windowDays ?? DEFAULT_BOOKING_WINDOW_DAYS),
+    ready: completedAt !== null,
+    selfBooking: selfBooking !== false,
+  };
 }
 
 export async function listPublicShops(supabase: Pick<SupabaseClient, "from">) {
@@ -65,7 +70,7 @@ export async function saveShopHours(supabase: Pick<SupabaseClient, "rpc">, perio
 export async function updateShopContact(
   supabase: Pick<SupabaseClient, "from">,
   shopId: string,
-  input: { address: ShopAddress; bookingWindowDays?: number; phone: string; whatsapp: string },
+  input: { address: ShopAddress; bookingWindowDays?: number; phone: string; selfBooking?: boolean; whatsapp: string },
 ) {
   const clean = (value: string) => value.trim() || null;
   const { error } = await supabase
@@ -74,6 +79,7 @@ export async function updateShopContact(
       ...addressToColumns(input.address),
       ...(input.bookingWindowDays === undefined ? {} : { booking_window_days: input.bookingWindowDays }),
       phone: clean(input.phone),
+      ...(input.selfBooking === undefined ? {} : { self_booking_enabled: input.selfBooking }),
       whatsapp: clean(input.whatsapp),
     })
     .eq("id", shopId);

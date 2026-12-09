@@ -49,7 +49,18 @@ export function toCompensation(row: CompensationRow): ProfessionalCompensation {
     };
   }
 
-  return { commissionPercent: Number(row.commission_percent ?? 0), type: "commission" };
+  const commissionPercent = Number(row.commission_percent ?? 0);
+
+  if (row.compensation_type === "salary" && row.salary_amount_cents) {
+    return {
+      amountCents: row.salary_amount_cents,
+      commissionPercent,
+      config: { day1: row.payout_day_1 ?? null, day2: row.payout_day_2 ?? null, schedule: row.payout_schedule ?? "none" },
+      type: "salary",
+    };
+  }
+
+  return { commissionPercent, type: "commission" };
 }
 
 function toOwnerProfessional(row: OwnerProfessionalRow): OwnerProfessional {
@@ -276,17 +287,21 @@ export async function setProfessionalCompensation(
   const parsed = parseCompensationInput(input);
   const { data, error } = await supabase.rpc("set_professional_compensation", {
     apply_retroactively: options.applyRetroactively ?? false,
-    new_commission_percent: parsed.type === "commission" ? parsed.commissionPercent : null,
+    new_commission_percent: parsed.type === "chair_rental" ? null : parsed.commissionPercent,
     new_rental_amount_cents: parsed.type === "chair_rental" ? parsed.amountCents : null,
     new_rental_frequency: parsed.type === "chair_rental" ? parsed.frequency : null,
     new_type: parsed.type,
     target_professional_id: professionalId,
+    ...(parsed.type === "salary"
+      ? { new_day_1: parsed.config.day1, new_day_2: parsed.config.day2, new_salary_amount_cents: parsed.amountCents, new_schedule: parsed.config.schedule }
+      : {}),
   });
   if (error) throwProfessionalError(error);
 
   const row = (Array.isArray(data) ? data[0] : data) as CompensationRow | undefined;
 
-  return row ? toCompensation(row) : parsed;
+  // The answer carries no pay days, so a salary comes back as it was sent.
+  return row && parsed.type !== "salary" ? toCompensation(row) : parsed;
 }
 
 export async function getProfessionalAccountStatus(

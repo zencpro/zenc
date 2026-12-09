@@ -22,6 +22,7 @@ export async function getMyProfessionalReport(supabase: Pick<SupabaseClient, "rp
   }
 
   const payload = (data ?? {}) as {
+    salary_cents?: number;
     days?: Array<{ cancelled: number; completed: number; date: string; earnings_cents: number; no_show: number; upcoming: number }>;
     services?: Array<{ completed: number; name: string; service_id: string }>;
   };
@@ -30,6 +31,7 @@ export async function getMyProfessionalReport(supabase: Pick<SupabaseClient, "rp
     days: (payload.days ?? []).map((d) => ({
       cancelled: d.cancelled, completed: d.completed, date: d.date, earningsCents: d.earnings_cents, noShow: d.no_show, upcoming: d.upcoming,
     })),
+    salaryCents: payload.salary_cents ?? 0,
     services: (payload.services ?? []).map((s) => ({ completed: s.completed, name: s.name, serviceId: s.service_id })),
   };
 }

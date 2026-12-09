@@ -9,6 +9,7 @@ jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: "cp1" }), u
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
 jest.mock("../../src/features/packages/api", () => ({ getCustomerPackage: jest.fn().mockResolvedValue(null) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: null }) }));
 // A pressable stands in for the pull gesture, which Jest cannot perform.
 jest.mock("../../src/components/ui/RefreshableScrollView", () => {
   const { Pressable, View } = jest.requireActual("react-native");

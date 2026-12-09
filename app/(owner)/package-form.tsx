@@ -23,7 +23,11 @@ import { NoProfessionalHint } from "../../src/features/packages/NoProfessionalHi
 import { unservedServiceIds } from "../../src/features/packages/rules";
 import { discountPercent } from "../../src/features/packages/shares";
 import { useOwnerBookingChoices } from "../../src/features/packages/use-booking-choices";
+import { CategorySections } from "../../src/features/services/CategorySections";
+import { CategoryTags } from "../../src/features/services/CategoryTags";
+import { groupByCategory } from "../../src/features/services/group-by-category";
 import { useOwnerServiceCatalog } from "../../src/features/services/use-owner-catalog";
+import { useServiceCategories } from "../../src/features/services/use-service-categories";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useColors } from "../../src/lib/design/theme/ThemeProvider";
@@ -43,6 +47,7 @@ export default function PackageFormScreen() {
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
   const { catalog } = useOwnerServiceCatalog();
+  const categories = useServiceCategories(shopId);
   const packages = useQuery({ enabled: shopId !== null, queryFn: () => listPackages(supabase, shopId ?? ""), queryKey: ["owner-packages", shopId] });
   const existing = id ? packages.data?.find((candidate) => candidate.id === id) ?? null : null;
   // A service whose price is agreed per customer cannot be sold in a package.
@@ -128,58 +133,63 @@ export default function PackageFormScreen() {
 
                 <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.packages.services")}</Text>
                 {services.length === 0 && !loading ? <Text className="text-sm font-sans text-neutral-600">{t("owner.packages.servicesEmpty")}</Text> : null}
-                <View className="overflow-hidden rounded-[20px] border border-neutral-200 bg-surface" testID="package-services">
-                  {services.map((service, index) => {
-                    const chosen = items.find((item) => item.serviceId === service.id);
+                <CategorySections groups={groupByCategory(services, (service) => service.id, categories.data ?? [], t("categories.other"))}>
+                  {(group, key) => (
+                    <View className="overflow-hidden rounded-[20px] border border-neutral-200 bg-surface" testID={key === "all" ? "package-services" : `package-services-${key}`}>
+                      {group.map((service, index) => {
+                        const chosen = items.find((item) => item.serviceId === service.id);
 
-                    return (
-                      <View className={`min-h-[56px] flex-row items-center gap-3 px-4 py-2 ${index > 0 ? "border-t border-neutral-200" : ""}`} key={service.id}>
-                        <Pressable
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: Boolean(chosen) }}
-                          aria-checked={Boolean(chosen)}
-                          className="min-h-[44px] flex-1 flex-row items-center gap-3"
-                          onPress={() => setItems(toggleService(items, service.id))}
-                          testID={`package-service-${service.id}`}
-                        >
-                          <View className={`h-6 w-6 items-center justify-center rounded-md border ${chosen ? "border-primary-500 bg-primary-500" : "border-neutral-300 bg-surface"}`}>
-                            {chosen ? <Check color={colors.white} size={16} /> : null}
-                          </View>
-                          <View className="flex-1">
-                            <Text className={`text-base ${chosen ? "font-sans-semibold text-ink" : "font-sans-medium text-neutral-700"}`}>{service.name}</Text>
-                            <Text className="text-xs font-sans text-neutral-500">{formatPriceBRL(service.priceCents)}</Text>
-                            {chosen && unserved.has(service.id) ? <NoProfessionalHint service={service.name} testID={`package-unserved-${service.id}`} /> : null}
-                          </View>
-                        </Pressable>
-                        {chosen ? (
-                          <View className="flex-row items-center gap-2">
+                        return (
+                          <View className={`min-h-[56px] flex-row items-center gap-3 px-4 py-2 ${index > 0 ? "border-t border-neutral-200" : ""}`} key={service.id}>
                             <Pressable
-                              accessibilityLabel={t("owner.packages.decrease", { name: service.name })}
-                              accessibilityRole="button"
-                              className="h-9 w-9 items-center justify-center rounded-full border border-neutral-300"
-                              disabled={chosen.quantity <= MIN_QUANTITY}
-                              onPress={() => setItems(changeQuantity(items, service.id, -1))}
-                              testID={`package-qty-minus-${service.id}`}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked: Boolean(chosen) }}
+                              aria-checked={Boolean(chosen)}
+                              className="min-h-[44px] flex-1 flex-row items-center gap-3"
+                              onPress={() => setItems(toggleService(items, service.id))}
+                              testID={`package-service-${service.id}`}
                             >
-                              <Minus color={colors.ink} size={16} />
+                              <View className={`h-6 w-6 items-center justify-center rounded-md border ${chosen ? "border-primary-500 bg-primary-500" : "border-neutral-300 bg-surface"}`}>
+                                {chosen ? <Check color={colors.white} size={16} /> : null}
+                              </View>
+                              <View className="flex-1">
+                                <Text className={`text-base ${chosen ? "font-sans-semibold text-ink" : "font-sans-medium text-neutral-700"}`}>{service.name}</Text>
+                                <CategoryTags categories={categories.data ?? []} serviceId={service.id} />
+                                <Text className="text-xs font-sans text-neutral-500">{formatPriceBRL(service.priceCents)}</Text>
+                                {chosen && unserved.has(service.id) ? <NoProfessionalHint service={service.name} testID={`package-unserved-${service.id}`} /> : null}
+                              </View>
                             </Pressable>
-                            <Text accessibilityLabel={t("owner.packages.quantity", { name: service.name })} className="w-7 text-center text-base font-sans-semibold text-ink" testID={`package-qty-${service.id}`}>{chosen.quantity}</Text>
-                            <Pressable
-                              accessibilityLabel={t("owner.packages.increase", { name: service.name })}
-                              accessibilityRole="button"
-                              className="h-9 w-9 items-center justify-center rounded-full border border-neutral-300"
-                              disabled={chosen.quantity >= MAX_QUANTITY}
-                              onPress={() => setItems(changeQuantity(items, service.id, 1))}
-                              testID={`package-qty-plus-${service.id}`}
-                            >
-                              <Plus color={colors.ink} size={16} />
-                            </Pressable>
+                            {chosen ? (
+                              <View className="flex-row items-center gap-2">
+                                <Pressable
+                                  accessibilityLabel={t("owner.packages.decrease", { name: service.name })}
+                                  accessibilityRole="button"
+                                  className="h-9 w-9 items-center justify-center rounded-full border border-neutral-300"
+                                  disabled={chosen.quantity <= MIN_QUANTITY}
+                                  onPress={() => setItems(changeQuantity(items, service.id, -1))}
+                                  testID={`package-qty-minus-${service.id}`}
+                                >
+                                  <Minus color={colors.ink} size={16} />
+                                </Pressable>
+                                <Text accessibilityLabel={t("owner.packages.quantity", { name: service.name })} className="w-7 text-center text-base font-sans-semibold text-ink" testID={`package-qty-${service.id}`}>{chosen.quantity}</Text>
+                                <Pressable
+                                  accessibilityLabel={t("owner.packages.increase", { name: service.name })}
+                                  accessibilityRole="button"
+                                  className="h-9 w-9 items-center justify-center rounded-full border border-neutral-300"
+                                  disabled={chosen.quantity >= MAX_QUANTITY}
+                                  onPress={() => setItems(changeQuantity(items, service.id, 1))}
+                                  testID={`package-qty-plus-${service.id}`}
+                                >
+                                  <Plus color={colors.ink} size={16} />
+                                </Pressable>
+                              </View>
+                            ) : null}
                           </View>
-                        ) : null}
-                      </View>
-                    );
-                  })}
-                </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </CategorySections>
                 {errors.items ? <Text className="text-sm font-sans text-danger-500" testID="package-items-error">{t("owner.packages.servicesRequired")}</Text> : null}
 
                 <MoneyInput {...field(2)} error={errors.price ? t("owner.packages.priceInvalid") : undefined} label={t("owner.packages.price")} onChangeValue={setPriceText} testID="package-price" value={priceText} />

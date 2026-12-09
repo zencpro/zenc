@@ -9,6 +9,7 @@ import { SkeletonBlock } from "../../../components/domain/SkeletonLoader";
 import { Screen } from "../../../components/ui/Screen";
 import { RefreshableScrollView } from "../../../components/ui/RefreshableScrollView";
 import { errorMessage } from "../../../i18n/errors";
+import { SelfBookingOffNotice, useSelfBookingOff } from "../../shops/SelfBookingOff";
 import { useBack } from "../../../lib/navigation/use-back";
 import { useRefreshAll } from "../../../lib/use-refresh";
 import { useSupabaseSession } from "../../../providers/AppProviders";
@@ -23,6 +24,7 @@ export function CustomerPackageScreen() {
   const pull = useRefreshAll();
   const { supabase } = useSupabaseSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
+  const bookingOff = useSelfBookingOff();
   const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
 
   return (
@@ -33,7 +35,8 @@ export function CustomerPackageScreen() {
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.package")} />
             {detail.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {detail.error ? <EmptyState title={errorMessage(detail.error, t, t("owner.packages.notFound"))} /> : null}
-            {detail.data ? <PackageDetail detail={detail.data} onBookItem={(item) => router.push(`/me/package-book?id=${detail.data.id}&serviceId=${item.serviceId}` as never)} role="customer" /> : null}
+            {bookingOff && detail.data?.status === "active" ? <SelfBookingOffNotice /> : null}
+            {detail.data ? <PackageDetail detail={detail.data} onBookItem={bookingOff ? undefined : (item) => router.push(`/me/package-book?id=${detail.data.id}&serviceId=${item.serviceId}` as never)} role="customer" /> : null}
           </View>
         </View>
       </RefreshableScrollView>

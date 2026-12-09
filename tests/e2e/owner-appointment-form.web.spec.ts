@@ -249,3 +249,21 @@ test("with nobody offering a service the form says so and leads to the professio
   await page.getByTestId("owner-assign-services").click();
   await expect(page).toHaveURL(/\/professionals/);
 });
+
+test("with categories the owner picks one before the service, and Back returns to them", async ({ page }) => {
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await page.route("**/rest/v1/service_categories**", (route) => json(route, [{ id: "hair", name: "Hair", position: 1, service_category_links: [{ service_id: "s1" }] }]));
+
+  await page.goto("/appointment-form");
+  await page.getByTestId("option-c1").click();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 8 · Category");
+  await expect(page.getByTestId("category-card-hair")).toHaveText("Hair · 1 service");
+  await page.getByTestId("category-card-hair").click();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 8 · Service");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByTestId("category-card-all")).toBeVisible();
+  await page.getByTestId("category-card-all").click();
+  await page.getByTestId("option-s1").click();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 8 · Professional");
+});

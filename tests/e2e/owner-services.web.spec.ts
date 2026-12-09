@@ -169,3 +169,62 @@ test("Edit opens the service form with its professionals, price overrides and a 
   await expect(page.getByTestId(`service-toggle-${S1}`)).toContainText("Deactivate");
   await expect(page.getByTestId(`service-toggle-${S1}`)).toHaveCSS("background-color", "rgb(220, 59, 48)");
 });
+
+test("the owner puts a service in two categories and sees it once, with both tags and who does it", async ({ page }) => {
+  const HAIR = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
+  const BEARD = "dddddddd-dddd-4ddd-8ddd-ddddddddddd2";
+  const categories: { id: string; name: string; position: number }[] = [];
+  let links: string[] = [];
+  let saved: Record<string, unknown> | null = null;
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  // Registered after the catch-all, so these answer first.
+  await page.route("**/rest/v1/service_categories**", async (route) => {
+    if (route.request().method() === "POST") {
+      const id = categories.length === 0 ? HAIR : BEARD;
+      categories.push({ ...(route.request().postDataJSON() as { name: string; position: number }), id });
+
+      return json(route, { id });
+    }
+
+    return json(route, categories.map((category) => ({ ...category, service_category_links: links.includes(category.id) ? [{ service_id: S1 }] : [] })));
+  });
+  await page.route("**/rest/v1/services**", async (route) => (route.request().method() === "PATCH" ? json(route, services[0]) : route.fallback()));
+  await page.route("**/rest/v1/rpc/set_service_categories", async (route) => {
+    saved = route.request().postDataJSON() as Record<string, unknown>;
+    links = saved.category_ids as string[];
+
+    return json(route, null);
+  });
+
+  await page.goto("/services");
+  await expect(page.getByTestId(`owner-service-${S1}`)).toContainText("Done by: Ana Professional");
+  await expect(page.getByTestId(`service-no-one-${S2}`)).toHaveText("No professional does this service");
+
+  await page.getByTestId("services-categories").click();
+  await page.getByTestId("category-new-name").fill("Hair");
+  await page.getByTestId("category-add").click();
+  await expect(page.getByTestId(`category-row-${HAIR}`)).toContainText("No services");
+
+  await page.goto("/services");
+  await page.getByTestId(`service-edit-${S1}`).click();
+  await page.getByTestId("service-category").click();
+  await page.getByTestId(`option-${HAIR}`).click();
+  // A second one, created in the window: it starts ticked and the window stays open.
+  await page.getByTestId("category-picker-new-name").fill("Beard");
+  await page.getByTestId("category-picker-create").click();
+  await expect(page.getByTestId(`option-${BEARD}`)).toBeChecked();
+  await expect(page.getByTestId(`option-${HAIR}`)).toBeChecked();
+  await page.getByTestId("category-picker-done").click();
+  await expect(page.getByTestId("service-category")).toContainText("Hair, Beard");
+  await page.getByTestId("service-save").click();
+  await expect.poll(() => saved).toEqual({ category_ids: [HAIR, BEARD], target_service_id: S1 });
+
+  await page.goto("/services");
+  await expect(page.getByTestId(`category-${HAIR}`)).toHaveText("Hair");
+  await expect(page.getByTestId(`owner-service-${S1}`)).toHaveCount(1);
+  await expect(page.getByTestId(`category-tags-${S1}`)).toHaveText("HairBeard");
+  await expect(page.getByTestId(`category-${BEARD}`)).toHaveCount(0);
+  await expect(page.getByTestId("category-other")).toHaveText("Other");
+});

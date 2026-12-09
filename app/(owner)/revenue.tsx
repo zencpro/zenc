@@ -166,6 +166,8 @@ export default function OwnerRevenueScreen() {
     };
   });
   const rows = report ? professionalRows(report) : [];
+  // Chair rent owes nothing back, unless a balance from before the switch is still open.
+  const hasPayouts = (row: (typeof rows)[number]) => row.compensationType !== "chair_rental" || Boolean(payoutOverview.data?.some((o) => o.professionalId === row.professionalId));
   const payoutLines = (professionalId: string) => {
     const item = payoutOverview.data?.find((o) => o.professionalId === professionalId);
 
@@ -319,10 +321,16 @@ export default function OwnerRevenueScreen() {
                           <Text className="text-sm font-sans-medium text-ink">{money(row.rentEstimateCents)}</Text>
                         </View>
                       ) : null}
-                      {row.compensationType === "chair_rental" ? (
+                      {row.compensationType === "chair_rental" || row.rentPaidCents > 0 ? (
                         <View className="flex-row justify-between">
                           <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.rentPaid")}</Text>
                           <Text className="text-sm font-sans-medium text-ink">{money(row.rentPaidCents)}</Text>
+                        </View>
+                      ) : null}
+                      {row.compensationType === "salary" || row.salaryPaidCents > 0 ? (
+                        <View className="flex-row justify-between">
+                          <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.salaryPaid")}</Text>
+                          <Text className="text-sm font-sans-medium text-ink" testID={`revenue-salary-paid-${row.professionalId}`}>{money(row.salaryPaidCents)}</Text>
                         </View>
                       ) : null}
                       <View className="flex-row justify-between">
@@ -332,13 +340,13 @@ export default function OwnerRevenueScreen() {
                       {row.compensationType === "chair_rental" && payingFor !== row.professionalId ? (
                         <Button label={t("owner.revenue.recordPayment")} onPress={() => openPayment(row.professionalId, row.rentEstimateCents - row.rentPaidCents)} size="sm" testID={`rent-pay-${row.professionalId}`} variant="outline" />
                       ) : null}
-                      {row.compensationType === "commission" && payouts.data ? (
+                      {hasPayouts(row) && payouts.data ? (
                         <View className="flex-row justify-between">
-                          <Text className="flex-1 text-sm font-sans text-neutral-600">{t("owner.revenue.payoutsPaid")}</Text>
+                          <Text className="flex-1 text-sm font-sans text-neutral-600">{t(row.salaryPaidCents > 0 ? "owner.revenue.payoutsPaidWithSalary" : "owner.revenue.payoutsPaid")}</Text>
                           <Text className="text-sm font-sans-medium text-ink" testID={`revenue-payouts-paid-${row.professionalId}`}>{money(paidOut[row.professionalId] ?? 0)}</Text>
                         </View>
                       ) : null}
-                      {row.compensationType === "commission" ? payoutLines(row.professionalId) : null}
+                      {hasPayouts(row) ? payoutLines(row.professionalId) : null}
                       {payingFor === row.professionalId ? (
                         <View className="gap-2">
                           <MoneyInput label={t("owner.revenue.paymentAmount")} onChangeValue={setAmount} testID="rent-amount" value={amount} />

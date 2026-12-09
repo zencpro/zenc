@@ -389,3 +389,41 @@ test("on a narrow phone the info hints sit in the top-right corner of their tile
   }
 });
 
+
+test("a salary paid in Payouts becomes a cost in Revenue", async ({ page }) => {
+  let paid = 0;
+
+  await signInAsOwner(page);
+  await page.route("**/rest/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown) => route.fulfill({ body: JSON.stringify(body), contentType: "application/json", status: 200 });
+
+    if (path.endsWith("/rpc/get_current_profile")) return json([{ full_name: "Owner", role: "owner", user_id: ownerId }]);
+    if (path.endsWith("/rpc/get_shop_report")) {
+      return json({ ...report, professionals: [{ ...report.professionals[0], compensation_type: "salary", professional_share_cents: 1000, salary_paid_cents: paid }] });
+    }
+    if (path.endsWith("/rpc/list_rent_payments") || path.endsWith("/rpc/list_professional_payouts")) return json([]);
+    if (path.endsWith("/rpc/get_payout_overview")) {
+      return json([{ balance_cents: 5000 - paid, professional_id: "b1", professional_name: "Ana Professional", current_open_cents: 5000 - paid, earned_cents: 5000, last_due_date: "2026-11-05", next_due_date: "2026-12-05", paid_cents: paid, payout_day_1: 5, payout_day_2: null, payout_schedule: "monthly", period_start: "2026-11-05", prior_open_cents: 0, status: "pending", tracking_start: "2026-10-01" }]);
+    }
+    if (path.endsWith("/rpc/record_professional_payout")) {
+      paid = 5000;
+      return json({ amount_cents: 5000, id: "p1", note: null, paid_on: "2026-11-05", professional_id: "b1", salary_cents: 5000 });
+    }
+    await route.abort();
+  });
+
+  await page.goto("/revenue");
+  await expect(page.getByTestId("revenue-salary-paid-b1")).toContainText("R$ 0,00");
+  // 16000 gross - 1000 commission = 15000 before the salary is paid.
+  await expect(page.getByTestId("stat-shop-income")).toContainText("R$ 150,00");
+
+  await page.getByTestId("revenue-payouts-link-b1").click();
+  await page.getByTestId("payout-pay-b1").click();
+  await page.getByTestId("payout-submit").click();
+  await expect(page.getByTestId("payout-sheet")).toHaveCount(0);
+  await page.goBack();
+
+  await expect(page.getByTestId("revenue-salary-paid-b1")).toContainText("R$ 50,00");
+  await expect(page.getByTestId("stat-shop-income")).toContainText("R$ 100,00");
+});

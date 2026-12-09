@@ -55,7 +55,7 @@ export default function BookProfessionalScreen() {
               avatarUrl={professional.avatarUrl}
               name={professional.name}
               onPress={() => router.push(
-                `/book/service?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professional.id)}`,
+                `/book/category?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professional.id)}`,
               )}
               testID={`professional-card-${professional.id}`}
             />

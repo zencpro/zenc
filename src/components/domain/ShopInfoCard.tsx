@@ -23,7 +23,8 @@ export function ShopContactButtons({ phone, whatsapp }: { phone: string | null; 
   );
 }
 
-export function ShopInfoCard({ hours, shop }: { hours: ShopPeriod[]; shop: PublicShop }) {
+// `hideContact`: the buttons are already right above the card.
+export function ShopInfoCard({ hideContact = false, hours, shop }: { hideContact?: boolean; hours: ShopPeriod[]; shop: PublicShop }) {
   const language = useLanguage();
   const groups = groupWeek(hours);
   const address = formatShopAddress(shop);
@@ -43,7 +44,7 @@ export function ShopInfoCard({ hours, shop }: { hours: ShopPeriod[]; shop: Publi
           <Text className="text-sm font-sans-semibold text-ink">{formatPeriods(group.periods)}</Text>
         </View>
       ))}
-      <ShopContactButtons phone={shop.phone} whatsapp={shop.whatsapp} />
+      {hideContact ? null : <ShopContactButtons phone={shop.phone} whatsapp={shop.whatsapp} />}
     </View>
   );
 }

@@ -16,7 +16,11 @@ import { IntegerInput, MoneyInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
 import { listRecurrencePlans, saveRecurrencePlan } from "../../src/features/recurrence/plans-api";
 import { recurrencePriceText } from "../../src/features/recurrence/price-text";
+import { CategorySections } from "../../src/features/services/CategorySections";
+import { CategoryTags } from "../../src/features/services/CategoryTags";
+import { groupByCategory } from "../../src/features/services/group-by-category";
 import { useOwnerServiceCatalog } from "../../src/features/services/use-owner-catalog";
+import { useServiceCategories } from "../../src/features/services/use-service-categories";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { centsToReaisInput, parseReaisToCents } from "../../src/lib/money";
@@ -34,6 +38,7 @@ export default function RecurrencePlanFormScreen() {
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
   const { catalog } = useOwnerServiceCatalog();
+  const categories = useServiceCategories(shopId);
   const plans = useQuery({ enabled: shopId !== null, queryFn: () => listRecurrencePlans(supabase, shopId ?? ""), queryKey: ["owner-recurrence-plans", shopId] });
   const plan = id ? plans.data?.find((candidate) => candidate.id === id) ?? null : null;
   // A service whose price is agreed per customer cannot be offered in a plan.
@@ -83,7 +88,9 @@ export default function RecurrencePlanFormScreen() {
             {!id || plan ? (
               <>
                 <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.plans.service")}</Text>
-                <RadioBlock items={services.map((service) => ({ key: `plan-service-${service.id}`, label: service.name, onPress: () => setServiceId(service.id), selected: service.id === serviceId }))} />
+                <CategorySections groups={groupByCategory(services, (service) => service.id, categories.data ?? [], t("categories.other"))}>
+                  {(group) => <RadioBlock items={group.map((service) => ({ below: <CategoryTags categories={categories.data ?? []} serviceId={service.id} />, key: `plan-service-${service.id}`, label: service.name, onPress: () => setServiceId(service.id), selected: service.id === serviceId }))} />}
+                </CategorySections>
                 <Input {...field(0)} error={nameTouched && !nameValid ? t("owner.plans.nameRequired") : undefined} label={t("owner.plans.name")} onChangeText={(value) => { setNameTouched(true); setName(value.slice(0, 60)); }} placeholder={t("examples.planTitle")} testID="plan-name" value={name} />
                 <MoneyInput {...field(1)} label={t("owner.plans.price")} onChangeValue={setPriceText} testID="plan-price" value={priceText} />
                 <View className="flex-row gap-2">

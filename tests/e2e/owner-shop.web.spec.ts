@@ -96,7 +96,7 @@ test("saving writes the contact and turns a break into two periods", async ({ pa
   await expect(page.getByText("Shop details saved.")).toBeVisible();
   expect(calls.contact).toEqual({
     address_cep: null, address_city: "Recife", address_city_ibge: null, address_complement: null, address_district: null,
-    address_number: "10", address_state: "PE", address_street: "Rua A", booking_window_days: 30, phone: "1155556666", whatsapp: null,
+    address_number: "10", address_state: "PE", address_street: "Rua A", booking_window_days: 30, phone: "1155556666", self_booking_enabled: true, whatsapp: null,
   });
   expect(calls.hours).toEqual({ p_periods: [{ end: "12:00", start: "09:00", weekday: 1 }, { end: "18:00", start: "14:00", weekday: 1 }] });
 });
