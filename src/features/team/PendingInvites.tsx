@@ -27,7 +27,11 @@ export function PendingInvites() {
     void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
     void queryClient.invalidateQueries({ queryKey: ["shop-partners"] });
   };
-  const fail = (error: unknown) => setMessage({ error: true, text: errorMessage(error, t, t("team.pending.error")) });
+  // A refusal usually means the list is old (already answered or cancelled), so read it again.
+  const fail = (error: unknown) => {
+    setMessage({ error: true, text: errorMessage(error, t, t("team.pending.error")) });
+    refresh();
+  };
   const resend = useMutation({
     mutationFn: (invite: PendingInvite) => resendInvite(supabase, invite),
     onError: fail,
@@ -46,12 +50,13 @@ export function PendingInvites() {
     },
   });
 
-  if (!invites.data?.length) return null;
+  // The message outlives the list: the refused invite may have been the last one.
+  if (!invites.data?.length && !message) return null;
 
   return (
     <View className="gap-3" testID="pending-invites">
       <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("team.pending.title")}</Text>
-      {invites.data.map((invite) => (
+      {(invites.data ?? []).map((invite) => (
         <Card key={invite.id} testID={`pending-${invite.id}`} variant="outlined">
           <View className="gap-2">
             <Text className="text-base font-sans-semibold text-ink">{invite.email}</Text>

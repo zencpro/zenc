@@ -145,6 +145,29 @@ describe("Convites pendentes", () => {
     expect(view.queryByTestId("pending-invites")).toBeNull();
   });
 
+  it("keeps the reason in sight when the invite was already answered, and drops it", async () => {
+    invites = [pending[0]];
+    refusal = { code: "P0062", message: "TEAM_INVITE_INVALID" };
+    const view = await show(React.createElement(PendingInvites));
+    const button = await view.findByTestId("pending-resend-i1");
+    invites = [];
+    await fireEvent.press(button);
+
+    await waitFor(() => expect(view.queryByTestId("pending-i1")).toBeNull());
+    expect(view.getByTestId("pending-message")).toHaveTextContent("Este convite não vale mais.");
+  });
+
+  it("says that inviting the same person again has to wait", async () => {
+    mockInvoke.mockResolvedValue({ data: null, error: { context: { json: async () => ({ code: "TEAM_INVITE_RATE_LIMITED" }), status: 429 } } });
+    const view = await show(React.createElement(PartnersSection));
+
+    await fireEvent.press(await view.findByTestId("partner-invite"));
+    await fireEvent.changeText(view.getByTestId("partner-invite-email"), "x@x.com");
+    await fireEvent.press(view.getByTestId("partner-invite-send"));
+
+    await waitFor(() => expect(view.getByText(/Espere 10 minutos para convidar a mesma pessoa de novo/)).toBeTruthy());
+  });
+
   it("resends and cancels each kind by its own way", async () => {
     const view = await show(React.createElement(PendingInvites));
 

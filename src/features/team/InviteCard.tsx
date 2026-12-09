@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text } from "react-native";
 
@@ -13,6 +14,9 @@ export function InviteCard() {
   const { supabase } = useSupabaseSession();
   const invites = useQuery({ queryFn: () => getMyTeamInvites(supabase), queryKey: ["my-team-invites"] });
   const invite = invites.data?.[0];
+  const { refetch } = invites;
+  // The home is a tab that stays mounted, and the invite is made (or cancelled) by someone else.
+  useFocusEffect(useCallback(() => void refetch(), [refetch]));
 
   if (!invite) return null;
 

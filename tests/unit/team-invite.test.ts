@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 const mockRpc = jest.fn();
@@ -8,10 +8,13 @@ const mockPush = jest.fn();
 const mockRefreshProfile = jest.fn();
 let mockSession: object | null = {};
 const mockBack = jest.fn();
+const mockFocus: Array<() => void> = [];
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({ refreshProfile: mockRefreshProfile, session: mockSession, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }),
 }));
@@ -35,6 +38,7 @@ beforeAll(async () => i18n.changeLanguage("pt"));
 beforeEach(() => {
   jest.clearAllMocks();
   clearInviteEntry();
+  mockFocus.length = 0;
   mockSession = {};
   mockRefreshProfile.mockResolvedValue(undefined);
   answer([invite]);
@@ -81,6 +85,26 @@ describe("the invite screen", () => {
     expect(mockRefreshProfile).toHaveBeenCalled();
   });
 
+  it("after declining says so, so it cannot be mistaken for accepting", async () => {
+    const view = await show(React.createElement(InviteScreen));
+    await fireEvent.press(await view.findByTestId("invite-decline-i1"));
+    answer([]);
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
+
+    await waitFor(() => expect(view.getByTestId("invite-declined")).toHaveTextContent("Você recusou o convite de Studio."));
+  });
+
+  it("drops a card that no longer holds, and says why", async () => {
+    answer([invite], { code: "P0062", message: "TEAM_INVITE_INVALID" });
+    const view = await show(React.createElement(InviteScreen));
+    await fireEvent.press(await view.findByTestId("invite-accept-i1"));
+    mockRpc.mockImplementation((name: string) => Promise.resolve(name === "get_my_team_invites" ? { data: [], error: null } : { data: null, error: { code: "P0062", message: "x" } }));
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
+
+    await waitFor(() => expect(view.queryByTestId("invite-i1")).toBeNull());
+    expect(view.getByText("Este convite não vale mais.")).toBeTruthy();
+  });
+
   it("declining removes it", async () => {
     const view = await show(React.createElement(InviteScreen));
     await fireEvent.press(await view.findByTestId("invite-decline-i1"));
@@ -121,6 +145,20 @@ describe("the invite screen", () => {
 });
 
 describe("the card on the customer home", () => {
+  // The home is a tab that stays mounted: coming back to it must read again.
+  it("goes away or appears when the tab is opened again", async () => {
+    const view = await show(React.createElement(InviteCard));
+    await view.findByTestId("home-team-invite");
+
+    answer([]);
+    await act(async () => mockFocus.forEach((callback) => callback()));
+    await waitFor(() => expect(view.queryByTestId("home-team-invite")).toBeNull());
+
+    answer([invite]);
+    await act(async () => mockFocus.forEach((callback) => callback()));
+    await waitFor(() => expect(view.getByTestId("home-team-invite")).toBeTruthy());
+  });
+
   it("shows only with a pending invite, and opens it", async () => {
     const view = await show(React.createElement(InviteCard));
     await fireEvent.press(await view.findByTestId("home-team-invite"));
@@ -128,7 +166,7 @@ describe("the card on the customer home", () => {
 
     answer([]);
     const none = await show(React.createElement(InviteCard));
-    await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("get_my_team_invites", undefined));
     expect(none.queryByTestId("home-team-invite")).toBeNull();
   });
 });

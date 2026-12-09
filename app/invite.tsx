@@ -28,13 +28,22 @@ export default function InviteScreen() {
   const { refreshProfile, session, supabase } = useSupabaseSession();
   const [asking, setAsking] = useState<Answer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [declined, setDeclined] = useState<string | null>(null);
   const invites = useQuery({ enabled: session !== null, queryFn: () => getMyTeamInvites(supabase), queryKey: ["my-team-invites"] });
   const answer = useMutation({
     mutationFn: ({ accept, invite }: Answer) => (accept ? acceptTeamInvite : declineTeamInvite)(supabase, invite.id),
-    onError: (error) => setProblem(errorMessage(error, t, t("team.invite.error"))),
+    onError: (error) => {
+      setProblem(errorMessage(error, t, t("team.invite.error")));
+      // Cancelled, expired or already answered elsewhere: the card on screen no longer holds.
+      void queryClient.invalidateQueries({ queryKey: ["my-team-invites"] });
+    },
     onSettled: () => setAsking(null),
-    onSuccess: async (_data, { accept }) => {
-      if (!accept) return void queryClient.invalidateQueries({ queryKey: ["my-team-invites"] });
+    onSuccess: async (_data, { accept, invite }) => {
+      if (!accept) {
+        setDeclined(invite.shopName);
+
+        return void queryClient.invalidateQueries({ queryKey: ["my-team-invites"] });
+      }
       // The account is staff now: everything cached as a customer is stale, and the profile decides which area opens.
       queryClient.clear();
       await refreshProfile();
@@ -62,6 +71,7 @@ export default function InviteScreen() {
             ) : null}
             {invites.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {invites.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(invites.error, t, t("team.invite.error"))}</Text> : null}
+            {declined ? <Text accessibilityRole="alert" className="text-base font-sans-semibold text-ink" testID="invite-declined">{t("team.invite.declined", { shop: declined })}</Text> : null}
             {invites.data?.length === 0 ? (
               <>
                 <View testID="invite-none">

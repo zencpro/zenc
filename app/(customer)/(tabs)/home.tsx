@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -49,7 +49,9 @@ export default function CustomerHomeScreen() {
   const bookingOff = useSelfBookingOff();
   const profile = useMyProfile();
   const { hours, shop } = useShopInfo();
-  const refresh = useRefresh([upcoming.refetch, customers.refetch, packages.refetch]);
+  const queryClient = useQueryClient();
+  // The invite card is optional: a pull reads it again but does not keep the spinner waiting for it.
+  const refresh = useRefresh([upcoming.refetch, customers.refetch, packages.refetch, async () => void queryClient.invalidateQueries({ queryKey: ["my-team-invites"] })]);
   const firstName = profile.data?.nickname || customers.data?.[0]?.fullName.split(" ")[0];
 
   return (
