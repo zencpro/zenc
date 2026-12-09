@@ -67,13 +67,13 @@ select is(pg_temp.invite('t85-5@example.com', 'professional', '9bb00000-0000-000
 select throws_ok($$ select pg_temp.invite('t85-2@example.com', 'partner') $$, 'P0063', null, 'inviting again right away is sending too much');
 reset role;
 select results_eq(
-  $$ select event_type, recipient_user_id, payload ->> 'level', payload ->> 'shop_name' from public.notification_outbox where event_type = 'team.invite_email' order by recipient_user_id $$,
+  $$ select event_type, recipient_user_id, payload ->> 'level', payload ->> 'shop_name' from public.notification_outbox where event_type = 'team.invite_email' and recipient_user_id::text like '9b9%' order by recipient_user_id $$,
   $$ values ('team.invite_email', pg_temp.u(2), 'partner', 'T85 Studio'), ('team.invite_email', pg_temp.u(5), 'professional', 'T85 Studio') $$,
   'one e-mail each is queued');
 select is((select count(*)::int from public.profiles where user_id = pg_temp.u(2) and role = 'customer'), 1, 'and nothing changes until they accept');
 select is((select count(*)::int from public.shop_member_events where action = 'invited' and shop_id = '9ba00000-0000-0000-0000-000000000001'), 2, 'both are logged');
 select results_eq(
-  $$ select event_type, recipient_email from public.claim_notification_batch(100) where event_type = 'team.invite_email' order by recipient_email $$,
+  $$ select event_type, recipient_email from public.claim_notification_batch(100) where event_type = 'team.invite_email' and recipient_email like 't85-%' order by recipient_email $$,
   $$ values ('team.invite_email', 't85-2@example.com'), ('team.invite_email', 't85-5@example.com') $$,
   'the dispatcher gets the address, once each');
 
