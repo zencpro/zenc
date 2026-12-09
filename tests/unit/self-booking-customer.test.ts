@@ -8,7 +8,12 @@ const mockShop = { id: "shop1", name: "Studio", phone: "1133334444", ready: true
 // The invite card has its own tests (it reads the database and refreshes on focus).
 jest.mock("../../src/features/team/InviteCard", () => ({ InviteCard: () => null }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useRouter: () => ({ push: jest.fn(), replace: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  // Planos listens for Android Back while focused.
+  useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(callback, [callback]),
+  useLocalSearchParams: () => ({}),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+}));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop, status: "ready" }) }));

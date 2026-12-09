@@ -108,7 +108,12 @@ describe("Sócios", () => {
   });
 
   it("invites a partner by e-mail from a pop-up, and says what happens next", async () => {
-    mockInvoke.mockResolvedValue({ data: { email: "novo@x.com", invited: true }, error: null });
+    // Once sent, the invite is in the pending list, as it is for real.
+    mockInvoke.mockImplementation(async () => {
+      invites = [{ ...pending[0], email: "novo@x.com" }];
+
+      return { data: { email: "novo@x.com", invited: true }, error: null };
+    });
     const view = await show(React.createElement(PartnersSection));
 
     await fireEvent.press(await view.findByTestId("partner-invite"));
