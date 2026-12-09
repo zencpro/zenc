@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
@@ -12,16 +12,19 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { FabAdd } from "../../src/components/ui/FabAdd";
+import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { Screen } from "../../src/components/ui/Screen";
 import { setProfessionalActive } from "../../src/features/professionals/api";
 import { PartnersSection } from "../../src/features/team/PartnersSection";
 import { PendingInvites } from "../../src/features/team/PendingInvites";
+import { useFreshTeam } from "../../src/features/team/use-fresh-team";
 import { splitByActive } from "../../src/features/professionals/owner-list";
 import { compensationSummary } from "../../src/features/professionals/summary";
 import { useOwnerProfessionals } from "../../src/features/professionals/owner/use-owner-professionals";
 import type { OwnerProfessional } from "../../src/features/professionals/types";
 import { errorMessage } from "../../src/i18n/errors";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useRefreshAll } from "../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 export default function OwnerProfessionalsScreen() {
@@ -31,6 +34,8 @@ export default function OwnerProfessionalsScreen() {
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
   const { professionals, shop } = useOwnerProfessionals();
+  const pull = useRefreshAll();
+  useFreshTeam();
   const [showInactive, setShowInactive] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,7 +73,7 @@ export default function OwnerProfessionalsScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }}>
+      <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.professionals.title")} />
@@ -89,7 +94,7 @@ export default function OwnerProfessionalsScreen() {
             <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
       <FabAdd label={t("owner.professionals.add")} onPress={() => router.push("/professional-new")} />
     </Screen>
   );
