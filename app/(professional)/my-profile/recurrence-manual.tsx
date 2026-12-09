@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 
-import { searchMyCustomers } from "../../../src/features/appointments/professional-booking";
+import { professionalFindOrCreateCustomer, searchMyCustomers } from "../../../src/features/appointments/professional-booking";
+import { findCustomersByName } from "../../../src/features/customers/api";
 import { getMyProfessionalProfile } from "../../../src/features/professionals/api";
 import { ManualRecurrenceFlow } from "../../../src/features/recurrence/ManualRecurrenceFlow";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
@@ -13,6 +14,7 @@ import { useSupabaseSession } from "../../../src/providers/AppProviders";
 export default function ProfessionalRecurrenceManualScreen() {
   const router = useRouter();
   const { generation, restart } = useFreshOnFocus();
+  const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
   const [term, setTerm] = useState("");
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
@@ -22,7 +24,15 @@ export default function ProfessionalRecurrenceManualScreen() {
     <ManualRecurrenceFlow
       key={generation}
       professionals={professional.data ? [{ avatarUrl: professional.data.avatarUrl, id: professional.data.id, name: professional.data.name }] : []}
+      createCustomer={async (input) => {
+        const created = await professionalFindOrCreateCustomer(supabase, input);
+
+        void queryClient.invalidateQueries({ queryKey: ["professional-customers"] });
+
+        return { id: created.id, name: created.fullName };
+      }}
       customers={(customers.data ?? []).map((customer) => ({ id: customer.id, name: customer.fullName }))}
+      findCustomersByName={(name) => findCustomersByName(supabase, name)}
       onCreated={() => {
         restart();
         router.navigate({ params: { created: "1" }, pathname: "/my-profile/recurrence" });

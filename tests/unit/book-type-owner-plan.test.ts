@@ -12,7 +12,11 @@ jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId:
 jest.mock("../../src/features/professionals/api", () => ({
   listOwnerProfessionals: jest.fn().mockResolvedValue([{ active: true, id: "p1", name: "Bruno" }, { active: true, id: "p2", name: "Caio" }]),
 }));
-jest.mock("../../src/features/customers/api", () => ({ listOwnerCustomers: jest.fn().mockResolvedValue([{ active: true, email: null, fullName: "Ana Customer", id: "c1" }]) }));
+jest.mock("../../src/features/customers/api", () => ({
+  findCustomersByName: jest.fn().mockResolvedValue([]),
+  listOwnerCustomers: jest.fn().mockResolvedValue([{ active: true, email: null, fullName: "Ana Customer", id: "c1" }]),
+  ownerFindOrCreateCustomer: jest.fn().mockResolvedValue({ fullName: "Nova Pessoa", id: "c2" }),
+}));
 jest.mock("../../src/features/recurrence/plans-api", () => ({
   listPlansForProfessional: jest.fn(async () => [{ name: "Monthly cut", normalCents: 5000, planId: "pl1", priceCents: 4000, professionalServiceId: "ps1", serviceName: "Haircut", weeks: 4 }]),
 }));
@@ -76,5 +80,33 @@ describe.each(Object.keys(ways) as Array<keyof typeof ways>)("OWNER > Agendar > 
     await press();
     expect(view.getByTestId("booking-type-plan")).toBeTruthy();
     expect(view.queryByTestId("manual-customer-search")).toBeNull();
+  });
+
+  it("Novo cliente: Back closes only the form, and the saved customer comes back selected", async () => {
+    const view = await render(React.createElement(GestureHandlerRootView, null, React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) }, React.createElement(Host))));
+    const press = () => (way === "arrow" ? ways.arrow(view) : ways.android());
+
+    await act(async () => open("/book-type"));
+    await fireEvent.press(view.getByTestId("booking-type-plan"));
+    await fireEvent.press(await view.findByTestId("manual-new-customer"));
+    expect(view.getByTestId("manual-new-customer-name")).toBeTruthy();
+
+    await press();
+    expect(view.queryByTestId("manual-new-customer-name")).toBeNull();
+    expect(view.getByTestId("manual-customer-search")).toBeTruthy();
+    expect(view.queryByTestId("booking-type-plan")).toBeNull();
+
+    await fireEvent.press(view.getByTestId("manual-new-customer"));
+    await fireEvent.changeText(view.getByTestId("manual-new-customer-name"), "Nova Pessoa");
+    await fireEvent.press(view.getByTestId("manual-new-customer-customer-continue"));
+    await atStep(view, "Passo 2 de 7 · Plano");
+
+    await fireEvent.press(await view.findByTestId("offer-pl1"));
+    await fireEvent.press(await view.findByTestId("offer-professional-p1"));
+    await fireEvent.press(await view.findByTestId("weekday-1"));
+    await fireEvent.press(await view.findByText("09:00"));
+    await fireEvent.press(view.getByTestId("manual-continue"));
+    await atStep(view, "Passo 6 de 7 · Revisão");
+    expect(view.getByText("Nova Pessoa")).toBeTruthy();
   });
 });

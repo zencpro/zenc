@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 
-import { searchMyCustomers } from "../../src/features/appointments/professional-booking";
+import { professionalFindOrCreateCustomer, searchMyCustomers } from "../../src/features/appointments/professional-booking";
 import { parsePresets } from "../../src/features/booking-type/presets";
+import { findCustomersByName } from "../../src/features/customers/api";
 import { getMyClient } from "../../src/features/clients/api";
 import { listActivePackages } from "../../src/features/packages/api";
 import { PackageSellFlow } from "../../src/features/packages/PackageSellFlow";
@@ -16,6 +17,7 @@ import { useSupabaseSession } from "../../src/providers/AppProviders";
 export default function ProfessionalPackageSellScreen() {
   const { supabase } = useSupabaseSession();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const presets = parsePresets(useLocalSearchParams());
   const customerId = presets.customerId ?? "";
   const [term, setTerm] = useState("");
@@ -30,10 +32,18 @@ export default function ProfessionalPackageSellScreen() {
   return (
     <PackageSellFlow
       choices={choices}
+      createCustomer={async (input) => {
+        const created = await professionalFindOrCreateCustomer(supabase, input);
+
+        void queryClient.invalidateQueries({ queryKey: ["professional-customers"] });
+
+        return { id: created.id, name: created.fullName };
+      }}
       customers={(found.data ?? []).map((customer) => ({ email: customer.email, fullName: customer.fullName, id: customer.id }))}
       detailPath="/professional-package-detail"
       error={shop.error ?? client.error ?? found.error ?? catalogue.error ?? choicesError}
       fixedCustomer={fixed}
+      findCustomersByName={(name) => findCustomersByName(supabase, name)}
       loading={shop.isLoading || client.isLoading || catalogue.isLoading || choicesLoading || (customerId !== "" && !fixed)}
       onChooseAnotherTime={() => router.navigate("/my-agenda")}
       onSearch={customerId === "" ? setTerm : undefined}

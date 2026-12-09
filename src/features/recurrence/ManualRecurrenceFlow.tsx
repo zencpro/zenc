@@ -6,7 +6,6 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ProfessionalCard } from "../../components/domain/ProfessionalCard";
 import { EmptyState } from "../../components/domain/EmptyState";
-import { RadioBlock } from "../../components/domain/RadioBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
@@ -17,7 +16,6 @@ import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Screen } from "../../components/ui/Screen";
-import { SearchInput } from "../../components/ui/SearchInput";
 import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
@@ -34,12 +32,19 @@ import { listPlansForProfessional } from "./plans-api";
 import { recurrenceLabel } from "./pricing";
 import { planValue } from "./price-text";
 import { PlanSummary } from "./PlanSummary";
+import type { CustomerNameMatch } from "../customers/api";
+import { CustomerPicker } from "../customers/CustomerPicker";
+import type { PickedCustomer } from "../customers/CustomerPicker";
+import type { NewCustomer } from "../customers/NewCustomerForm";
 import { createRecurrenceForCustomer } from "./requests-api";
 
 type Props = {
   // Owner: the active professionals; professional: just themself. With more than one, the flow has a Professional step.
   professionals: { avatarUrl: string | null; id: string; name: string }[];
   customers: { id: string; name: string }[];
+  // Saves a customer typed in "Novo cliente" (the owner's or the professional's), and the form looks them up by name first.
+  createCustomer: (input: NewCustomer) => Promise<PickedCustomer>;
+  findCustomersByName?: (name: string) => Promise<CustomerNameMatch[]>;
   // The series was created: refresh and leave.
   onCreated: () => void;
   // Back on the first step.
@@ -54,7 +59,7 @@ const WEEKDAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "s
 
 // Staff create a recurring plan for a customer (no account needed) with the same steps as every booking:
 // customer › plan › [professional] › weekday › time › review › create. Plans and prices come from the professionals' plans.
-export function ManualRecurrenceFlow({ professionals, customers, onCreated, onExit, onSearch, today }: Props) {
+export function ManualRecurrenceFlow({ professionals, customers, createCustomer, findCustomersByName, onCreated, onExit, onSearch, today }: Props) {
   const { t } = useTranslation();
   const language = useLanguage();
   const queryClient = useQueryClient();
@@ -65,14 +70,22 @@ export function ManualRecurrenceFlow({ professionals, customers, onCreated, onEx
   const step = trail[trail.length - 1];
   const [search, setSearch] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
+  // A customer just saved is not in the list yet: keep the pick itself.
+  const [picked, setPicked] = useState<PickedCustomer | null>(null);
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const [offer, setOffer] = useState<PlanOffer | null>(null);
   const [professional, setProfessional] = useState<PlanOfferProfessional | null>(null);
   const [weekday, setWeekday] = useState<number | null>(null);
   const [startsAt, setStartsAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
-  const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : onExit());
-  useStepBack(trail.length > 1, goBack);
+  // The new-customer form is part of step 1: Back closes only it.
+  const goBack = () => {
+    if (addingCustomer) setAddingCustomer(false);
+    else if (trail.length > 1) setTrail((existing) => existing.slice(0, -1));
+    else onExit();
+  };
+  useStepBack(addingCustomer || trail.length > 1, goBack);
 
   const planQueries = useQueries({
     queries: professionals.map((item) => ({ queryFn: () => listPlansForProfessional(supabase, item.id), queryKey: ["professional-plans", item.id] })),
@@ -84,7 +97,7 @@ export function ManualRecurrenceFlow({ professionals, customers, onCreated, onEx
   const slots = weekday ? weekdaySlots[weekday - 1].data ?? [] : [];
   const slotRows: TimeSlot[] = slots.map((slot: AvailableSlot) => ({ status: slot.startsAt === startsAt ? "selected" : "free", time: slot.localTime.slice(0, 5) }));
   const chosen = startsAt ? formatInstantInShopTime(new Date(startsAt)) : null;
-  const customer = customers.find((candidate) => candidate.id === customerId) ?? null;
+  const customer = customers.find((candidate) => candidate.id === customerId) ?? (picked?.id === customerId ? picked : null);
   const term = search.trim().toLowerCase();
   const shownCustomers = customers.filter((candidate) => !term || candidate.name.toLowerCase().includes(term));
   const weekdayName = weekday ? t(`owner.schedule.weekdays.${WEEKDAY_KEYS[weekday - 1]}`) : "";
@@ -137,10 +150,18 @@ export function ManualRecurrenceFlow({ professionals, customers, onCreated, onEx
             />
 
             {step === "customer" ? (
-              <>
-                <SearchInput label={t("owner.appointmentForm.searchCustomer")} onChangeText={(next) => { setSearch(next); onSearch?.(next); }} placeholder={t("examples.search")} testID="manual-customer-search" value={search} />
-                <RadioBlock items={shownCustomers.map((candidate) => ({ key: candidate.id, label: candidate.name, onPress: () => { setCustomerId(candidate.id); go("plan"); }, selected: candidate.id === customerId }))} />
-              </>
+              <CustomerPicker
+                adding={addingCustomer}
+                create={createCustomer}
+                customers={shownCustomers}
+                findByName={findCustomersByName}
+                onAddingChange={setAddingCustomer}
+                onPick={(next) => { setPicked(next); setCustomerId(next.id); go("plan"); }}
+                onSearch={(next) => { setSearch(next); onSearch?.(next); }}
+                search={search}
+                selectedId={customerId}
+                testIDs={{ add: "manual-new-customer", back: "manual-new-customer-back", form: "manual-new-customer", list: "manual-customer-list", search: "manual-customer-search" }}
+              />
             ) : null}
 
             {step === "plan" ? (

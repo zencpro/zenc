@@ -9,7 +9,11 @@ jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: 
 jest.mock("expo-router", () => require("./book-type-router").routerMock);
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop-1", error: null, isLoading: false }) }));
-jest.mock("../../src/features/customers/api", () => ({ listOwnerCustomers: jest.fn().mockResolvedValue([{ active: true, email: null, fullName: "Ana Customer", id: "c1" }]) }));
+jest.mock("../../src/features/customers/api", () => ({
+  findCustomersByName: jest.fn().mockResolvedValue([]),
+  listOwnerCustomers: jest.fn().mockResolvedValue([{ active: true, email: null, fullName: "Ana Customer", id: "c1" }]),
+  ownerFindOrCreateCustomer: jest.fn().mockResolvedValue({ fullName: "Nova Pessoa", id: "c2" }),
+}));
 jest.mock("../../src/features/packages/api", () => ({
   listPackages: jest.fn().mockResolvedValue([{ active: true, description: null, id: "pk1", items: [{ priceCents: 5000, quantity: 1, serviceId: "s1", serviceName: "Haircut" }], name: "Noiva", normalCents: 5000, priceCents: 4000, validityDays: null }]),
   sellPackage: jest.fn(),
@@ -80,5 +84,33 @@ describe.each(Object.keys(ways) as Array<keyof typeof ways>)("OWNER > Agendar > 
     await press();
     expect(view.getByTestId("booking-type-package")).toBeTruthy();
     expect(view.queryByTestId("sell-customer-search")).toBeNull();
+  });
+
+  it("Novo cliente: Back closes only the form, and the saved customer comes back selected", async () => {
+    const view = await render(React.createElement(GestureHandlerRootView, null, React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) }, React.createElement(Host))));
+    const press = () => (way === "arrow" ? ways.arrow(view) : ways.android());
+
+    await act(async () => open("/book-type"));
+    await fireEvent.press(view.getByTestId("booking-type-package"));
+    await fireEvent.press(await view.findByTestId("sell-new-customer"));
+    expect(view.getByTestId("sell-new-customer-name")).toBeTruthy();
+
+    await press();
+    expect(view.queryByTestId("sell-new-customer-name")).toBeNull();
+    expect(view.getByTestId("sell-customer-search")).toBeTruthy();
+    expect(view.queryByTestId("booking-type-package")).toBeNull();
+
+    await fireEvent.press(view.getByTestId("sell-new-customer"));
+    await fireEvent.changeText(view.getByTestId("sell-new-customer-name"), "Nova Pessoa");
+    await fireEvent.press(view.getByTestId("sell-new-customer-customer-continue"));
+    await atStep(view, "Passo 2 de 7 · Pacote");
+
+    await fireEvent.press(await view.findByText(/Noiva/));
+    await fireEvent.press(await view.findByText("Haircut"));
+    await fireEvent.press(await view.findByText("Bruno"));
+    await fireEvent.press(await view.findByTestId("stub-date"));
+    await fireEvent.press(await view.findByTestId("stub-time"));
+    await atStep(view, "Passo 7 de 7 · Revisão");
+    expect(view.getByText("Nova Pessoa")).toBeTruthy();
   });
 });

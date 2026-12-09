@@ -130,15 +130,17 @@ test("a professional books a new name-only customer, after being warned that the
       asked = route.request().postDataJSON();
       return json(route, [{ full_name: "João da Silva", id: "c9", phone: "11999990001" }]).then(() => true);
     }
-    if (name === "professional_book_new_customer") {
+    if (name === "professional_find_or_create_customer") {
       booking = route.request().postDataJSON() as Record<string, unknown>;
-      return json(route, [{ id: "appt-new" }]).then(() => true);
+      return json(route, [{ full_name: "joao da silva", has_account: false, id: "c-new" }]).then(() => true);
     }
+    if (name === "book_appointment") return json(route, { id: "appt-new" }).then(() => true);
   });
 
   await page.goto("/my-agenda");
   await page.getByTestId("professional-new-booking").click();
   await page.getByTestId("booking-type-service").click();
+  await page.getByTestId("professional-book-new-customer").click();
   await page.getByTestId("professional-book-name").fill("joao da silva");
   await page.getByTestId("professional-book-customer-continue").click();
   await expect(page.getByTestId("duplicate-customer")).toContainText("João da Silva already exists");

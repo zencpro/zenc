@@ -42,7 +42,7 @@ const choices = [
 async function renderFlow(extra: Record<string, unknown> = {}) {
   const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
 
-  return render(React.createElement(QueryClientProvider, { client }, React.createElement(PackageSellFlow, { choices, customers, detailPath: "/package-detail", loading: false, packages, ...extra })));
+  return render(React.createElement(QueryClientProvider, { client }, React.createElement(PackageSellFlow, { createCustomer: jest.fn(), choices, customers, detailPath: "/package-detail", loading: false, packages, ...extra })));
 }
 
 describe("PackageSellFlow starts fresh", () => {

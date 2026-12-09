@@ -69,9 +69,13 @@ test("a professional books a name-only customer from a free slot on the agenda",
     const name = url.pathname.split("/rpc/")[1];
     if (name === "get_available_slots") return json(route, [slotRow]).then(() => true);
     if (name === "professional_search_customers") return json(route, []).then(() => true);
-    if (name === "professional_book_new_customer") {
+    if (name === "professional_find_or_create_customer") {
       bodies[name] = route.request().postDataJSON();
-      return json(route, [bookedRow()]).then(() => true);
+      return json(route, [{ full_name: "Walk In", has_account: false, id: "c-new" }]).then(() => true);
+    }
+    if (name === "book_appointment") {
+      bodies[name] = route.request().postDataJSON();
+      return json(route, bookedRow()).then(() => true);
     }
   });
 
@@ -82,6 +86,7 @@ test("a professional books a name-only customer from a free slot on the agenda",
   await expect(page.getByTestId("booking-type-plan")).toHaveCount(0);
   await page.getByTestId("booking-type-service").click();
 
+  await page.getByTestId("professional-book-new-customer").click();
   await expect(page.getByTestId("professional-book-customer-continue")).toBeDisabled();
   await page.getByTestId("professional-book-name").fill("Walk In");
   await expect(page.getByTestId("professional-book-no-email")).toBeVisible();
@@ -93,9 +98,8 @@ test("a professional books a name-only customer from a free slot on the agenda",
 
   await expect(page.getByText("Appointment booked.")).toBeVisible();
   await expect(page).toHaveURL(/\/my-agenda/);
-  expect(bodies.professional_book_new_customer).toEqual({
-    target_professional_service_id: "bs1", target_email: null, target_name: "Walk In", target_notes: null, target_phone: null, target_starts_at: slotStart.toISOString(),
-  });
+  expect(bodies.professional_find_or_create_customer).toEqual({ target_email: null, target_name: "Walk In", target_phone: null });
+  expect(bodies.book_appointment).toMatchObject({ customer_id: "c-new" });
 });
 
 test("Back from the first step of the booking returns to the type step, and from there to the agenda", async ({ page }) => {
@@ -113,7 +117,7 @@ test("Back from the first step of the booking returns to the type step, and from
   await page.goto("/my-agenda");
   await page.getByTestId("professional-free-slot").first().click();
   await page.getByTestId("booking-type-service").click();
-  await expect(page.getByTestId("professional-book-name")).toBeVisible();
+  await expect(page.getByTestId("professional-book-new-customer")).toBeVisible();
   await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
   await expect(page).toHaveURL(/\/professional-book-type/);
   await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
@@ -130,12 +134,14 @@ test("a slot conflict shows the error and opens the date step to choose another 
       return json(route, [{ ends_at: slotStart.toISOString(), local_date: "2026-10-01", local_time: "09:30:00", starts_at: slotStart.toISOString() }]).then(() => true);
     }
     if (name === "professional_search_customers") return json(route, []).then(() => true);
-    if (name === "professional_book_new_customer") return json(route, { code: "P0001", message: "SLOT_UNAVAILABLE" }, 400).then(() => true);
+    if (name === "professional_find_or_create_customer") return json(route, [{ full_name: "Walk In", has_account: false, id: "c-new" }]).then(() => true);
+    if (name === "book_appointment") return json(route, { code: "P0001", message: "SLOT_UNAVAILABLE" }, 400).then(() => true);
   });
 
   await page.goto("/my-agenda");
   await page.getByTestId("professional-free-slot").first().click();
   await page.getByTestId("booking-type-service").click();
+  await page.getByTestId("professional-book-new-customer").click();
   await page.getByTestId("professional-book-name").fill("Walk In");
   await page.getByTestId("professional-book-customer-continue").click();
   await page.getByTestId("option-bs1").click();
