@@ -120,7 +120,7 @@ export default function OwnerProfessionalProfileScreen() {
                   </Card>
                 ) : null}
 
-                {professional.userId && signedIn && professional.active ? <TeamAccess professionalId={professional.id} userId={professional.userId} /> : null}
+                {professional.userId && signedIn && professional.active ? <TeamAccess onRemoved={back} professionalId={professional.id} userId={professional.userId} /> : null}
 
                 <CompensationEditor professional={professional} onFeedback={notify} />
                 <ProfessionalServicesEditor professional={professional} onFeedback={notify} />

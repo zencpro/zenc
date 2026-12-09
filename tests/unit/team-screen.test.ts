@@ -161,7 +161,8 @@ describe("Convites pendentes", () => {
 });
 
 describe("the access of a professional", () => {
-  const access = (userId: string) => show(React.createElement(TeamAccess, { professionalId: "p1", userId }));
+  const onRemoved = jest.fn();
+  const access = (userId: string) => show(React.createElement(TeamAccess, { onRemoved, professionalId: "p1", userId }));
 
   it("offers to make them partner or remove their access, asking first", async () => {
     const view = await access("someone");
@@ -170,9 +171,15 @@ describe("the access of a professional", () => {
     await confirm(view);
     await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("promote_professional_to_partner", { p_professional_id: "p1" }));
 
+    expect(onRemoved).not.toHaveBeenCalled();
     await fireEvent.press(view.getByTestId("access-remove"));
+    // It says what removing does, before it is done.
+    expect(view.getByTestId("confirm-dialog")).toHaveTextContent(/o profissional é desativado/);
+    expect(view.getByTestId("confirm-dialog")).toHaveTextContent(/Horários já marcados não são cancelados/);
     await confirm(view);
     await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("remove_staff_access", { p_professional_id: "p1" }));
+    // Like "Desativar": back to the team, where they are now among the inactive.
+    await waitFor(() => expect(onRemoved).toHaveBeenCalledTimes(1));
   });
 
   it("has nothing to offer on a partner", async () => {

@@ -10,8 +10,9 @@ import { errorMessage } from "../../i18n/errors";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { listShopPartners, promoteToPartner, removeStaffAccess } from "./api";
 
-// What the owner can do with a professional who has signed in: make them partner, or take their access away.
-export function TeamAccess({ professionalId, userId }: { professionalId: string; userId: string }) {
+// What the owner can do with a professional who has signed in: make them partner, or take their access away (which also deactivates
+// them, so `onRemoved` leaves the screen as "Desativar" does).
+export function TeamAccess({ onRemoved, professionalId, userId }: { onRemoved: () => void; professionalId: string; userId: string }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
@@ -22,9 +23,10 @@ export function TeamAccess({ professionalId, userId }: { professionalId: string;
     mutationFn: (what: "promote" | "removeAccess") => (what === "promote" ? promoteToPartner : removeStaffAccess)(supabase, professionalId),
     onError: (error) => setProblem(errorMessage(error, t, t("team.partners.error"))),
     onSettled: () => setAsking(null),
-    onSuccess: () => {
+    onSuccess: (_data, what) => {
       void queryClient.invalidateQueries({ queryKey: ["shop-partners"] });
       void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
+      if (what === "removeAccess") onRemoved();
     },
   });
 
