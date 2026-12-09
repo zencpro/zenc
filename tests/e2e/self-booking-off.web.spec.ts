@@ -97,4 +97,28 @@ test.describe("with self-booking off", () => {
     await expect(page.getByText("Appointment cancelled.")).toBeVisible();
     expect(cancelled).toBe(true);
   });
+
+  // The Category step came after this switch: an old or typed link must not open it either.
+  for (const path of ["/book/category?professionalId=browser-pro", "/book/service?professionalId=browser-pro&categoryId=all"]) {
+    test(`a direct link to ${path.split("?")[0]} shows the notice instead of the step`, async ({ page }) => {
+      await signInAsCustomer(page);
+      await mockCustomerRest(page, async (route, url) => {
+        if (url.pathname.endsWith("/professional_services")) {
+          await json(route, [{ duration_override_minutes: null, id: "ps1", price_override_cents: null, service_id: "s1", services: { duration_minutes: 30, name: "Browser Cut", price_cents: 4000 } }]);
+          return true;
+        }
+        if (url.pathname.endsWith("/service_categories")) {
+          await json(route, [{ id: "hair", name: "Hair", position: 1, service_category_links: [{ service_id: "s1" }] }]);
+          return true;
+        }
+      });
+
+      await page.goto(path);
+
+      await expect(page.getByTestId("self-booking-off").last()).toContainText(message);
+      await expect(page.getByTestId("self-booking-off").last()).toBeInViewport();
+      await expect(page.getByTestId("category-card-hair")).toHaveCount(0);
+      await expect(page.getByTestId("service-card-ps1")).toHaveCount(0);
+    });
+  }
 });
