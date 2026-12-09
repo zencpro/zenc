@@ -7,8 +7,10 @@ const mockReplace = jest.fn();
 const mockPush = jest.fn();
 const mockRefreshProfile = jest.fn();
 let mockSession: object | null = {};
+const mockBack = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({ refreshProfile: mockRefreshProfile, session: mockSession, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }),
@@ -55,6 +57,16 @@ describe("the invite screen", () => {
 
     await waitFor(() => expect(view.getByTestId("invite-i1")).toHaveTextContent(/funcionário/));
     expect(view.queryByTestId("invite-warning-i1")).toBeNull();
+  });
+
+  it("can be left for later", async () => {
+    const view = await show(React.createElement(InviteScreen));
+    await view.findByTestId("invite-i1");
+
+    await fireEvent.press(view.getByLabelText("Voltar"));
+
+    expect(mockBack).toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalledWith("decline_team_invite", expect.anything());
   });
 
   it("accepting asks first, then reloads the account and goes home as staff", async () => {

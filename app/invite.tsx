@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import { ConfirmDialog } from "../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../src/components/domain/EmptyState";
+import { ScreenHeader } from "../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../src/components/domain/SkeletonLoader";
 import { Button } from "../src/components/ui/Button";
 import { Screen } from "../src/components/ui/Screen";
@@ -13,6 +14,7 @@ import { acceptTeamInvite, declineTeamInvite, getMyTeamInvites } from "../src/fe
 import type { MyInvite } from "../src/features/team/api";
 import { rememberInviteEntry } from "../src/features/team/invite-entry";
 import { errorMessage } from "../src/i18n/errors";
+import { useBack } from "../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../src/providers/AppProviders";
 
 type Answer = { accept: boolean; invite: MyInvite };
@@ -21,6 +23,7 @@ type Answer = { accept: boolean; invite: MyInvite };
 export default function InviteScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const back = useBack();
   const queryClient = useQueryClient();
   const { refreshProfile, session, supabase } = useSupabaseSession();
   const [asking, setAsking] = useState<Answer | null>(null);
@@ -50,7 +53,7 @@ export default function InviteScreen() {
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{t("team.invite.title")}</Text>
+            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("team.invite.title")} />
             {session === null ? (
               <>
                 <Text className="text-base font-sans text-neutral-700">{t("team.invite.signInBody")}</Text>
