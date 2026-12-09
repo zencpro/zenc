@@ -23,6 +23,15 @@
 
 ---
 
+## Re-checked against main 97dcc50 (2026-12-08, B, C and E merged)
+
+- Numbers for PR 1: migrations `0101_shop_members`, `0102_partner_notifications`, `0103_account_deletion_both_sides`; pgTAP `083`, `084`.
+- Block C added **no** new "my shop" lookup (it redefined existing ones): there are 12, all `security definer`, and the mechanical rewrite covers them. The spec's "Block C adds 4" is wrong.
+- Owner-addressed notifications are still the same five functions. Block E's trigger and Block B's category policies use `is_shop_owner`, so partners inherit them with no change.
+- `scripts/rehearse-members.sql` becomes `scripts/rehearse-members.sh <decrypted backup folder>`: the backup is three SQL files plus `counts.csv` (`docs/restore-runbook.md`), so restoring and comparing is one command the user runs. It prints counts and totals only.
+
+---
+
 # PR 1: access (nothing visible changes)
 
 ### Task 1: `shop_members` and the same answers from `is_shop_owner`

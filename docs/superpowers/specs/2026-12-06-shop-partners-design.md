@@ -13,7 +13,7 @@ A manager level is expected later. It must arrive without remodelling access aga
 
 - **Owner access:** `is_shop_owner(shop_id)` compares `shops.owner_user_id` with `auth.uid()` and is used across the migrations (about 100 calls).
 - **Direct uses of `owner_user_id`** in the live functions:
-  - find "my shop" from the caller: `get_my_shop`, the report, payout and rent functions, `find_customers_by_name` (11 today; Block C adds 4);
+  - find "my shop" from the caller: `get_my_shop`, the report, payout and rent functions, `find_customers_by_name` (11 today, plus `set_shop_hours`; checked again after Blocks B, C and E: no new ones);
   - address owner notifications: `appointments_inbox_events`, `enqueue_payout_due_notifications`, `enqueue_recurrence_conflict_notification`, `request_recurrence`, `request_series_cancellation`;
   - **impersonate the owner** to run the owner-gated recurrence engine: `materialize_recurrence_job`, `materialize_shop_as_owner`;
   - others: `is_shop_owner`, `set_shop_hours`, `notifications_set_shop`, `create_shop`;
