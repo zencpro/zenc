@@ -36,6 +36,9 @@ export const en = {
   agendaCard: { professional: "Professional", close: "Close", customer: "Customer", notes: "Notes" },
   categories: { all: "See all services", count_one: "{{count}} service", count_other: "{{count}} services", other: "Other" },
   team: {
+    partners: { title: "Partners", you: "you", invite: "Invite a partner", inviteHint: "A partner has the owner's full access, revenue and team included.", email: "Partner's e-mail", demote: "Make staff", remove: "Remove", leave: "Leave the business", error: "Could not change the team.", inviteError: "Could not invite.", invitedAccount: "Invite sent to {{email}}. They need to accept it.", invitedNew: "Invite sent to {{email}}.", confirm: { demote: { title: "Make staff?", body: "{{name}} stops being a partner and sees only their own agenda and earnings." }, remove: { title: "Remove partner?", body: "{{name}} loses access to the business. Agenda and history stay." }, leave: { title: "Leave the business?", body: "You lose access to this business. Agenda and history stay." } } },
+    pending: { title: "Pending invites", level: { partner: "Partner", professional: "Staff" }, expired: "Expired", resend: "Resend", cancel: "Cancel invite", cancelTitle: "Cancel the invite?", cancelBody: "{{email}} will not be able to use this invite.", error: "Could not update the invite." },
+    access: { isPartner: "A partner of the business. To change it, use Partners in Team.", promote: "Make partner", removeAccess: "Remove access", confirm: { promote: { title: "Make partner?", body: "They get the owner's full access, revenue and team included." }, removeAccess: { title: "Remove access?", body: "The account no longer enters this business. The professional, agenda and history stay." } } },
     invite: { title: "Team invite", signInBody: "Sign in with your account to see the invite.", signIn: "Sign in", none: "No pending invite for this account.", goHome: "Go to home", error: "Could not answer the invite.", accept: "Accept", decline: "Decline", acceptTitle: "Accept the invite?", declineTitle: "Decline the invite?", acceptBody: "Your account joins the team of {{shop}}. The customer area goes away and you cannot make new bookings as a customer with this account.", declineBody: "{{shop}} will be told you declined.", bookings_one: "You have {{count}} booking as a customer.", bookings_other: "You have {{count}} bookings as a customer.", plans_one: "You have {{count}} active recurring plan.", plans_other: "You have {{count}} active recurring plans.", packages_one: "You have {{count}} package with sessions left.", packages_other: "You have {{count}} packages with sessions left.", warningBody: "They stay valid. To change or cancel them, talk to each business.", cardTitle: "{{shop}} invited you to the team", cardBody: "Tap to see, accept or decline.", as: { partner: "As a partner, with the owner's full access.", professional: "As staff." } },
   },
   common: {
@@ -644,7 +647,7 @@ export const en = {
     hub: {
       manageAgenda: "Manage agenda",
       revenue: "Revenue",
-      manageProfessionals: "Manage professionals",
+      manageProfessionals: "Team",
       manageCustomers: "Manage customers",
       manageSchedule: "Manage schedule",
       manageServices: "Manage services",
@@ -755,6 +758,7 @@ export const en = {
       timeTitle: "Choose the time",
     },
     professionals: {
+      listTitle: "Professionals",
       newTitle: "New professional",
       inviteOptional: "Invite by e-mail (optional)",
       showInactive: "Show inactive ({{count}})",
@@ -811,7 +815,7 @@ export const en = {
       nameLabel: "Professional name",
       save: "Save professional",
       saveError: "Unable to save professional.",
-      title: "Owner professionals",
+      title: "Team",
       updateError: "Unable to update professional.",
     },
     customers: {

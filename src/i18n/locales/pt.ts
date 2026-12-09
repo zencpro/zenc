@@ -35,6 +35,9 @@ export const pt: DeepStringRecord<typeof en> = {
   agendaCard: { professional: "Profissional", close: "Fechar", customer: "Cliente", notes: "Observações" },
   categories: { all: "Ver todos os serviços", count_one: "{{count}} serviço", count_other: "{{count}} serviços", other: "Outros" },
   team: {
+    partners: { title: "Sócios", you: "você", invite: "Convidar sócio", inviteHint: "Sócio tem o mesmo acesso do dono, inclusive à receita e à equipe.", email: "E-mail do sócio", demote: "Tornar funcionário", remove: "Remover", leave: "Sair do negócio", error: "Não foi possível alterar a equipe.", inviteError: "Não foi possível convidar.", invitedAccount: "Convite enviado para {{email}}. A pessoa precisa aceitar.", invitedNew: "Convite enviado para {{email}}.", confirm: { demote: { title: "Tornar funcionário?", body: "{{name}} deixa de ser sócio e passa a ver só a própria agenda e os ganhos." }, remove: { title: "Remover sócio?", body: "{{name}} perde o acesso ao negócio. A agenda e o histórico ficam." }, leave: { title: "Sair do negócio?", body: "Você perde o acesso a este negócio. A agenda e o histórico ficam." } } },
+    pending: { title: "Convites pendentes", level: { partner: "Sócio", professional: "Funcionário" }, expired: "Expirado", resend: "Reenviar", cancel: "Cancelar convite", cancelTitle: "Cancelar o convite?", cancelBody: "{{email}} não poderá mais usar este convite.", error: "Não foi possível atualizar o convite." },
+    access: { isPartner: "É sócio do negócio. Para mudar, use a seção Sócios na Equipe.", promote: "Tornar sócio", removeAccess: "Remover acesso", confirm: { promote: { title: "Tornar sócio?", body: "Passa a ter o mesmo acesso do dono, inclusive à receita e à equipe." }, removeAccess: { title: "Remover o acesso?", body: "A conta deixa de entrar neste negócio. O profissional, a agenda e o histórico ficam." } } },
     invite: { title: "Convite para equipe", signInBody: "Entre com a sua conta para ver o convite.", signIn: "Entrar", none: "Nenhum convite pendente para esta conta.", goHome: "Ir para o início", error: "Não foi possível responder ao convite.", accept: "Aceitar", decline: "Recusar", acceptTitle: "Aceitar o convite?", declineTitle: "Recusar o convite?", acceptBody: "Sua conta passa a ser da equipe de {{shop}}. A área de cliente deixa de aparecer e você não poderá fazer novos agendamentos como cliente com esta conta.", declineBody: "{{shop}} será avisado de que você recusou.", bookings_one: "Você tem {{count}} agendamento como cliente.", bookings_other: "Você tem {{count}} agendamentos como cliente.", plans_one: "Você tem {{count}} plano recorrente ativo.", plans_other: "Você tem {{count}} planos recorrentes ativos.", packages_one: "Você tem {{count}} pacote com sessões.", packages_other: "Você tem {{count}} pacotes com sessões.", warningBody: "Eles continuam valendo. Para mudar ou cancelar, fale com cada estabelecimento.", cardTitle: "{{shop}} convidou você para a equipe", cardBody: "Toque para ver, aceitar ou recusar.", as: { partner: "Para ser sócio, com o mesmo acesso do dono.", professional: "Para ser funcionário." } },
   },
   common: {
@@ -643,7 +646,7 @@ export const pt: DeepStringRecord<typeof en> = {
     hub: {
       manageAgenda: "Gerenciar agenda",
       revenue: "Faturamento",
-      manageProfessionals: "Gerenciar profissionais",
+      manageProfessionals: "Equipe",
       manageCustomers: "Gerenciar clientes",
       manageSchedule: "Gerenciar horários",
       manageServices: "Gerenciar serviços",
@@ -754,6 +757,7 @@ export const pt: DeepStringRecord<typeof en> = {
       timeTitle: "Escolha o horário",
     },
     professionals: {
+      listTitle: "Profissionais",
       newTitle: "Novo profissional",
       inviteOptional: "Convidar por e-mail (opcional)",
       showInactive: "Mostrar inativos ({{count}})",
@@ -810,7 +814,7 @@ export const pt: DeepStringRecord<typeof en> = {
       nameLabel: "Nome do profissional",
       save: "Salvar profissional",
       saveError: "Não foi possível salvar o profissional.",
-      title: "Profissionais",
+      title: "Equipe",
       updateError: "Não foi possível atualizar o profissional.",
     },
     customers: {

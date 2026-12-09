@@ -14,6 +14,8 @@ import { Card } from "../../src/components/ui/Card";
 import { FabAdd } from "../../src/components/ui/FabAdd";
 import { Screen } from "../../src/components/ui/Screen";
 import { setProfessionalActive } from "../../src/features/professionals/api";
+import { PartnersSection } from "../../src/features/team/PartnersSection";
+import { PendingInvites } from "../../src/features/team/PendingInvites";
 import { splitByActive } from "../../src/features/professionals/owner-list";
 import { compensationSummary } from "../../src/features/professionals/summary";
 import { useOwnerProfessionals } from "../../src/features/professionals/owner/use-owner-professionals";
@@ -70,6 +72,9 @@ export default function OwnerProfessionalsScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.professionals.title")} />
+            <PartnersSection />
+            <PendingInvites />
+            <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("owner.professionals.listTitle")}</Text>
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.professionals.loadError"))}</Text> : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
