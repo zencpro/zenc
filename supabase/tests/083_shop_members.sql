@@ -94,5 +94,75 @@ select is((select count(*)::int from public.shop_members where user_id = pg_temp
 insert into public.notifications (user_id, kind, params, event_key) values (pg_temp.u(5), 'payout_due', '{}', 't83-notice');
 select is((select shop_id from public.notifications where event_key = 't83-notice'), '7ba00000-0000-0000-0000-000000000001'::uuid, 'a partner''s notice belongs to their business');
 
+------------------------------------------------------------------ what goes to "the owner" goes to every partner
+insert into public.services (id, shop_id, name, duration_minutes, price_cents) values ('7bd00000-0000-0000-0000-000000000001', '7ba00000-0000-0000-0000-000000000001', 'Cut', 30, 10000);
+delete from public.professional_services where professional_id = '7bb00000-0000-0000-0000-000000000001';
+insert into public.professional_services (id, shop_id, professional_id, service_id) values ('7be00000-0000-0000-0000-000000000001', '7ba00000-0000-0000-0000-000000000001', '7bb00000-0000-0000-0000-000000000001', '7bd00000-0000-0000-0000-000000000001');
+insert into public.working_periods (shop_id, professional_id, weekday, start_time, end_time)
+select '7ba00000-0000-0000-0000-000000000001', '7bb00000-0000-0000-0000-000000000001', d, '09:00', '18:00' from generate_series(1, 7) d;
+-- The hours set above are Mondays only; the business is open every day here.
+delete from public.shop_hours where shop_id = '7ba00000-0000-0000-0000-000000000001';
+
+create function pg_temp.today() returns date language sql as $$ select (now() at time zone 'America/Sao_Paulo')::date $$;
+create function pg_temp.appt(id uuid, days integer, state public.appointment_status) returns void language sql as $$
+  insert into public.appointments (
+    id, shop_id, professional_id, customer_id, professional_service_id, service_id, starts_at, ends_at, occupied_until, status, source,
+    service_name_snapshot, service_duration_minutes_snapshot, service_price_cents_snapshot, professional_buffer_minutes_snapshot)
+  values (id, '7ba00000-0000-0000-0000-000000000001', '7bb00000-0000-0000-0000-000000000001', '7bc00000-0000-0000-0000-000000000001',
+    '7be00000-0000-0000-0000-000000000001', '7bd00000-0000-0000-0000-000000000001',
+    (pg_temp.today() + days + time '16:00') at time zone 'America/Sao_Paulo', (pg_temp.today() + days + time '16:30') at time zone 'America/Sao_Paulo',
+    (pg_temp.today() + days + time '16:30') at time zone 'America/Sao_Paulo', state, 'customer', 'Cut', 30, 10000, 0)
+$$;
+-- Who got a notice of a kind, as the inbox and as the push queue.
+create function pg_temp.told(what text) returns uuid[] language sql as $$
+  select array_agg(user_id order by user_id) from public.notifications where kind = what and shop_id = '7ba00000-0000-0000-0000-000000000001' and event_key <> 't83-notice'
+$$;
+create function pg_temp.pushed(what text) returns uuid[] language sql as $$
+  select array_agg(recipient_user_id order by recipient_user_id) from public.notification_outbox where event_type = what and recipient_user_id::text like '7b9%'
+$$;
+create function pg_temp.users(variadic n integer[]) returns uuid[] language sql as $$ select array_agg(pg_temp.u(x) order by x) from unnest(n) x $$;
+
+-- Nobody signed in: whoever acts is never told about their own action.
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.appt('7bf00000-0000-0000-0000-000000000001', 3, 'scheduled');
+select is(pg_temp.told('appointment_awaiting_confirmation'), pg_temp.users(1, 3, 5), 'a customer booking: the professional and both partners');
+select is(pg_temp.pushed('staff.awaiting_confirmation'), pg_temp.users(1, 3, 5), 'and their phones');
+
+select pg_temp.as_user(pg_temp.u(1));
+select public.save_recurrence_plan(null, '7bd00000-0000-0000-0000-000000000001', 1, 9000, 'Mensal', true);
+select pg_temp.as_user(pg_temp.u(4));
+select count(*) from public.request_recurrence('7be00000-0000-0000-0000-000000000001', 1, pg_temp.today() + 7, '10:00');
+reset role;
+select is(pg_temp.told('recurrence_requested'), pg_temp.users(1, 3, 5), 'a plan request: the same three');
+
+select pg_temp.as_user(pg_temp.u(3));
+select count(*) from public.decide_recurrence_request((select id from public.list_recurrence_requests('7ba00000-0000-0000-0000-000000000001') limit 1), true);
+reset role;
+create temporary table t83_series as select id from public.recurrence_series where shop_id = '7ba00000-0000-0000-0000-000000000001';
+grant select on t83_series to authenticated;
+select pg_temp.as_user(pg_temp.u(4));
+select public.request_series_cancellation((select id from t83_series));
+reset role;
+select is(pg_temp.told('recurrence_cancel_requested'), pg_temp.users(1, 3, 5), 'asking to end a plan: the same three');
+
+insert into public.recurrence_conflicts (id, series_id, occurrence_date, reason)
+select '7bf00000-0000-0000-0000-000000000009', id, pg_temp.today() + 60, 'SLOT_UNAVAILABLE' from public.recurrence_series where shop_id = '7ba00000-0000-0000-0000-000000000001' limit 1;
+set constraints all immediate;
+select is(pg_temp.pushed('recurrence.conflict'), pg_temp.users(1, 5), 'a plan conflict: both partners');
+select results_eq(
+  $$ select recipient_user_id, event_key from public.notification_outbox where recurrence_conflict_id = '7bf00000-0000-0000-0000-000000000009' order by recipient_user_id $$,
+  $$ values (pg_temp.u(1), 'recurrence-conflict:7bf00000-0000-0000-0000-000000000009'), (pg_temp.u(5), 'recurrence-conflict:7bf00000-0000-0000-0000-000000000009:7b900000-0000-0000-0000-000000000005') $$,
+  'the primary partner keeps the key a one-owner business had');
+
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.appt('7bf00000-0000-0000-0000-000000000002', -2, 'completed');
+update public.professionals set payout_schedule = 'monthly', payout_day_1 = extract(day from pg_temp.today())::smallint, payout_tracking_start = pg_temp.today() - 30
+where id = '7bb00000-0000-0000-0000-000000000001';
+select public.enqueue_payout_due_notifications((pg_temp.today() + time '12:00') at time zone 'America/Sao_Paulo');
+select is(pg_temp.told('payout_due'), pg_temp.users(1, 5), 'payday: both partners');
+select is((select count(*)::int from public.notifications where event_key = 'payout_due:' || pg_temp.u(1) || ':' || pg_temp.today()), 1, 'with the same key per person as before');
+select public.enqueue_payout_due_notifications((pg_temp.today() + time '13:00') at time zone 'America/Sao_Paulo');
+select is(pg_temp.pushed('payout.due'), pg_temp.users(1, 5), 'once a day each');
+
 select * from finish();
 rollback;
