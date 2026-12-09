@@ -13,6 +13,7 @@ import { formatDateNumeric } from "../../lib/i18n/format";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { cancelInvite, listTeamInvites, resendInvite } from "./api";
 import type { PendingInvite } from "./api";
+import { useSentNote } from "./use-sent-note";
 
 export function PendingInvites() {
   const { t } = useTranslation();
@@ -21,7 +22,13 @@ export function PendingInvites() {
   const { supabase } = useSupabaseSession();
   const invites = useQuery({ queryFn: () => listTeamInvites(supabase), queryKey: ["team-invites"] });
   const [cancelling, setCancelling] = useState<PendingInvite | null>(null);
-  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const sent = useSentNote(invites);
+  const message = problem ? { error: true, text: problem } : sent.text ? { error: false, text: sent.text } : null;
+  const clearMessage = () => {
+    setProblem(null);
+    sent.clear();
+  };
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["team-invites"] });
     void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
@@ -29,14 +36,14 @@ export function PendingInvites() {
   };
   // A refusal usually means the list is old (already answered or cancelled), so read it again.
   const fail = (error: unknown) => {
-    setMessage({ error: true, text: errorMessage(error, t, t("team.pending.error")) });
+    setProblem(errorMessage(error, t, t("team.pending.error")));
     refresh();
   };
   const resend = useMutation({
     mutationFn: (invite: PendingInvite) => resendInvite(supabase, invite),
     onError: fail,
     onSuccess: (_data, invite) => {
-      setMessage({ error: false, text: t("owner.professionals.inviteSentTo", { email: invite.email }) });
+      sent.show(invite.email, t("owner.professionals.inviteSentTo", { email: invite.email }));
       refresh();
     },
   });
@@ -45,7 +52,7 @@ export function PendingInvites() {
     onError: fail,
     onSettled: () => setCancelling(null),
     onSuccess: () => {
-      setMessage(null);
+      clearMessage();
       refresh();
     },
   });
@@ -65,7 +72,7 @@ export function PendingInvites() {
               {invite.expired ? ` · ${t("team.pending.expired")}` : ""}
             </Text>
             <View className="flex-row flex-wrap gap-2">
-              <Button disabled={resend.isPending} label={t("team.pending.resend")} onPress={() => { setMessage(null); resend.mutate(invite); }} size="sm" testID={`pending-resend-${invite.id}`} variant="outline" />
+              <Button disabled={resend.isPending} label={t("team.pending.resend")} onPress={() => { clearMessage(); resend.mutate(invite); }} size="sm" testID={`pending-resend-${invite.id}`} variant="outline" />
               <Button label={t("team.pending.cancel")} onPress={() => setCancelling(invite)} size="sm" testID={`pending-cancel-${invite.id}`} variant="ghost" />
             </View>
           </View>

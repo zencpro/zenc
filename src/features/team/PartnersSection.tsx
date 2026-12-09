@@ -12,8 +12,9 @@ import { Input } from "../../components/ui/Input";
 import { errorMessage } from "../../i18n/errors";
 import { useColors } from "../../lib/design/theme/ThemeProvider";
 import { useSupabaseSession } from "../../providers/AppProviders";
-import { demotePartner, invitePartner, leaveBusiness, listShopPartners, removePartner } from "./api";
+import { demotePartner, invitePartner, leaveBusiness, listShopPartners, listTeamInvites, removePartner } from "./api";
 import type { Partner } from "./api";
+import { useSentNote } from "./use-sent-note";
 
 type Asking = { action: "demote" | "remove"; partner: Partner } | { action: "leave" };
 
@@ -28,7 +29,13 @@ export function PartnersSection() {
   const [inviting, setInviting] = useState(false);
   const [email, setEmail] = useState("");
   const [inviteProblem, setInviteProblem] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const sent = useSentNote(useQuery({ queryFn: () => listTeamInvites(supabase), queryKey: ["team-invites"] }));
+  const message = problem ? { error: true, text: problem } : sent.text ? { error: false, text: sent.text } : null;
+  const clearMessage = () => {
+    setProblem(null);
+    sent.clear();
+  };
   const refresh = () => {
     for (const key of ["shop-partners", "team-invites", "owner-professionals"]) void queryClient.invalidateQueries({ queryKey: [key] });
   };
@@ -40,7 +47,7 @@ export function PartnersSection() {
   const act = useMutation({
     mutationFn: (what: Asking) =>
       what.action === "leave" ? leaveBusiness(supabase) : (what.action === "demote" ? demotePartner : removePartner)(supabase, what.partner.userId),
-    onError: (error) => setMessage({ error: true, text: errorMessage(error, t, t("team.partners.error")) }),
+    onError: (error) => setProblem(errorMessage(error, t, t("team.partners.error"))),
     onSettled: () => setAsking(null),
     onSuccess: async (_data, what) => {
       if (what.action !== "leave") return refresh();
@@ -54,7 +61,8 @@ export function PartnersSection() {
     mutationFn: () => invitePartner(supabase, email.trim()),
     onError: (error) => setInviteProblem(errorMessage(error, t, t("team.partners.inviteError"))),
     onSuccess: (result) => {
-      setMessage({ error: false, text: t(result.invited ? "team.partners.invitedAccount" : "team.partners.invitedNew", { email: result.email ?? email.trim() }) });
+      const address = result.email ?? email.trim();
+      sent.show(address, t(result.invited ? "team.partners.invitedAccount" : "team.partners.invitedNew", { email: address }));
       closeInvite();
       refresh();
     },
@@ -80,8 +88,8 @@ export function PartnersSection() {
         </Card>
       ))}
       {message ? <Text accessibilityLiveRegion="polite" className={`text-sm font-sans-medium ${message.error ? "text-danger-500" : "text-success-500"}`} testID="partners-message">{message.text}</Text> : null}
-      <Button label={t("team.partners.invite")} onPress={() => { setMessage(null); setInviting(true); }} size="sm" testID="partner-invite" variant="outline" />
-      {list.length > 1 ? <Button label={t("team.partners.leave")} onPress={() => { setMessage(null); setAsking({ action: "leave" }); }} size="sm" testID="partner-leave" variant="ghost" /> : null}
+      <Button label={t("team.partners.invite")} onPress={() => { clearMessage(); setInviting(true); }} size="sm" testID="partner-invite" variant="outline" />
+      {list.length > 1 ? <Button label={t("team.partners.leave")} onPress={() => { clearMessage(); setAsking({ action: "leave" }); }} size="sm" testID="partner-leave" variant="ghost" /> : null}
 
       {inviting ? (
         <Modal animationType="fade" onRequestClose={closeInvite} transparent visible>

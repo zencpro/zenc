@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 const mockRpc = jest.fn();
@@ -32,7 +32,10 @@ let invites: unknown[] = pending;
 let refusal: { code: string; message: string } | null = null;
 
 const show = (element: React.ReactElement) =>
-  render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } }) }, element));
+  render(React.createElement(QueryClientProvider, { client: (client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } })) }, element));
+// Reads everything again, as opening the screen or pulling it does.
+let client: QueryClient;
+const reread = () => act(async () => void (await client.invalidateQueries()));
 const confirm = (view: Awaited<ReturnType<typeof show>>) => fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
 
 beforeAll(async () => i18n.changeLanguage("pt"));
@@ -116,6 +119,28 @@ describe("Sócios", () => {
     await waitFor(() => expect(view.getByTestId("partners-message")).toHaveTextContent(/novo@x\.com.*aceitar/));
   });
 
+  it("drops 'convite enviado' once that invite is no longer pending (accepted, declined or cancelled)", async () => {
+    invites = [];
+    mockInvoke.mockImplementation(async () => {
+      invites = [{ ...pending[0], email: "novo@x.com" }];
+
+      return { data: { email: "Novo@x.com", invited: true }, error: null };
+    });
+    const view = await show(React.createElement(PartnersSection));
+    await fireEvent.press(await view.findByTestId("partner-invite"));
+    await fireEvent.changeText(view.getByTestId("partner-invite-email"), "Novo@x.com");
+    await fireEvent.press(view.getByTestId("partner-invite-send"));
+    await waitFor(() => expect(view.getByTestId("partners-message")).toBeTruthy());
+
+    // Still waiting: it stays.
+    await reread();
+    expect(view.getByTestId("partners-message")).toBeTruthy();
+
+    invites = [];
+    await reread();
+    await waitFor(() => expect(view.queryByTestId("partners-message")).toBeNull());
+  });
+
   it("shows 'already part of another business' in the pop-up", async () => {
     mockInvoke.mockResolvedValue({ data: null, error: { context: { json: async () => ({ code: "TEAM_OTHER_BUSINESS" }), status: 409 } } });
     const view = await show(React.createElement(PartnersSection));
@@ -166,6 +191,17 @@ describe("Convites pendentes", () => {
     await fireEvent.press(view.getByTestId("partner-invite-send"));
 
     await waitFor(() => expect(view.getByText(/Espere 10 minutos para convidar a mesma pessoa de novo/)).toBeTruthy());
+  });
+
+  it("drops the 'resent' note once that invite is gone", async () => {
+    const view = await show(React.createElement(PendingInvites));
+    await fireEvent.press(await view.findByTestId("pending-resend-i1"));
+    await waitFor(() => expect(view.getByTestId("pending-message")).toBeTruthy());
+
+    invites = [pending[1]];
+    await reread();
+
+    await waitFor(() => expect(view.queryByTestId("pending-message")).toBeNull());
   });
 
   it("resends and cancels each kind by its own way", async () => {
