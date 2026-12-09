@@ -43,13 +43,13 @@ select * from public.book_appointment('fde00000-0000-0000-0000-000000000001', 'f
 select * from public.book_appointment('fde00000-0000-0000-0000-000000000001', 'fdc00000-0000-0000-0000-000000000001', (select ts from t78 where n = 6), 'owner', null);
 reset role;
 
--- all of them happened one hour ago, today; the second normal one (Svc B) is made a plan visit, the others get their statuses
+-- all of them happened yesterday (business time), one per hour from 10:00, so they land on one local day whatever the clock says; the second normal one (Svc B) is made a plan visit, the others get their statuses
 insert into public.recurrence_series (id, shop_id, customer_id, professional_service_id, local_start_date, local_start_time, interval_weeks)
 values ('fd800000-0000-0000-0000-000000000001', 'fda00000-0000-0000-0000-000000000001', 'fdc00000-0000-0000-0000-000000000001', 'fde00000-0000-0000-0000-000000000002', current_date - 30, '10:00', 1);
 -- each one in its own hour (a professional cannot hold two at once)
 with placed as (select id, row_number() over (order by created_at, id) as r from public.appointments where shop_id = 'fda00000-0000-0000-0000-000000000001')
 update public.appointments a
-set starts_at = now() - make_interval(hours => placed.r::int + 1), ends_at = now() - make_interval(hours => placed.r::int + 1) + interval '30 minutes', occupied_until = now() - make_interval(hours => placed.r::int + 1) + interval '30 minutes',
+set starts_at = (((current_date - 1)::timestamp + time '09:00') at time zone 'America/Sao_Paulo') + make_interval(hours => placed.r::int), ends_at = (((current_date - 1)::timestamp + time '09:00') at time zone 'America/Sao_Paulo') + make_interval(hours => placed.r::int) + interval '30 minutes', occupied_until = (((current_date - 1)::timestamp + time '09:00') at time zone 'America/Sao_Paulo') + make_interval(hours => placed.r::int) + interval '30 minutes',
     status = case service_id
       when 'fdd00000-0000-0000-0000-000000000003' then 'completed'::appointment_status
       when 'fdd00000-0000-0000-0000-000000000002' then 'completed'::appointment_status
