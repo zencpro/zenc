@@ -3,11 +3,14 @@ begin;
 -- Local-only fictional fixtures. These credentials are not valid production secrets.
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-  raw_app_meta_data, raw_user_meta_data
+  raw_app_meta_data, raw_user_meta_data,
+  -- Never leave these out: the auth service cannot read them as NULL, and listing users then answers 500.
+  created_at, updated_at, confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current,
+  phone_change, phone_change_token, reauthentication_token
 ) values
-  ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'seed-owner@example.test', 'password-hash', now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Seed Owner"}'),
-  ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'seed-customer-a@example.test', 'password-hash', now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Seed Customer A"}'),
-  ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000003', 'authenticated', 'authenticated', 'seed-customer-b@example.test', 'password-hash', now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Seed Customer B"}')
+  ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'seed-owner@example.test', 'password-hash', now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Seed Owner"}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'seed-customer-a@example.test', 'password-hash', now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Seed Customer A"}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000003', 'authenticated', 'authenticated', 'seed-customer-b@example.test', 'password-hash', now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Seed Customer B"}', now(), now(), '', '', '', '', '', '', '', '')
 on conflict (id) do nothing;
 
 update public.profiles
