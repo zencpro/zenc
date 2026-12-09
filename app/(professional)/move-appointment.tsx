@@ -9,6 +9,7 @@ import { RescheduleFlow } from "../../src/features/appointments/RescheduleFlow";
 import { useLanguage } from "../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
+import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 function param(value: string | string[] | undefined) {
@@ -25,12 +26,15 @@ export default function MoveAppointmentScreen() {
   const language = useLanguage();
   const { supabase } = useSupabaseSession();
   const current = currentStart ? formatInstantInShopTime(new Date(currentStart)) : null;
+  // A tab that stays mounted: every opening, for any appointment, starts at the first step with nothing chosen.
+  const { generation } = useFreshOnFocus();
 
   const goToAgenda = (moved: boolean) =>
     router.navigate(moved ? { params: { moved: "1" }, pathname: "/my-agenda" } : "/my-agenda");
 
   return (
     <RescheduleFlow
+      key={`${generation}-${param(params.appointmentId)}`}
       professionalId={param(params.professionalId)}
       professionalServiceId={param(params.professionalServiceId)}
       current={current}

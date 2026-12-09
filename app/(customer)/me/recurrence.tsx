@@ -39,6 +39,7 @@ import { useLanguage } from "../../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../../src/lib/i18n/format";
 import { useBack } from "../../../src/lib/navigation/use-back";
+import { useStepBack } from "../../../src/lib/navigation/use-step-back";
 import { useNow } from "../../../src/lib/use-now";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 
@@ -69,6 +70,8 @@ export default function CustomerRecurrenceScreen() {
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
   const bookingOff = useSelfBookingOff();
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : back());
+  // Android Back (button and gesture) pops a step like the arrow, instead of leaving for the Profile.
+  useStepBack(trail.length > 1, goBack);
 
   const shopId = useCurrentShop().shop?.id ?? "";
   const professionals = useQuery({ enabled: Boolean(shopId), queryFn: () => listPublicProfessionals(supabase, shopId), queryKey: ["public-professionals", shopId] });

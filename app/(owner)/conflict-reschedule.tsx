@@ -8,6 +8,7 @@ import { RescheduleFlow } from "../../src/features/appointments/RescheduleFlow";
 import { resolveRecurrenceConflict } from "../../src/features/recurrence/api";
 import { useLanguage } from "../../src/i18n/use-language";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
+import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 function param(value: string | string[] | undefined) {
@@ -26,9 +27,12 @@ export default function ConflictRescheduleScreen() {
   const { t } = useTranslation();
   const language = useLanguage();
   const { supabase } = useSupabaseSession();
+  // A tab that stays mounted: every opening, for any conflict, starts at the first step with nothing chosen.
+  const { generation } = useFreshOnFocus();
 
   return (
     <RescheduleFlow
+      key={`${generation}-${param(params.conflictId)}`}
       professionalId={param(params.professionalId)}
       professionalServiceId={param(params.professionalServiceId)}
       current={{ localDate: occurrenceDate, localTime: localStartTime }}

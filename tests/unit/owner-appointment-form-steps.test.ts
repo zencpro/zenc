@@ -8,7 +8,8 @@ const mockPush = jest.fn();
 const mockCategories = jest.fn().mockResolvedValue([]);
 jest.mock("../../src/features/services/categories", () => ({ listServiceCategories: (...args: unknown[]) => mockCategories(...args) }));
 jest.mock("expo-router", () => ({ useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(callback, [callback]), useRouter: () => ({ navigate: jest.fn(), push: mockPush }) }));
-jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
+const mockBack = jest.fn();
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop-1", error: null, isLoading: false }) }));
 jest.mock("../../src/features/professionals/api", () => ({
@@ -151,6 +152,39 @@ describe("owner appointment form: service then professional", () => {
 
     expect(view.getByTestId("month-calendar")).toBeTruthy();
     expect(view.getByTestId("step-label").props.children).toContain("Step 4 of 7");
+  });
+
+  describe("the new-customer form inside step 1", () => {
+    const stepBack = (view: Awaited<ReturnType<typeof renderForm>>) => view.getByLabelText("Back");
+
+    async function toForm() {
+      const view = await renderForm();
+      await waitFor(() => expect(view.getByTestId("owner-new-customer")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("owner-new-customer"));
+
+      return view;
+    }
+
+    it("the arrow closes only the form, back to the customer list", async () => {
+      const view = await toForm();
+
+      await fireEvent.press(stepBack(view));
+
+      expect(view.getByTestId("owner-customer-search")).toBeTruthy();
+      expect(mockBack).not.toHaveBeenCalled();
+    });
+
+    it("Android Back does the same, and the list's own Back then leaves", async () => {
+      const view = await toForm();
+
+      await act(async () => void back.press());
+      expect(view.getByTestId("owner-customer-search")).toBeTruthy();
+      expect(mockBack).not.toHaveBeenCalled();
+
+      let consumed = true;
+      await act(async () => { consumed = back.press(); });
+      expect(consumed).toBe(false);
+    });
   });
 
   it("says at the start why there is nothing to book, with the way to fix it", async () => {

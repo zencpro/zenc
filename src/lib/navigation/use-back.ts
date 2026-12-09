@@ -33,20 +33,24 @@ export function useBack() {
 }
 
 // Android's hardware/gesture back follows the same parent map; roots keep the default (leave the app).
+// It subscribes ONCE and reads the route in front through a ref. Handlers answer last-registered-first, and a flow's own step handler (useStepBack)
+// must always be asked before this one: re-subscribing on every route change put this one last, so a screen opened for the first time (its handler
+// registered in the same render as the route change) lost to it and Back skipped the step.
 export function useHardwareBack() {
   const back = useBack();
   const { href } = useParentHref();
-  const latest = useRef(back);
+  const latest = useRef({ back, href });
 
-  latest.current = back;
+  latest.current = { back, href };
   useEffect(() => {
-    if (Platform.OS !== "android" || !href) return undefined;
+    if (Platform.OS !== "android") return undefined;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      latest.current();
+      if (!latest.current.href) return false;
+      latest.current.back();
 
       return true;
     });
 
     return () => subscription.remove();
-  }, [href]);
+  }, []);
 }

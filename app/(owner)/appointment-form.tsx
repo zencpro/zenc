@@ -144,11 +144,13 @@ export default function OwnerAppointmentFormScreen() {
   // Back from a category's services returns to the cards before it leaves the step.
   const inCategory = step === "service" && cards.length > 0 && categoryId !== null;
   const goBack = () => {
-    if (inCategory) setCategoryId(null);
+    // The new-customer form is part of step 1: Back closes only it, back to the customer list.
+    if (addingCustomer) setAddingCustomer(false);
+    else if (inCategory) setCategoryId(null);
     else if (trail.length > 1) setTrail((existing) => existing.slice(0, -1));
     else back();
   };
-  useStepBack(inCategory || trail.length > 1, goBack);
+  useStepBack(addingCustomer || inCategory || trail.length > 1, goBack);
   const chooseCategory = (id: string) => {
     setCategoryId(id);
     if (listIn(id).some((option) => option.id === selectedServiceId)) return;

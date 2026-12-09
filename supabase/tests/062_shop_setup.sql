@@ -106,6 +106,8 @@ reset role;
 
 -- an inactive professional with hours and services does not count
 insert into public.professionals (id, shop_id, name, active, archived_at) values ('fe200000-0000-0000-0000-000000000002', current_setting('t62.shop')::uuid, 'T62 Inactive', false, now());
+-- A new professional now starts with the business's hours (0108): this one is given its own instead.
+delete from public.working_periods where professional_id = 'fe200000-0000-0000-0000-000000000002';
 insert into public.working_periods (shop_id, professional_id, weekday, start_time, end_time) values (current_setting('t62.shop')::uuid, 'fe200000-0000-0000-0000-000000000002', 1, '09:00', '12:00');
 insert into public.professional_services (id, shop_id, professional_id, service_id) values ('fe400000-0000-0000-0000-000000000002', current_setting('t62.shop')::uuid, 'fe200000-0000-0000-0000-000000000002', 'fe300000-0000-0000-0000-000000000001');
 set local role authenticated;
