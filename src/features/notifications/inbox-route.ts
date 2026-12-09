@@ -11,6 +11,7 @@ const PAYOUTS: Record<Role, string> = { professional: "/my-profile/compensation"
 
 // Staff land on the appointment's day with its pop-up open (the card there has the Confirm button); everyone else on their agenda root.
 export function inboxRoute(kind: InboxKind, role: Role, target?: Target) {
+  if (kind.startsWith("team_")) return "/professionals";
   if (kind.startsWith("payout_")) return PAYOUTS[role];
   if (kind.startsWith("recurrence_")) return REQUESTS[role];
   if (role === "customer" || !target?.appointmentId || !target.startsAt) return AGENDA[role];

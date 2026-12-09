@@ -1,0 +1,25 @@
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { Pressable, Text } from "react-native";
+
+import { useSupabaseSession } from "../../providers/AppProviders";
+import { getMyTeamInvites } from "./api";
+
+// On the customer home of any business: someone asked this account to join their team.
+export function InviteCard() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { supabase } = useSupabaseSession();
+  const invites = useQuery({ queryFn: () => getMyTeamInvites(supabase), queryKey: ["my-team-invites"] });
+  const invite = invites.data?.[0];
+
+  if (!invite) return null;
+
+  return (
+    <Pressable accessibilityRole="button" className="gap-1 rounded-[20px] border border-primary-500 bg-surface p-4" onPress={() => router.push("/invite" as never)} testID="home-team-invite">
+      <Text className="text-base font-sans-semibold text-ink">{t("team.invite.cardTitle", { shop: invite.shopName })}</Text>
+      <Text className="text-sm font-sans text-neutral-600">{t("team.invite.cardBody")}</Text>
+    </Pressable>
+  );
+}

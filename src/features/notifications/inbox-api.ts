@@ -17,14 +17,16 @@ export type InboxKind =
   | "payout_due"
   | "payout_paid"
   | "package_activated"
-  | "package_ended";
+  | "package_ended"
+  | "team_invite_accepted"
+  | "team_invite_declined";
 
 export type InboxItem = {
   appointmentId: string | null;
   createdAt: string;
   id: string;
   kind: InboxKind;
-  params: { amountCents: number | null; priceOnRequest: boolean; packageName: string; professionalName: string; professionalNames: string; customerName: string; intervalWeeks: number | null; paidOn: string; serviceName: string; startsAt: string };
+  params: { amountCents: number | null; priceOnRequest: boolean; packageName: string; professionalName: string; professionalNames: string; customerName: string; intervalWeeks: number | null; name?: string; paidOn: string; serviceName: string; startsAt: string };
   readAt: string | null;
 };
 
@@ -33,7 +35,7 @@ type Row = {
   created_at: string;
   id: string;
   kind: InboxKind;
-  params: { amount_cents?: number; price_on_request?: boolean; package_name?: string; professional_name?: string; professional_names?: string[]; count?: number; customer_name?: string; interval_weeks?: number; paid_on?: string; service_name?: string; starts_at?: string };
+  params: { amount_cents?: number; price_on_request?: boolean; package_name?: string; professional_name?: string; professional_names?: string[]; count?: number; customer_name?: string; interval_weeks?: number; name?: string; paid_on?: string; service_name?: string; starts_at?: string };
   read_at: string | null;
 };
 
@@ -67,6 +69,8 @@ export async function listNotifications(supabase: Client, shopId: string, limit 
       professionalNames: namesLabel(row.params.professional_names ?? [], row.params.count ?? 0),
       customerName: row.params.customer_name ?? "",
       intervalWeeks: row.params.interval_weeks ?? null,
+      // Only team notices carry a person's name.
+      ...(row.params.name ? { name: row.params.name } : {}),
       paidOn: row.params.paid_on ?? "",
       serviceName: row.params.service_name ?? "",
       startsAt: row.params.starts_at ?? "",

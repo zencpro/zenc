@@ -113,6 +113,7 @@ export default function NotificationsScreen() {
                             professionalName: item.params.professionalName,
                             customerName: item.params.customerName,
                             date: item.kind === "payout_paid" ? formatDayMonth(item.params.paidOn) : when(item.params.startsAt),
+                            name: item.params.name ?? "",
                             names: item.params.professionalNames,
                             label: recurrenceLabel(t, item.params.intervalWeeks ?? 1),
                             serviceName: item.params.serviceName,

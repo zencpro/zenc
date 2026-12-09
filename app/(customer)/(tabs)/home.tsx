@@ -19,6 +19,7 @@ import { HomePackageCard } from "../../../src/features/packages/customer/HomePac
 import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
 import { useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
 import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
+import { InviteCard } from "../../../src/features/team/InviteCard";
 import { useShopInfo } from "../../../src/features/shops/use-shop-info";
 import { listMyCustomers } from "../../../src/features/customers/api";
 import { useRefresh } from "../../../src/lib/use-refresh";
@@ -57,6 +58,7 @@ export default function CustomerHomeScreen() {
         <View className="items-center gap-4 p-5">
           <ScreenTopBar title={firstName ? t("home.greeting", { name: firstName }) : t("home.welcome")} />
           <View className="w-full max-w-[420px] gap-3">
+            <InviteCard />
             <Text className="text-sm font-sans-medium text-neutral-600">{t("home.nextAppointment")}</Text>
             {upcoming.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {upcoming.error ? <ErrorRetry message={t("home.loadError")} onRetry={() => void upcoming.refetch()} testID="home-retry" /> : null}

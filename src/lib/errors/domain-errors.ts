@@ -58,6 +58,11 @@ export type DomainErrorCode =
   | "PACKAGE_REQUEST_DUPLICATE"
   | "BOOKING_WINDOW_CLOSED"
   | "SELF_BOOKING_OFF"
+  | "TEAM_OTHER_BUSINESS"
+  | "TEAM_ALREADY_MEMBER"
+  | "TEAM_INVITE_INVALID"
+  | "TEAM_INVITE_RATE_LIMITED"
+  | "TEAM_LAST_PARTNER"
   | "APPOINTMENT_PRICE_REQUIRED"
   | "APPOINTMENT_DURATION_UNAVAILABLE"
   | "SERVICE_PRICE_LOCKED";
@@ -199,6 +204,16 @@ export function toDomainError(error: { code?: string; message?: string }): Domai
       return new DomainError("BOOKING_WINDOW_CLOSED", "This date is not open for booking yet.");
     case "P0057":
       return new DomainError("SELF_BOOKING_OFF", "The business makes the bookings.");
+    case "P0060":
+      return new DomainError("TEAM_OTHER_BUSINESS", "This person already belongs to another business.");
+    case "P0061":
+      return new DomainError("TEAM_ALREADY_MEMBER", "This person is already on the team.");
+    case "P0062":
+      return new DomainError("TEAM_INVITE_INVALID", "This invite is no longer valid.");
+    case "P0063":
+      return new DomainError("TEAM_INVITE_RATE_LIMITED", "Too many invites right now.");
+    case "P0064":
+      return new DomainError("TEAM_LAST_PARTNER", "The business needs at least one partner.");
     case "P0029":
       return new DomainError("REPORT_FORBIDDEN", "Only the shop owner can see this report.");
     default:

@@ -59,7 +59,7 @@ describe("RootNavigator font gate", () => {
   it("shows the loading view when fonts have not finished loading", async () => {
     mockedUseFonts.mockReturnValue([false, null] as never);
     mockedUseSupabaseSession.mockReturnValue({
-      isLoading: false, profile: null, session: null, supabase: {} as never,
+      isLoading: false, profile: null, refreshProfile: jest.fn(), session: null, supabase: {} as never,
     });
 
     await render(React.createElement(RootNavigator));
@@ -70,7 +70,7 @@ describe("RootNavigator font gate", () => {
   it("shows the loading view when auth is loading, even if fonts are ready", async () => {
     mockedUseFonts.mockReturnValue([true, null] as never);
     mockedUseSupabaseSession.mockReturnValue({
-      isLoading: true, profile: null, session: null, supabase: {} as never,
+      isLoading: true, profile: null, refreshProfile: jest.fn(), session: null, supabase: {} as never,
     });
 
     await render(React.createElement(RootNavigator));
@@ -81,7 +81,7 @@ describe("RootNavigator font gate", () => {
   it("renders the stack once both auth and fonts are ready", async () => {
     mockedUseFonts.mockReturnValue([true, null] as never);
     mockedUseSupabaseSession.mockReturnValue({
-      isLoading: false, profile: null, session: null, supabase: {} as never,
+      isLoading: false, profile: null, refreshProfile: jest.fn(), session: null, supabase: {} as never,
     });
 
     await render(React.createElement(RootNavigator));
@@ -92,7 +92,7 @@ describe("RootNavigator font gate", () => {
   it("wraps the app in a gesture root so native gestures work inside the pager", async () => {
     mockedUseFonts.mockReturnValue([true, null] as never);
     mockedUseSupabaseSession.mockReturnValue({
-      isLoading: false, profile: null, session: null, supabase: {} as never,
+      isLoading: false, profile: null, refreshProfile: jest.fn(), session: null, supabase: {} as never,
     });
 
     await render(React.createElement(RootLayout));
@@ -104,7 +104,7 @@ describe("RootNavigator font gate", () => {
   it("paints navigator scenes with the app canvas instead of the default grey", async () => {
     mockedUseFonts.mockReturnValue([true, null] as never);
     mockedUseSupabaseSession.mockReturnValue({
-      isLoading: false, profile: null, session: null, supabase: {} as never,
+      isLoading: false, profile: null, refreshProfile: jest.fn(), session: null, supabase: {} as never,
     });
 
     await render(React.createElement(RootNavigator));
