@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useStepBack } from "../../lib/navigation/use-step-back";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,6 +62,8 @@ export function RescheduleFlow({ professionalId, professionalServiceId, current,
   const [error, setError] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : onExit());
+  // Android Back (button and gesture) pops a step like the arrow; on the first step it goes to the screen's parent.
+  useStepBack(trail.length > 1, goBack);
 
   const chosen = startsAt ? formatInstantInShopTime(new Date(startsAt)) : null;
 
