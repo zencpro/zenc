@@ -35,6 +35,8 @@ export default function OwnerPayoutsScreen() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["payout-overview"] });
     void queryClient.invalidateQueries({ queryKey: ["payout-history"] });
+    // A salary payment is a cost in Receita.
+    void queryClient.invalidateQueries({ queryKey: ["owner-report"] });
   };
 
   const record = useMutation({

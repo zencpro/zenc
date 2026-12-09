@@ -18,7 +18,7 @@ describe("toCsv", () => {
 
 const labels = {
   professional: "Professional", professionalShare: "Professional share", cancelled: "Cancelled", completed: "Completed", date: "Date", earnings: "Earnings",
-  noShow: "No-show", rentEstimate: "Rent (estimate)", rentPaid: "Rent paid", revenue: "Revenue", service: "Service", upcoming: "Upcoming",
+  noShow: "No-show", rentEstimate: "Rent (estimate)", rentPaid: "Rent paid", salary: "Fixed salary", salaryPaid: "Salary paid", revenue: "Revenue", service: "Service", upcoming: "Upcoming",
   customer: "Customer", package: "Package", paidOn: "Paid on",
   averageTicket: "Average ticket", packages: "Packages", plans: "Plans", single: "Single services", total: "Total revenue",
 };
@@ -27,7 +27,7 @@ describe("ownerReportCsv", () => {
   it("writes days, professionals and services with decimal-comma amounts", () => {
     const csv = ownerReportCsv(
       {
-        professionals: [{ professionalId: "b", professionalShareCents: 5000, compensationType: "chair_rental", completed: 1, grossCents: 5000, name: "Bruno", packageShareCents: 0, rentEstimateCents: 7000, rentPaidCents: 5000 }],
+        professionals: [{ professionalId: "b", professionalShareCents: 5000, compensationType: "chair_rental", completed: 1, grossCents: 5000, name: "Bruno", packageShareCents: 0, rentEstimateCents: 7000, rentPaidCents: 5000, salaryPaidCents: 0 }],
         days: [{ cancelled: 1, completed: 4, date: "2026-10-01", grossCents: 16000, noShow: 0, planCents: 6000, planCompleted: 2, singleCents: 10000, singleCompleted: 2, upcoming: 2 }],
         services: [{ completed: 3, grossCents: 11000, name: "Cut; Beard", serviceId: "s" }],
         packages: { count: 0, items: [], paidCents: 0 },
@@ -71,7 +71,7 @@ describe("ownerReportCsv packages", () => {
 
 describe("professionalReportCsv", () => {
   it("writes the professional's own days", () => {
-    const csv = professionalReportCsv({ days: [{ cancelled: 0, completed: 2, date: "2026-10-01", earningsCents: 8000, noShow: 1, upcoming: 0 }], services: [{ completed: 2, name: "Cut", serviceId: "s" }] }, labels);
+    const csv = professionalReportCsv({ salaryCents: 0, days: [{ cancelled: 0, completed: 2, date: "2026-10-01", earningsCents: 8000, noShow: 1, upcoming: 0 }], services: [{ completed: 2, name: "Cut", serviceId: "s" }] }, labels);
 
     expect(csv).toBe([
       `${BOM}Date;Completed;Cancelled;No-show;Upcoming;Earnings`,
@@ -91,3 +91,14 @@ describe("ownerReportCsv summary", () => {
   });
 });
 
+describe("ownerReportCsv salary", () => {
+  const person = { completed: 1, grossCents: 10_000, name: "Ana", packageShareCents: 0, professionalId: "p", professionalShareCents: 1_000, rentEstimateCents: 0, rentPaidCents: 0 };
+  const csvOf = (compensationType: "commission" | "salary", salaryPaidCents: number) =>
+    ownerReportCsv({ days: [], packages: { count: 0, items: [], paidCents: 0 }, professionals: [{ ...person, compensationType, salaryPaidCents }], services: [] }, labels);
+
+  it("adds the salary column only when someone has a salary", () => {
+    expect(csvOf("salary", 3_000)).toContain(";Rent paid;Salary paid\r\nAna;1;100,00;10,00;0,00;0,00;30,00");
+    expect(csvOf("commission", 0)).not.toContain("Salary paid");
+    expect(csvOf("commission", 0)).toContain("Ana;1;100,00;10,00;0,00;0,00\r\n");
+  });
+});

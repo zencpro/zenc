@@ -4,7 +4,7 @@ import type { ProfessionalReport } from "./build-report";
 
 export type CsvLabels = {
   professional: string; professionalShare: string; cancelled: string; completed: string; date: string; earnings: string; noShow: string;
-  rentEstimate: string; rentPaid: string; revenue: string; service: string; upcoming: string;
+  rentEstimate: string; rentPaid: string; salary: string; salaryPaid: string; revenue: string; service: string; upcoming: string;
   customer: string; package: string; paidOn: string;
   averageTicket: string; packages: string; plans: string; single: string; total: string;
 };
@@ -29,6 +29,8 @@ const reais = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
 export function ownerReportCsv(report: ShopReport, l: CsvLabels) {
   const totals = sumShopReport(report);
+  // The salary column exists only when someone has one, so every other business keeps the same file.
+  const hasSalary = report.professionals.some((b) => b.compensationType === "salary" || b.salaryPaidCents > 0);
 
   return toCsv([
     [l.single, reais(totals.singleCents)],
@@ -40,8 +42,8 @@ export function ownerReportCsv(report: ShopReport, l: CsvLabels) {
     [l.date, l.completed, l.cancelled, l.noShow, l.upcoming, l.revenue],
     ...report.days.map((d) => [d.date, d.completed, d.cancelled, d.noShow, d.upcoming, reais(d.grossCents)]),
     [],
-    [l.professional, l.completed, l.revenue, l.professionalShare, l.rentEstimate, l.rentPaid],
-    ...report.professionals.map((b) => [b.name, b.completed, reais(b.grossCents), reais(b.professionalShareCents), reais(b.rentEstimateCents), reais(b.rentPaidCents)]),
+    [l.professional, l.completed, l.revenue, l.professionalShare, l.rentEstimate, l.rentPaid, ...(hasSalary ? [l.salaryPaid] : [])],
+    ...report.professionals.map((b) => [b.name, b.completed, reais(b.grossCents), reais(b.professionalShareCents), reais(b.rentEstimateCents), reais(b.rentPaidCents), ...(hasSalary ? [reais(b.salaryPaidCents)] : [])]),
     [],
     [l.service, l.completed, l.revenue],
     ...report.services.map((s) => [s.name, s.completed, reais(s.grossCents)]),
@@ -56,6 +58,7 @@ export function professionalReportCsv(report: ProfessionalReport, l: CsvLabels) 
     [l.date, l.completed, l.cancelled, l.noShow, l.upcoming, l.earnings],
     ...report.days.map((d) => [d.date, d.completed, d.cancelled, d.noShow, d.upcoming, reais(d.earningsCents)]),
     [],
+    ...(report.salaryCents > 0 ? [[l.salary, reais(report.salaryCents)], []] : []),
     [l.service, l.completed],
     ...report.services.map((s) => [s.name, s.completed]),
   ]);

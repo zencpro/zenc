@@ -36,10 +36,18 @@ export default function ProfessionalCompensationScreen() {
                   <Text className="text-base font-sans text-ink" testID="professional-compensation">
                     {compensation.type === "commission"
                       ? t("professional.profile.commission", { percent: compensation.commissionPercent })
-                      : t("professional.profile.chairRental", {
-                          amount: formatPriceBRL(compensation.amountCents),
-                          frequency: t(`professional.frequency.${compensation.frequency}`),
-                        })}
+                      : compensation.type === "chair_rental"
+                        ? t("professional.profile.chairRental", {
+                            amount: formatPriceBRL(compensation.amountCents),
+                            frequency: t(`professional.frequency.${compensation.frequency}`),
+                          })
+                        : [
+                            t("professional.profile.salary", {
+                              amount: formatPriceBRL(compensation.amountCents),
+                              schedule: t(`payouts.schedule.options.${compensation.config.schedule}`).toLowerCase(),
+                            }),
+                            ...(compensation.commissionPercent > 0 ? [t("professional.profile.salaryCommission", { percent: compensation.commissionPercent })] : []),
+                          ].join(" ")}
                   </Text>
                   <Text className="text-sm font-sans text-neutral-600">{t("professional.compensation.ownerHint")}</Text>
                 </View>
