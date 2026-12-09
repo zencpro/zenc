@@ -1,44 +1,156 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
-
-import ProfessionalBookTypeScreen from "../../app/(professional)/professional-book-type";
-import i18n from "../../src/i18n";
-
-const mockPush = jest.fn();
-const mockBack = jest.fn();
-let mockParams: Record<string, string> = {};
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ push: (...args: unknown[]) => mockPush(...args) }) }));
-jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+jest.mock("expo-router", () => require("./book-type-router").routerMock);
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { userId: "u1" }, supabase: {} }) }));
+jest.mock("../../src/features/professionals/api", () => ({
+  getMyProfessionalProfile: jest.fn().mockResolvedValue({ id: "pro1", name: "Pro", shopId: "shop-1" }),
+  listMyProfessionalServices: jest.fn().mockResolvedValue([
+    { active: true, durationMinutes: 30, priceCents: 4000, professionalServiceId: "ps1", serviceId: "s1", serviceName: "Haircut" },
+    { active: true, durationMinutes: 30, priceCents: 3000, professionalServiceId: "ps2", serviceId: "s2", serviceName: "Beard" },
+  ]),
+}));
+jest.mock("../../src/features/services/categories", () => ({
+  listServiceCategories: jest.fn().mockResolvedValue([
+    { id: "c1", name: "Hair", position: 1, serviceIds: ["s1"] },
+    { id: "c2", name: "Face", position: 2, serviceIds: ["s2"] },
+  ]),
+}));
+jest.mock("../../src/features/appointments/professional-booking", () => ({
+  bookAsProfessional: jest.fn(),
+  searchMyCustomers: jest.fn().mockResolvedValue([{ email: null, fullName: "Ana Souza", hasAccount: false, id: "c1", phone: null }]),
+}));
+jest.mock("../../src/features/customers/api", () => ({ findCustomersByName: jest.fn().mockResolvedValue([]) }));
+jest.mock("../../src/features/clients/api", () => ({ getMyClient: jest.fn().mockResolvedValue({ customer: { email: null, fullName: "Bia Client", hasAccount: false, id: "c9", phone: null }, stats: { favoriteService: null } }) }));
+jest.mock("../../src/features/shops/my-shop", () => ({ useMyShop: () => ({ data: { shopId: "shop-1" }, error: null, isLoading: false }) }));
+jest.mock("../../src/features/packages/api", () => ({
+  listActivePackages: jest.fn().mockResolvedValue([{ active: true, description: null, id: "pk1", items: [{ priceCents: 5000, quantity: 1, serviceId: "s1", serviceName: "Haircut" }], name: "Noiva", normalCents: 5000, priceCents: 4000, validityDays: null }]),
+  sellPackage: jest.fn(),
+}));
+jest.mock("../../src/features/packages/use-my-booking-choices", () => ({
+  useMyBookingChoices: () => ({ choices: [{ durationMinutes: 30, professionalId: "pro1", professionalName: "Pro", professionalServiceId: "ps1", serviceId: "s1", serviceName: "Haircut" }], error: null, isLoading: false }),
+}));
+jest.mock("../../src/features/availability/steps", () => {
+  const { createElement } = jest.requireActual("react");
+  const { Pressable } = jest.requireActual("react-native");
 
-describe("the professional's type step", () => {
+  return {
+    DateStep: ({ onContinue }: { onContinue: () => void }) => createElement(Pressable, { onPress: onContinue, testID: "stub-date" }),
+    TimeStep: ({ onContinue, onSelect }: { onContinue: () => void; onSelect: (value: string) => void }) =>
+      createElement(Pressable, { onPress: () => { onSelect("2099-12-10T13:00:00Z"); onContinue(); }, testID: "stub-time" }),
+  };
+});
+
+import ProfessionalBookScreen from "../../app/(professional)/professional-book";
+import ProfessionalBookTypeScreen from "../../app/(professional)/professional-book-type";
+import ProfessionalPackageSellScreen from "../../app/(professional)/professional-package-sell";
+import i18n from "../../src/i18n";
+import { Host, open, startApp } from "./book-type-harness";
+import { hardwareBack } from "./hardware-back";
+
+const back = hardwareBack();
+type View = Awaited<ReturnType<typeof render>>;
+const label = (view: View) => view.getByTestId("step-label").props.children as string;
+// Steps load their data: wait for the one expected instead of reading it at once.
+const atStep = (view: View, step: string) => waitFor(() => expect(label(view)).toContain(step));
+const ways = { android: () => act(async () => void back.press()), arrow: (view: View) => fireEvent.press(view.getByLabelText("Voltar")) };
+const slot = { localDate: "2099-12-10", localTime: "10:00", startsAt: "2099-12-10T13:00:00Z" };
+
+async function show(way: keyof typeof ways, type: "package" | "service", params: Record<string, string> = {}) {
+  startApp("(professional)", { "/my-agenda": () => null, "/professional-book": ProfessionalBookScreen, "/professional-book-type": ProfessionalBookTypeScreen, "/professional-package-sell": ProfessionalPackageSellScreen }, "/my-agenda");
+  const view = await render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) }, React.createElement(Host)));
+
+  // "Agendar" on the agenda (or a tapped free slot, which passes the slot on) opens the type step; the option opens the flow.
+  await act(async () => open({ params, pathname: "/professional-book-type" }));
+  await fireEvent.press(view.getByTestId(`booking-type-${type}`));
+
+  return { press: () => (way === "arrow" ? ways.arrow(view) : ways.android()), view };
+}
+
+describe.each(Object.keys(ways) as Array<keyof typeof ways>)("PROFESSIONAL > Agendar > O que agendar?, Back by the %s", (way) => {
   beforeAll(async () => i18n.changeLanguage("pt"));
-  beforeEach(() => { jest.clearAllMocks(); mockParams = {}; });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    back.install();
+  });
 
-  it("offers a service and a package, never a plan", async () => {
-    const view = await render(React.createElement(ProfessionalBookTypeScreen));
+  it("Serviço comum: one step back from every step; only the first step returns to the type step", async () => {
+    const { press, view } = await show(way, "service");
 
+    await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+    await atStep(view, "Passo 1 de 6 · Cliente");
+    await fireEvent.press(await view.findByTestId("option-c1"));
+    await waitFor(() => expect(view.getByTestId("category-card-c1")).toBeTruthy());
+    await atStep(view, "Passo 2 de 6 · Categoria");
+    await fireEvent.press(await view.findByTestId("category-card-c1"));
+    await atStep(view, "Passo 3 de 6 · Serviço");
+    await fireEvent.press(await view.findByTestId("option-ps1"));
+    await atStep(view, "Passo 4 de 6 · Data");
+    await fireEvent.press(view.getByTestId("stub-date"));
+    await atStep(view, "Passo 5 de 6 · Horário");
+    await fireEvent.press(view.getByTestId("stub-time"));
+    await atStep(view, "Passo 6 de 6 · Revisão");
+
+    for (const expected of ["Passo 5 de 6 · Horário", "Passo 4 de 6 · Data", "Passo 3 de 6 · Serviço", "Passo 2 de 6 · Categoria", "Passo 1 de 6 · Cliente"]) {
+      await press();
+      await atStep(view, expected);
+    }
+
+    await press();
     expect(view.getByTestId("booking-type-service")).toBeTruthy();
+    expect(view.queryByTestId("option-c1")).toBeNull();
+  });
+
+  it("Serviço comum from a tapped free slot: date and time are skipped, and Back still goes one step at a time", async () => {
+    const { press, view } = await show(way, "service", slot);
+
+    await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+    await atStep(view, "Passo 1 de 4 · Cliente");
+    await fireEvent.press(await view.findByTestId("option-c1"));
+    await waitFor(() => expect(view.getByTestId("category-card-c1")).toBeTruthy());
+    await fireEvent.press(await view.findByTestId("category-card-c1"));
+    await atStep(view, "Passo 3 de 4 · Serviço");
+    await fireEvent.press(await view.findByTestId("option-ps1"));
+    await atStep(view, "Passo 4 de 4 · Revisão");
+
+    for (const expected of ["Passo 3 de 4 · Serviço", "Passo 2 de 4 · Categoria", "Passo 1 de 4 · Cliente"]) {
+      await press();
+      await atStep(view, expected);
+    }
+
+    await press();
+    expect(view.getByTestId("booking-type-service")).toBeTruthy();
+  });
+
+  it("Pacote (sell): one step back from every step; only the first step returns to the type step", async () => {
+    const { press, view } = await show(way, "package");
+
+    await waitFor(() => expect(view.getByTestId("sell-customer-search")).toBeTruthy());
+    await atStep(view, "Passo 1 de 7 · Cliente");
+    await fireEvent.press(await view.findByText("Ana Souza"));
+    await waitFor(() => expect(view.getByTestId("sell-package-list")).toBeTruthy());
+    await atStep(view, "Passo 2 de 7 · Pacote");
+    await fireEvent.press(await view.findByText(/Noiva/));
+    await atStep(view, "Passo 3 de 7 · Serviço");
+    await fireEvent.press(await view.findByText("Haircut"));
+    await atStep(view, "Passo 4 de 7 · Profissional");
+    await fireEvent.press(await view.findByText("Pro"));
+    await atStep(view, "Passo 5 de 7 · Data");
+    await fireEvent.press(view.getByTestId("stub-date"));
+    await fireEvent.press(view.getByTestId("stub-time"));
+    await atStep(view, "Passo 7 de 7 · Revisão");
+
+    for (const expected of ["Passo 6 de 7 · Horário", "Passo 5 de 7 · Data", "Passo 4 de 7 · Profissional", "Passo 3 de 7 · Serviço", "Passo 2 de 7 · Pacote", "Passo 1 de 7 · Cliente"]) {
+      await press();
+      await atStep(view, expected);
+    }
+
+    await press();
     expect(view.getByTestId("booking-type-package")).toBeTruthy();
-    expect(view.queryByTestId("booking-type-plan")).toBeNull();
-  });
-
-  it("forwards the tapped slot to the flow it opens, marked as coming from the type step", async () => {
-    mockParams = { localDate: "2099-12-10", localTime: "10:00:00", startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:45:00Z" };
-    const view = await render(React.createElement(ProfessionalBookTypeScreen));
-
-    await fireEvent.press(view.getByTestId("booking-type-service"));
-    expect(mockPush).toHaveBeenLastCalledWith({ params: { ...mockParams, from: "type" }, pathname: "/professional-book" });
-    await fireEvent.press(view.getByTestId("booking-type-package"));
-    expect(mockPush).toHaveBeenLastCalledWith({ params: { ...mockParams, from: "type" }, pathname: "/professional-package-sell" });
-  });
-
-  it("opens the flows without a slot from the button", async () => {
-    const view = await render(React.createElement(ProfessionalBookTypeScreen));
-
-    await fireEvent.press(view.getByTestId("booking-type-service"));
-    expect(mockPush).toHaveBeenLastCalledWith({ params: { from: "type" }, pathname: "/professional-book" });
+    expect(view.queryByTestId("sell-customer-search")).toBeNull();
   });
 });
