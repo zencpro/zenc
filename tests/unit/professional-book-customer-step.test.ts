@@ -1,20 +1,27 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 
-import { CustomerStep } from "../../src/features/appointments/professional-book/CustomerStep";
+import { CustomerPicker } from "../../src/features/customers/CustomerPicker";
+import { NewCustomerForm } from "../../src/features/customers/NewCustomerForm";
 import i18n from "../../src/i18n";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 
-const ana = { email: "ana@x.com", fullName: "Ana Souza", hasAccount: true, id: "c1", phone: null };
+const ana = { id: "c1", name: "Ana Souza" };
+const testIDs = { add: "professional-book-new-customer", back: "professional-book-new-customer-back", form: "professional-book", list: "professional-book-customers", search: "professional-book-search" };
+const client = new QueryClient();
+const picker = (props: Record<string, unknown>) => React.createElement(QueryClientProvider, { client }, React.createElement(CustomerPicker, { adding: false, create: jest.fn(), customers: [], onAddingChange: jest.fn(), onPick: jest.fn(), onSearch: jest.fn(), search: "", testIDs, ...props } as never));
+// The form of "Novo cliente" (inside the picker): the behaviours of the e-mail hint, the phone digits and the same-name warning.
+const form = (props: { findByName?: jest.Mock; onCreate: jest.Mock; onUse: jest.Mock }) => React.createElement(NewCustomerForm, { ...props, testIDPrefix: "professional-book" });
 
-describe("CustomerStep", () => {
+describe("CustomerPicker", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
 
   it("lists the customers and picks one at once", async () => {
     const onPick = jest.fn();
-    const view = await render(React.createElement(CustomerStep, { customers: [ana], onPick, onSearch: jest.fn() }));
+    const view = await render(picker({ customers: [ana], onPick }));
 
     await fireEvent.press(view.getByTestId("option-c1"));
     expect(onPick).toHaveBeenCalledWith({ id: "c1", name: "Ana Souza" });
@@ -22,15 +29,30 @@ describe("CustomerStep", () => {
 
   it("searches as the professional types", async () => {
     const onSearch = jest.fn();
-    const view = await render(React.createElement(CustomerStep, { customers: [], onPick: jest.fn(), onSearch }));
+    const view = await render(picker({ onSearch }));
 
     await fireEvent.changeText(view.getByTestId("professional-book-search"), "ana");
     expect(onSearch).toHaveBeenCalledWith("ana");
   });
 
-  it("creates a new customer inline: needs a name, hints about the e-mail, hands over name, e-mail and phone digits", async () => {
+  it("opens the form with the Novo cliente button, and 'Escolher da lista' closes it", async () => {
+    const onAddingChange = jest.fn();
+    const view = await render(picker({ onAddingChange }));
+
+    await fireEvent.press(view.getByTestId("professional-book-new-customer"));
+    expect(onAddingChange).toHaveBeenCalledWith(true);
+    await view.rerender(picker({ adding: true, onAddingChange }));
+    await fireEvent.press(view.getByTestId("professional-book-new-customer-back"));
+    expect(onAddingChange).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe("NewCustomerForm", () => {
+  beforeAll(async () => i18n.changeLanguage("pt"));
+
+  it("creates a new customer: needs a name, hints about the e-mail, hands over name, e-mail and phone digits", async () => {
     const onPick = jest.fn();
-    const view = await render(React.createElement(CustomerStep, { customers: [], onPick, onSearch: jest.fn() }));
+    const view = await render(form({ onCreate: onPick, onUse: jest.fn() }));
 
     expect(view.getByTestId("professional-book-customer-continue").props.accessibilityState?.disabled).toBe(true);
     expect(view.queryByTestId("professional-book-no-email")).toBeNull();
@@ -45,12 +67,12 @@ describe("CustomerStep", () => {
   });
 });
 
-describe("CustomerStep: a new customer with a name that already exists", () => {
+describe("NewCustomerForm: a new customer with a name that already exists", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
 
   const joao = { fullName: "João da Silva", id: "c9", phone: "11999990001" };
   const renderStep = async (findByName: jest.Mock, onPick = jest.fn()) => {
-    const view = await render(React.createElement(CustomerStep, { customers: [], findByName, onPick, onSearch: jest.fn() }));
+    const view = await render(form({ findByName, onCreate: onPick, onUse: onPick }));
 
     await fireEvent.changeText(view.getByTestId("professional-book-name"), "joao da silva");
 
@@ -65,7 +87,7 @@ describe("CustomerStep: a new customer with a name that already exists", () => {
     expect(findByName).toHaveBeenCalledWith("joao da silva");
     expect(onPick).not.toHaveBeenCalled();
     await fireEvent.press(view.getByTestId("duplicate-use-c9"));
-    expect(onPick).toHaveBeenCalledWith({ id: "c9", name: "João da Silva" });
+    expect(onPick).toHaveBeenCalledWith(joao);
     expect(view.queryByTestId("duplicate-customer")).toBeNull();
   });
 

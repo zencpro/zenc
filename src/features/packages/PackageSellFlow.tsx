@@ -11,7 +11,6 @@ import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Button } from "../../components/ui/Button";
-import { Input } from "../../components/ui/Input";
 import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
@@ -19,6 +18,10 @@ import { useStepBack } from "../../lib/navigation/use-step-back";
 import { useFreshOnFocus } from "../../lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { fitsBefore } from "../booking-type/presets";
+import type { CustomerNameMatch } from "../customers/api";
+import { CustomerPicker } from "../customers/CustomerPicker";
+import type { PickedCustomer } from "../customers/CustomerPicker";
+import type { NewCustomer } from "../customers/NewCustomerForm";
 import { sellPackage } from "./api";
 import { PackageBookingSteps } from "./BookingSteps";
 import { StepBar } from "../../components/domain/StepBar";
@@ -40,9 +43,12 @@ export function PackageSellFlow(props: PackageSellFlowProps) {
 
 type PackageSellFlowProps = {
   choices: BookingChoice[];
+  // Saves a customer typed in "Novo cliente" (the owner's or the professional's); the form looks them up by name first.
+  createCustomer: (input: NewCustomer) => Promise<PickedCustomer>;
   customers: SellCustomer[];
   detailPath: string;
   error?: unknown;
+  findCustomersByName?: (name: string) => Promise<CustomerNameMatch[]>;
   fixedCustomer?: SellCustomer;
   loading: boolean;
   // The professional chose a free slot beforehand: the first item is booked at `startsAt`, and only a service that ends before `until` (the next
@@ -54,7 +60,7 @@ type PackageSellFlowProps = {
   preset?: { startsAt: string; until: string | null };
 };
 
-function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loading, onChooseAnotherTime, onDone, onSearch, packages, preset }: PackageSellFlowProps & { onDone: () => void }) {
+function SellSteps({ choices, createCustomer, customers, detailPath, findCustomersByName, error, fixedCustomer, loading, onChooseAnotherTime, onDone, onSearch, packages, preset }: PackageSellFlowProps & { onDone: () => void }) {
   const { t } = useTranslation();
   const back = useBack();
   const router = useRouter();
@@ -64,8 +70,11 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
   const phase = chosenPhase ?? (fixedCustomer ? "package" : "customer");
   const [search, setSearch] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
+  // A customer just saved is not in the list yet: keep the pick itself.
+  const [picked, setPicked] = useState<PickedCustomer | null>(null);
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const [packageId, setPackageId] = useState<string | null>(null);
-  const customer = fixedCustomer ?? customers.find((candidate) => candidate.id === customerId) ?? null;
+  const customer = fixedCustomer ?? customers.find((candidate) => candidate.id === customerId) ?? (picked?.id === customerId ? { fullName: picked.name, id: picked.id } : null);
   const chosen = packages.find((pkg) => pkg.id === packageId) ?? null;
   const term = search.trim().toLowerCase();
   const visibleCustomers = onSearch ? customers : customers.filter((candidate) => !term || candidate.fullName.toLowerCase().includes(term) || (candidate.email ?? "").toLowerCase().includes(term));
@@ -79,14 +88,19 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
   const backFromPackage = fixedCustomer ? back : () => setPhase("customer");
   // Android Back: the booking steps (a child, asked first) pop their own steps; this walks the phases back (booking > package > customer) and lets the
   // press through on the first one.
-  useStepBack(phase === "booking" || (phase === "package" && !fixedCustomer), () => (phase === "booking" ? setPhase("package") : setPhase("customer")));
+  // The new-customer form is part of the customer step: Back closes only it.
+  const closeForm = () => setAddingCustomer(false);
+  useStepBack(addingCustomer || phase === "booking" || (phase === "package" && !fixedCustomer), () => {
+    if (addingCustomer) closeForm();
+    else setPhase(phase === "booking" ? "package" : "customer");
+  });
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            {phase !== "booking" ? <ScreenHeader backLabel={t("common.back")} onBack={phase === "package" ? backFromPackage : back} title={t(`owner.packages.sellTitles.${phase}`)} /> : null}
+            {phase !== "booking" ? <ScreenHeader backLabel={t("common.back")} onBack={phase === "package" ? backFromPackage : addingCustomer ? closeForm : back} title={t(`owner.packages.sellTitles.${phase}`)} /> : null}
             {phase !== "booking" ? (
               <StepBar
                 canSelect={(key) => key === "customer"}
@@ -100,13 +114,18 @@ function SellSteps({ choices, customers, detailPath, error, fixedCustomer, loadi
             {error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(error, t, t("owner.packages.sellError"))}</Text> : null}
 
             {phase === "customer" ? (
-              <>
-                <Input label={t("owner.appointmentForm.searchCustomer")} onChangeText={(value) => { setSearch(value); onSearch?.(value); }} placeholder={t("examples.search")} testID="sell-customer-search" value={search} />
-                <RadioBlock
-                  items={visibleCustomers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => { setCustomerId(candidate.id); setPhase("package"); }, selected: candidate.id === customerId }))}
-                  testID="sell-customer-list"
-                />
-              </>
+              <CustomerPicker
+                  adding={addingCustomer}
+                  create={createCustomer}
+                  customers={visibleCustomers.map((candidate) => ({ id: candidate.id, name: candidate.fullName }))}
+                  findByName={findCustomersByName}
+                  onAddingChange={setAddingCustomer}
+                  onPick={(next) => { setPicked(next); setCustomerId(next.id); setPhase("package"); }}
+                  onSearch={(value) => { setSearch(value); onSearch?.(value); }}
+                  search={search}
+                  selectedId={customerId}
+                  testIDs={{ add: "sell-new-customer", back: "sell-new-customer-back", form: "sell-new-customer", list: "sell-customer-list", search: "sell-customer-search" }}
+              />
             ) : null}
 
             {phase === "package" ? (

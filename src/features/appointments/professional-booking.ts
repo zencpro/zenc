@@ -77,3 +77,14 @@ export async function bookAsProfessional(supabase: ProfessionalBookingClient, in
 
   return toAppointment(row as AppointmentRow);
 }
+
+// The professional adds a customer on the spot (the same row the booking would create), and picks them like any other.
+export async function professionalFindOrCreateCustomer(supabase: ProfessionalBookingClient, input: ProfessionalCustomerInput): Promise<{ fullName: string; id: string }> {
+  const parsed = parseProfessionalCustomerInput(input);
+  const { data, error } = await supabase.rpc("professional_find_or_create_customer", { target_email: parsed.email, target_name: parsed.name, target_phone: parsed.phone });
+  if (error) throw toDomainError(error);
+
+  const row = (data as Array<{ full_name: string; id: string }>)[0];
+
+  return { fullName: row.full_name, id: row.id };
+}

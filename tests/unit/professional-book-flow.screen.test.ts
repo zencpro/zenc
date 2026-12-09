@@ -3,7 +3,7 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 import ProfessionalBookScreen from "../../app/(professional)/professional-book";
-import { bookAsProfessional } from "../../src/features/appointments/professional-booking";
+import { bookAsProfessional, professionalFindOrCreateCustomer } from "../../src/features/appointments/professional-booking";
 import { findCustomersByName } from "../../src/features/customers/api";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../src/features/professionals/api";
 import i18n from "../../src/i18n";
@@ -31,7 +31,7 @@ jest.mock("expo-router", () => ({
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { userId: "u1" }, supabase: {} }) }));
 jest.mock("../../src/features/professionals/api", () => ({ getMyProfessionalProfile: jest.fn(), listMyProfessionalServices: jest.fn() }));
-jest.mock("../../src/features/appointments/professional-booking", () => ({ bookAsProfessional: jest.fn(), searchMyCustomers: jest.fn().mockResolvedValue([{ email: null, fullName: "Ana Souza", hasAccount: false, id: "c1", phone: null }]) }));
+jest.mock("../../src/features/appointments/professional-booking", () => ({ bookAsProfessional: jest.fn(), professionalFindOrCreateCustomer: jest.fn().mockResolvedValue({ fullName: "Walk In", id: "c-new" }), searchMyCustomers: jest.fn().mockResolvedValue([{ email: null, fullName: "Ana Souza", hasAccount: false, id: "c1", phone: null }]) }));
 jest.mock("../../src/features/clients/api", () => ({ getMyClient: jest.fn().mockResolvedValue({ customer: { email: null, fullName: "Bia Client", hasAccount: false, id: "c9", phone: null }, stats: { favoriteService: null } }) }));
 jest.mock("../../src/features/customers/api", () => ({ findCustomersByName: jest.fn().mockResolvedValue([]) }));
 // The calendar and the times are covered elsewhere: stubs that continue, and pick a fixed time.
@@ -156,7 +156,8 @@ describe("the professional's stepped booking", () => {
   it("books a new customer typed inline", async () => {
     const view = await renderFlow();
 
-    await waitFor(() => expect(view.getByTestId("professional-book-name")).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId("professional-book-new-customer")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("professional-book-new-customer"));
     await fireEvent.changeText(view.getByTestId("professional-book-name"), "Walk In");
     await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
     await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
@@ -165,14 +166,16 @@ describe("the professional's stepped booking", () => {
     await fireEvent.press(view.getByTestId("stub-time"));
     await fireEvent.press(view.getByTestId("professional-book-confirm"));
 
-    await waitFor(() => expect(bookAsProfessional).toHaveBeenCalledWith({}, expect.objectContaining({ customer: { email: "", name: "Walk In", phone: "" } })));
+    await waitFor(() => expect(bookAsProfessional).toHaveBeenCalledWith({}, expect.objectContaining({ customer: { id: "c-new" } })));
+    expect(professionalFindOrCreateCustomer).toHaveBeenCalledWith({}, { email: "", name: "Walk In", phone: "" });
   });
 
   it("warns about a customer of the shop with the same name, and books the existing one when chosen", async () => {
     jest.mocked(findCustomersByName).mockResolvedValueOnce([{ fullName: "João da Silva", id: "c7", phone: null }]);
     const view = await renderFlow();
 
-    await waitFor(() => expect(view.getByTestId("professional-book-name")).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId("professional-book-new-customer")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("professional-book-new-customer"));
     await fireEvent.changeText(view.getByTestId("professional-book-name"), "joao da silva");
     await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
     await fireEvent.press(await view.findByTestId("duplicate-use-c7"));
@@ -246,7 +249,7 @@ describe("the professional's stepped booking", () => {
     await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
     await act(async () => { mockFocus.forEach((callback) => callback()); });
 
-    await waitFor(() => expect(view.getByTestId("professional-book-name")).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId("professional-book-new-customer")).toBeTruthy());
     expect(view.queryByTestId("option-ps1")).toBeNull();
   });
 
@@ -269,7 +272,7 @@ describe("the professional's stepped booking", () => {
     await act(async () => { expect(back.press()).toBe(true); });
     expect(view.getByTestId("option-ps1")).toBeTruthy();
     await act(async () => { expect(back.press()).toBe(true); });
-    await waitFor(() => expect(view.getByTestId("professional-book-name")).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId("professional-book-new-customer")).toBeTruthy());
     expect(back.press()).toBe(false);
     expect(mockBack).not.toHaveBeenCalled();
   });
@@ -281,7 +284,7 @@ describe("the professional's stepped booking", () => {
     await fireEvent.press(view.getByTestId("option-c1"));
     await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
     await fireEvent.press(view.getByTestId("back"));
-    await waitFor(() => expect(view.getByTestId("professional-book-name")).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId("professional-book-new-customer")).toBeTruthy());
     await fireEvent.press(view.getByTestId("back"));
     expect(mockBack).toHaveBeenCalled();
   });

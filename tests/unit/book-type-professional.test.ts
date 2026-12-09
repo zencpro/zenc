@@ -22,6 +22,7 @@ jest.mock("../../src/features/services/categories", () => ({
 }));
 jest.mock("../../src/features/appointments/professional-booking", () => ({
   bookAsProfessional: jest.fn(),
+  professionalFindOrCreateCustomer: jest.fn().mockResolvedValue({ fullName: "Nova Pessoa", id: "c9n" }),
   searchMyCustomers: jest.fn().mockResolvedValue([{ email: null, fullName: "Ana Souza", hasAccount: false, id: "c1", phone: null }]),
 }));
 jest.mock("../../src/features/customers/api", () => ({ findCustomersByName: jest.fn().mockResolvedValue([]) }));
@@ -152,5 +153,52 @@ describe.each(Object.keys(ways) as Array<keyof typeof ways>)("PROFESSIONAL > Age
     await press();
     expect(view.getByTestId("booking-type-package")).toBeTruthy();
     expect(view.queryByTestId("sell-customer-search")).toBeNull();
+  });
+
+  it("Serviço comum, Novo cliente: Back closes only the form, and the saved customer comes back selected", async () => {
+    const { press, view } = await show(way, "service");
+
+    await fireEvent.press(await view.findByTestId("professional-book-new-customer"));
+    expect(view.getByTestId("professional-book-name")).toBeTruthy();
+
+    await press();
+    expect(view.queryByTestId("professional-book-name")).toBeNull();
+    expect(view.getByTestId("professional-book-search")).toBeTruthy();
+    expect(view.queryByTestId("booking-type-service")).toBeNull();
+
+    await fireEvent.press(view.getByTestId("professional-book-new-customer"));
+    await fireEvent.changeText(view.getByTestId("professional-book-name"), "Nova Pessoa");
+    await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
+    await atStep(view, "Passo 2 de 6 · Categoria");
+    await fireEvent.press(await view.findByTestId("category-card-c1"));
+    await fireEvent.press(await view.findByTestId("option-ps1"));
+    await fireEvent.press(await view.findByTestId("stub-date"));
+    await fireEvent.press(await view.findByTestId("stub-time"));
+    await atStep(view, "Passo 6 de 6 · Revisão");
+    expect(view.getByText("Nova Pessoa")).toBeTruthy();
+  });
+
+  it("Pacote, Novo cliente: Back closes only the form, and the saved customer comes back selected", async () => {
+    const { press, view } = await show(way, "package");
+
+    await fireEvent.press(await view.findByTestId("sell-new-customer"));
+    expect(view.getByTestId("sell-new-customer-name")).toBeTruthy();
+
+    await press();
+    expect(view.queryByTestId("sell-new-customer-name")).toBeNull();
+    expect(view.getByTestId("sell-customer-search")).toBeTruthy();
+    expect(view.queryByTestId("booking-type-package")).toBeNull();
+
+    await fireEvent.press(view.getByTestId("sell-new-customer"));
+    await fireEvent.changeText(view.getByTestId("sell-new-customer-name"), "Nova Pessoa");
+    await fireEvent.press(view.getByTestId("sell-new-customer-customer-continue"));
+    await atStep(view, "Passo 2 de 7 · Pacote");
+    await fireEvent.press(await view.findByText(/Noiva/));
+    await fireEvent.press(await view.findByText("Haircut"));
+    await fireEvent.press(await view.findByText("Pro"));
+    await fireEvent.press(await view.findByTestId("stub-date"));
+    await fireEvent.press(await view.findByTestId("stub-time"));
+    await atStep(view, "Passo 7 de 7 · Revisão");
+    expect(view.getByText("Nova Pessoa")).toBeTruthy();
   });
 });

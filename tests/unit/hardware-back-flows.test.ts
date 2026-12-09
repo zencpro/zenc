@@ -62,7 +62,7 @@ describe("Android's hardware Back in the stepped flows", () => {
 
   it("the manual plan flow pops one step and only the first step lets it through", async () => {
     const onExit = jest.fn();
-    const view = await render(wrap(React.createElement(ManualRecurrenceFlow, { customers: [{ id: "c1", name: "Ana Customer" }], onCreated: jest.fn(), onExit, professionals: [{ avatarUrl: null, id: "p1", name: "Bruno" }], today: "2099-12-01" })));
+    const view = await render(wrap(React.createElement(ManualRecurrenceFlow, { createCustomer: jest.fn(), customers: [{ id: "c1", name: "Ana Customer" }], onCreated: jest.fn(), onExit, professionals: [{ avatarUrl: null, id: "p1", name: "Bruno" }], today: "2099-12-01" })));
 
     expect(back.press()).toBe(false);
     await fireEvent.press(view.getByText("Ana Customer"));
@@ -77,7 +77,7 @@ describe("Android's hardware Back in the stepped flows", () => {
   describe("the package sale", () => {
     const packages = [{ active: true, description: null, id: "p1", items: [{ priceCents: 5000, quantity: 1, serviceId: "s1", serviceName: "Haircut" }], name: "Noiva", normalCents: 5000, priceCents: 4000, validityDays: null }];
     const choices = [{ durationMinutes: 30, professionalId: "p1", professionalName: "Bruno", professionalServiceId: "ps1", serviceId: "s1", serviceName: "Haircut" }];
-    const flow = (extra: Record<string, unknown> = {}) => wrap(React.createElement(PackageSellFlow, { choices, customers: [{ email: null, fullName: "Ana Customer", id: "c1" }], detailPath: "/package-detail", loading: false, packages, ...extra }));
+    const flow = (extra: Record<string, unknown> = {}) => wrap(React.createElement(PackageSellFlow, { createCustomer: jest.fn(), choices, customers: [{ email: null, fullName: "Ana Customer", id: "c1" }], detailPath: "/package-detail", loading: false, packages, ...extra }));
 
     it("walks back through its steps and phases: booking steps, package, customer, then lets the press through", async () => {
       const view = await render(flow());

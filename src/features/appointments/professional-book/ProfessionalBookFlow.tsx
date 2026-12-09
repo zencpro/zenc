@@ -32,9 +32,9 @@ import { priceText } from "../../services/price-text";
 import { useServiceCategories } from "../../services/use-service-categories";
 import { AgreedPriceFields } from "../AgreedPriceFields";
 import { parseAgreedPrice } from "../agreed-price";
-import { bookAsProfessional, searchMyCustomers } from "../professional-booking";
-import { CustomerStep } from "./CustomerStep";
-import type { CustomerChoice } from "./CustomerStep";
+import { CustomerPicker } from "../../customers/CustomerPicker";
+import type { PickedCustomer } from "../../customers/CustomerPicker";
+import { bookAsProfessional, professionalFindOrCreateCustomer, searchMyCustomers } from "../professional-booking";
 import { bookSteps } from "./flow";
 import type { BookStep } from "./flow";
 
@@ -62,7 +62,8 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const step = trail[trail.length - 1];
   const today = formatInstantInShopTime(new Date()).localDate;
   const [term, setTerm] = useState("");
-  const [customer, setCustomer] = useState<CustomerChoice | null>(presets.customerId ? { id: presets.customerId, name: "" } : null);
+  const [addingCustomer, setAddingCustomer] = useState(false);
+  const [customer, setCustomer] = useState<PickedCustomer | null>(presets.customerId ? { id: presets.customerId, name: "" } : null);
   const [professionalServiceId, setProfessionalServiceId] = useState<string | null>(null);
   const [localDate, setLocalDate] = useState(presets.localDate ?? today);
   const [startsAt, setStartsAt] = useState<string | null>(presets.startsAt);
@@ -96,11 +97,13 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   // Back from a category's services returns to the cards before it leaves the step.
   const inCategory = step === "service" && cards.length > 0 && categoryId !== null;
   const goBack = () => {
-    if (inCategory) setCategoryId(null);
+    // The new-customer form is part of the customer step: Back closes only it.
+    if (addingCustomer) setAddingCustomer(false);
+    else if (inCategory) setCategoryId(null);
     else if (trail.length > 1) setTrail((existing) => existing.slice(0, -1));
     else back();
   };
-  useStepBack(inCategory || trail.length > 1, goBack);
+  useStepBack(addingCustomer || inCategory || trail.length > 1, goBack);
   const chooseCategory = (id: string) => {
     setCategoryId(id);
     if (listIn(id).some((option) => option.professionalServiceId === professionalServiceId)) return;
@@ -113,7 +116,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
       if (!customer || !professionalServiceId || !startsAt) throw new Error("INCOMPLETE");
 
       return bookAsProfessional(supabase, {
-        customer: "id" in customer ? { id: customer.id } : customer,
+        customer: { id: customer.id },
         professionalServiceId,
         startsAt,
         ...(agreed ? { agreedPriceCents: agreed.agreedPriceCents, durationMinutes: agreed.durationMinutes } : {}),
@@ -181,7 +184,26 @@ function BookSteps({ onDone }: { onDone: () => void }) {
             />
             <StepError message={error} testID="professional-book-error" />
 
-            {step === "customer" ? <CustomerStep customers={customers.data ?? []} findByName={(name) => findCustomersByName(supabase, name)} onPick={(picked) => { setCustomer(picked); setCategoryId(null); go("service"); }} onSearch={setTerm} /> : null}
+            {step === "customer" ? (
+              <CustomerPicker
+                adding={addingCustomer}
+                create={async (input) => {
+                  const created = await professionalFindOrCreateCustomer(supabase, input);
+
+                  void queryClient.invalidateQueries({ queryKey: ["professional-customers"] });
+
+                  return { id: created.id, name: created.fullName };
+                }}
+                customers={(customers.data ?? []).map((candidate) => ({ id: candidate.id, name: candidate.fullName }))}
+                findByName={(name) => findCustomersByName(supabase, name)}
+                onAddingChange={setAddingCustomer}
+                onPick={(picked) => { setCustomer(picked); setCategoryId(null); go("service"); }}
+                onSearch={setTerm}
+                search={term}
+                selectedId={customer?.id}
+                testIDs={{ add: "professional-book-new-customer", back: "professional-book-new-customer-back", form: "professional-book", list: "professional-book-customers", search: "professional-book-search" }}
+              />
+            ) : null}
 
             {step === "service" && slotPreset && services.data && activeServices.length === 0 ? (
               <>
