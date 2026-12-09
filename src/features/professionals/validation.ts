@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isValidSchedule } from "../payouts/schedule";
+import type { PayoutScheduleConfig } from "../payouts/types";
 import type { ProfessionalCompensation, ProfessionalInput } from "./types";
 
 const professionalSchema = z.object({
@@ -42,6 +44,16 @@ const compensationSchema = z.discriminatedUnion("type", [
     amountCents: z.number().int().positive(),
     frequency: z.enum(["weekly", "monthly"]),
     type: z.literal("chair_rental"),
+  }),
+  z.object({
+    amountCents: z.number().int().positive(),
+    commissionPercent: z.number().min(0).max(100),
+    config: z.custom<PayoutScheduleConfig>((value) => {
+      const config = value as PayoutScheduleConfig;
+
+      return config.schedule !== "none" && isValidSchedule(config);
+    }),
+    type: z.literal("salary"),
   }),
 ]);
 

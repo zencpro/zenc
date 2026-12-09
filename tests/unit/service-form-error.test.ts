@@ -13,6 +13,8 @@ jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({ supabase: { from: () => ({ update: () => ({ eq: () => ({ select: () => ({ maybeSingle: mockMaybeSingle }) }) }) }) } }),
 }));
 jest.mock("../../src/features/services/ServiceAssignments", () => ({ ServiceAssignments: () => null }));
+jest.mock("../../src/features/services/CategoryPicker", () => ({ CategoryPicker: () => null }));
+jest.mock("../../src/features/services/use-service-categories", () => ({ useServiceCategories: () => ({ data: [] }) }));
 jest.mock("../../src/features/services/use-owner-catalog", () => ({
   useOwnerServiceCatalog: () => ({
     catalog: {

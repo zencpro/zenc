@@ -2,9 +2,9 @@ import { breakdown, professionalRows, payoutsPaidByProfessional, sumShopReport, 
 
 const report: ShopReport = {
   professionals: [
-    { professionalId: "a", professionalShareCents: 4400, compensationType: "commission", completed: 3, grossCents: 11000, name: "Ana", packageShareCents: 0, rentEstimateCents: 0, rentPaidCents: 0 },
-    { professionalId: "b", professionalShareCents: 5000, compensationType: "chair_rental", completed: 1, grossCents: 5000, name: "Bruno", packageShareCents: 0, rentEstimateCents: 7000, rentPaidCents: 5000 },
-    { professionalId: "d", professionalShareCents: 0, compensationType: "chair_rental", completed: 0, grossCents: 0, name: "Davi", packageShareCents: 0, rentEstimateCents: 7000, rentPaidCents: 0 },
+    { professionalId: "a", professionalShareCents: 4400, compensationType: "commission", completed: 3, grossCents: 11000, name: "Ana", packageShareCents: 0, rentEstimateCents: 0, rentPaidCents: 0, salaryPaidCents: 0 },
+    { professionalId: "b", professionalShareCents: 5000, compensationType: "chair_rental", completed: 1, grossCents: 5000, name: "Bruno", packageShareCents: 0, rentEstimateCents: 7000, rentPaidCents: 5000, salaryPaidCents: 0 },
+    { professionalId: "d", professionalShareCents: 0, compensationType: "chair_rental", completed: 0, grossCents: 0, name: "Davi", packageShareCents: 0, rentEstimateCents: 7000, rentPaidCents: 0, salaryPaidCents: 0 },
   ],
   days: [
     { cancelled: 0, completed: 3, date: "2026-09-29", grossCents: 12000, noShow: 0, planCents: 2000, planCompleted: 1, singleCents: 10000, singleCompleted: 2, upcoming: 0 },
@@ -18,7 +18,7 @@ describe("sumShopReport", () => {
   it("adds up revenue, shares, rent and shop income (paid rent only)", () => {
     expect(sumShopReport(report)).toEqual({
       professionalShareCents: 9400, cancelled: 1, cancellationRate: 0.333_333_333_333_333_3, completed: 4,
-      grossCents: 16000, noShow: 1, packagesCents: 0, rentEstimateCents: 14000, rentPaidCents: 5000, shopIncomeCents: 11600,
+      grossCents: 16000, noShow: 1, packagesCents: 0, rentEstimateCents: 14000, rentPaidCents: 5000, salaryPaidCents: 0, shopIncomeCents: 11600,
       averageTicketCents: 4000, packageShareCents: 0, planCents: 2000, sales: 4, singleCents: 14000,
     });
   });

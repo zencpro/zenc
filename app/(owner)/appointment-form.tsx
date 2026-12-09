@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { EmptyState } from "../../src/components/domain/EmptyState";
 import { RadioBlock } from "../../src/components/domain/RadioBlock";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -19,8 +20,13 @@ import { bookOwnerAppointment } from "../../src/features/appointments/owner-api"
 import { DateStep, TimeStep } from "../../src/features/availability/steps";
 import { listOwnerProfessionals } from "../../src/features/professionals/api";
 import type { OwnerProfessional } from "../../src/features/professionals/types";
-import { listOwnerCustomers } from "../../src/features/customers/api";
+import { findCustomersByName, listOwnerCustomers, ownerFindOrCreateCustomer } from "../../src/features/customers/api";
+import { NewCustomerForm } from "../../src/features/customers/NewCustomerForm";
+import type { NewCustomer } from "../../src/features/customers/NewCustomerForm";
 import { listOwnerProfessionalServices, listOwnerServices } from "../../src/features/services/api";
+import { CategoryCards } from "../../src/features/services/CategoryCards";
+import { categoryCards, servicesIn } from "../../src/features/services/category-step";
+import { useServiceCategories } from "../../src/features/services/use-service-categories";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useLanguage } from "../../src/i18n/use-language";
@@ -34,7 +40,8 @@ import { useSupabaseSession } from "../../src/providers/AppProviders";
 type Step = "customer" | "date" | "professional" | "review" | "service" | "time";
 const FLOW = ["customer", "service", "professional", "date", "time", "review", "confirm"] as const;
 
-// The owner books for a customer with the same steps as every booking: customer › service › professional › date › time › review › create.
+// The owner books for a customer with the same steps as every booking: customer › category › service › professional › date › time › review ›
+// create. The category is part of the "service" step (it only exists when some service is in one), kept in `categoryId`.
 export default function OwnerAppointmentFormScreen() {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -44,6 +51,7 @@ export default function OwnerAppointmentFormScreen() {
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
+  const categories = useServiceCategories(shopId);
   const today = formatInstantInShopTime(new Date()).localDate;
   const [trail, setTrail] = useState<Step[]>(["customer"]);
   const step = trail[trail.length - 1];
@@ -53,13 +61,13 @@ export default function OwnerAppointmentFormScreen() {
   const [agreedPrice, setAgreedPrice] = useState("");
   const [agreedDuration, setAgreedDuration] = useState("");
   const [search, setSearch] = useState("");
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [selectedProfessionalServiceId, setSelectedProfessionalServiceId] = useState<string | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [selectedStartsAt, setSelectedStartsAt] = useState<string | null>(null);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
-  const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : back());
-  useStepBack(trail.length > 1, goBack);
 
   // The owner Tabs navigator keeps this screen mounted when the user leaves it, so the form must forget itself: every open starts at
   // step 1 with nothing chosen. The cleanup of a focus effect runs when the screen loses focus (tab switch, or leaving after booking).
@@ -71,6 +79,8 @@ export default function OwnerAppointmentFormScreen() {
         setLocalDate(formatInstantInShopTime(new Date()).localDate);
         setNotes("");
         setSearch("");
+        setAddingCustomer(false);
+        setCategoryId(null);
         setSelectedServiceId(null);
         setSelectedProfessionalServiceId(null);
         setSelectedCustomerId(null);
@@ -114,6 +124,9 @@ export default function OwnerAppointmentFormScreen() {
       .filter((choice) => choice.professional && choice.service);
   }, [catalog.data]);
 
+  // Nobody offers anything: say so at the start, instead of an empty service step after the customer was chosen.
+  const nothingToBook = catalog.data !== undefined && choices.length === 0;
+
   // Each service once (a service several professionals offer is one entry), in the order the catalogue lists them.
   const serviceOptions = useMemo(() => {
     const seen = new Map<string, string>();
@@ -123,6 +136,26 @@ export default function OwnerAppointmentFormScreen() {
     return [...seen].map(([id, name]) => ({ id, name }));
   }, [choices]);
   const professionalOptions = choices.filter(({ service }) => service?.id === selectedServiceId);
+
+  const cards = categoryCards(serviceOptions, (option) => option.id, categories.data ?? []);
+  const listIn = (id: string | null) => servicesIn(serviceOptions, (option) => option.id, (option) => option.name, categories.data ?? [], id);
+  const view = step === "service" && cards.length > 0 && categoryId === null ? "category" : step;
+  const flow: readonly ((typeof FLOW)[number] | "category")[] = cards.length > 0 ? FLOW.flatMap((key) => (key === "service" ? (["category", key] as const) : [key])) : FLOW;
+  // Back from a category's services returns to the cards before it leaves the step.
+  const inCategory = step === "service" && cards.length > 0 && categoryId !== null;
+  const goBack = () => {
+    if (inCategory) setCategoryId(null);
+    else if (trail.length > 1) setTrail((existing) => existing.slice(0, -1));
+    else back();
+  };
+  useStepBack(inCategory || trail.length > 1, goBack);
+  const chooseCategory = (id: string) => {
+    setCategoryId(id);
+    if (listIn(id).some((option) => option.id === selectedServiceId)) return;
+    setSelectedServiceId(null);
+    setSelectedProfessionalServiceId(null);
+    setSelectedStartsAt(null);
+  };
 
   const term = search.trim().toLowerCase();
   const customers = (catalog.data?.customers ?? []).filter((customer) => !term || customer.fullName.toLowerCase().includes(term) || (customer.email ?? "").toLowerCase().includes(term));
@@ -158,7 +191,37 @@ export default function OwnerAppointmentFormScreen() {
     },
   });
 
-  const title = t(`owner.appointmentForm.${step}Title`);
+  const chooseCustomer = (id: string) => {
+    setSelectedCustomerId(id);
+    setAddingCustomer(false);
+    setCategoryId(null);
+    go("service");
+  };
+  const addCustomer = useMutation({
+    mutationFn: (input: NewCustomer) => ownerFindOrCreateCustomer(supabase, { ...input, shopId: shopId ?? "" }),
+    onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.appointmentForm.newCustomerError")), variant: "error" }),
+    onSuccess: async (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
+      await catalog.refetch(); // The review reads the customer's name from the catalogue.
+      chooseCustomer(created.id);
+    },
+  });
+
+  const title = t(`owner.appointmentForm.${view}Title`);
+
+  if (nothingToBook) {
+    return (
+      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+        <View className="items-center p-5">
+          <View className="w-full max-w-[420px] gap-4">
+            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.agenda.newAppointment")} />
+            <EmptyState title={t("owner.appointmentForm.noServices")} />
+            <Button label={t("owner.appointmentForm.assignServices")} onPress={() => router.push("/professionals")} testID="owner-assign-services" />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -167,29 +230,48 @@ export default function OwnerAppointmentFormScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={title} />
             <StepBar
-              canSelect={(key) => trail.includes(key as Step)}
-              currentKey={step}
-              label={t("book.stepOf", { current: FLOW.indexOf(step) + 1, name: t(`owner.appointmentForm.steps.${step}`), total: FLOW.length })}
-              onSelect={(key) => setTrail((existing) => existing.slice(0, existing.indexOf(key as Step) + 1))}
-              steps={FLOW.map((key) => ({ key, label: t(`owner.appointmentForm.steps.${key}`) }))}
+              canSelect={(key) => trail.includes(key === "category" ? "service" : (key as Step))}
+              currentKey={view}
+              label={t("book.stepOf", { current: flow.indexOf(view) + 1, name: t(`owner.appointmentForm.steps.${view}`), total: flow.length })}
+              onSelect={(key) => {
+                if (key === "category") setCategoryId(null);
+                setTrail((existing) => existing.slice(0, existing.indexOf(key === "category" ? "service" : (key as Step)) + 1));
+              }}
+              steps={flow.map((key) => ({ key, label: t(`owner.appointmentForm.steps.${key}`) }))}
             />
             {shop.isLoading || catalog.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
             {shop.error || catalog.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(shop.error ?? catalog.error, t, t("owner.appointmentForm.loadError"))}</Text> : null}
             {shop.data === null ? <Text className="text-sm font-sans text-neutral-600">{t("common.noShop")}</Text> : null}
 
-            {step === "customer" ? (
+            {step === "customer" && !addingCustomer ? (
               <>
                 <Input label={t("owner.appointmentForm.searchCustomer")} onChangeText={setSearch} placeholder={t("examples.search")} testID="owner-customer-search" value={search} />
+                {/* Above the list: the list is every customer of the business and can be many screens long. */}
+                <Button label={t("owner.appointmentForm.newCustomer")} onPress={() => setAddingCustomer(true)} testID="owner-new-customer" variant="outline" />
                 <RadioBlock
-                  items={customers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => { setSelectedCustomerId(candidate.id); go("service"); }, selected: candidate.id === selectedCustomerId }))}
+                  items={customers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => chooseCustomer(candidate.id), selected: candidate.id === selectedCustomerId }))}
                   testID="owner-customer-list"
                 />
               </>
             ) : null}
+            {step === "customer" && addingCustomer ? (
+              <>
+                <NewCustomerForm
+                  busy={addCustomer.isPending}
+                  findByName={(name) => findCustomersByName(supabase, name)}
+                  onCreate={(input) => addCustomer.mutate(input)}
+                  onUse={(match) => chooseCustomer(match.id)}
+                  testIDPrefix="owner-new-customer"
+                />
+                <Button label={t("owner.appointmentForm.pickFromList")} onPress={() => setAddingCustomer(false)} testID="owner-new-customer-back" variant="ghost" />
+              </>
+            ) : null}
 
-            {step === "service" ? (
+            {step === "service" && categories.pending ? <SkeletonBlock height={96} width={320} /> : null}
+            {view === "category" ? <CategoryCards cards={cards} onChoose={chooseCategory} /> : null}
+            {view === "service" && !categories.pending ? (
               <RadioBlock
-                items={serviceOptions.map((option) => ({
+                items={listIn(categoryId).map((option) => ({
                   key: option.id,
                   label: option.name,
                   onPress: () => {

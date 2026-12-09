@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -15,17 +15,28 @@ import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { PhoneInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
 import { phoneDigits } from "../../src/features/account/phone";
-import { createCustomer, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
+import { createCustomer, findCustomersByName, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
+import type { CustomerNameMatch } from "../../src/features/customers/api";
+import { DuplicateCustomerDialog } from "../../src/features/customers/DuplicateCustomerDialog";
 import { canSubmitCustomerForm } from "../../src/features/customers/validation";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 // Create (no `id`) or edit (`?id=`) a customer.
 export default function OwnerCustomerFormScreen() {
+  // A hidden tab stays mounted: without this the next "new customer" would open with the last one's typing.
+  const { generation } = useFreshOnFocus();
+
+  return <CustomerForm key={generation} />;
+}
+
+function CustomerForm() {
   const { t } = useTranslation();
   const back = useBack();
+  const router = useRouter();
   const field = useFieldChain(3);
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
@@ -64,6 +75,29 @@ export default function OwnerCustomerFormScreen() {
   });
 
   const loading = shop.isLoading || customers.isLoading;
+  const [matches, setMatches] = useState<CustomerNameMatch[]>([]);
+  // A ref, not state: two taps in the same frame must not ask (or create) twice.
+  const checking = useRef(false);
+  const create = () => {
+    setMatches([]);
+    save.mutate();
+  };
+  const submit = async () => {
+    // A new customer without an e-mail: the name is all that can warn about a second row for the same person.
+    if (id || email.trim() !== "") return save.mutate();
+    if (checking.current) return;
+    checking.current = true;
+    try {
+      const found = await findCustomersByName(supabase, fullName);
+
+      if (found.length > 0) setMatches(found);
+      else create();
+    } catch {
+      create(); // The warning is only advice: a failed lookup must not stop the save.
+    } finally {
+      checking.current = false;
+    }
+  };
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -80,15 +114,18 @@ export default function OwnerCustomerFormScreen() {
                   <Input {...field(0)} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
                   <Input {...field(1)} autoCapitalize="none" autoComplete="email" keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
                   <PhoneInput {...field(2)} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
+                  {fullName.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID="customer-no-email">{t("owner.customers.noEmailHint")}</Text> : null}
                   <Button
-                    disabled={!canSubmitCustomerForm({ editingId: id ?? null, email, fullName, isLoading: loading, isSaving: save.isPending, phone, shopId })}
+                    disabled={!canSubmitCustomerForm({ fullName, isLoading: loading, isSaving: save.isPending, shopId })}
                     label={id ? t("owner.customers.save") : t("owner.customers.add")}
-                    onPress={() => save.mutate()}
+                    onPress={() => void submit()}
                     testID="customer-save"
                   />
                 </View>
               </Card>
             ) : null}
+            {/* "Usar este cliente" opens the existing one instead of creating another. */}
+            <DuplicateCustomerDialog matches={matches} onClose={() => setMatches([])} onCreate={create} onUse={(match) => { setMatches([]); router.setParams({ id: match.id }); }} />
             <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
           </View>
         </View>

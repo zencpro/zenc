@@ -243,3 +243,16 @@ test("the login form is centred vertically, shows the Zenc wordmark and a passwo
   await page.getByTestId("login-password-toggle").click();
   await expect(page.getByTestId("login-password")).not.toHaveAttribute("type", "password");
 });
+
+test("a phone number pasted after another one replaces it", async ({ page }) => {
+  await page.goto("/signup");
+  const phone = page.getByTestId("signup-phone");
+
+  await phone.pressSequentially("11912345678");
+  await expect(phone).toHaveValue("(11) 91234-5678");
+
+  // insertText puts the whole text in one change at the cursor, which is what a paste does.
+  await phone.press("End");
+  await page.keyboard.insertText("+55 (021) 98888-7777");
+  await expect(phone).toHaveValue("(21) 98888-7777");
+});

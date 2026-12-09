@@ -113,3 +113,58 @@ test("an owner chooses Pacote and Plano on the type step; Back returns to it", a
   await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
   await expect(page).toHaveURL(/\/book-type/);
 });
+
+test("a professional books a new name-only customer, after being warned that the name already exists", async ({ page }) => {
+  const slotStart = new Date(Date.now() + 3 * 60 * 60 * 1000);
+  let booking: Record<string, unknown> | null = null;
+  let asked: unknown = null;
+
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page, async (route, url) => {
+    const name = url.pathname.split("/rpc/")[1];
+
+    if (name === "get_available_slots") {
+      return json(route, [{ ends_at: new Date(slotStart.getTime() + 1_800_000).toISOString(), local_date: "2026-10-01", local_time: "09:30:00", starts_at: slotStart.toISOString() }]).then(() => true);
+    }
+    if (name === "find_customers_by_name") {
+      asked = route.request().postDataJSON();
+      return json(route, [{ full_name: "João da Silva", id: "c9", phone: "11999990001" }]).then(() => true);
+    }
+    if (name === "professional_book_new_customer") {
+      booking = route.request().postDataJSON() as Record<string, unknown>;
+      return json(route, [{ id: "appt-new" }]).then(() => true);
+    }
+  });
+
+  await page.goto("/my-agenda");
+  await page.getByTestId("professional-new-booking").click();
+  await page.getByTestId("booking-type-service").click();
+  await page.getByTestId("professional-book-name").fill("joao da silva");
+  await page.getByTestId("professional-book-customer-continue").click();
+  await expect(page.getByTestId("duplicate-customer")).toContainText("João da Silva already exists");
+  await page.getByTestId("duplicate-create").click();
+  await page.getByTestId("option-bs1").click();
+  await page.getByTestId("professional-book-continue-date").click();
+  await page.getByRole("button", { name: "09:30" }).click();
+  await page.getByTestId("professional-book-continue-time").click();
+  await page.getByTestId("professional-book-confirm").click();
+
+  await expect(page.getByText("Appointment booked.")).toBeVisible();
+  expect(asked).toEqual({ target_name: "joao da silva" });
+  expect(booking).toMatchObject({ target_email: null, target_name: "joao da silva", target_phone: null });
+});
+
+test("a professional with no services is told so before being asked for a customer", async ({ page }) => {
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page, async (route, url) => {
+    if (url.pathname.endsWith("/rpc/list_my_professional_services")) return json(route, []).then(() => true);
+  });
+
+  await page.goto("/my-agenda");
+  await page.getByTestId("professional-new-booking").click();
+  await page.getByTestId("booking-type-service").click();
+
+  await expect(page.getByText("You have no services to book yet.")).toBeVisible();
+  await expect(page.getByText("Ask the person in charge of the business to assign your services.")).toBeVisible();
+  await expect(page.getByTestId("professional-book-name")).toHaveCount(0);
+});

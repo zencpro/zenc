@@ -39,9 +39,9 @@ from generate_series(1, 7) as weekday, unnest(array['d2000000-0000-0000-0000-000
 
 select set_config('t17.start', (date_trunc('hour', clock_timestamp()) + interval '4 hours')::text, false);
 
-select throws_ok(
+select lives_ok(
   $$ insert into public.customers (shop_id, full_name) values ('d1000000-0000-0000-0000-000000000001', 'Name only') $$,
-  '23514', null, 'a customer with only a name is rejected unless a professional created it'
+  'a customer may have only a name, whoever creates it (0096)'
 );
 select lives_ok(
   $$ insert into public.customers (shop_id, full_name, created_by_professional_id)

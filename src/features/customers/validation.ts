@@ -25,17 +25,8 @@ const customerFields = {
     .optional(),
 };
 
-const customerSchema = z
-  .object({
-    ...customerFields,
-  })
-  .refine(
-    (value) =>
-      value.userId !== null && value.userId !== undefined
-      || value.email !== null && value.email !== undefined
-      || value.phone !== null && value.phone !== undefined,
-    "Provide an account, email, or phone for the customer.",
-  );
+// A customer may be just a name (a walk-in): account, e-mail and phone are all optional.
+const customerSchema = z.object({ ...customerFields });
 
 const customerUpdateSchema = z
   .object({
@@ -72,36 +63,12 @@ export function parseCustomerUpdateInput(input: Omit<CustomerInput, "shopId">) {
 }
 
 type CustomerFormEligibilityInput = {
-  editingId: string | null;
-  email: string;
   fullName: string;
   isLoading: boolean;
   isSaving: boolean;
-  phone: string;
   shopId: string | null;
 };
 
-export function canSubmitCustomerForm({
-  editingId,
-  email,
-  fullName,
-  isLoading,
-  isSaving,
-  phone,
-  shopId,
-}: CustomerFormEligibilityInput) {
-  if (
-    fullName.trim().length === 0
-    || isLoading
-    || isSaving
-    || !shopId
-  ) {
-    return false;
-  }
-
-  if (editingId) {
-    return true;
-  }
-
-  return email.trim().length > 0 || phone.trim().length > 0;
+export function canSubmitCustomerForm({ fullName, isLoading, isSaving, shopId }: CustomerFormEligibilityInput) {
+  return fullName.trim().length > 0 && !isLoading && !isSaving && Boolean(shopId);
 }

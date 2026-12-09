@@ -71,7 +71,7 @@ describe("useProfessionalServices", () => {
   it("reads the professional's assignments with the service, and resolves the effective price and minutes", async () => {
     const calls = table({
       data: [
-        { duration_override_minutes: 45, id: "ps1", price_override_cents: 5500, services: { duration_minutes: 30, name: "Corte", price_cents: 4000 } },
+        { duration_override_minutes: 45, id: "ps1", price_override_cents: 5500, service_id: "s1", services: { duration_minutes: 30, name: "Corte", price_cents: 4000 } },
         { duration_override_minutes: null, id: "ps2", price_override_cents: null, services: { duration_minutes: 60, name: "Tranças", price_cents: null, price_on_request: true } },
       ],
       error: null,
@@ -82,7 +82,7 @@ describe("useProfessionalServices", () => {
     expect(mockFrom).toHaveBeenCalledWith("professional_services");
     expect(calls).toContainEqual(["eq", "professional_id", "pro-1"]);
     expect(result.current.data).toEqual([
-      expect.objectContaining({ durationMinutes: 45, name: "Corte", priceCents: 5500, priceOnRequest: false, professionalServiceId: "ps1" }),
+      expect.objectContaining({ durationMinutes: 45, name: "Corte", priceCents: 5500, priceOnRequest: false, professionalServiceId: "ps1", serviceId: "s1" }),
       expect.objectContaining({ durationMinutes: 60, name: "Tranças", priceCents: null, priceOnRequest: true, professionalServiceId: "ps2" }),
     ]);
   });
