@@ -107,7 +107,6 @@ test("the owner sees an occupied time with who is there, and books it after conf
 
   await page.getByRole("button", { name: /11:00/ }).click();
   await page.getByTestId("override-confirm").click();
-  await page.getByTestId("owner-continue").click();
   await page.getByTestId("owner-form-create").click();
 
   await expect(page).toHaveURL(/\/agenda/);
@@ -143,7 +142,6 @@ test("Another time: a start outside the hours is checked, confirmed and booked",
   expect(calls.check).toMatchObject({ target_professional_id: "b1", target_professional_service_id: "bs1" });
 
   await page.getByTestId("override-confirm").click();
-  await page.getByTestId("owner-continue").click();
   await page.getByTestId("owner-form-create").click();
 
   await expect(page).toHaveURL(/\/agenda/);

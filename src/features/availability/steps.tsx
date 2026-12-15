@@ -138,7 +138,11 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
       <OverrideDialog
         onCancel={() => setPending(null)}
         onConfirm={() => {
-          if (pending) choose(pending.startsAt, true);
+          // Confirming is the decision: select with the override and go on. Every parent's onContinue only pushes the next step, and the review step reads the state set here on its next render.
+          if (pending) {
+            choose(pending.startsAt, true);
+            onContinue();
+          }
           setPending(null);
         }}
         reasons={pending?.reasons ?? []}
