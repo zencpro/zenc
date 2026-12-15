@@ -17,7 +17,9 @@ import { Screen } from "../../src/components/ui/Screen";
 import { AgreedPriceFields } from "../../src/features/appointments/AgreedPriceFields";
 import { parseAgreedPrice } from "../../src/features/appointments/agreed-price";
 import { bookOwnerAppointment } from "../../src/features/appointments/owner-api";
+import { OverrideDialog } from "../../src/features/availability/OverrideDialog";
 import { DateStep, TimeStep } from "../../src/features/availability/steps";
+import { BookingConfirmationError } from "../../src/lib/errors/domain-errors";
 import { listOwnerProfessionals } from "../../src/features/professionals/api";
 import type { OwnerProfessional } from "../../src/features/professionals/types";
 import { findCustomersByName, listOwnerCustomers, ownerFindOrCreateCustomer } from "../../src/features/customers/api";
@@ -66,6 +68,10 @@ export default function OwnerAppointmentFormScreen() {
   const [selectedProfessionalServiceId, setSelectedProfessionalServiceId] = useState<string | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [selectedStartsAt, setSelectedStartsAt] = useState<string | null>(null);
+  // The instant the staff confirmed (occupied, off hours, closed day, block): it only counts while it is still the chosen one.
+  const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
+  const [needsConfirmation, setNeedsConfirmation] = useState<string[] | null>(null);
+  const override = confirmedAt !== null && confirmedAt === selectedStartsAt;
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
 
@@ -174,12 +180,18 @@ export default function OwnerAppointmentFormScreen() {
   const chosen = selectedStartsAt ? formatInstantInShopTime(new Date(selectedStartsAt)) : null;
 
   const create = useMutation({
-    mutationFn: () => {
+    mutationFn: ({ confirmed }: { confirmed: boolean }) => {
       if (!selectedProfessionalServiceId || !selectedCustomerId || !selectedStartsAt) throw new Error("INCOMPLETE");
 
-      return bookOwnerAppointment(supabase, { professionalServiceId: selectedProfessionalServiceId, customerId: selectedCustomerId, notes: notes.trim() || null, startsAt: selectedStartsAt, ...(agreed ? { agreedPriceCents: agreed.agreedPriceCents, durationMinutes: agreed.durationMinutes } : {}) });
+      return bookOwnerAppointment(supabase, { professionalServiceId: selectedProfessionalServiceId, customerId: selectedCustomerId, notes: notes.trim() || null, startsAt: selectedStartsAt, override: confirmed, ...(agreed ? { agreedPriceCents: agreed.agreedPriceCents, durationMinutes: agreed.durationMinutes } : {}) });
     },
     onError: (error) => {
+      // The time stopped being free while the owner was deciding: ask, keeping the choice.
+      if (error instanceof BookingConfirmationError) {
+        setNeedsConfirmation(error.reasons);
+
+        return;
+      }
       // The time may have been taken: go back to the times so the next pick is valid, then show why it failed.
       setSelectedStartsAt(null);
       setTrail((existing) => existing.slice(0, existing.indexOf("time") + 1));
@@ -295,11 +307,11 @@ export default function OwnerAppointmentFormScreen() {
             ) : null}
 
             {step === "date" ? (
-              <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setSelectedStartsAt(null); }} onContinue={() => go("time")} professionalId={choice?.professionalService.professionalId} testID="owner-continue" today={today} />
+              <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setSelectedStartsAt(null); }} onContinue={() => go("time")} staff professionalId={choice?.professionalService.professionalId} testID="owner-continue" today={today} />
             ) : null}
 
             {step === "time" && choice ? (
-              <TimeStep professionalId={choice.professionalService.professionalId} professionalServiceId={choice.professionalService.id} localDate={localDate} onContinue={() => go("review")} onSelect={setSelectedStartsAt} startsAt={selectedStartsAt} testID="owner-continue" />
+              <TimeStep professionalId={choice.professionalService.professionalId} professionalServiceId={choice.professionalService.id} localDate={localDate} onContinue={() => go("review")} onSelect={(value, confirmed) => { setSelectedStartsAt(value); setConfirmedAt(confirmed ? value : null); }} staff startsAt={selectedStartsAt} testID="owner-continue" />
             ) : null}
 
             {step === "review" ? (
@@ -320,9 +332,22 @@ export default function OwnerAppointmentFormScreen() {
                 </View>
                 {onRequest ? <AgreedPriceFields duration={agreedDuration} onDuration={setAgreedDuration} onPrice={setAgreedPrice} price={agreedPrice} testPrefix="owner-form" /> : null}
                 <Input label={t("book.notes")} multiline onChangeText={setNotes} placeholder={t("examples.notes")} testID="owner-form-notes" value={notes} />
-                <Button disabled={!selectedStartsAt || create.isPending || (onRequest && agreed === null)} label={t("owner.appointmentForm.create")} onPress={() => create.mutate()} size="lg" testID="owner-form-create" />
+                <Button disabled={!selectedStartsAt || create.isPending || (onRequest && agreed === null)} label={t("owner.appointmentForm.create")} onPress={() => create.mutate({ confirmed: override })} size="lg" testID="owner-form-create" />
               </>
             ) : null}
+            <OverrideDialog
+              busy={create.isPending}
+              onCancel={() => setNeedsConfirmation(null)}
+              onConfirm={() => {
+                setNeedsConfirmation(null);
+                if (selectedStartsAt) {
+                  setConfirmedAt(selectedStartsAt);
+                  create.mutate({ confirmed: true });
+                }
+              }}
+              reasons={needsConfirmation ?? []}
+              visible={needsConfirmation !== null}
+            />
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>

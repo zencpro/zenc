@@ -152,10 +152,11 @@ function SellSteps({ choices, createCustomer, customers, detailPath, findCustome
                 leading={leading}
                 onLeadingSelect={(key) => setPhase(key === "customer" ? "customer" : "package")}
                 presetStartsAt={preset?.startsAt}
+                staff
                 confirmLabel={t("owner.packages.sellCreate")}
                 errorFallback={t("owner.packages.sellError")}
                 onConfirm={async (booking) => {
-                  const sold = await sellPackage(supabase, { customerId: customer.id, notes: booking.notes, packageId: chosen.id, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
+                  const sold = await sellPackage(supabase, { customerId: customer.id, notes: booking.notes, packageId: chosen.id, override: booking.override, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
 
                   void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
                   void queryClient.invalidateQueries({ queryKey: ["client-packages"] });

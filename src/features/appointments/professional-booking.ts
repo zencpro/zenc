@@ -14,6 +14,8 @@ export type ProfessionalBookingInput = {
   professionalServiceId: string;
   customer: ProfessionalCustomerInput | { id: string };
   notes?: string | null;
+  // The staff confirmed a time that is not free (occupied, off hours, closed day, block).
+  override?: boolean;
   startsAt: string;
 };
 
@@ -53,6 +55,7 @@ export async function bookAsProfessional(supabase: ProfessionalBookingClient, in
       professionalServiceId: input.professionalServiceId,
       customerId: input.customer.id,
       notes: input.notes ?? null,
+      override: input.override,
       source: "professional",
       startsAt: input.startsAt,
     });

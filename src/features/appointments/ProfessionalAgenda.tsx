@@ -35,6 +35,7 @@ import { getMyProfessionalReport } from "../../features/reports/api";
 import { errorMessage } from "../../i18n/errors";
 import { awaitingPrice, priceOnRequestWhatsappUrl } from "./price-on-request";
 import { PricePrompt } from "./PricePrompt";
+import { OverrideDialog } from "../availability/OverrideDialog";
 import { usePriceAgreement } from "./use-price-agreement";
 import { useCurrentShop } from "../shops/CurrentShopProvider";
 import { useLanguage } from "../../i18n/use-language";
@@ -259,6 +260,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
             )}
           </View>
 
+          <OverrideDialog busy={agreement.busy} extend onCancel={agreement.dismissConfirmation} onConfirm={agreement.confirmOverride} reasons={agreement.confirmation ?? []} visible={agreement.confirmation !== null} />
           <PricePrompt appointment={agreement.target?.appointment ?? null} busy={agreement.busy} confirm={agreement.target?.confirm ?? true} error={agreement.error} onClose={agreement.close} onSubmit={agreement.submit} />
           <AppointmentSheet
             appointment={openAppointment && openStart ? {

@@ -19,11 +19,10 @@ const slots = [
 
 function show(props: Record<string, unknown> = {}) {
   const onSelect = jest.fn();
-  const onOverrideChange = jest.fn();
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } });
-  const view = render(React.createElement(QueryClientProvider, { client }, React.createElement(TimeStep, { localDate: "2099-01-05", onContinue: jest.fn(), onOverrideChange, onSelect, professionalId: "p1", professionalServiceId: "ps1", startsAt: null, staff: true, testID: "continue", ...props } as never)));
+  const view = render(React.createElement(QueryClientProvider, { client }, React.createElement(TimeStep, { localDate: "2099-01-05", onContinue: jest.fn(), onSelect, professionalId: "p1", professionalServiceId: "ps1", startsAt: null, staff: true, testID: "continue", ...props } as never)));
 
-  return { onOverrideChange, onSelect, view };
+  return { onSelect, view };
 }
 
 describe("TimeStep for the staff", () => {
@@ -35,15 +34,14 @@ describe("TimeStep for the staff", () => {
   });
 
   it("a free slot selects with no override", async () => {
-    const { onOverrideChange, onSelect, view } = show();
+    const { onSelect, view } = show();
 
     await fireEvent.press(await (await view).findByTestId("time-slot-09:00"));
-    expect(onSelect).toHaveBeenCalledWith("2099-01-05T12:00:00Z");
-    expect(onOverrideChange).toHaveBeenCalledWith(false);
+    expect(onSelect).toHaveBeenCalledWith("2099-01-05T12:00:00Z", false);
   });
 
   it("an occupied slot shows who is there, and asks before it is selected", async () => {
-    const { onOverrideChange, onSelect, view } = show();
+    const { onSelect, view } = show();
     const screen = await view;
 
     expect(await screen.findByText("Busy · Ana")).toBeTruthy();
@@ -59,12 +57,11 @@ describe("TimeStep for the staff", () => {
 
     await fireEvent.press(screen.getByTestId("time-slot-09:30"));
     await fireEvent.press(screen.getByTestId("override-confirm"));
-    expect(onSelect).toHaveBeenCalledWith("2099-01-05T12:30:00Z");
-    expect(onOverrideChange).toHaveBeenLastCalledWith(true);
+    expect(onSelect).toHaveBeenCalledWith("2099-01-05T12:30:00Z", true);
   });
 
   it("Another time: a 5-minute start outside the hours is confirmed first, a free one is selected at once", async () => {
-    const { onOverrideChange, onSelect, view } = show();
+    const { onSelect, view } = show();
     const screen = await view;
 
     await fireEvent.press(await screen.findByTestId("other-time-open"));
@@ -79,14 +76,12 @@ describe("TimeStep for the staff", () => {
     expect(await screen.findByText("Outside opening hours. Book anyway?")).toBeTruthy();
     expect(checkStaffBooking).toHaveBeenCalledWith({}, expect.objectContaining({ professionalId: "p1", professionalServiceId: "ps1", startsAt: expect.any(String) }));
     await fireEvent.press(screen.getByTestId("override-confirm"));
-    expect(onSelect).toHaveBeenCalledWith(localDateTimeToInstant("2099-01-05", "07:35").toISOString());
-    expect(onOverrideChange).toHaveBeenLastCalledWith(true);
+    expect(onSelect).toHaveBeenCalledWith(localDateTimeToInstant("2099-01-05", "07:35").toISOString(), true);
 
     jest.mocked(checkStaffBooking).mockResolvedValueOnce([]);
     await fireEvent.changeText(screen.getByTestId("other-time-input"), "0840");
     await fireEvent.press(screen.getByTestId("other-time-use"));
-    await waitFor(() => expect(onSelect).toHaveBeenLastCalledWith(localDateTimeToInstant("2099-01-05", "08:40").toISOString()));
-    expect(onOverrideChange).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(onSelect).toHaveBeenLastCalledWith(localDateTimeToInstant("2099-01-05", "08:40").toISOString(), false));
   });
 
   it("occupied and outside the hours together say both in one question", async () => {

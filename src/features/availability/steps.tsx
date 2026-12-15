@@ -45,20 +45,20 @@ type TimeStepProps = {
   professionalServiceId: string;
   localDate: string;
   onContinue: () => void;
-  onSelect: (startsAt: string | null) => void;
+  // `override` is true when the staff confirmed a time that is not free: the flow keeps the confirmed instant and sends it with the booking.
+  onSelect: (startsAt: string | null, override?: boolean) => void;
   startsAt: string | null;
   testID: string;
   // Staff only (owner, partners, a professional on their own agenda): occupied times are listed too and "Outro horário" takes any 5-minute start;
-  // anything that is not free asks for a confirmation, reported to the flow through `onOverrideChange` (it sends it with the booking).
+  // anything that is not free asks for a confirmation first.
   staff?: boolean;
-  onOverrideChange?: (override: boolean) => void;
   // The appointment being moved or extended does not block itself.
   excludeAppointmentId?: string;
 };
 
 type Pending = { reasons: string[]; startsAt: string };
 
-export function TimeStep({ excludeAppointmentId, onOverrideChange, professionalId, professionalServiceId, localDate, onContinue, onSelect, staff = false, startsAt, testID }: TimeStepProps) {
+export function TimeStep({ excludeAppointmentId, professionalId, professionalServiceId, localDate, onContinue, onSelect, staff = false, startsAt, testID }: TimeStepProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { supabase } = useSupabaseSession();
@@ -68,17 +68,21 @@ export function TimeStep({ excludeAppointmentId, onOverrideChange, professionalI
   const enabled = Boolean(professionalId && professionalServiceId);
   const availability = useQuery({
     ...getAvailableSlotsQueryOptions(supabase, { professionalId, professionalServiceId, localDate }),
-    enabled: enabled && !staff,
+    enabled,
   });
+  // The staff list adds the occupied times (and leaves out the appointment being moved); when it cannot be read, the free times above still work.
   const staffSlots = useQuery({
     enabled: enabled && staff,
     queryFn: () => listStaffDaySlots(supabase, { excludeAppointmentId, localDate, professionalId, professionalServiceId }),
     queryKey: ["staff-day-slots", professionalId, professionalServiceId, localDate, excludeAppointmentId ?? null],
+    retry: false,
   });
-  const query = staff ? staffSlots : availability;
-  const rows: StaffDaySlot[] = staff
-    ? staffSlots.data ?? []
+  const useStaffRows = staff && staffSlots.isSuccess;
+  const rows: StaffDaySlot[] = useStaffRows
+    ? staffSlots.data
     : (availability.data ?? []).map((slot: AvailableSlot) => ({ ...slot, occupantCount: 0, occupantFirstName: null, occupied: false }));
+  const isLoading = staff ? staffSlots.isLoading || (staffSlots.isError && availability.isLoading) : availability.isLoading;
+  const loadError = staff ? (staffSlots.isError ? availability.error : null) : availability.error;
   const slots: TimeSlot[] = rows.map((slot) => ({
     ...(slot.occupied ? { badge: slot.occupantCount > 1 ? t("staffOverride.manyBadge", { count: slot.occupantCount }) : t("staffOverride.busyBadge", { name: slot.occupantFirstName ?? "" }) } : {}),
     status: slot.startsAt === startsAt ? "selected" : slot.occupied ? "busy" : "free",
@@ -87,8 +91,7 @@ export function TimeStep({ excludeAppointmentId, onOverrideChange, professionalI
   const customTime = staff && startsAt && !rows.some((slot) => slot.startsAt === startsAt) ? formatInstantInShopTime(new Date(startsAt)).localTime : null;
 
   const choose = (value: string, override: boolean) => {
-    onSelect(value);
-    onOverrideChange?.(override);
+    onSelect(value, override);
   };
   const press = (time: string) => {
     const slot = rows.find((candidate) => candidate.localTime.slice(0, 5) === time);
@@ -114,9 +117,9 @@ export function TimeStep({ excludeAppointmentId, onOverrideChange, professionalI
   return (
     <View className="w-full max-w-[420px] gap-3">
       <Text className="text-sm font-sans text-neutral-600">{formatDateNumeric(localDate, language)}</Text>
-      {query.isLoading ? <SkeletonBlock height={56} width={320} /> : null}
-      {query.error ? <Text className="text-sm font-sans text-danger-500">{t("reschedule.loadError")}</Text> : null}
-      {!query.isLoading && !query.error && slots.length === 0 ? <EmptyState title={t("reschedule.noTimes")} /> : null}
+      {isLoading ? <SkeletonBlock height={56} width={320} /> : null}
+      {loadError ? <Text className="text-sm font-sans text-danger-500">{t("reschedule.loadError")}</Text> : null}
+      {!isLoading && !loadError && slots.length === 0 ? <EmptyState title={t("reschedule.noTimes")} /> : null}
       {slots.length > 0 ? <TimeSlotPicker onSelectSlot={press} slots={slots} /> : null}
       {customTime ? <Text className="text-base font-sans-medium text-ink" testID="staff-custom-time">{customTime}</Text> : null}
       {staff ? (

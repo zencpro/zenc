@@ -28,6 +28,7 @@ import { parseAgendaTarget } from "../../src/features/appointments/agenda-target
 import { agendaNavKeys } from "../../src/features/appointments/agenda-nav";
 import { awaitingPrice, priceOnRequestWhatsappUrl } from "../../src/features/appointments/price-on-request";
 import { PricePrompt } from "../../src/features/appointments/PricePrompt";
+import { OverrideDialog } from "../../src/features/availability/OverrideDialog";
 import { usePriceAgreement } from "../../src/features/appointments/use-price-agreement";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
@@ -231,6 +232,7 @@ export default function OwnerAgendaScreen() {
               }}
               testPrefix="owner"
             />
+            <OverrideDialog busy={agreement.busy} extend onCancel={agreement.dismissConfirmation} onConfirm={agreement.confirmOverride} reasons={agreement.confirmation ?? []} visible={agreement.confirmation !== null} />
             <PricePrompt appointment={agreement.target?.appointment ?? null} busy={agreement.busy} confirm={agreement.target?.confirm ?? true} error={agreement.error} onClose={agreement.close} onSubmit={agreement.submit} />
             <PackagePaidPrompt busy={paid.isPending} onLater={() => setAskPaid(null)} onYes={() => askPaid && paid.mutate(askPaid.id)} packageName={askPaid?.name ?? ""} visible={askPaid !== null} />
 

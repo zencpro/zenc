@@ -53,7 +53,9 @@ export default function MoveAppointmentScreen() {
         await queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
         goToAgenda(true);
       }}
-      submit={(startsAt) => rescheduleAppointment(supabase, param(params.appointmentId), startsAt)}
+      excludeAppointmentId={param(params.appointmentId)}
+      staff
+      submit={(startsAt, override) => rescheduleAppointment(supabase, param(params.appointmentId), startsAt, override)}
       summaryRows={[
         [t("agendaCard.customer"), param(params.customerName)],
         [t("book.summary.service"), param(params.serviceName)],
