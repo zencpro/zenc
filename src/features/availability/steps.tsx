@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -9,9 +10,14 @@ import { TimeSlotPicker } from "../../components/domain/TimeSlotPicker";
 import type { TimeSlot } from "../../components/domain/TimeSlotPicker";
 import { Button } from "../../components/ui/Button";
 import { useLanguage } from "../../i18n/use-language";
+import { formatInstantInShopTime, localDateTimeToInstant } from "../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../lib/i18n/format";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
+import { OtherTimeField } from "./OtherTimeField";
+import { OverrideDialog } from "./OverrideDialog";
+import { checkStaffBooking, listStaffDaySlots } from "./staff-api";
+import type { StaffDaySlot } from "./staff-api";
 import { useAvailabilitySelection } from "./use-availability-selection";
 import { getAvailableSlotsQueryOptions } from "./query";
 import type { AvailableSlot } from "./types";
@@ -19,9 +25,9 @@ import type { AvailableSlot } from "./types";
 // The two steps every date-and-time scheduling flow shares (reschedule, move, conflict, owner booking):
 // pick the day on the month calendar, then one of that day's free times.
 
-export function DateStep({ children, localDate, onChange, onContinue, professionalId, testID, today }: { children?: ReactNode; localDate: string; onChange: (date: string) => void; onContinue: () => void; professionalId?: string; testID: string; today: string }) {
+export function DateStep({ children, localDate, onChange, onContinue, professionalId, staff = false, testID, today }: { children?: ReactNode; localDate: string; onChange: (date: string) => void; onContinue: () => void; professionalId?: string; staff?: boolean; testID: string; today: string }) {
   const { t } = useTranslation();
-  const selection = useAvailabilitySelection(professionalId, localDate, onChange);
+  const selection = useAvailabilitySelection(professionalId, localDate, onChange, staff);
 
   return (
     <>
@@ -42,28 +48,93 @@ type TimeStepProps = {
   onSelect: (startsAt: string | null) => void;
   startsAt: string | null;
   testID: string;
+  // Staff only (owner, partners, a professional on their own agenda): occupied times are listed too and "Outro horário" takes any 5-minute start;
+  // anything that is not free asks for a confirmation, reported to the flow through `onOverrideChange` (it sends it with the booking).
+  staff?: boolean;
+  onOverrideChange?: (override: boolean) => void;
+  // The appointment being moved or extended does not block itself.
+  excludeAppointmentId?: string;
 };
 
-export function TimeStep({ professionalId, professionalServiceId, localDate, onContinue, onSelect, startsAt, testID }: TimeStepProps) {
+type Pending = { reasons: string[]; startsAt: string };
+
+export function TimeStep({ excludeAppointmentId, onOverrideChange, professionalId, professionalServiceId, localDate, onContinue, onSelect, staff = false, startsAt, testID }: TimeStepProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { supabase } = useSupabaseSession();
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const enabled = Boolean(professionalId && professionalServiceId);
   const availability = useQuery({
     ...getAvailableSlotsQueryOptions(supabase, { professionalId, professionalServiceId, localDate }),
-    enabled: Boolean(professionalId && professionalServiceId),
+    enabled: enabled && !staff,
   });
-  const slots: TimeSlot[] = (availability.data ?? []).map((slot: AvailableSlot) => ({ status: slot.startsAt === startsAt ? "selected" : "free", time: slot.localTime.slice(0, 5) }));
+  const staffSlots = useQuery({
+    enabled: enabled && staff,
+    queryFn: () => listStaffDaySlots(supabase, { excludeAppointmentId, localDate, professionalId, professionalServiceId }),
+    queryKey: ["staff-day-slots", professionalId, professionalServiceId, localDate, excludeAppointmentId ?? null],
+  });
+  const query = staff ? staffSlots : availability;
+  const rows: StaffDaySlot[] = staff
+    ? staffSlots.data ?? []
+    : (availability.data ?? []).map((slot: AvailableSlot) => ({ ...slot, occupantCount: 0, occupantFirstName: null, occupied: false }));
+  const slots: TimeSlot[] = rows.map((slot) => ({
+    ...(slot.occupied ? { badge: slot.occupantCount > 1 ? t("staffOverride.manyBadge", { count: slot.occupantCount }) : t("staffOverride.busyBadge", { name: slot.occupantFirstName ?? "" }) } : {}),
+    status: slot.startsAt === startsAt ? "selected" : slot.occupied ? "busy" : "free",
+    time: slot.localTime.slice(0, 5),
+  }));
+  const customTime = staff && startsAt && !rows.some((slot) => slot.startsAt === startsAt) ? formatInstantInShopTime(new Date(startsAt)).localTime : null;
+
+  const choose = (value: string, override: boolean) => {
+    onSelect(value);
+    onOverrideChange?.(override);
+  };
+  const press = (time: string) => {
+    const slot = rows.find((candidate) => candidate.localTime.slice(0, 5) === time);
+
+    if (!slot) return choose("", false);
+    if (slot.occupied) setPending({ reasons: ["occupied"], startsAt: slot.startsAt });
+    else choose(slot.startsAt, false);
+  };
+  const useOtherTime = async (localTime: string) => {
+    const instant = localDateTimeToInstant(localDate, localTime).toISOString();
+
+    setChecking(true);
+    try {
+      const reasons = await checkStaffBooking(supabase, { excludeAppointmentId, professionalId, professionalServiceId, startsAt: instant });
+
+      if (reasons.length === 0) choose(instant, false);
+      else setPending({ reasons, startsAt: instant });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   return (
     <View className="w-full max-w-[420px] gap-3">
       <Text className="text-sm font-sans text-neutral-600">{formatDateNumeric(localDate, language)}</Text>
-      {availability.isLoading ? <SkeletonBlock height={56} width={320} /> : null}
-      {availability.error ? <Text className="text-sm font-sans text-danger-500">{t("reschedule.loadError")}</Text> : null}
-      {!availability.isLoading && !availability.error && slots.length === 0 ? <EmptyState title={t("reschedule.noTimes")} /> : null}
-      {slots.length > 0 ? (
-        <TimeSlotPicker onSelectSlot={(time) => onSelect(availability.data?.find((slot: AvailableSlot) => slot.localTime.slice(0, 5) === time)?.startsAt ?? null)} slots={slots} />
+      {query.isLoading ? <SkeletonBlock height={56} width={320} /> : null}
+      {query.error ? <Text className="text-sm font-sans text-danger-500">{t("reschedule.loadError")}</Text> : null}
+      {!query.isLoading && !query.error && slots.length === 0 ? <EmptyState title={t("reschedule.noTimes")} /> : null}
+      {slots.length > 0 ? <TimeSlotPicker onSelectSlot={press} slots={slots} /> : null}
+      {customTime ? <Text className="text-base font-sans-medium text-ink" testID="staff-custom-time">{customTime}</Text> : null}
+      {staff ? (
+        <>
+          <Button label={t("staffOverride.otherTime")} onPress={() => setOtherOpen((open) => !open)} testID="other-time-open" variant="outline" />
+          {otherOpen ? <OtherTimeField busy={checking} onUse={(time) => void useOtherTime(time)} /> : null}
+        </>
       ) : null}
       <Button disabled={!startsAt} label={t("book.continue")} onPress={onContinue} size="lg" testID={testID} />
+      <OverrideDialog
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          if (pending) choose(pending.startsAt, true);
+          setPending(null);
+        }}
+        reasons={pending?.reasons ?? []}
+        visible={pending !== null}
+      />
     </View>
   );
 }

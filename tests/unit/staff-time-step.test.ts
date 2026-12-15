@@ -1,0 +1,111 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import React from "react";
+
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/features/availability/staff-api", () => ({ checkStaffBooking: jest.fn(), listStaffDaySlots: jest.fn() }));
+jest.mock("../../src/features/availability/api", () => ({ getAvailableSlots: jest.fn().mockResolvedValue([{ endsAt: "2099-01-05T12:30:00Z", localDate: "2099-01-05", localTime: "09:00", startsAt: "2099-01-05T12:00:00Z" }]) }));
+
+import { checkStaffBooking, listStaffDaySlots } from "../../src/features/availability/staff-api";
+import { TimeStep } from "../../src/features/availability/steps";
+import i18n from "../../src/i18n";
+import { localDateTimeToInstant } from "../../src/lib/dates/shop-time";
+
+const slots = [
+  { endsAt: "2099-01-05T12:30:00Z", localDate: "2099-01-05", localTime: "09:00", occupantCount: 0, occupantFirstName: null, occupied: false, startsAt: "2099-01-05T12:00:00Z" },
+  { endsAt: "2099-01-05T13:00:00Z", localDate: "2099-01-05", localTime: "09:30", occupantCount: 1, occupantFirstName: "Ana", occupied: true, startsAt: "2099-01-05T12:30:00Z" },
+  { endsAt: "2099-01-05T13:30:00Z", localDate: "2099-01-05", localTime: "10:00", occupantCount: 2, occupantFirstName: "Bruno", occupied: true, startsAt: "2099-01-05T13:00:00Z" },
+];
+
+function show(props: Record<string, unknown> = {}) {
+  const onSelect = jest.fn();
+  const onOverrideChange = jest.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } });
+  const view = render(React.createElement(QueryClientProvider, { client }, React.createElement(TimeStep, { localDate: "2099-01-05", onContinue: jest.fn(), onOverrideChange, onSelect, professionalId: "p1", professionalServiceId: "ps1", startsAt: null, staff: true, testID: "continue", ...props } as never)));
+
+  return { onOverrideChange, onSelect, view };
+}
+
+describe("TimeStep for the staff", () => {
+  beforeAll(async () => i18n.changeLanguage("en"));
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(listStaffDaySlots).mockResolvedValue(slots);
+    jest.mocked(checkStaffBooking).mockResolvedValue([]);
+  });
+
+  it("a free slot selects with no override", async () => {
+    const { onOverrideChange, onSelect, view } = show();
+
+    await fireEvent.press(await (await view).findByTestId("time-slot-09:00"));
+    expect(onSelect).toHaveBeenCalledWith("2099-01-05T12:00:00Z");
+    expect(onOverrideChange).toHaveBeenCalledWith(false);
+  });
+
+  it("an occupied slot shows who is there, and asks before it is selected", async () => {
+    const { onOverrideChange, onSelect, view } = show();
+    const screen = await view;
+
+    expect(await screen.findByText("Busy · Ana")).toBeTruthy();
+    expect(screen.getByText("2 appointments")).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("time-slot-09:30"));
+    expect(screen.getByText("This time already has an appointment. Book anyway?")).toBeTruthy();
+    expect(onSelect).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId("override-cancel"));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.queryByText("This time already has an appointment. Book anyway?")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("time-slot-09:30"));
+    await fireEvent.press(screen.getByTestId("override-confirm"));
+    expect(onSelect).toHaveBeenCalledWith("2099-01-05T12:30:00Z");
+    expect(onOverrideChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it("Another time: a 5-minute start outside the hours is confirmed first, a free one is selected at once", async () => {
+    const { onOverrideChange, onSelect, view } = show();
+    const screen = await view;
+
+    await fireEvent.press(await screen.findByTestId("other-time-open"));
+    expect(screen.getByTestId("other-time-use")).toBeDisabled();
+    await fireEvent.changeText(screen.getByTestId("other-time-input"), "0733");
+    expect(screen.getByTestId("other-time-use")).toBeDisabled();
+    expect(screen.getByText("Use 5-minute steps, for example 07:35.")).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByTestId("other-time-input"), "0735");
+    jest.mocked(checkStaffBooking).mockResolvedValueOnce(["outside_hours"]);
+    await fireEvent.press(screen.getByTestId("other-time-use"));
+    expect(await screen.findByText("Outside opening hours. Book anyway?")).toBeTruthy();
+    expect(checkStaffBooking).toHaveBeenCalledWith({}, expect.objectContaining({ professionalId: "p1", professionalServiceId: "ps1", startsAt: expect.any(String) }));
+    await fireEvent.press(screen.getByTestId("override-confirm"));
+    expect(onSelect).toHaveBeenCalledWith(localDateTimeToInstant("2099-01-05", "07:35").toISOString());
+    expect(onOverrideChange).toHaveBeenLastCalledWith(true);
+
+    jest.mocked(checkStaffBooking).mockResolvedValueOnce([]);
+    await fireEvent.changeText(screen.getByTestId("other-time-input"), "0840");
+    await fireEvent.press(screen.getByTestId("other-time-use"));
+    await waitFor(() => expect(onSelect).toHaveBeenLastCalledWith(localDateTimeToInstant("2099-01-05", "08:40").toISOString()));
+    expect(onOverrideChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("occupied and outside the hours together say both in one question", async () => {
+    const { view } = show();
+    const screen = await view;
+
+    await fireEvent.press(await screen.findByTestId("other-time-open"));
+    await fireEvent.changeText(screen.getByTestId("other-time-input"), "0735");
+    jest.mocked(checkStaffBooking).mockResolvedValueOnce(["occupied", "outside_hours"]);
+    await fireEvent.press(screen.getByTestId("other-time-use"));
+    expect(await screen.findByText("This time already has an appointment and is outside opening hours. Book anyway?")).toBeTruthy();
+  });
+
+  it("the customer's step never reads the staff list and has no Another time", async () => {
+    const { view } = show({ staff: false });
+    const screen = await view;
+
+    expect(await screen.findByTestId("time-slot-09:00")).toBeTruthy();
+    expect(listStaffDaySlots).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("other-time-open")).toBeNull();
+  });
+});

@@ -27,9 +27,12 @@ export type MonthCalendarProps = {
   today: string;
   // Days inside the booking window the chosen professional cannot work: dimmed, not selectable, and tapping one explains why.
   unavailableDates?: readonly string[];
+  // The staff may book any day: days the professional does not work (or has blocked) are marked, still selectable.
+  markedDates?: readonly string[];
 };
 
 type MonthGridProps = Pick<MonthCalendarProps, "onSelectDate" | "selectedDate" | "today"> & {
+  marked: ReadonlySet<string>;
   onUnavailable: () => void;
   unavailable: ReadonlySet<string>;
   // The month in view. The others are off screen: their days stay out of the tab order so the browser never
@@ -40,7 +43,7 @@ type MonthGridProps = Pick<MonthCalendarProps, "onSelectDate" | "selectedDate" |
   month: string;
 };
 
-function MonthGrid({ active, language, maxDaysAhead, month, onSelectDate, onUnavailable, selectedDate, today, unavailable }: MonthGridProps) {
+function MonthGrid({ active, language, marked, maxDaysAhead, month, onSelectDate, onUnavailable, selectedDate, today, unavailable }: MonthGridProps) {
   const { t } = useTranslation();
   const grid = buildMonthGrid(month, language);
 
@@ -62,11 +65,12 @@ function MonthGrid({ active, language, maxDaysAhead, month, onSelectDate, onUnav
             const selected = date === selectedDate;
             // Dimmed, not natively disabled: it must still receive the press to explain itself.
             const dimmed = bookable && unavailable.has(date);
+            const isMarked = bookable && marked.has(date);
 
             return (
               <Pressable
                 // The label says why a dimmed day is not selectable (react-native-web has no aria-disabled for a still-pressable button).
-                accessibilityLabel={dimmed ? `${formatDateLabel(date, language)}, ${t("book.dateUnavailable")}` : formatDateLabel(date, language)}
+                accessibilityLabel={dimmed ? `${formatDateLabel(date, language)}, ${t("book.dateUnavailable")}` : isMarked ? `${formatDateLabel(date, language)}, ${t("staffOverride.closed")}` : formatDateLabel(date, language)}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !bookable || dimmed, selected }}
                 className={`m-0.5 aspect-square flex-1 items-center justify-center rounded-2xl ${selected ? "bg-ink" : "bg-transparent"} ${dimmed ? "opacity-40" : ""}`}
@@ -83,6 +87,7 @@ function MonthGrid({ active, language, maxDaysAhead, month, onSelectDate, onUnav
                 >
                   {Number(date.slice(8))}
                 </Text>
+                {isMarked ? <View className={`mt-0.5 h-1 w-1 rounded-full ${selected ? "bg-white" : "bg-neutral-400"}`} testID={`month-calendar-marked-${date}`} /> : null}
               </Pressable>
             );
           })}
@@ -92,7 +97,7 @@ function MonthGrid({ active, language, maxDaysAhead, month, onSelectDate, onUnav
   );
 }
 
-export function MonthCalendar({ maxDaysAhead = BOOKING_DAYS_AHEAD, onSelectDate, onVisibleMonthChange, selectedDate, testID, today, unavailableDates = [] }: MonthCalendarProps) {
+export function MonthCalendar({ maxDaysAhead = BOOKING_DAYS_AHEAD, onSelectDate, onVisibleMonthChange, selectedDate, testID, today, unavailableDates = [], markedDates = [] }: MonthCalendarProps) {
   const colors = useColors();
   const { t } = useTranslation();
   const language = useLanguage();
@@ -105,6 +110,7 @@ export function MonthCalendar({ maxDaysAhead = BOOKING_DAYS_AHEAD, onSelectDate,
   const index = pickedMonth <= firstMonth ? 0 : pickedMonth >= lastMonth ? pages - 1 : months.indexOf(pickedMonth);
   const [unavailableMessage, setUnavailableMessage] = useState(false);
   const unavailable = new Set(unavailableDates);
+  const marked = new Set(markedDates);
   const visibleMonth = months[index];
 
   useEffect(() => {
@@ -161,7 +167,7 @@ export function MonthCalendar({ maxDaysAhead = BOOKING_DAYS_AHEAD, onSelectDate,
     });
 
   const stripStyle = useAnimatedStyle(() => ({ transform: [{ translateX: position.value }] }));
-  const gridProps = { language, maxDaysAhead, onSelectDate: (date: string) => !swiped.current && onSelectDate(date), onUnavailable: () => !swiped.current && setUnavailableMessage(true), selectedDate, today, unavailable };
+  const gridProps = { language, maxDaysAhead, onSelectDate: (date: string) => !swiped.current && onSelectDate(date), onUnavailable: () => !swiped.current && setUnavailableMessage(true), selectedDate, today, unavailable, marked };
 
   return (
     // pan-y keeps vertical page scrolling on touch browsers; gesture-handler defaults to `touch-action: none` on web.
