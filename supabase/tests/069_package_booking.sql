@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(43);
+select plan(46);
 
 -- ---------------------------------------------------------------- fixtures
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at)
@@ -211,6 +211,14 @@ set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', 'f9000000-0000-0000-0000-000000000001', true);
 select throws_ok($$ select * from public.book_package_item(current_setting('t69.sold')::uuid, 'f9500000-0000-0000-0000-000000000002', (select ts from t69 where n = 8)) $$, 'P0065', 'BOOKING_NEEDS_CONFIRMATION', 'a slot that is taken asks for confirmation');
+-- the staff override: a sale whose first booking lands on a taken time asks first, and books on top once confirmed (flagged, so it leaves the occupancy constraint)
+select throws_ok($$ select * from public.sell_package('f9200000-0000-0000-0000-000000000001', 'f9600000-0000-0000-0000-000000000002', 'f9500000-0000-0000-0000-000000000002', (select ts from t69 where n = 8)) $$, 'P0065', 'BOOKING_NEEDS_CONFIRMATION', 'selling onto a taken time asks for confirmation');
+select lives_ok($$ select * from public.sell_package('f9200000-0000-0000-0000-000000000001', 'f9600000-0000-0000-0000-000000000002', 'f9500000-0000-0000-0000-000000000002', (select ts from t69 where n = 8), null, true) $$, 'confirmed, the sale books its first appointment on top');
+reset role;
+select ok(exists (select 1 from public.appointments where starts_at = (select ts from t69 where n = 8) and customer_package_item_id is not null and overlap_allowed), 'and that appointment is flagged');
+set local role authenticated;
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select set_config('request.jwt.claim.sub', 'f9000000-0000-0000-0000-000000000001', true);
 select throws_ok($$ select * from public.book_package_item(current_setting('t69.sold')::uuid, 'f9500000-0000-0000-0000-000000000002', now() - interval '1 day') $$, 'P0009', 'INVALID_BOOKING_START', 'a start in the past is rejected');
 select throws_ok($$ select * from public.book_package_item(current_setting('t69.sold')::uuid, '00000000-0000-0000-0000-000000000000', (select ts from t69 where n = 26)) $$, 'P0004', 'SERVICE_UNAVAILABLE', 'an unknown professional service is rejected');
 -- the customer's daily limit applies to the customer, not to the business
