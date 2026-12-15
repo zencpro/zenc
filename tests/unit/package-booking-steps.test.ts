@@ -57,7 +57,7 @@ describe("PackageBookingSteps with a preset time", () => {
     expect(view.queryByTestId("stub-time")).toBeNull();
     await fireEvent.press(view.getByTestId("pk-confirm"));
 
-    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith({ notes: "", professionalServiceId: "ps1", startsAt: "2099-12-10T13:00:00Z" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith({ notes: "", override: false, professionalServiceId: "ps1", startsAt: "2099-12-10T13:00:00Z" }));
   });
 
   it("a refused booking at the preset time shows why and stays on the review", async () => {
