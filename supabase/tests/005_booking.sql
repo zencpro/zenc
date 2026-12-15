@@ -109,8 +109,8 @@ select throws_ok(
       null
     )
   $$,
-  'P0001', null,
-  'occupied service and buffer reject a competing slot'
+  'P0065', null,
+  'occupied service and buffer make the owner confirm a competing slot'
 );
 
 reset role;
@@ -171,8 +171,8 @@ select throws_ok(
       null
     )
   $$,
-  'P0001', null,
-  'owner cannot bypass a professional occupancy conflict'
+  'P0065', null,
+  'the owner is asked to confirm a professional occupancy conflict (never booked silently)'
 );
 
 select throws_ok(
@@ -185,8 +185,8 @@ select throws_ok(
       null
     )
   $$,
-  'P0001', null,
-  'a service crossing the workday end is rejected'
+  'P0065', null,
+  'a service crossing the workday end needs the owner''s confirmation'
 );
 
 insert into public.schedule_overrides (shop_id, professional_id, local_date, kind, start_time, end_time)
@@ -202,8 +202,8 @@ select throws_ok(
       null
     )
   $$,
-  'P0001', null,
-  'a service crossing a block is rejected'
+  'P0065', null,
+  'a service crossing a block needs the owner''s confirmation'
 );
 
 update public.services set active = false, archived_at = now()

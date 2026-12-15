@@ -135,7 +135,7 @@ select is((select service_price_cents_snapshot::text || '/' || service_duration_
 set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', 'fd100000-0000-0000-0000-000000000001', true);
-select throws_ok($$ select * from public.book_appointment('fd600000-0000-0000-0000-000000000003', 'fd400000-0000-0000-0000-000000000002', (select ts from t76 where n = 7), 'owner', null, 7000, 120) $$, 'P0055', 'APPOINTMENT_DURATION_UNAVAILABLE', 'a duration that does not fit the professional''s day is refused (Bia works 09:00-10:30)');
+select throws_ok($$ select * from public.book_appointment('fd600000-0000-0000-0000-000000000003', 'fd400000-0000-0000-0000-000000000002', (select ts from t76 where n = 7), 'owner', null, 7000, 120) $$, 'P0065', 'BOOKING_NEEDS_CONFIRMATION', 'a duration that does not fit the professional''s day needs the owner''s confirmation (Bia works 09:00-10:30)');
 select throws_ok($$ select * from public.book_appointment('fd600000-0000-0000-0000-000000000001', 'fd400000-0000-0000-0000-000000000002', (select ts from t76 where n = 8), 'owner', null, 7000) $$, 'P0015', 'RECURRENCE_INVALID', 'a normal service takes no agreed price');
 reset role;
 
