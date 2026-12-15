@@ -102,7 +102,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', 'fd100000-0000-0000-0000-000000000001', true);
 select lives_ok($$ select * from public.set_appointment_price(current_setting('t76.quote')::uuid, 9000, 90) $$, 'the owner corrects the price and lengthens it to 90 minutes (it fits)');
-select throws_ok($$ select * from public.set_appointment_price(current_setting('t76.quote')::uuid, 9000, 600) $$, 'P0055', 'APPOINTMENT_DURATION_UNAVAILABLE', 'a duration that leaves the working hours is refused');
+select throws_ok($$ select * from public.set_appointment_price(current_setting('t76.quote')::uuid, 9000, 600) $$, 'P0065', 'BOOKING_NEEDS_CONFIRMATION', 'a duration that leaves the working hours needs the confirmation');
 select throws_ok($$ select * from public.set_appointment_price(current_setting('t76.quote')::uuid, 9000, 2) $$, 'P0055', 'APPOINTMENT_DURATION_UNAVAILABLE', 'as is an absurd one');
 reset role;
 select is((select service_price_cents_snapshot::text || '/' || service_duration_minutes_snapshot::text || '/' || extract(epoch from ends_at - starts_at)::int::text from public.appointments where id = current_setting('t76.quote')::uuid), '9000/90/5400', 'the correction is stored, with the end moved; the refused ones changed nothing');
@@ -112,7 +112,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', 'fd100000-0000-0000-0000-000000000001', true);
 select * from public.book_appointment('fd600000-0000-0000-0000-000000000001', 'fd400000-0000-0000-0000-000000000002', (select ts from t76 where n = 3) + interval '105 minutes', 'owner');
-select throws_ok($$ select * from public.set_appointment_price(current_setting('t76.quote')::uuid, 9000, 120) $$, 'P0055', 'APPOINTMENT_DURATION_UNAVAILABLE', 'a duration that overlaps the next appointment is refused');
+select throws_ok($$ select * from public.set_appointment_price(current_setting('t76.quote')::uuid, 9000, 120) $$, 'P0065', 'BOOKING_NEEDS_CONFIRMATION', 'a duration that overlaps the next appointment needs the confirmation');
 reset role;
 
 -- completed: no more corrections
