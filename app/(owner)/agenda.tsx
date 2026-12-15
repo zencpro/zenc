@@ -28,7 +28,6 @@ import { parseAgendaTarget } from "../../src/features/appointments/agenda-target
 import { agendaNavKeys } from "../../src/features/appointments/agenda-nav";
 import { awaitingPrice, priceOnRequestWhatsappUrl } from "../../src/features/appointments/price-on-request";
 import { PricePrompt } from "../../src/features/appointments/PricePrompt";
-import { groupOverlaps } from "../../src/features/appointments/overlap-groups";
 import { OverrideDialog } from "../../src/features/availability/OverrideDialog";
 import { usePriceAgreement } from "../../src/features/appointments/use-price-agreement";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
@@ -171,13 +170,10 @@ export default function OwnerAgendaScreen() {
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
             {agenda.data && appointments.length === 0 && overrides.length === 0 ? <EmptyState title={t("owner.agenda.empty")} /> : null}
 
-            {(view === "day" ? groupOverlaps(appointments) : appointments.map((appointment) => [appointment])).map((group) => (
-              <View className={group.length > 1 ? "w-full flex-row flex-wrap gap-2" : "w-full"} key={group[0].id} testID={group.length > 1 ? "owner-overlap-group" : undefined}>
-                {group.map((appointment) => {
+            {appointments.map((appointment) => {
               const startsAt = formatInstantInShopTime(new Date(appointment.startsAt));
 
               return (
-                <View className={group.length > 1 ? "min-w-[45%] flex-1" : "w-full"} key={appointment.id}>
                 <AgendaCard
                   actions={quickActions({ canConfirm: true, endsAt: appointment.endsAt, now: new Date(), status: appointment.status })}
                   appointmentId={appointment.id}
@@ -195,11 +191,8 @@ export default function OwnerAgendaScreen() {
                   testPrefix="owner"
                   timeLabel={`${formatDateNumeric(startsAt.localDate, language)} ${startsAt.localTime}`}
                 />
-                </View>
               );
             })}
-              </View>
-            ))}
 
             {overrides.map((override) => (
               <Card key={override.id} testID={`owner-override-${override.id}`} variant="outlined">

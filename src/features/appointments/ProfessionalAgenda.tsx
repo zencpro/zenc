@@ -239,13 +239,6 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
             {timeline.map((entry) =>
               entry.kind === "appointment" ? (
                 renderAppointment(entry.appointment)
-              ) : entry.kind === "group" ? (
-                // Overlapping appointments (a confirmed double booking) side by side, two to a row.
-                <View className="w-full flex-row flex-wrap gap-2" key={`group-${entry.appointments[0].id}`} testID="professional-overlap-group">
-                  {entry.appointments.map((appointment) => (
-                    <View className="min-w-[45%] flex-1" key={appointment.id}>{renderAppointment(appointment)}</View>
-                  ))}
-                </View>
               ) : (
                 <Pressable
                   accessibilityRole={mode === "professional" ? "button" : undefined}
