@@ -1,6 +1,6 @@
 # Agenda livre para a equipe (staff override) — Block, 2026-12-15
 
-Status: the user approved the design in chat (relayed by the orchestrator, 2026-12-15). This spec was checked against the code; the points marked **OPEN** are decisions the code forced and that need a yes before implementation. Plan: `docs/superpowers/plans/2026-12-15-staff-override.md`. Not implemented.
+Status: the user approved the design in chat (relayed by the orchestrator, 2026-12-15), and answered the four points the code forced (section "Decisions"). Checked against the code. Not implemented until the go. Plan: `docs/superpowers/plans/2026-12-15-staff-override.md`. Not implemented.
 
 ## Why
 
@@ -45,6 +45,7 @@ New column `appointments.overlap_allowed boolean not null default false`. The co
 
 - **Without it** (or from a customer, or the plan job without the series flag): if the slot is not free today the RPC raises `P0065 BOOKING_NEEDS_CONFIRMATION` with `DETAIL = 'occupied,outside_hours,closed_day,blocked'` (the applicable subset, comma-separated). For a customer `source` the behavior stays `SLOT_UNAVAILABLE` P0001 exactly as today.
 - **With it** (only for `source in ('owner','professional')` and for recurrence/package paths run by staff): the availability check is skipped and the booking is inserted. A customer sending `true` gets `BOOKING_FORBIDDEN`.
+- **Grid:** the customer keeps the 15-minute grid (it only sees `get_available_slots`). A staff start must be on a **5-minute grid in the shop's local time** (seconds 0), with or without the flag; anything else raises `P0009 INVALID_BOOKING_START`. A staff start on the 5-minute grid with no blockers books even if it is off the 15-minute grid (that is what "Outro horário" produces, e.g. 07:35).
 - **Never skipped, even with it:** past start (`INVALID_BOOKING_START`), inactive professional/service/customer, the package and price rules, the daily limit does not apply to staff already.
 - The server recomputes the reasons itself; the flag is "I confirmed", not "I checked".
 
@@ -71,11 +72,19 @@ New column `appointments.overlap_allowed boolean not null default false`. The co
 
 `reschedule_appointment(..., target_override)`: for staff with the flag, the availability check is skipped (the temporary cancellation trick stays) and the update sets `overlap_allowed = ('occupied' in reasons)`; without the flag and not free for a staff actor it raises `BOOKING_NEEDS_CONFIRMATION`; customers unchanged. `resolve_recurrence_conflict(..., target_override)` goes through `book_appointment_internal` with the flag.
 
+### D6b. Extending an appointment into the next one
+
+`set_appointment_price(..., target_override boolean default false)` (the only RPC that lengthens an appointment): the fit check against `get_available_slots` is replaced by `booking_blockers` for the new window `[starts_at, starts_at + new duration + buffer)` excluding the appointment itself. Blockers without the flag raise `P0065` (`occupied` when it would touch the next appointment); with the flag it is allowed and `overlap_allowed` is recomputed (`true` only if `occupied`). Only an owner/partner or the appointment's own professional can reach it (existing check). The UI sentence for `occupied` here is "Vai encostar no próximo agendamento. Confirmar?" (any other reason uses the out-of-hours sentence).
+
+### D6c. Reactivating a series never restores on top of an overlap
+
+`reactivate_recurrence_series` restores each cancelled occurrence with an `UPDATE`, protected today only by the exclusion constraint; a flagged row is outside the index, so the constraint would not stop it. Decision: **check first, and open a conflict** (the same `recurrence_conflicts` path as today's `exclusion_violation` branch, reason `SLOT_UNAVAILABLE`) when `booking_blockers` reports `occupied` (against all active rows, flagged or not) and the series does not have `allow_overrides`. A series with `allow_overrides` is restored with `overlap_allowed = true` when it overlaps (its owner already confirmed that at creation). Why a conflict and not a confirmation: reactivation is a bulk action over many dates with no single time to confirm; conflicts are what the owner already resolves in "Conflitos". The existing `exclusion_violation` handler stays as a second line.
+
 ### D7. UI
 
 - **Date step (staff):** `DateStep` gets `staff?: boolean`. Closed, blocked or full days are shown with a subtle marker (not dimmed-and-refused) and can be selected; `canContinue` is always true. The booking-window limit (`BOOKING_DAYS_AHEAD`) is unchanged.
 - **Time step (staff):** `TimeStep` gets `staff?: boolean`, reads `list_staff_day_slots`, shows free slots as today and occupied slots with the existing `occupied` style plus a badge `Ocupado · <first name>` / `N agendados`. Tapping a free slot selects it; tapping an occupied slot opens a confirmation dialog (floating card, per the pop-up style rule) with "Este horário já tem um agendamento. Agendar mesmo assim?"; on yes it selects it with `override = true`.
-- **"Outro horário":** a button under the list opens a `TimeInput` (HH:MM, any start). The app calls `check_staff_booking`: no reasons -> selects; reasons -> the same dialog (occupied message first, then "Fora do horário de atendimento. Agendar mesmo assim?"; both sentences when both apply, one confirm button).
+- **"Outro horário":** a button under the list opens a `TimeInput` (HH:MM) in **5-minute steps** (07:35 is valid, 07:33 disables Continue with a hint); the server enforces the same grid (D2). The app calls `check_staff_booking`: no reasons -> selects; reasons -> the same dialog (occupied message first, then "Fora do horário de atendimento. Agendar mesmo assim?"; both sentences when both apply, one confirm button).
 - **State:** the flows keep `override: boolean` next to `startsAt`; any change of date/time/professional/service resets it; the final RPC sends it. If the slot becomes taken meanwhile and the flag is false, the server returns `BOOKING_NEEDS_CONFIRMATION` and the app asks (it no longer says "horário indisponível" to staff).
 - **Customers:** `staff` defaults to false everywhere; the customer reschedule and the customer's package booking keep the current calls.
 - **Agenda (day view):** consecutive appointments whose `[starts_at, occupied_until)` overlap are grouped into one row of side-by-side cards (two columns; three or more wrap in rows of two). Week/month lists stay as they are. See OPEN 2 for the "day range extends" line.
@@ -84,25 +93,29 @@ New column `appointments.overlap_allowed boolean not null default false`. The co
 
 `P0065 BOOKING_NEEDS_CONFIRMATION` (DETAIL = reasons) maps to a domain error carrying `reasons`; pt/en/es copy for the two confirmation sentences, the "Outro horário" button and field, the badge texts and the date-step marker. Existing `SLOT_UNAVAILABLE` stays for customers.
 
-## OPEN decisions (the code forced them; defaults proposed)
+## Decisions (answered by the user, 2026-12-15)
 
-1. **Plan flag (D5): when does a series get `allow_overrides`?** Proposed: only when staff confirmed at creation (the chosen weekday/time shows a reason on its first occurrence, or they used "Outro horário"). The alternative, always true for staff-created plans, would make every future overlap silently double-book instead of surfacing a conflict. Say if you want the alternative.
-2. **Agenda layout.** The agenda is a list, not an hour grid, so "the day range extends to include off-hours" has nothing to extend: off-hours appointments already appear in time order. Proposed: no hour axis; only group overlaps side by side in the day view.
-3. **Duration stretch (`set_appointment_price`).** It re-checks fit with `get_available_slots` and the exclusion; making it accept an overlap is not in the approved list. Proposed: out of scope (still `APPOINTMENT_DURATION_UNAVAILABLE`).
-4. **`professional_book_new_customer`** is no longer reached by the app (the professional now creates the customer first, #152). Proposed: leave it untouched, no override parameter.
+1. **Plans (D5):** the series gets `allow_overrides` **only if staff confirmed at creation** (the chosen weekday/time shows a reason on its first occurrence, or "Outro horário" was used). A plan created on a free slot keeps producing conflicts as today.
+2. **Agenda:** overlapping appointments side by side (two columns) in the day view; off-hours ones simply appear in order. No hour axis.
+3. **Extending a duration:** included, same pattern (D6b), copy "Vai encostar no próximo agendamento. Confirmar?".
+4. **"Outro horário":** 5-minute steps for staff, validated on the server (D2); customers keep the 15-minute grid.
+5. **`reactivate_recurrence_series`:** opens a conflict instead of restoring over an overlap (D6c).
+6. **`professional_book_new_customer`** stays as is, **without** override. Since #152 the app no longer calls it (the professional creates the customer first with `professional_find_or_create_customer`, then books by id); it could be dropped in a later cleanup.
 
 ## Rules that must not change (tests)
 
 - A customer cannot book an occupied, off-hours, closed or blocked slot (still `SLOT_UNAVAILABLE`), cannot pass the flag, and two simultaneous customer bookings still cannot overlap.
 - An override row keeps its slot occupied for customers; an off-hours override never makes a customer slot appear.
 - Notifications, revenue, commissions, daily summaries are computed from `appointments` rows as today (no change needed: the rows are ordinary rows).
+- A staff start off the 5-minute grid is refused; a customer start off the 15-minute grid is refused.
+- Reactivating a series over an overlap-allowed appointment opens a conflict (series without `allow_overrides`).
 - A professional cannot override another professional's agenda (source/`is_own_professional` checks stay).
 
 ## Risks
 
-- **Recreating the constraint** takes an exclusive lock and rebuilds the GiST index: seconds on the current data, and the migration runs before traffic.
+- **Recreating the constraint** takes an `ACCESS EXCLUSIVE` lock on `appointments` while the GiST index is rebuilt, so bookings wait for it. Accepted: with only 3 businesses in production the table is small and the wait is seconds; the migration runs at promote time.
 - **Duplicated opening logic** if D3 is skipped: hence the shared helper and the 004/005 gate.
 - **Signature changes** (`book_appointment`, `sell_package`, ...): the old overloads must be dropped in the same migration or PostgREST answers "could not choose the best candidate function".
 - **The nightly job** runs as the owner: the series flag, not the caller, decides.
-- **Restore after cancel** (`reactivate_recurrence_series`) can silently overlap an override row because that row is outside the index; acceptable (staff chose that day to overlap) but noted.
+- **Restore after cancel** is closed by D6c (explicit check, conflict).
 - **Privacy:** `list_staff_day_slots` names the first occupant; it is gated to the owner/partners and to the professional for their own agenda, who already read those names in the agenda.
