@@ -65,7 +65,8 @@ export type DomainErrorCode =
   | "TEAM_LAST_PARTNER"
   | "APPOINTMENT_PRICE_REQUIRED"
   | "APPOINTMENT_DURATION_UNAVAILABLE"
-  | "SERVICE_PRICE_LOCKED";
+  | "SERVICE_PRICE_LOCKED"
+  | "BOOKING_NEEDS_CONFIRMATION";
 
 export class DomainError extends Error {
   constructor(
@@ -77,8 +78,19 @@ export class DomainError extends Error {
   }
 }
 
-export function toDomainError(error: { code?: string; message?: string }): DomainError {
+// The staff booking is not free (occupied, outside the hours, a closed day, a block): the person in charge may confirm it. `reasons` come from the
+// server (DETAIL of P0065), in the order occupied, blocked, closed_day, outside_hours.
+export class BookingConfirmationError extends DomainError {
+  constructor(public readonly reasons: string[]) {
+    super("BOOKING_NEEDS_CONFIRMATION", "This time needs your confirmation.");
+    this.name = "BookingConfirmationError";
+  }
+}
+
+export function toDomainError(error: { code?: string; details?: string | null; message?: string }): DomainError {
   switch (error.code) {
+    case "P0065":
+      return new BookingConfirmationError((error.details ?? "").split(",").map((reason) => reason.trim()).filter(Boolean));
     case "P0001":
     case "23P01":
       return new DomainError("SLOT_UNAVAILABLE", "That time is no longer available.");
