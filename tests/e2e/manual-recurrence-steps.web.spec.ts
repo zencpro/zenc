@@ -122,7 +122,8 @@ for (const role of ["owner", "professional"] as const) {
       }
 
       await expect(page.getByTestId("step-label")).toHaveText(`Step ${step} of ${total} · Day`);
-      await expect(page.getByTestId("weekday-3")).toBeDisabled();
+      // The staff may start a plan on any weekday, a day the professional does not work included (it is confirmed with the first time).
+      await expect(page.getByTestId("weekday-3")).toBeEnabled();
       await expect(page.getByTestId("weekday-1")).toBeEnabled();
       await page.getByTestId("weekday-1").click();
 
