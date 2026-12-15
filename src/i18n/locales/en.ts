@@ -179,13 +179,14 @@ export const en = {
   // Staff (owner, partners, a professional on their own agenda) booking on top of another appointment or outside the hours, after a confirmation.
   staffOverride: {
     blocked: "Blocked day",
-    busyBadge: "Busy · {{name}}",
+    busyBadge: "{{name}}",
+    busyLegend: "Busy — tap to book anyway",
     cancel: "Cancel",
     closed: "Closed day",
     confirm: "Book anyway",
     extendConfirm: "It will run into the next appointment. Confirm?",
     extendYes: "Confirm",
-    manyBadge: "{{count}} appointments",
+    manyBadge: "{{count}} clients",
     occupiedConfirm: "This time already has an appointment. Book anyway?",
     otherTime: "Another time",
     otherTimeHint: "Use 5-minute steps, for example 07:35.",

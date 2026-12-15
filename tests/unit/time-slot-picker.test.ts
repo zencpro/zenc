@@ -120,4 +120,17 @@ describe("TimeSlotPicker", () => {
 
     expect(widthOf(view, "09:00")).toBe(76);
   });
+
+  it("a busy slot is tappable, shows its badge and is as tall as a free one", async () => {
+    const onSelectSlot = jest.fn();
+    const view = await render(React.createElement(TimeSlotPicker, { slots: [{ time: "09:00", status: "free" as const }, { badge: "Pedro", time: "09:30", status: "busy" as const }], onSelectSlot }));
+
+    expect(view.getByText("Pedro")).toBeTruthy();
+    expect(view.getByTestId("time-slot-09:30").props.accessibilityState.disabled).toBe(false);
+    expect(view.getByTestId("time-slot-09:30").props.className).toContain("h-slot-height");
+    expect(view.getByTestId("time-slot-09:30").props.className).toContain("border-accent");
+    expect(view.getByTestId("time-slot-09:30").props.className).not.toContain("dashed");
+    await fireEvent.press(view.getByTestId("time-slot-09:30"));
+    expect(onSelectSlot).toHaveBeenCalledWith("09:30");
+  });
 });

@@ -44,14 +44,14 @@ function Slot({ slot, onSelectSlot, width }: { slot: TimeSlot; onSelectSlot: (ti
   const className = occupied
     ? "bg-neutral-100"
     : busy
-      ? "border border-dashed border-neutral-400 bg-neutral-50"
+      ? "border border-accent bg-accent/10"
       : selected
       ? "border-[1.5px] border-primary-400 bg-primary-50"
       : "border border-neutral-200 bg-surface";
   const textClassName = occupied
     ? "text-neutral-300"
     : busy
-      ? "text-neutral-700 font-sans-medium"
+      ? "text-ink font-sans-medium"
       : selected
       ? "text-primary-600 font-sans-bold"
       : "text-neutral-800 font-sans-medium";
@@ -64,7 +64,7 @@ function Slot({ slot, onSelectSlot, width }: { slot: TimeSlot; onSelectSlot: (ti
         accessibilityLabel={slot.time}
         accessibilityRole="button"
         accessibilityState={{ disabled: occupied, selected }}
-        className={`${busy ? "min-h-slot-height py-1" : "h-slot-height"} items-center justify-center rounded-xl ${className}`}
+        className={`h-slot-height items-center justify-center rounded-xl ${className}`}
         disabled={occupied}
         onPress={handlePress}
         style={{ width }}
@@ -73,7 +73,7 @@ function Slot({ slot, onSelectSlot, width }: { slot: TimeSlot; onSelectSlot: (ti
         <Text className={`text-base ${textClassName}`} style={{ fontVariant: ["tabular-nums"] }}>
           {slot.time}
         </Text>
-        {slot.badge ? <Text className="text-xs font-sans text-neutral-600" numberOfLines={1} testID={`time-slot-badge-${slot.time}`}>{slot.badge}</Text> : null}
+        {slot.badge ? <Text className="text-[10px] leading-3 font-sans-medium text-neutral-700" numberOfLines={1} testID={`time-slot-badge-${slot.time}`}>{slot.badge}</Text> : null}
       </Pressable>
     </Animated.View>
   );

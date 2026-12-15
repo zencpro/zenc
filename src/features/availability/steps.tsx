@@ -120,6 +120,12 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
       {isLoading ? <SkeletonBlock height={56} width={320} /> : null}
       {loadError ? <Text className="text-sm font-sans text-danger-500">{t("reschedule.loadError")}</Text> : null}
       {!isLoading && !loadError && slots.length === 0 ? <EmptyState title={t("reschedule.noTimes")} /> : null}
+      {staff && slots.some((slot) => slot.status === "busy") ? (
+        <View className="flex-row items-center gap-2" testID="staff-busy-legend">
+          <View className="h-3 w-3 rounded border border-accent bg-accent/10" />
+          <Text className="text-xs font-sans text-neutral-600">{t("staffOverride.busyLegend")}</Text>
+        </View>
+      ) : null}
       {slots.length > 0 ? <TimeSlotPicker onSelectSlot={press} slots={slots} /> : null}
       {customTime ? <Text className="text-base font-sans-medium text-ink" testID="staff-custom-time">{customTime}</Text> : null}
       {staff ? (

@@ -44,8 +44,10 @@ describe("TimeStep for the staff", () => {
     const { onSelect, view } = show();
     const screen = await view;
 
-    expect(await screen.findByText("Busy · Ana")).toBeTruthy();
-    expect(screen.getByText("2 appointments")).toBeTruthy();
+    expect(await screen.findByText("Ana")).toBeTruthy();
+    expect(screen.getByText("2 clients")).toBeTruthy();
+    expect(screen.getByTestId("staff-busy-legend")).toBeTruthy();
+    expect(screen.getByText("Busy — tap to book anyway")).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("time-slot-09:30"));
     expect(screen.getByText("This time already has an appointment. Book anyway?")).toBeTruthy();
@@ -102,5 +104,15 @@ describe("TimeStep for the staff", () => {
     expect(await screen.findByTestId("time-slot-09:00")).toBeTruthy();
     expect(listStaffDaySlots).not.toHaveBeenCalled();
     expect(screen.queryByTestId("other-time-open")).toBeNull();
+    expect(screen.queryByTestId("staff-busy-legend")).toBeNull();
+  });
+
+  it("the legend only shows when at least one time is busy", async () => {
+    jest.mocked(listStaffDaySlots).mockResolvedValue([slots[0]]);
+    const { view } = show();
+    const screen = await view;
+
+    expect(await screen.findByTestId("time-slot-09:00")).toBeTruthy();
+    expect(screen.queryByTestId("staff-busy-legend")).toBeNull();
   });
 });

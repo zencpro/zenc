@@ -95,7 +95,11 @@ test("the owner sees an occupied time with who is there, and books it after conf
   await mockOwnerRest(page, calls);
   await toTimeStep(page);
 
-  await expect(page.getByText("Busy · Ana")).toBeVisible();
+  await expect(page.getByText("Ana", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("staff-busy-legend")).toBeVisible();
+  const boxes = await page.locator('[data-testid^="time-slot-"][role="button"]').evaluateAll((els) => els.map((el) => ({ bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopStyle, h: Math.round(el.getBoundingClientRect().height) })));
+  expect(new Set(boxes.map((box) => box.h)).size).toBe(1);
+  expect(boxes.some((box) => box.border === "solid" && box.bg !== "rgba(0, 0, 0, 0)")).toBe(true);
   await page.getByRole("button", { name: /11:00/ }).click();
   await expect(page.getByText("This time already has an appointment. Book anyway?")).toBeVisible();
   await page.getByTestId("override-cancel").click();

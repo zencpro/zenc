@@ -178,13 +178,14 @@ export const pt: DeepStringRecord<typeof en> = {
   // Staff (owner, partners, a professional on their own agenda) booking on top of another appointment or outside the hours, after a confirmation.
   staffOverride: {
     blocked: "Dia bloqueado",
-    busyBadge: "Ocupado · {{name}}",
+    busyBadge: "{{name}}",
+    busyLegend: "Ocupado — toque para agendar mesmo assim",
     cancel: "Cancelar",
     closed: "Dia sem atendimento",
     confirm: "Agendar mesmo assim",
     extendConfirm: "Vai encostar no próximo agendamento. Confirmar?",
     extendYes: "Confirmar",
-    manyBadge: "{{count}} agendados",
+    manyBadge: "{{count}} clientes",
     occupiedConfirm: "Este horário já tem um agendamento. Agendar mesmo assim?",
     otherTime: "Outro horário",
     otherTimeHint: "Use minutos de 5 em 5, por exemplo 07:35.",
