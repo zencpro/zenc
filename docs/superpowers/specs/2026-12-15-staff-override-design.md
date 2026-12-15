@@ -87,7 +87,7 @@ New column `appointments.overlap_allowed boolean not null default false`. The co
 - **"Outro horário":** a button under the list opens a `TimeInput` (HH:MM) in **5-minute steps** (07:35 is valid, 07:33 disables Continue with a hint); the server enforces the same grid (D2). The app calls `check_staff_booking`: no reasons -> selects; reasons -> the same dialog (occupied message first, then "Fora do horário de atendimento. Agendar mesmo assim?"; both sentences when both apply, one confirm button).
 - **State:** the flows keep `override: boolean` next to `startsAt`; any change of date/time/professional/service resets it; the final RPC sends it. If the slot becomes taken meanwhile and the flag is false, the server returns `BOOKING_NEEDS_CONFIRMATION` and the app asks (it no longer says "horário indisponível" to staff).
 - **Customers:** `staff` defaults to false everywhere; the customer reschedule and the customer's package booking keep the current calls.
-- **Agenda (day view):** consecutive appointments whose `[starts_at, occupied_until)` overlap are grouped into one row of side-by-side cards (two columns; three or more wrap in rows of two). Week/month lists stay as they are. See OPEN 2 for the "day range extends" line.
+- **Agenda (day view):** consecutive appointments whose `[starts_at, occupied_until)` overlap are grouped into one row of side-by-side cards (two columns; three or more wrap in rows of two). Week/month lists stay as they are. No hour axis (Decisions, point 2).
 
 ### D8. Errors and copy
 
