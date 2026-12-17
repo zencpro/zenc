@@ -93,7 +93,7 @@ async function openFlow(page: Page, role: Role, options: { fail?: boolean } = {}
 
 for (const role of ["owner", "professional"] as const) {
   const total = role === "owner" ? 7 : 6;
-  const routeEnd = "/recurrence-manual";
+  const routeEnd = role === "owner" ? "/recurrence-manual" : "/professional-recurrence-manual";
   const list = role === "owner" ? /\/monthly-customers/ : /\/my-profile\/recurrence/;
   const customerId = role === "owner" ? "c1" : "c-walk";
 

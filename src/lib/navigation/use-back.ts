@@ -9,9 +9,7 @@ export function useParentHref() {
   const params = useGlobalSearchParams();
   const pattern = routePattern(segments);
 
-  const group = segments[0] as string | undefined;
-
-  return { group, href: parentOf(pattern, params, group), pattern };
+  return { group: segments[0] as string | undefined, href: parentOf(pattern, params), pattern };
 }
 
 // Back always goes to the screen's fixed parent, never through the history: after a notification or a tab hop the

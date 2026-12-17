@@ -19,7 +19,7 @@ import { useSupabaseSession } from "../../src/providers/AppProviders";
 const activeTab = (route: { name: string; params?: object }) => {
   if (route.name.startsWith("professional-package-")) return "clients";
   if (route.name.startsWith("professional-book")) return "my-agenda";
-  if (route.name === "recurrence-manual") return (route.params as { from?: string } | undefined)?.from === "type" ? "my-agenda" : "my-profile";
+  if (route.name === "professional-recurrence-manual") return (route.params as { from?: string } | undefined)?.from === "type" ? "my-agenda" : "my-profile";
 
   return route.name;
 };
@@ -88,7 +88,7 @@ export default function ProfessionalLayout() {
       <Tabs.Screen name="professional-package-book" />
       <Tabs.Screen name="professional-package-detail" />
       <Tabs.Screen name="professional-package-sell" />
-      <Tabs.Screen name="recurrence-manual" />
+      <Tabs.Screen name="professional-recurrence-manual" />
     </Tabs>
   );
 }

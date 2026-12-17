@@ -178,7 +178,7 @@ test("Agendar > Plano lives on its flat route: the Perfil tab still shows the pr
   await page.goto("/my-agenda");
   await page.getByTestId("professional-new-booking").click();
   await page.getByTestId("booking-type-plan").click();
-  await expect(page).toHaveURL(/\/recurrence-manual/);
+  await expect(page).toHaveURL(/\/professional-recurrence-manual/);
   await expect(page.getByTestId("manual-customer-search")).toBeVisible();
 
   // Leave through the Perfil tab: it must be the profile, not the plan flow.
