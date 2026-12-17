@@ -190,6 +190,8 @@ export const en = {
     occupiedConfirm: "This time already has an appointment. Book anyway?",
     showBusy: "Show busy times",
     touchesConfirm: "This service runs until {{end}} and touches the appointment at {{next}}. Book anyway?",
+    todayPassed: "Today's times have passed",
+    todayPassedHint: "Pick another day.",
     otherTime: "Another time",
     otherTimeHint: "Use 5-minute steps, for example 07:35.",
     otherTimeLabel: "Time (5-minute steps)",

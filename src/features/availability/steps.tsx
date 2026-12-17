@@ -74,14 +74,18 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
     ...getAvailableSlotsQueryOptions(supabase, { professionalId, professionalServiceId, localDate }),
     enabled,
   });
+  const isToday = localDate === formatInstantInShopTime(new Date()).localDate;
   // The staff list adds the occupied times (and leaves out the appointment being moved); when it cannot be read, the free times above still work.
   const staffSlots = useQuery({
-    enabled: enabled && staff && showBusy,
+    // Also read for today when the customer grid is empty: it tells "the times have passed" from a closed day.
+    enabled: enabled && staff && (showBusy || (isToday && availability.isSuccess && availability.data.length === 0)),
     queryFn: () => listStaffDaySlots(supabase, { excludeAppointmentId, localDate, professionalId, professionalServiceId }),
     queryKey: ["staff-day-slots", professionalId, professionalServiceId, localDate, excludeAppointmentId ?? null],
     retry: false,
   });
-  const otherOpen = otherChoice ?? (staff && availability.isSuccess && availability.data.length === 0);
+  // Today, the staff's candidate times all behind us: nothing can be booked there (the server refuses past starts), so no busy toggle and nothing opens by itself.
+  const todayPassed = staff && isToday && staffSlots.isSuccess && staffSlots.data.length > 0 && staffSlots.data.every((slot) => new Date(slot.startsAt) <= new Date());
+  const otherOpen = otherChoice ?? (staff && availability.isSuccess && availability.data.length === 0 && !todayPassed);
   const useStaffRows = staff && showBusy && staffSlots.isSuccess;
   const rows: StaffDaySlot[] = useStaffRows
     ? staffSlots.data.filter((slot) => new Date(slot.startsAt) > new Date())
@@ -125,7 +129,7 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
       <Text className="text-sm font-sans text-neutral-600">{formatDateNumeric(localDate, language)}</Text>
       {isLoading ? <SkeletonBlock height={56} width={320} /> : null}
       {loadError ? <Text className="text-sm font-sans text-danger-500">{t("reschedule.loadError")}</Text> : null}
-      {!isLoading && !loadError && slots.length === 0 ? <EmptyState title={t("reschedule.noTimes")} /> : null}
+      {!isLoading && !loadError && slots.length === 0 ? (todayPassed ? <EmptyState subtitle={t("staffOverride.todayPassedHint")} title={t("staffOverride.todayPassed")} /> : <EmptyState title={t("reschedule.noTimes")} />) : null}
       {staff && slots.some((slot) => slot.status === "busy") ? (
         <View className="flex-row items-center gap-2" testID="staff-busy-legend">
           <View className="h-3 w-3 rounded border border-accent bg-accent/10" />
@@ -136,10 +140,12 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
       {customTime ? <Text className="text-base font-sans-medium text-ink" testID="staff-custom-time">{customTime}</Text> : null}
       {staff ? (
         <>
-          <View className="flex-row items-center justify-between gap-3">
-            <Text className="flex-1 text-sm font-sans text-neutral-700">{t("staffOverride.showBusy")}</Text>
-            <Toggle accessibilityLabel={t("staffOverride.showBusy")} onValueChange={setShowBusy} testID="show-busy-toggle" value={showBusy} />
-          </View>
+          {todayPassed ? null : (
+            <View className="flex-row items-center justify-between gap-3">
+              <Text className="flex-1 text-sm font-sans text-neutral-700">{t("staffOverride.showBusy")}</Text>
+              <Toggle accessibilityLabel={t("staffOverride.showBusy")} onValueChange={setShowBusy} testID="show-busy-toggle" value={showBusy} />
+            </View>
+          )}
           <Button label={t("staffOverride.otherTime")} onPress={() => setOtherChoice(!otherOpen)} testID="other-time-open" variant="outline" />
           {otherOpen ? <OtherTimeField busy={checking} onUse={(time) => void useOtherTime(time)} /> : null}
         </>

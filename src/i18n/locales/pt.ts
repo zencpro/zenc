@@ -189,6 +189,8 @@ export const pt: DeepStringRecord<typeof en> = {
     occupiedConfirm: "Este horário já tem um agendamento. Agendar mesmo assim?",
     showBusy: "Mostrar horários ocupados",
     touchesConfirm: "Este serviço vai até {{end}} e encosta no agendamento das {{next}}. Agendar mesmo assim?",
+    todayPassed: "Os horários de hoje já passaram",
+    todayPassedHint: "Escolha outro dia.",
     otherTime: "Outro horário",
     otherTimeHint: "Use minutos de 5 em 5, por exemplo 07:35.",
     otherTimeLabel: "Horário (de 5 em 5 minutos)",

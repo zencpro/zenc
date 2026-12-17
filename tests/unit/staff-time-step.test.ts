@@ -153,6 +153,44 @@ describe("TimeStep for the staff", () => {
     expect(open.queryByTestId("other-time-input")).toBeNull();
   });
 
+  it("today, with every time already past: it says so, opens nothing by itself and offers no busy toggle; another day keeps the generic state", async () => {
+    jest.useFakeTimers({ advanceTimers: true, now: new Date("2099-01-05T23:50:00-03:00") });
+    try {
+      jest.mocked(getAvailableSlots).mockResolvedValue([]);
+      const past = [{ ...slots[0], touchesAt: null }];
+      jest.mocked(listStaffDaySlots).mockResolvedValue(past);
+      const today = await show().view;
+
+      expect(await today.findByText("Today's times have passed")).toBeTruthy();
+      expect(today.getByText("Pick another day.")).toBeTruthy();
+      expect(today.queryByTestId("other-time-input")).toBeNull();
+      expect(today.queryByTestId("show-busy-toggle")).toBeNull();
+
+      jest.setSystemTime(new Date("2099-01-04T23:50:00-03:00"));
+      const other = await show().view;
+
+      expect(await other.findByText("No times available this day")).toBeTruthy();
+      expect(other.queryByText("Today's times have passed")).toBeNull();
+      expect(await other.findByTestId("other-time-input")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("today with times left (all busy) keeps the current behaviour", async () => {
+    jest.useFakeTimers({ advanceTimers: true, now: new Date("2099-01-05T08:00:00-03:00") });
+    try {
+      jest.mocked(getAvailableSlots).mockResolvedValue([]);
+      const screen = await show().view;
+
+      expect(await screen.findByText("No times available this day")).toBeTruthy();
+      expect(screen.queryByText("Today's times have passed")).toBeNull();
+      expect(screen.getByTestId("show-busy-toggle")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("the legend only shows when at least one time is busy", async () => {
     jest.mocked(listStaffDaySlots).mockResolvedValue([slots[0]]);
     const { view } = show();
