@@ -182,3 +182,19 @@ test("a time that was taken meanwhile asks instead of failing", async ({ page })
   await expect(page).toHaveURL(/\/agenda/);
   expect(calls.book).toMatchObject({ target_override: true });
 });
+
+test("the browser Back goes back one step of the wizard, not out of it", async ({ page }) => {
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await toTimeStep(page);
+
+  await page.goBack();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 7 · Date");
+  await page.goBack();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 7 · Professional");
+  // The on-screen arrow and the browser Back stay in step with each other.
+  await page.getByRole("button", { name: /back/i }).first().click();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 7 · Service");
+  await page.goBack();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
+});
