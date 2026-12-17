@@ -5,7 +5,7 @@ import type { BookingType } from "../../src/features/booking-type/BookingTypeSte
 import { parsePresets, presetParams } from "../../src/features/booking-type/presets";
 import { useBack } from "../../src/lib/navigation/use-back";
 
-const FLOW: Partial<Record<BookingType, string>> = { package: "/professional-package-sell", plan: "/my-profile/recurrence-manual", service: "/professional-book" };
+const FLOW: Partial<Record<BookingType, string>> = { package: "/professional-package-sell", plan: "/professional-plan", service: "/professional-book" };
 
 // "Agendar" on the professional's agenda (or a tapped free slot): what to book, then the flow, with the slot passed along. 
 export default function ProfessionalBookTypeScreen() {

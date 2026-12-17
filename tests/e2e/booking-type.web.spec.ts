@@ -170,3 +170,19 @@ test("a professional with no services is told so before being asked for a custom
   await expect(page.getByText("Ask the person in charge of the business to assign your services.")).toBeVisible();
   await expect(page.getByTestId("professional-book-name")).toHaveCount(0);
 });
+
+test("Agendar > Plano lives on its own route: the Perfil tab still shows the profile afterwards (its first-step Back is covered by the book-type unit test)", async ({ page }) => {
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page);
+
+  await page.goto("/my-agenda");
+  await page.getByTestId("professional-new-booking").click();
+  await page.getByTestId("booking-type-plan").click();
+  await expect(page).toHaveURL(/\/professional-plan/);
+  await expect(page.getByTestId("manual-customer-search")).toBeVisible();
+
+  // Leave through the Perfil tab: it must be the profile, not the plan flow.
+  await page.getByTestId("tab-my-profile").click();
+  await expect(page).toHaveURL(/\/my-profile$/);
+  await expect(page.getByRole("heading", { name: "Browser Professional" })).toBeVisible();
+});
