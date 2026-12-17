@@ -95,6 +95,10 @@ test("the owner sees an occupied time with who is there, and books it after conf
   await mockOwnerRest(page, calls);
   await toTimeStep(page);
 
+  // The busy times start hidden: only the customer grid.
+  await expect(page.getByRole("button", { name: /10:30/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /11:00/ })).toHaveCount(0);
+  await page.getByRole("switch").click();
   await expect(page.getByText("Ana", { exact: true })).toBeVisible();
   await expect(page.getByTestId("staff-busy-legend")).toBeVisible();
   const boxes = await page.locator('[data-testid^="time-slot-"][role="button"]').evaluateAll((els) => els.map((el) => ({ bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopStyle, h: Math.round(el.getBoundingClientRect().height) })));

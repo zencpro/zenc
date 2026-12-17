@@ -12,9 +12,11 @@ import i18n from "../../src/i18n";
 import { localDateTimeToInstant } from "../../src/lib/dates/shop-time";
 
 const slots = [
-  { endsAt: "2099-01-05T12:30:00Z", localDate: "2099-01-05", localTime: "09:00", occupantCount: 0, occupantFirstName: null, occupied: false, startsAt: "2099-01-05T12:00:00Z" },
-  { endsAt: "2099-01-05T13:00:00Z", localDate: "2099-01-05", localTime: "09:30", occupantCount: 1, occupantFirstName: "Ana", occupied: true, startsAt: "2099-01-05T12:30:00Z" },
-  { endsAt: "2099-01-05T13:30:00Z", localDate: "2099-01-05", localTime: "10:00", occupantCount: 2, occupantFirstName: "Bruno", occupied: true, startsAt: "2099-01-05T13:00:00Z" },
+  { endsAt: "2099-01-05T12:30:00Z", localDate: "2099-01-05", localTime: "09:00", occupantCount: 0, occupantFirstName: null, occupied: false, startsAt: "2099-01-05T12:00:00Z", touchesAt: null },
+  { endsAt: "2099-01-05T13:00:00Z", localDate: "2099-01-05", localTime: "09:30", occupantCount: 1, occupantFirstName: "Ana", occupied: true, startsAt: "2099-01-05T12:30:00Z", touchesAt: null },
+  { endsAt: "2099-01-05T13:30:00Z", localDate: "2099-01-05", localTime: "10:00", occupantCount: 2, occupantFirstName: "Bruno", occupied: true, startsAt: "2099-01-05T13:00:00Z", touchesAt: null },
+  // Free start, but the service (until 11:15) would run into the appointment at 11:30.
+  { endsAt: "2099-01-05T14:15:00Z", localDate: "2099-01-05", localTime: "10:45", occupantCount: 0, occupantFirstName: null, occupied: false, startsAt: "2099-01-05T13:45:00Z", touchesAt: "2099-01-05T14:30:00Z" },
 ];
 
 function show(props: Record<string, unknown> = {}) {
@@ -42,10 +44,35 @@ describe("TimeStep for the staff", () => {
     expect(onContinue).not.toHaveBeenCalled();
   });
 
+  it("the busy times start hidden: the grid is the customer grid, with no names and no legend, and the staff list is not read", async () => {
+    const { view } = show();
+    const screen = await view;
+
+    expect(await screen.findByTestId("time-slot-09:00")).toBeTruthy();
+    expect(screen.queryByTestId("time-slot-09:30")).toBeNull();
+    expect(screen.queryByText("Ana")).toBeNull();
+    expect(screen.queryByTestId("staff-busy-legend")).toBeNull();
+    expect(listStaffDaySlots).not.toHaveBeenCalled();
+  });
+
+  it("a free start that only runs into the next appointment looks free, and asks with the specific message", async () => {
+    const { onContinue, onSelect, view } = show();
+    const screen = await view;
+
+    await fireEvent(await screen.findByTestId("show-busy-toggle"), "valueChange", true);
+    await fireEvent.press(await screen.findByTestId("time-slot-10:45"));
+    expect(screen.getByText("This service runs until 11:15 and touches the appointment at 11:30. Book anyway?")).toBeTruthy();
+    expect(onSelect).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId("override-confirm"));
+    expect(onSelect).toHaveBeenCalledWith("2099-01-05T13:45:00Z", true);
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
   it("an occupied slot shows who is there, and asks before it is selected", async () => {
     const { onContinue, onSelect, view } = show();
     const screen = await view;
 
+    await fireEvent(await screen.findByTestId("show-busy-toggle"), "valueChange", true);
     expect(await screen.findByText("Ana")).toBeTruthy();
     expect(screen.getByText("2 clients")).toBeTruthy();
     expect(screen.getByTestId("staff-busy-legend")).toBeTruthy();

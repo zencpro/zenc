@@ -13,6 +13,8 @@ export type StaffDaySlot = {
   occupantFirstName: string | null;
   occupied: boolean;
   startsAt: string;
+  // Free start whose service would run into the next appointment: where that appointment starts (null: it does not).
+  touchesAt: string | null;
 };
 
 type StaffDaySlotRow = {
@@ -23,6 +25,7 @@ type StaffDaySlotRow = {
   occupant_first_name: string | null;
   occupied: boolean;
   starts_at: string;
+  touches_at: string | null;
 };
 
 export type StaffSlotInput = { durationMinutes?: number | null; excludeAppointmentId?: string | null; localDate: string; professionalId: string; professionalServiceId: string };
@@ -45,6 +48,7 @@ export async function listStaffDaySlots(supabase: Client, input: StaffSlotInput)
     occupantFirstName: row.occupant_first_name,
     occupied: row.occupied,
     startsAt: row.starts_at,
+    touchesAt: row.touches_at ?? null,
   }));
 }
 

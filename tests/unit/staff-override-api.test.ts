@@ -81,16 +81,16 @@ describe("BOOKING_NEEDS_CONFIRMATION", () => {
 describe("the staff reads", () => {
   it("listStaffDaySlots maps free and occupied rows", async () => {
     const { rpc, supabase } = client([
-      { ends_at: "2099-01-05T12:30:00Z", local_date: "2099-01-05", local_time: "09:00:00", occupant_count: 0, occupant_first_name: null, occupied: false, starts_at: "2099-01-05T12:00:00Z" },
-      { ends_at: "2099-01-05T13:00:00Z", local_date: "2099-01-05", local_time: "09:30:00", occupant_count: 2, occupant_first_name: "Ana", occupied: true, starts_at: "2099-01-05T12:30:00Z" },
+      { ends_at: "2099-01-05T12:30:00Z", local_date: "2099-01-05", local_time: "09:00:00", occupant_count: 0, occupant_first_name: null, occupied: false, starts_at: "2099-01-05T12:00:00Z", touches_at: "2099-01-05T12:30:00Z" },
+      { ends_at: "2099-01-05T13:00:00Z", local_date: "2099-01-05", local_time: "09:30:00", occupant_count: 2, occupant_first_name: "Ana", occupied: true, starts_at: "2099-01-05T12:30:00Z", touches_at: null },
     ]);
 
     const slots = await listStaffDaySlots(supabase, { localDate: "2099-01-05", professionalId: "p", professionalServiceId: "ps" });
 
     expect(rpc).toHaveBeenCalledWith("list_staff_day_slots", { p_duration_minutes: null, target_date: "2099-01-05", target_professional_id: "p", target_professional_service_id: "ps" });
     expect(slots).toEqual([
-      { endsAt: "2099-01-05T12:30:00Z", localDate: "2099-01-05", localTime: "09:00", occupantCount: 0, occupantFirstName: null, occupied: false, startsAt: "2099-01-05T12:00:00Z" },
-      { endsAt: "2099-01-05T13:00:00Z", localDate: "2099-01-05", localTime: "09:30", occupantCount: 2, occupantFirstName: "Ana", occupied: true, startsAt: "2099-01-05T12:30:00Z" },
+      { endsAt: "2099-01-05T12:30:00Z", localDate: "2099-01-05", localTime: "09:00", occupantCount: 0, occupantFirstName: null, occupied: false, startsAt: "2099-01-05T12:00:00Z", touchesAt: "2099-01-05T12:30:00Z" },
+      { endsAt: "2099-01-05T13:00:00Z", localDate: "2099-01-05", localTime: "09:30", occupantCount: 2, occupantFirstName: "Ana", occupied: true, startsAt: "2099-01-05T12:30:00Z", touchesAt: null },
     ]);
   });
 

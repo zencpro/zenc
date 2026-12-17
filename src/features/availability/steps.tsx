@@ -9,6 +9,7 @@ import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { TimeSlotPicker } from "../../components/domain/TimeSlotPicker";
 import type { TimeSlot } from "../../components/domain/TimeSlotPicker";
 import { Button } from "../../components/ui/Button";
+import { Toggle } from "../../components/ui/Toggle";
 import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime, localDateTimeToInstant } from "../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../lib/i18n/format";
@@ -56,7 +57,7 @@ type TimeStepProps = {
   excludeAppointmentId?: string;
 };
 
-type Pending = { reasons: string[]; startsAt: string };
+type Pending = { message?: string; reasons: string[]; startsAt: string };
 
 export function TimeStep({ excludeAppointmentId, professionalId, professionalServiceId, localDate, onContinue, onSelect, staff = false, startsAt, testID }: TimeStepProps) {
   const { t } = useTranslation();
@@ -65,6 +66,8 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
   const [pending, setPending] = useState<Pending | null>(null);
   const [otherOpen, setOtherOpen] = useState(false);
   const [checking, setChecking] = useState(false);
+  // Off every time the step opens: the staff sees the customer grid until they ask for the times that are not free.
+  const [showBusy, setShowBusy] = useState(false);
   const enabled = Boolean(professionalId && professionalServiceId);
   const availability = useQuery({
     ...getAvailableSlotsQueryOptions(supabase, { professionalId, professionalServiceId, localDate }),
@@ -72,17 +75,17 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
   });
   // The staff list adds the occupied times (and leaves out the appointment being moved); when it cannot be read, the free times above still work.
   const staffSlots = useQuery({
-    enabled: enabled && staff,
+    enabled: enabled && staff && showBusy,
     queryFn: () => listStaffDaySlots(supabase, { excludeAppointmentId, localDate, professionalId, professionalServiceId }),
     queryKey: ["staff-day-slots", professionalId, professionalServiceId, localDate, excludeAppointmentId ?? null],
     retry: false,
   });
-  const useStaffRows = staff && staffSlots.isSuccess;
+  const useStaffRows = staff && showBusy && staffSlots.isSuccess;
   const rows: StaffDaySlot[] = useStaffRows
-    ? staffSlots.data
-    : (availability.data ?? []).map((slot: AvailableSlot) => ({ ...slot, occupantCount: 0, occupantFirstName: null, occupied: false }));
-  const isLoading = staff ? staffSlots.isLoading || (staffSlots.isError && availability.isLoading) : availability.isLoading;
-  const loadError = staff ? (staffSlots.isError ? availability.error : null) : availability.error;
+    ? staffSlots.data.filter((slot) => new Date(slot.startsAt) > new Date())
+    : (availability.data ?? []).map((slot: AvailableSlot) => ({ ...slot, occupantCount: 0, occupantFirstName: null, occupied: false, touchesAt: null }));
+  const isLoading = staff && showBusy ? staffSlots.isLoading || (staffSlots.isError && availability.isLoading) : availability.isLoading;
+  const loadError = staff && showBusy ? (staffSlots.isError ? availability.error : null) : availability.error;
   const slots: TimeSlot[] = rows.map((slot) => ({
     ...(slot.occupied ? { badge: slot.occupantCount > 1 ? t("staffOverride.manyBadge", { count: slot.occupantCount }) : t("staffOverride.busyBadge", { name: slot.occupantFirstName ?? "" }) } : {}),
     status: slot.startsAt === startsAt ? "selected" : slot.occupied ? "busy" : "free",
@@ -98,6 +101,7 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
 
     if (!slot) return choose("", false);
     if (slot.occupied) setPending({ reasons: ["occupied"], startsAt: slot.startsAt });
+    else if (slot.touchesAt) setPending({ message: t("staffOverride.touchesConfirm", { end: formatInstantInShopTime(new Date(slot.endsAt)).localTime, next: formatInstantInShopTime(new Date(slot.touchesAt)).localTime }), reasons: ["occupied"], startsAt: slot.startsAt });
     else choose(slot.startsAt, false);
   };
   const useOtherTime = async (localTime: string) => {
@@ -130,6 +134,10 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
       {customTime ? <Text className="text-base font-sans-medium text-ink" testID="staff-custom-time">{customTime}</Text> : null}
       {staff ? (
         <>
+          <View className="flex-row items-center justify-between gap-3">
+            <Text className="flex-1 text-sm font-sans text-neutral-700">{t("staffOverride.showBusy")}</Text>
+            <Toggle accessibilityLabel={t("staffOverride.showBusy")} onValueChange={setShowBusy} testID="show-busy-toggle" value={showBusy} />
+          </View>
           <Button label={t("staffOverride.otherTime")} onPress={() => setOtherOpen((open) => !open)} testID="other-time-open" variant="outline" />
           {otherOpen ? <OtherTimeField busy={checking} onUse={(time) => void useOtherTime(time)} /> : null}
         </>
@@ -145,6 +153,7 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
           }
           setPending(null);
         }}
+        message={pending?.message}
         reasons={pending?.reasons ?? []}
         visible={pending !== null}
       />

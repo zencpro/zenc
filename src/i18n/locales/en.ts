@@ -188,6 +188,8 @@ export const en = {
     extendYes: "Confirm",
     manyBadge: "{{count}} clients",
     occupiedConfirm: "This time already has an appointment. Book anyway?",
+    showBusy: "Show busy times",
+    touchesConfirm: "This service runs until {{end}} and touches the appointment at {{next}}. Book anyway?",
     otherTime: "Another time",
     otherTimeHint: "Use 5-minute steps, for example 07:35.",
     otherTimeLabel: "Time (5-minute steps)",

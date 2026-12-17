@@ -4,15 +4,15 @@ import { Modal, Pressable, Text, View } from "react-native";
 import { Button } from "../../components/ui/Button";
 
 // The confirmation of every staff booking that is not free: a centred card, tapping outside (or Android Back) is "Cancelar". `reasons` come from
-// the server (occupied / blocked / closed_day / outside_hours); `extend` is the wording of making an appointment longer.
-export function OverrideDialog({ busy = false, extend = false, onCancel, onConfirm, reasons, visible }: { busy?: boolean; extend?: boolean; onCancel: () => void; onConfirm: () => void; reasons: readonly string[]; visible: boolean }) {
+// the server (occupied / blocked / closed_day / outside_hours); `extend` is the wording of making an appointment longer; `message` replaces the wording (the service that only runs into the next appointment).
+export function OverrideDialog({ busy = false, extend = false, message: customMessage, onCancel, onConfirm, reasons, visible }: { busy?: boolean; extend?: boolean; message?: string; onCancel: () => void; onConfirm: () => void; reasons: readonly string[]; visible: boolean }) {
   const { t } = useTranslation();
 
   if (!visible) return null;
 
   const occupied = reasons.includes("occupied");
   const outside = reasons.some((reason) => reason !== "occupied");
-  const message = extend && occupied ? t("staffOverride.extendConfirm") : occupied && outside ? t("staffOverride.bothConfirm") : occupied ? t("staffOverride.occupiedConfirm") : t("staffOverride.outsideConfirm");
+  const message = customMessage ?? (extend && occupied ? t("staffOverride.extendConfirm") : occupied && outside ? t("staffOverride.bothConfirm") : occupied ? t("staffOverride.occupiedConfirm") : t("staffOverride.outsideConfirm"));
 
   return (
     <Modal animationType="fade" onRequestClose={onCancel} transparent visible>

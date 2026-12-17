@@ -74,11 +74,16 @@ select is(pg_temp.book(:psA, :walk, pg_temp.t(0, '10:00'), 'owner'), 'ok', 'setu
 select is(pg_temp.book(:psA, 'ab300000-0000-0000-0000-000000000009', pg_temp.t(0, '10:15'), 'owner', true), 'ok', 'setup: Bruno overlapping at 10:15');
 
 select is(pg_temp.slot(pg_temp.t(0, '09:00'), :proA), 'false/0/-', 'a free slot is listed, not occupied');
-select is(pg_temp.slot(pg_temp.t(0, '10:00'), :proA), 'true/2/Ana', 'an occupied slot is listed with the first occupant and the count');
+select is(pg_temp.slot(pg_temp.t(0, '10:00'), :proA), 'true/1/Ana', 'an occupied slot is listed with the occupant whose appointment holds the start');
+select is(pg_temp.slot(pg_temp.t(0, '10:15'), :proA), 'true/2/Ana', 'a start held by two appointments counts both and names the first');
 select is(pg_temp.slot(pg_temp.t(0, '10:30'), :proA), 'true/1/Bruno', 'a slot touched by one appointment names it');
 select is(pg_temp.slot(pg_temp.t(0, '12:00'), :proA), 'none', 'a time outside the openings is not a candidate');
 select is(pg_temp.slot(pg_temp.t(7, '10:30'), :proA), 'none', 'blocked time is not offered');
-select is((select count(*)::int from public.list_staff_day_slots(:proA, (pg_temp.t(0, '00:00') at time zone 'America/Sao_Paulo')::date, :psA) where not occupied),
+-- Start free but the service (30 min) would run into Ana at 10:00: not occupied, and touches_at says where; an occupied start has none.
+select is((select (not s.occupied)::text || '/' || s.occupant_count || '/' || (s.touches_at = pg_temp.t(0, '10:00'))::text from public.list_staff_day_slots(:proA, (pg_temp.t(0, '00:00') at time zone 'America/Sao_Paulo')::date, :psA) s where s.starts_at = pg_temp.t(0, '09:45')), 'true/0/true', 'a start that only runs into the next appointment is not occupied and names where it touches');
+select is((select s.touches_at is null from public.list_staff_day_slots(:proA, (pg_temp.t(0, '00:00') at time zone 'America/Sao_Paulo')::date, :psA) s where s.starts_at = pg_temp.t(0, '10:00')), true, 'a start inside an appointment has no touches_at');
+select is((select s.touches_at is null from public.list_staff_day_slots(:proA, (pg_temp.t(0, '00:00') at time zone 'America/Sao_Paulo')::date, :psA) s where s.starts_at = pg_temp.t(0, '09:00')), true, 'a clear start has no touches_at');
+select is((select count(*)::int from public.list_staff_day_slots(:proA, (pg_temp.t(0, '00:00') at time zone 'America/Sao_Paulo')::date, :psA) where not occupied and touches_at is null),
           (select count(*)::int from public.get_available_slots(:proA, (pg_temp.t(0, '00:00') at time zone 'America/Sao_Paulo')::date, :psA)), 'the free rows are exactly the customer slots');
 
 select is(pg_temp.why(pg_temp.t(0, '09:00'), :proA), '', 'check: free');

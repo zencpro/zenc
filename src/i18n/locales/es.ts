@@ -187,6 +187,8 @@ export const es: DeepStringRecord<typeof en> = {
     extendYes: "Confirmar",
     manyBadge: "{{count}} clientes",
     occupiedConfirm: "Este horario ya tiene una cita. ¿Agendar de todos modos?",
+    showBusy: "Mostrar horarios ocupados",
+    touchesConfirm: "Este servicio llega hasta las {{end}} y toca la cita de las {{next}}. ¿Agendar igualmente?",
     otherTime: "Otro horario",
     otherTimeHint: "Usa minutos de 5 en 5, por ejemplo 07:35.",
     otherTimeLabel: "Hora (de 5 en 5 minutos)",
