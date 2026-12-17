@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 
 import { professionalFindOrCreateCustomer, searchMyCustomers } from "../../../src/features/appointments/professional-booking";
+import { presetParams, parsePresets } from "../../../src/features/booking-type/presets";
 import { findCustomersByName } from "../../../src/features/customers/api";
 import { getMyProfessionalProfile } from "../../../src/features/professionals/api";
 import { ManualRecurrenceFlow } from "../../../src/features/recurrence/ManualRecurrenceFlow";
@@ -13,6 +14,8 @@ import { useSupabaseSession } from "../../../src/providers/AppProviders";
 // The professional creates a recurring plan for one of their customers: customer › plan › day › time › review (see ManualRecurrenceFlow).
 export default function ProfessionalRecurrenceManualScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams();
+  const { from } = params as { from?: string };
   const { generation, restart } = useFreshOnFocus();
   const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
@@ -37,7 +40,8 @@ export default function ProfessionalRecurrenceManualScreen() {
         restart();
         router.navigate({ params: { created: "1" }, pathname: "/my-profile/recurrence" });
       }}
-      onExit={() => router.navigate("/my-profile/recurrence")}
+      // From "O que agendar?" the first step goes back to it, with the free slot it came with.
+      onExit={() => (from === "type" ? router.navigate({ params: presetParams({ ...parsePresets(params), customerId: null }), pathname: "/professional-book-type" } as never) : router.navigate("/my-profile/recurrence"))}
       onSearch={setTerm}
       today={formatInstantInShopTime(new Date()).localDate}
     />

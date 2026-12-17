@@ -22,11 +22,12 @@ describe("BookingTypeStep", () => {
     expect(onChoose).toHaveBeenCalledWith("plan");
   });
 
-  it("never offers a plan to a professional", async () => {
+  it("offers service, plan and package to a professional too", async () => {
     const onChoose = jest.fn();
     const view = await render(React.createElement(BookingTypeStep, { onBack: jest.fn(), onChoose, role: "professional" }));
 
-    expect(view.queryByTestId("booking-type-plan")).toBeNull();
+    await fireEvent.press(view.getByTestId("booking-type-plan"));
+    expect(onChoose).toHaveBeenCalledWith("plan");
     await fireEvent.press(view.getByTestId("booking-type-service"));
     expect(onChoose).toHaveBeenCalledWith("service");
     await fireEvent.press(view.getByTestId("booking-type-package"));

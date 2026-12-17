@@ -114,7 +114,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/recurrence-conflicts": "/monthly-customers",
   "/conflict-reschedule": "/recurrence-conflicts",
   "/recurrence-manual": fromType("/book-type", "/monthly-customers"),
-  "/my-profile/recurrence-manual": "/my-profile/recurrence",
+  "/my-profile/recurrence-manual": fromType(professionalTypeHref, "/my-profile/recurrence"),
   "/schedule": "/manage",
   "/shop": "/manage",
   "/shop-link": "/manage",
