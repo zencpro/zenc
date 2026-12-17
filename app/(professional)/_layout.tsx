@@ -15,6 +15,15 @@ import { errorMessage } from "../../src/i18n/errors";
 import { useHardwareBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
+// The tab a hidden route belongs to in the bar: Agendar's flows under Agenda (a plan started from "O que agendar?" has from=type), a plan started in Perfil under Perfil.
+const activeTab = (route: { name: string; params?: object }) => {
+  if (route.name.startsWith("professional-package-")) return "clients";
+  if (route.name.startsWith("professional-book")) return "my-agenda";
+  if (route.name === "recurrence-manual") return (route.params as { from?: string } | undefined)?.from === "type" ? "my-agenda" : "my-profile";
+
+  return route.name;
+};
+
 export default function ProfessionalLayout() {
   const { t } = useTranslation();
   const { profile, supabase } = useSupabaseSession();
@@ -62,7 +71,7 @@ export default function ProfessionalLayout() {
       screenOptions={{ headerShown: false }}
       tabBar={({ emitter, navigateToTab, state }) => (
         <Screen className="bg-surface" edges={["bottom", "left", "right"]}>
-          <BottomTabBar activeKey={state.routes[state.index].name.startsWith("professional-package-") ? "clients" : (state.routes[state.index].name.startsWith("professional-book") || state.routes[state.index].name === "professional-plan") ? "my-agenda" : state.routes[state.index].name} items={items} onSelect={(key) => selectTab({ emitter, navigateToTab, state }, key)} />
+          <BottomTabBar activeKey={activeTab(state.routes[state.index])} items={items} onSelect={(key) => selectTab({ emitter, navigateToTab, state }, key)} />
         </Screen>
       )}
     >
@@ -79,7 +88,7 @@ export default function ProfessionalLayout() {
       <Tabs.Screen name="professional-package-book" />
       <Tabs.Screen name="professional-package-detail" />
       <Tabs.Screen name="professional-package-sell" />
-      <Tabs.Screen name="professional-plan" />
+      <Tabs.Screen name="recurrence-manual" />
     </Tabs>
   );
 }

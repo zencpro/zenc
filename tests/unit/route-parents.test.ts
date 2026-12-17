@@ -12,6 +12,11 @@ describe("routePattern", () => {
 
 describe("parentOf", () => {
   it("profile sub-screens go back to the profile hub of their role", () => {
+    // The manual plan flow exists in both groups: each one goes back to its own list or "O que agendar?".
+    expect(parentOf("/recurrence-manual", {}, "(owner)")).toBe("/monthly-customers");
+    expect(parentOf("/recurrence-manual", { from: "type" }, "(owner)")).toBe("/book-type");
+    expect(parentOf("/recurrence-manual", {}, "(professional)")).toBe("/my-profile/recurrence");
+    expect(parentOf("/recurrence-manual", { from: "type", localDate: "2099-12-10" }, "(professional)")).toBe("/professional-book-type?localDate=2099-12-10");
     expect(parentOf("/me/account")).toBe("/profile");
     expect(parentOf("/me/security")).toBe("/profile");
     expect(parentOf("/my-profile/availability")).toBe("/my-profile");

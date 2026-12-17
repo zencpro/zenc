@@ -114,8 +114,6 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/recurrence-conflicts": "/monthly-customers",
   "/conflict-reschedule": "/recurrence-conflicts",
   "/recurrence-manual": fromType("/book-type", "/monthly-customers"),
-  "/my-profile/recurrence-manual": "/my-profile/recurrence",
-  "/professional-plan": fromType(professionalTypeHref, "/my-agenda"),
   "/schedule": "/manage",
   "/shop": "/manage",
   "/shop-link": "/manage",
@@ -137,8 +135,13 @@ export function routePattern(segments: string[]) {
   return `/${parts.join("/")}`;
 }
 
-export function parentOf(pattern: string, params: RouteParams = {}): string | null {
-  const parent = ROUTE_PARENTS[pattern];
+// A path that exists in the owner's and in the professional's group (the manual plan flow) has the parent of the group it is opened in.
+const PROFESSIONAL_PARENTS: Record<string, Parent> = {
+  "/recurrence-manual": fromType(professionalTypeHref, "/my-profile/recurrence"),
+};
+
+export function parentOf(pattern: string, params: RouteParams = {}, group?: string): string | null {
+  const parent = (group === "(professional)" ? PROFESSIONAL_PARENTS[pattern] : undefined) ?? ROUTE_PARENTS[pattern];
 
   if (parent === undefined) return null;
 

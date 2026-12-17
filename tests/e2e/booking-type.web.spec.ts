@@ -171,18 +171,32 @@ test("a professional with no services is told so before being asked for a custom
   await expect(page.getByTestId("professional-book-name")).toHaveCount(0);
 });
 
-test("Agendar > Plano lives on its own route: the Perfil tab still shows the profile afterwards (its first-step Back is covered by the book-type unit test)", async ({ page }) => {
+test("Agendar > Plano lives on its flat route: the Perfil tab still shows the profile afterwards (its first-step Back is covered by the book-type unit test)", async ({ page }) => {
   await signIn(page, professionalUserId);
   await mockProfessionalRest(page);
 
   await page.goto("/my-agenda");
   await page.getByTestId("professional-new-booking").click();
   await page.getByTestId("booking-type-plan").click();
-  await expect(page).toHaveURL(/\/professional-plan/);
+  await expect(page).toHaveURL(/\/recurrence-manual/);
   await expect(page.getByTestId("manual-customer-search")).toBeVisible();
 
   // Leave through the Perfil tab: it must be the profile, not the plan flow.
   await page.getByTestId("tab-my-profile").click();
+  await expect(page).toHaveURL(/\/my-profile$/);
+  await expect(page.getByRole("heading", { name: "Browser Professional" })).toBeVisible();
+});
+
+test("Planos opened from outside the Perfil stack (after finishing a plan) has the profile under it", async ({ page }) => {
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page);
+
+  await page.goto("/my-agenda");
+  await page.getByTestId("professional-new-booking").click();
+  await page.getByTestId("booking-type-plan").click();
+  // Where onCreated lands: the plans list of the Perfil tab, opened cold (its stack never had the profile).
+  await page.goto("/my-profile/recurrence");
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').first().click();
   await expect(page).toHaveURL(/\/my-profile$/);
   await expect(page.getByRole("heading", { name: "Browser Professional" })).toBeVisible();
 });

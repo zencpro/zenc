@@ -48,7 +48,7 @@ jest.mock("../../src/features/availability/steps", () => {
 
 import ProfessionalBookScreen from "../../app/(professional)/professional-book";
 import ProfessionalBookTypeScreen from "../../app/(professional)/professional-book-type";
-import ProfessionalPlanScreen from "../../app/(professional)/professional-plan";
+import ProfessionalRecurrenceManualScreen from "../../app/(professional)/recurrence-manual";
 import ProfessionalPackageSellScreen from "../../app/(professional)/professional-package-sell";
 import i18n from "../../src/i18n";
 import { Host, open, startApp, where } from "./book-type-harness";
@@ -63,7 +63,7 @@ const ways = { android: () => act(async () => void back.press()), arrow: (view: 
 const slot = { localDate: "2099-12-10", localTime: "10:00", startsAt: "2099-12-10T13:00:00Z" };
 
 async function show(way: keyof typeof ways, type: "package" | "plan" | "service", params: Record<string, string> = {}) {
-  startApp("(professional)", { "/my-agenda": () => null, "/professional-book": ProfessionalBookScreen, "/professional-book-type": ProfessionalBookTypeScreen, "/professional-package-sell": ProfessionalPackageSellScreen, "/professional-plan": ProfessionalPlanScreen }, "/my-agenda");
+  startApp("(professional)", { "/my-agenda": () => null, "/professional-book": ProfessionalBookScreen, "/professional-book-type": ProfessionalBookTypeScreen, "/professional-package-sell": ProfessionalPackageSellScreen, "/recurrence-manual": ProfessionalRecurrenceManualScreen }, "/my-agenda");
   const view = await render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) }, React.createElement(Host)));
 
   // "Agendar" on the agenda (or a tapped free slot, which passes the slot on) opens the type step; the option opens the flow.
@@ -208,7 +208,7 @@ describe.each(Object.keys(ways) as Array<keyof typeof ways>)("PROFESSIONAL > Age
 
     await waitFor(() => expect(view.getByTestId("manual-customer-search")).toBeTruthy());
     // A route of its own: nothing is pushed into the Perfil tab's stack (that left the tab stuck on the plan flow).
-    expect(where().pathname).toBe("/professional-plan");
+    expect(where().pathname).toBe("/recurrence-manual");
     expect(where().pathname.startsWith("/my-profile")).toBe(false);
     await press();
     expect(view.getByTestId("booking-type-plan")).toBeTruthy();
