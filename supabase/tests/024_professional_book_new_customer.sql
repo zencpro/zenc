@@ -56,7 +56,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', 'c0000000-0000-0000-0000-000000000002', true);
 select throws_ok(
   $$ select * from public.professional_book_new_customer('c5000000-0000-0000-0000-000000000001', current_setting('t24.start')::timestamptz, 'Ghost Taken') $$,
-  'P0001', null, 'a taken slot is rejected'
+  'P0065', null, 'a taken slot is not booked silently (it needs the confirmation this RPC cannot give)'
 );
 select throws_ok(
   $$ select * from public.professional_book_new_customer('c5000000-0000-0000-0000-000000000002', current_setting('t24.start')::timestamptz + interval '2 hours', 'Ghost Other') $$,

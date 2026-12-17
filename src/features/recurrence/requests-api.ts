@@ -69,13 +69,14 @@ export async function requestRecurrence(supabase: Client, input: RequestInput) {
   });
 }
 
-export async function createRecurrenceForCustomer(supabase: Client, input: SeriesInput & { customerId: string }) {
+export async function createRecurrenceForCustomer(supabase: Client, input: SeriesInput & { customerId: string; override?: boolean }) {
   await call(supabase, "create_recurrence_for_customer", {
     target_professional_service_id: input.professionalServiceId,
     target_customer_id: input.customerId,
     target_interval_weeks: input.weeks,
     target_start_date: input.startDate,
     target_start_time: input.startTime,
+    ...(input.override ? { target_override: true } : {}),
   });
 }
 

@@ -93,7 +93,7 @@ async function openFlow(page: Page, role: Role, options: { fail?: boolean } = {}
 
 for (const role of ["owner", "professional"] as const) {
   const total = role === "owner" ? 7 : 6;
-  const routeEnd = role === "owner" ? "/recurrence-manual" : "/my-profile/recurrence-manual";
+  const routeEnd = role === "owner" ? "/recurrence-manual" : "/professional-recurrence-manual";
   const list = role === "owner" ? /\/monthly-customers/ : /\/my-profile\/recurrence/;
   const customerId = role === "owner" ? "c1" : "c-walk";
 
@@ -122,7 +122,8 @@ for (const role of ["owner", "professional"] as const) {
       }
 
       await expect(page.getByTestId("step-label")).toHaveText(`Step ${step} of ${total} · Day`);
-      await expect(page.getByTestId("weekday-3")).toBeDisabled();
+      // The staff may start a plan on any weekday, a day the professional does not work included (it is confirmed with the first time).
+      await expect(page.getByTestId("weekday-3")).toBeEnabled();
       await expect(page.getByTestId("weekday-1")).toBeEnabled();
       await page.getByTestId("weekday-1").click();
 

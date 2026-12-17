@@ -7,6 +7,8 @@ export type BookingInput = {
   professionalServiceId: string;
   customerId: string;
   notes?: string | null;
+  // The staff confirmed an occupied / off-hours / closed / blocked time (BOOKING_NEEDS_CONFIRMATION): book it anyway.
+  override?: boolean;
   source: AppointmentSource;
   startsAt: string;
 };

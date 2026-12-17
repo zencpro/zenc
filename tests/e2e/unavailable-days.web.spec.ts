@@ -182,7 +182,7 @@ for (const clock of CLOCKS) {
       });
     }
 
-    test("owner: the booking form dims the chosen professional's days off", async ({ page }) => {
+    test("owner: the booking form marks the chosen professional's days off, and still lets the owner pick them", async ({ page }) => {
       const blocked = addDays(2);
       const requests: Array<Record<string, unknown>> = [];
 
@@ -198,10 +198,15 @@ for (const clock of CLOCKS) {
 
       await expect.poll(() => requests.length).toBeGreaterThan(0);
       expect(requests[0]).toMatchObject({ professional_id: "b1" });
-      await expect(page.getByTestId(`month-calendar-day-${blocked}`)).toHaveAttribute("aria-label", /Unavailable on this date/);
+      await expect(page.getByTestId(`month-calendar-day-${blocked}`)).toHaveAttribute("aria-label", /Closed day/);
+      // Faded like a customer's unavailable day (no dot that reads as a badge), yet pressable.
+      expect(await page.getByTestId(`month-calendar-day-${blocked}`).evaluate((el) => getComputedStyle(el).opacity)).toBe("0.4");
+      await expect(page.getByTestId(`month-calendar-marked-${blocked}`)).toHaveCount(0);
 
+      // The staff may book any day (the time step then asks for a confirmation): picking it selects it, with no refusal.
       await page.getByTestId(`month-calendar-day-${blocked}`).click();
-      await expect(page.getByTestId("month-calendar-unavailable-message")).toBeVisible();
+      await expect(page.getByTestId("month-calendar-unavailable-message")).toHaveCount(0);
+      await expect(page.getByTestId("owner-continue")).toBeEnabled();
     });
   });
 }

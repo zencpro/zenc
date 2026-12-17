@@ -21,7 +21,9 @@ import { useBack } from "../../../lib/navigation/use-back";
 import { useFreshOnFocus } from "../../../lib/navigation/use-fresh-on-focus";
 import { useStepBack } from "../../../lib/navigation/use-step-back";
 import { useSupabaseSession } from "../../../providers/AppProviders";
+import { OverrideDialog } from "../../availability/OverrideDialog";
 import { DateStep, TimeStep } from "../../availability/steps";
+import { BookingConfirmationError } from "../../../lib/errors/domain-errors";
 import { fitsBefore, parsePresets } from "../../booking-type/presets";
 import { getMyClient } from "../../clients/api";
 import { findCustomersByName } from "../../customers/api";
@@ -31,7 +33,7 @@ import { categoryCards, servicesIn } from "../../services/category-step";
 import { priceText } from "../../services/price-text";
 import { useServiceCategories } from "../../services/use-service-categories";
 import { AgreedPriceFields } from "../AgreedPriceFields";
-import { parseAgreedPrice } from "../agreed-price";
+import { confirmationCovers, parseAgreedPrice } from "../agreed-price";
 import { CustomerPicker } from "../../customers/CustomerPicker";
 import type { PickedCustomer } from "../../customers/CustomerPicker";
 import { bookAsProfessional, professionalFindOrCreateCustomer, searchMyCustomers } from "../professional-booking";
@@ -72,6 +74,9 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   // A ref, not state: two taps in the same frame both see the stale "pending" and each would book.
   const inFlight = useRef(false);
+  // The instant the staff confirmed (a time that is not free): it only counts while it is still the chosen one.
+  const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
+  const [needsConfirmation, setNeedsConfirmation] = useState<string[] | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const go = (next: BookStep) => setTrail((existing) => [...existing, next]);
 
@@ -112,18 +117,25 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   };
 
   const book = useMutation({
-    mutationFn: () => {
+    mutationFn: ({ confirmed }: { confirmed: boolean }) => {
       if (!customer || !professionalServiceId || !startsAt) throw new Error("INCOMPLETE");
 
       return bookAsProfessional(supabase, {
         customer: { id: customer.id },
         professionalServiceId,
+        override: confirmed,
         startsAt,
         ...(agreed ? { agreedPriceCents: agreed.agreedPriceCents, durationMinutes: agreed.durationMinutes } : {}),
       });
     },
     onError: (error) => {
       inFlight.current = false;
+      // The time stopped being free while the professional was deciding: ask, keeping the choice.
+      if (error instanceof BookingConfirmationError) {
+        setNeedsConfirmation(error.reasons);
+
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: ["professional-slots"] });
       void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
       // The time may have been taken: back to the times (the tapped slot: to the date step), and say why.
@@ -143,10 +155,10 @@ function BookSteps({ onDone }: { onDone: () => void }) {
       router.navigate({ params: { booked: "1", date: chosen?.localDate ?? localDate }, pathname: "/my-agenda" } as never);
     },
   });
-  const confirm = () => {
+  const confirm = (confirmed = confirmationCovers(confirmedAt !== null && confirmedAt === startsAt, agreed)) => {
     if (!startsAt || inFlight.current || book.isPending || (onRequest && agreed === null)) return;
     inFlight.current = true;
-    book.mutate();
+    book.mutate({ confirmed });
   };
 
   const customerName = customer?.name || client.data?.customer.fullName || "";
@@ -183,6 +195,17 @@ function BookSteps({ onDone }: { onDone: () => void }) {
               steps={flow.map((key) => ({ key, label: t(`professionalBook.steps.${key}`) }))}
             />
             <StepError message={error} testID="professional-book-error" />
+            <OverrideDialog
+              busy={book.isPending}
+              onCancel={() => setNeedsConfirmation(null)}
+              onConfirm={() => {
+                setNeedsConfirmation(null);
+                if (startsAt) setConfirmedAt(startsAt);
+                confirm(true);
+              }}
+              reasons={needsConfirmation ?? []}
+              visible={needsConfirmation !== null}
+            />
 
             {step === "customer" ? (
               <CustomerPicker
@@ -233,10 +256,10 @@ function BookSteps({ onDone }: { onDone: () => void }) {
               />
             ) : null}
 
-            {step === "date" ? <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setStartsAt(null); }} onContinue={() => go("time")} professionalId={professional.data?.id} testID="professional-book-continue-date" today={today} /> : null}
+            {step === "date" ? <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setStartsAt(null); }} onContinue={() => go("time")} professionalId={professional.data?.id} staff testID="professional-book-continue-date" today={today} /> : null}
 
             {step === "time" && professional.data && professionalServiceId ? (
-              <TimeStep localDate={localDate} onContinue={() => go("review")} onSelect={(value) => { setError(null); setStartsAt(value); }} professionalId={professional.data.id} professionalServiceId={professionalServiceId} startsAt={startsAt} testID="professional-book-continue-time" />
+              <TimeStep localDate={localDate} onContinue={() => go("review")} onSelect={(value, confirmed) => { setError(null); setStartsAt(value); setConfirmedAt(confirmed ? value : null); }} staff professionalId={professional.data.id} professionalServiceId={professionalServiceId} startsAt={startsAt} testID="professional-book-continue-time" />
             ) : null}
 
             {step === "review" ? (
@@ -264,7 +287,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
                   />
                 ) : null}
                 {onRequest ? <AgreedPriceFields duration={agreedDuration} onDuration={setAgreedDuration} onPrice={setAgreedPrice} price={agreedPrice} testPrefix="professional-book" /> : null}
-                <Button disabled={!startsAt || book.isPending || (onRequest && agreed === null)} label={t("professional.agenda.bookConfirm")} onPress={confirm} size="lg" testID="professional-book-confirm" />
+                <Button disabled={!startsAt || book.isPending || (onRequest && agreed === null)} label={t("professional.agenda.bookConfirm")} onPress={() => confirm()} size="lg" testID="professional-book-confirm" />
               </>
             ) : null}
           </View>

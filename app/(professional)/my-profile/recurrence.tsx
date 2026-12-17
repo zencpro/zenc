@@ -130,7 +130,7 @@ export default function ProfessionalRecurrenceScreen() {
               </View>
             ) : null}
 
-            <Button label={t("recurrence.addManual")} onPress={() => router.push("/my-profile/recurrence-manual")} size="sm" testID="recurring-manual" variant="outline" />
+            <Button label={t("recurrence.addManual")} onPress={() => router.push("/professional-recurrence-manual")} size="sm" testID="recurring-manual" variant="outline" />
             <ConfirmDialog
               body={t("recurrence.endPlanBody")}
               busy={endPlan.isPending}

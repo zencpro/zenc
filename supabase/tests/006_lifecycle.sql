@@ -321,8 +321,8 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select throws_ok(
   $$ select * from public.reschedule_appointment('66000000-0000-0000-0000-000000000008', current_setting('task7.shared_target')::timestamptz) $$,
-  'P0001', null,
-  'a second reschedule cannot claim the same target after exclusion occupancy'
+  'P0065', null,
+  'a second reschedule onto the same target is not applied silently: the owner is asked to confirm'
 );
 
 reset role;

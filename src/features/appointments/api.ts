@@ -45,6 +45,7 @@ export async function bookAppointment(
     starts_at: input.startsAt,
     ...(input.agreedPriceCents == null ? {} : { target_price_cents: input.agreedPriceCents }),
     ...(input.durationMinutes == null ? {} : { target_duration_minutes: input.durationMinutes }),
+    ...(input.override ? { target_override: true } : {}),
   });
 
   if (error) {

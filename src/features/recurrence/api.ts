@@ -12,7 +12,7 @@ import { parseRecurrenceSeriesInput } from "./validation";
 
 type RecurrenceSupabaseClient = Pick<SupabaseClient, "rpc">;
 
-function toRecurrenceError(error: { code?: string }) {
+function toRecurrenceError(error: { code?: string; details?: string | null }) {
   const domainError = toDomainError(error);
 
   return domainError.code === "BOOKING_REQUEST_FAILED"
@@ -209,8 +209,8 @@ export async function listOwnerRecurrenceConflicts(supabase: RecurrenceSupabaseC
   });
 }
 
-export async function resolveRecurrenceConflict(supabase: RecurrenceSupabaseClient, input: { id: string; startsAt: string | null }) {
-  const { error } = await supabase.rpc("resolve_recurrence_conflict", { new_starts_at: input.startsAt, target_conflict_id: input.id });
+export async function resolveRecurrenceConflict(supabase: RecurrenceSupabaseClient, input: { id: string; override?: boolean; startsAt: string | null }) {
+  const { error } = await supabase.rpc("resolve_recurrence_conflict", { new_starts_at: input.startsAt, target_conflict_id: input.id, ...(input.override ? { target_override: true } : {}) });
   if (error) throw toRecurrenceError(error);
 }
 

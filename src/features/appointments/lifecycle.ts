@@ -9,7 +9,7 @@ type LifecycleSupabaseClient = Pick<SupabaseClient, "from" | "rpc">;
 
 export { isLifecycleWindowOpen };
 
-function toLifecycleDomainError(error: { code?: string }) {
+function toLifecycleDomainError(error: { code?: string; details?: string | null }) {
   const domainError = toDomainError(error);
 
   return domainError.code === "BOOKING_REQUEST_FAILED"
@@ -20,7 +20,7 @@ function toLifecycleDomainError(error: { code?: string }) {
 async function callLifecycleRpc(
   supabase: Pick<LifecycleSupabaseClient, "rpc">,
   rpc: "cancel_appointment" | "reschedule_appointment",
-  input: Record<string, string>,
+  input: Record<string, string | boolean>,
 ) {
   const { data, error } = await supabase.rpc(rpc, input);
 
@@ -49,10 +49,12 @@ export function rescheduleAppointment(
   supabase: Pick<LifecycleSupabaseClient, "rpc">,
   appointmentId: string,
   newStartsAt: string,
+  override = false,
 ) {
   return callLifecycleRpc(supabase, "reschedule_appointment", {
     appointment_id: appointmentId,
     new_starts_at: parseLifecycleStart(newStartsAt),
+    ...(override ? { target_override: true } : {}),
   });
 }
 

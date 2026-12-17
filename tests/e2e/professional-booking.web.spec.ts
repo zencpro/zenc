@@ -81,9 +81,9 @@ test("a professional books a name-only customer from a free slot on the agenda",
 
   await page.goto("/my-agenda");
   await page.getByTestId("professional-free-slot").first().click();
-  // The free slot opens the type step; the professional has no plans.
+  // The free slot opens the type step; service, plan or package.
   await expect(page.getByRole("heading", { name: "What to book?" })).toBeVisible();
-  await expect(page.getByTestId("booking-type-plan")).toHaveCount(0);
+  await expect(page.getByTestId("booking-type-plan")).toBeVisible();
   await page.getByTestId("booking-type-service").click();
 
   await page.getByTestId("professional-book-new-customer").click();

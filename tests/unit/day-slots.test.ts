@@ -17,6 +17,17 @@ describe("buildDayTimeline", () => {
     expect(timeline.map((entry) => entry.kind)).toEqual(["free", "appointment", "free"]);
   });
 
+  it("overlapping appointments stay separate entries, one after the other by start, with off-hours ones in order too", () => {
+    const timeline = buildDayTimeline(
+      [appt("late", "2026-10-02T14:00:00.000Z", "2026-10-02T15:00:00.000Z"), appt("early", "2026-10-02T11:00:00.000Z", "2026-10-02T11:30:00.000Z"), appt("mid", "2026-10-02T14:30:00.000Z", "2026-10-02T15:30:00.000Z")],
+      [],
+      NOW,
+    );
+
+    expect(timeline.map((entry) => entry.kind)).toEqual(["appointment", "appointment", "appointment"]);
+    expect(timeline.map((entry) => (entry.kind === "appointment" ? (entry.appointment as { id: string }).id : ""))).toEqual(["early", "late", "mid"]);
+  });
+
   it("drops free slots that start inside an appointment", () => {
     const timeline = buildDayTimeline(
       [appt("a1", "2026-10-02T13:00:00.000Z", "2026-10-02T14:00:00.000Z")],

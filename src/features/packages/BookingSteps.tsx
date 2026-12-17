@@ -13,20 +13,23 @@ import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../lib/i18n/format";
 import { useStepBack } from "../../lib/navigation/use-step-back";
+import { OverrideDialog } from "../availability/OverrideDialog";
 import { DateStep, TimeStep } from "../availability/steps";
+import { BookingConfirmationError } from "../../lib/errors/domain-errors";
 import type { SellStep } from "./sell-steps";
 import type { BookingChoice } from "./rules";
 
 type Step = "date" | "professional" | "review" | "service" | "time";
 const FLOW: Step[] = ["service", "professional", "date", "time", "review"];
 
-export type PackageBooking = { notes: string; professionalServiceId: string; startsAt: string };
+// `override` is true when the staff confirmed a time that is not free.
+export type PackageBooking = { notes: string; override: boolean; professionalServiceId: string; startsAt: string };
 
 // The booking steps of a package service, shared by selling a package, "Agendar próximo" and (customer side) requesting a package:
 // service > professional > date > time > review. `choices` are the professional services that can be booked; `summary` rows (customer, package...)
 // come first in the review. A failed `onConfirm` (the time may have been taken) returns to the times and shows why at the top, where it is seen
 // without scrolling, until another time is chosen.
-export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, leading = [], onConfirm, onExit, onLeadingSelect, presetStartsAt, reviewNote, reviewTitle, summary = [], testIDPrefix }: {
+export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, leading = [], onConfirm, onExit, onLeadingSelect, presetStartsAt, reviewNote, reviewTitle, staff = false, summary = [], testIDPrefix }: {
   choices: BookingChoice[];
   confirmLabel: string;
   errorFallback: string;
@@ -41,6 +44,8 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
   presetStartsAt?: string;
   reviewNote?: string;
   reviewTitle?: string;
+  // The owner's and the professional's flows: any day, occupied and off-hours times with a confirmation (never the customer's).
+  staff?: boolean;
   summary?: Array<[string, string]>;
   testIDPrefix: string;
 }) {
@@ -56,6 +61,9 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
   const flow = presetStartsAt ? FLOW.filter((key) => key !== "date" && key !== "time") : FLOW;
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  // The instant the staff confirmed (a time that is not free): it only counts while it is still the chosen one.
+  const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
+  const [needsConfirmation, setNeedsConfirmation] = useState<string[] | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : onExit());
@@ -73,12 +81,18 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
   const choice = choices.find((candidate) => candidate.professionalServiceId === professionalServiceId) ?? null;
   const chosen = startsAt ? formatInstantInShopTime(new Date(startsAt)) : null;
 
-  const confirm = async () => {
+  const confirm = async (confirmed = confirmedAt !== null && confirmedAt === startsAt) => {
     if (!professionalServiceId || !startsAt) return;
     setBusy(true);
     try {
-      await onConfirm({ notes: notes.trim(), professionalServiceId, startsAt });
+      await onConfirm({ notes: notes.trim(), override: staff && confirmed, professionalServiceId, startsAt });
     } catch (error) {
+      // The time stopped being free while the staff were deciding: ask, keeping the choice.
+      if (error instanceof BookingConfirmationError) {
+        setNeedsConfirmation(error.reasons);
+
+        return;
+      }
       if (!presetStartsAt) {
         setStartsAt(null);
         setTrail((existing) => existing.slice(0, existing.indexOf("time") + 1));
@@ -135,10 +149,10 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
         />
       ) : null}
 
-      {step === "date" ? <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setStartsAt(null); }} onContinue={() => go("time")} professionalId={choice?.professionalId} testID={`${testIDPrefix}-continue-date`} today={today} /> : null}
+      {step === "date" ? <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setStartsAt(null); }} onContinue={() => go("time")} professionalId={choice?.professionalId} staff={staff} testID={`${testIDPrefix}-continue-date`} today={today} /> : null}
 
       {step === "time" && choice ? (
-        <TimeStep localDate={localDate} onContinue={() => go("review")} onSelect={(value) => { setFeedback(null); setStartsAt(value); }} professionalId={choice.professionalId} professionalServiceId={choice.professionalServiceId} startsAt={startsAt} testID={`${testIDPrefix}-continue-time`} />
+        <TimeStep localDate={localDate} onContinue={() => go("review")} onSelect={(value, confirmed) => { setFeedback(null); setStartsAt(value); setConfirmedAt(confirmed ? value : null); }} staff={staff} professionalId={choice.professionalId} professionalServiceId={choice.professionalServiceId} startsAt={startsAt} testID={`${testIDPrefix}-continue-time`} />
       ) : null}
 
       {step === "review" ? (
@@ -162,6 +176,17 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
           <Button disabled={!startsAt || busy} label={confirmLabel} onPress={() => void confirm()} size="lg" testID={`${testIDPrefix}-confirm`} />
         </>
       ) : null}
+      <OverrideDialog
+        busy={busy}
+        onCancel={() => setNeedsConfirmation(null)}
+        onConfirm={() => {
+          setNeedsConfirmation(null);
+          if (startsAt) setConfirmedAt(startsAt);
+          void confirm(true);
+        }}
+        reasons={needsConfirmation ?? []}
+        visible={needsConfirmation !== null}
+      />
     </>
   );
 }

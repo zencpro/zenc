@@ -54,7 +54,8 @@ export default function ConflictRescheduleScreen() {
         await queryClient.invalidateQueries({ queryKey: ["owner-recurrence-conflicts"] });
         router.navigate({ params: { done: "rescheduled" }, pathname: "/recurrence-conflicts" });
       }}
-      submit={(startsAt) => resolveRecurrenceConflict(supabase, { id: param(params.conflictId), startsAt })}
+      staff
+      submit={(startsAt, override) => resolveRecurrenceConflict(supabase, { id: param(params.conflictId), override, startsAt })}
       summaryRows={[
         [t("agendaCard.customer"), customerName],
         [t("book.summary.service"), serviceName],

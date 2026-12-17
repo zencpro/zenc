@@ -13,13 +13,14 @@ export const awaitingPrice = (appointment: { priceOnRequest: boolean; servicePri
 // Sets (or corrects, until completed) the agreed price, optionally with another duration and confirming in the same call.
 export async function setAppointmentPrice(
   supabase: Pick<SupabaseClient, "rpc">,
-  input: { appointmentId: string; confirm?: boolean; durationMinutes?: number | null; priceCents: number },
+  input: { appointmentId: string; confirm?: boolean; durationMinutes?: number | null; override?: boolean; priceCents: number },
 ): Promise<Appointment> {
   const { data, error } = await supabase.rpc("set_appointment_price", {
     target_appointment_id: input.appointmentId,
     target_confirm: input.confirm ?? false,
     target_duration_minutes: input.durationMinutes ?? null,
     target_price_cents: input.priceCents,
+    ...(input.override ? { target_override: true } : {}),
   });
   if (error) throw toDomainError(error);
 

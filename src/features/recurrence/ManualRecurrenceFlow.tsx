@@ -5,13 +5,10 @@ import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ProfessionalCard } from "../../components/domain/ProfessionalCard";
-import { EmptyState } from "../../components/domain/EmptyState";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { StepBar } from "../../components/domain/StepBar";
-import { TimeSlotPicker } from "../../components/domain/TimeSlotPicker";
-import type { TimeSlot } from "../../components/domain/TimeSlotPicker";
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -22,7 +19,6 @@ import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../lib/i18n/format";
 import { useStepBack } from "../../lib/navigation/use-step-back";
 import { useSupabaseSession } from "../../providers/AppProviders";
-import type { AvailableSlot } from "../availability/types";
 import { useWeekdaySlots } from "./customer-flow/use-weekday-slots";
 import { WeekdayList } from "./customer-flow/WeekdayList";
 import { PlanCard } from "./PlanCard";
@@ -36,6 +32,9 @@ import type { CustomerNameMatch } from "../customers/api";
 import { CustomerPicker } from "../customers/CustomerPicker";
 import type { PickedCustomer } from "../customers/CustomerPicker";
 import type { NewCustomer } from "../customers/NewCustomerForm";
+import { OverrideDialog } from "../availability/OverrideDialog";
+import { TimeStep } from "../availability/steps";
+import { BookingConfirmationError } from "../../lib/errors/domain-errors";
 import { createRecurrenceForCustomer } from "./requests-api";
 
 type Props = {
@@ -77,6 +76,9 @@ export function ManualRecurrenceFlow({ professionals, customers, createCustomer,
   const [professional, setProfessional] = useState<PlanOfferProfessional | null>(null);
   const [weekday, setWeekday] = useState<number | null>(null);
   const [startsAt, setStartsAt] = useState<string | null>(null);
+  // The instant the staff confirmed (a time that is not free): the series is then marked so its later occurrences never become conflicts.
+  const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
+  const [needsConfirmation, setNeedsConfirmation] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
   // The new-customer form is part of step 1: Back closes only it.
@@ -93,9 +95,8 @@ export function ManualRecurrenceFlow({ professionals, customers, createCustomer,
   const plansLoading = planQueries.some((query) => query.isLoading);
   const offers = buildPlanOffers(professionals, Object.fromEntries(professionals.map((item, index) => [item.id, planQueries[index]?.data ?? []])));
 
-  const { dates, disabledDays, queries: weekdaySlots } = useWeekdaySlots({ professionalId: professional?.professionalId ?? "", professionalServiceId: professional?.professionalServiceId ?? "", enabled: step === "weekday" && Boolean(professional), today });
-  const slots = weekday ? weekdaySlots[weekday - 1].data ?? [] : [];
-  const slotRows: TimeSlot[] = slots.map((slot: AvailableSlot) => ({ status: slot.startsAt === startsAt ? "selected" : "free", time: slot.localTime.slice(0, 5) }));
+  // Staff can start a plan on any weekday (a closed one is confirmed with the first time), so only the dates are needed here.
+  const { dates } = useWeekdaySlots({ professionalId: professional?.professionalId ?? "", professionalServiceId: professional?.professionalServiceId ?? "", enabled: false, today });
   const chosen = startsAt ? formatInstantInShopTime(new Date(startsAt)) : null;
   const customer = customers.find((candidate) => candidate.id === customerId) ?? (picked?.id === customerId ? picked : null);
   const term = search.trim().toLowerCase();
@@ -117,8 +118,14 @@ export function ManualRecurrenceFlow({ professionals, customers, createCustomer,
   };
 
   const create = useMutation({
-    mutationFn: () => createRecurrenceForCustomer(supabase, { professionalServiceId: professional?.professionalServiceId ?? "", customerId: customerId ?? "", startDate: chosen?.localDate ?? "", startTime: chosen?.localTime ?? "", weeks: offer?.weeks ?? 1 }),
+    mutationFn: ({ confirmed }: { confirmed: boolean }) => createRecurrenceForCustomer(supabase, { override: confirmed, professionalServiceId: professional?.professionalServiceId ?? "", customerId: customerId ?? "", startDate: chosen?.localDate ?? "", startTime: chosen?.localTime ?? "", weeks: offer?.weeks ?? 1 }),
     onError: (caught) => {
+      // The first time stopped being free while the staff were deciding: ask, keeping the choice.
+      if (caught instanceof BookingConfirmationError) {
+        setNeedsConfirmation(caught.reasons);
+
+        return;
+      }
       setError(errorMessage(caught, t, t("recurrence.sendError")));
       // The time may have just been taken: drop the stale choice, go back to the times and reload them.
       setStartsAt(null);
@@ -194,18 +201,13 @@ export function ManualRecurrenceFlow({ professionals, customers, createCustomer,
             ) : null}
 
             {step === "weekday" ? (
-              <WeekdayList dates={dates} disabledDays={disabledDays} onSelect={(day) => { setWeekday(day); setStartsAt(null); go("time"); }} selectedDay={weekday} />
+              <WeekdayList dates={dates} disabledDays={[]} onSelect={(day) => { setWeekday(day); setStartsAt(null); go("time"); }} selectedDay={weekday} />
             ) : null}
 
-            {step === "time" && weekday ? (
+            {step === "time" && weekday && professional ? (
               <>
                 <Text className="text-sm font-sans text-neutral-600">{t("recurrence.everyWeekday", { weekday: weekdayName })} · {t("recurrence.startsOn", { date: formatDateNumeric(dates[weekday], language) })}</Text>
-                {weekdaySlots[weekday - 1].isLoading ? <SkeletonBlock height={56} width={320} /> : null}
-                {weekdaySlots[weekday - 1].isSuccess && slots.length === 0 ? <EmptyState title={t("recurrence.noTimesWeekday")} /> : null}
-                {slotRows.length > 0 ? (
-                  <TimeSlotPicker onSelectSlot={(time) => setStartsAt(slots.find((slot: AvailableSlot) => slot.localTime.slice(0, 5) === time)?.startsAt ?? null)} slots={slotRows} />
-                ) : null}
-                <Button disabled={!startsAt} label={t("book.continue")} onPress={() => go("review")} size="lg" testID="manual-continue" />
+                <TimeStep localDate={dates[weekday]} onContinue={() => go("review")} onSelect={(value, confirmed) => { setStartsAt(value); setConfirmedAt(confirmed ? value : null); }} professionalId={professional.professionalId} professionalServiceId={professional.professionalServiceId} staff startsAt={startsAt} testID="manual-continue" />
               </>
             ) : null}
 
@@ -220,9 +222,20 @@ export function ManualRecurrenceFlow({ professionals, customers, createCustomer,
                     <Text className="text-sm font-sans text-neutral-700" style={{ fontVariant: ["tabular-nums"] }}>{t("recurrence.startsOn", { date: formatDateNumeric(chosen.localDate, language) })} · {chosen.localTime}</Text>
                   </View>
                 </Card>
-                <Button disabled={create.isPending} label={t("owner.recurring.create")} onPress={() => create.mutate()} size="lg" testID="manual-recurrence-save" />
+                <Button disabled={create.isPending} label={t("owner.recurring.create")} onPress={() => create.mutate({ confirmed: confirmedAt !== null && confirmedAt === startsAt })} size="lg" testID="manual-recurrence-save" />
               </>
             ) : null}
+            <OverrideDialog
+              busy={create.isPending}
+              onCancel={() => setNeedsConfirmation(null)}
+              onConfirm={() => {
+                setNeedsConfirmation(null);
+                if (startsAt) setConfirmedAt(startsAt);
+                create.mutate({ confirmed: true });
+              }}
+              reasons={needsConfirmation ?? []}
+              visible={needsConfirmation !== null}
+            />
             <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
           </View>
         </View>

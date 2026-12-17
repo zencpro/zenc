@@ -60,11 +60,12 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
                   key={generation}
                   choices={options}
                   initialServiceId={serviceId || undefined}
+                  staff={!hideCustomer}
                   reviewTitle={hideCustomer ? t("packages.customer.reviewTitleBook") : undefined}
                   confirmLabel={t("owner.packages.bookNext")}
                   errorFallback={t("owner.packages.bookNextError")}
                   onConfirm={async (booking) => {
-                    await bookPackageItem(supabase, { customerPackageId: detail.data.id, notes: booking.notes, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
+                    await bookPackageItem(supabase, { customerPackageId: detail.data.id, notes: booking.notes, override: booking.override, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
                     void queryClient.invalidateQueries({ queryKey: ["package-detail", detail.data.id] });
                     void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
                     void queryClient.invalidateQueries({ queryKey: ["my-packages"] });

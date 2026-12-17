@@ -8,8 +8,9 @@ import Animated, {
 
 import { Motion } from "../../lib/design/motion";
 
-export type TimeSlotStatus = "free" | "selected" | "occupied";
-export type TimeSlot = { time: string; status: TimeSlotStatus };
+// "busy" is a time the staff may still book on top of (after a confirmation): tappable, drawn apart, with a badge saying who is there.
+export type TimeSlotStatus = "free" | "selected" | "occupied" | "busy";
+export type TimeSlot = { badge?: string; time: string; status: TimeSlotStatus };
 
 export type TimeSlotPickerProps = {
   slots: TimeSlot[];
@@ -21,6 +22,7 @@ function Slot({ slot, onSelectSlot, width }: { slot: TimeSlot; onSelectSlot: (ti
   const scale = useSharedValue(slot.status === "selected" ? 1.03 : 1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const occupied = slot.status === "occupied";
+  const busy = slot.status === "busy";
   const selected = slot.status === "selected";
 
   // Keyed on `selected` (not just set on press) so a slot that becomes
@@ -41,12 +43,16 @@ function Slot({ slot, onSelectSlot, width }: { slot: TimeSlot; onSelectSlot: (ti
 
   const className = occupied
     ? "bg-neutral-100"
-    : selected
+    : busy
+      ? "border border-accent bg-accent/10"
+      : selected
       ? "border-[1.5px] border-primary-400 bg-primary-50"
       : "border border-neutral-200 bg-surface";
   const textClassName = occupied
     ? "text-neutral-300"
-    : selected
+    : busy
+      ? "text-ink font-sans-medium"
+      : selected
       ? "text-primary-600 font-sans-bold"
       : "text-neutral-800 font-sans-medium";
 
@@ -67,6 +73,7 @@ function Slot({ slot, onSelectSlot, width }: { slot: TimeSlot; onSelectSlot: (ti
         <Text className={`text-base ${textClassName}`} style={{ fontVariant: ["tabular-nums"] }}>
           {slot.time}
         </Text>
+        {slot.badge ? <Text className="text-[10px] leading-3 font-sans-medium text-neutral-700" numberOfLines={1} testID={`time-slot-badge-${slot.time}`}>{slot.badge}</Text> : null}
       </Pressable>
     </Animated.View>
   );

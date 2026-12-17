@@ -223,3 +223,20 @@ test.describe("with a shop accent", () => {
     expect(confirmed).not.toBe(rgb);
   });
 });
+
+test("overlapping appointments are full-width cards, one below the other in start order", async ({ page }) => {
+  const start = Date.now();
+  const at = (minutes: number) => new Date(start + minutes * 60000).toISOString();
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, { calls: {}, noOverrides: true, rows: [agendaRow({ id: "appt-1", starts_at: at(0), ends_at: at(60) }), agendaRow({ id: "appt-2", starts_at: at(30), ends_at: at(90) })] });
+
+  await page.goto("/agenda");
+  const first = await page.getByTestId("owner-appointment-appt-1").boundingBox();
+  const second = await page.getByTestId("owner-appointment-appt-2").boundingBox();
+
+  expect(first && second).toBeTruthy();
+  expect(Math.round(second!.width)).toBe(Math.round(first!.width));
+  expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
+  expect(second!.x).toBeCloseTo(first!.x, 0);
+});

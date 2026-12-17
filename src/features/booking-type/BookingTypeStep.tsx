@@ -8,9 +8,9 @@ import { Screen } from "../../components/ui/Screen";
 export type BookingType = "package" | "plan" | "service";
 
 const OPTIONS: Record<"owner" | "professional", BookingType[]> = {
-  // A plan is the owner's alone: create_recurrence_series stays owner-only.
+  // The professional's plan is the manual one of Perfil > Planos: create_recurrence_for_customer allows the shop's owner and the professional of the service.
   owner: ["service", "plan", "package"],
-  professional: ["service", "package"],
+  professional: ["service", "plan", "package"],
 };
 
 // "O que agendar?": the first step in front of the booking flows. Each choice continues into the flow that already exists.
