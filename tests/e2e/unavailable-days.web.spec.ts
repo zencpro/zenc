@@ -199,6 +199,9 @@ for (const clock of CLOCKS) {
       await expect.poll(() => requests.length).toBeGreaterThan(0);
       expect(requests[0]).toMatchObject({ professional_id: "b1" });
       await expect(page.getByTestId(`month-calendar-day-${blocked}`)).toHaveAttribute("aria-label", /Closed day/);
+      // Faded like a customer's unavailable day (no dot that reads as a badge), yet pressable.
+      expect(await page.getByTestId(`month-calendar-day-${blocked}`).evaluate((el) => getComputedStyle(el).opacity)).toBe("0.4");
+      await expect(page.getByTestId(`month-calendar-marked-${blocked}`)).toHaveCount(0);
 
       // The staff may book any day (the time step then asks for a confirmation): picking it selects it, with no refusal.
       await page.getByTestId(`month-calendar-day-${blocked}`).click();

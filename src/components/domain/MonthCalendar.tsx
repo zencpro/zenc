@@ -27,7 +27,7 @@ export type MonthCalendarProps = {
   today: string;
   // Days inside the booking window the chosen professional cannot work: dimmed, not selectable, and tapping one explains why.
   unavailableDates?: readonly string[];
-  // The staff may book any day: days the professional does not work (or has blocked) are marked, still selectable.
+  // The staff may book any day: days the professional does not work (or has blocked) are drawn faded like the customer's unavailable days (the label says why), still selectable.
   markedDates?: readonly string[];
 };
 
@@ -73,7 +73,7 @@ function MonthGrid({ active, language, marked, maxDaysAhead, month, onSelectDate
                 accessibilityLabel={dimmed ? `${formatDateLabel(date, language)}, ${t("book.dateUnavailable")}` : isMarked ? `${formatDateLabel(date, language)}, ${t("staffOverride.closed")}` : formatDateLabel(date, language)}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !bookable || dimmed, selected }}
-                className={`m-0.5 aspect-square flex-1 items-center justify-center rounded-2xl ${selected ? "bg-ink" : "bg-transparent"} ${dimmed ? "opacity-40" : ""}`}
+                className={`m-0.5 aspect-square flex-1 items-center justify-center rounded-2xl ${selected ? "bg-ink" : "bg-transparent"} ${dimmed || (isMarked && !selected) ? "opacity-40" : ""}`}
                 // `undefined`, not false: an explicit false would override accessibilityState.disabled of a dimmed day.
                 disabled={bookable ? undefined : true}
                 key={date}
@@ -87,7 +87,6 @@ function MonthGrid({ active, language, marked, maxDaysAhead, month, onSelectDate
                 >
                   {Number(date.slice(8))}
                 </Text>
-                {isMarked ? <View className={`mt-0.5 h-1 w-1 rounded-full ${selected ? "bg-white" : "bg-neutral-400"}`} testID={`month-calendar-marked-${date}`} /> : null}
               </Pressable>
             );
           })}

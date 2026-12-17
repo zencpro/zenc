@@ -28,12 +28,16 @@ describe("DateStep for the staff", () => {
 
     expect(view.getByTestId("continue")).not.toBeDisabled();
     expect(view.getByTestId("month-calendar-day-2026-09-28").props.className).toContain("bg-ink");
-    expect(view.getByTestId("month-calendar-day-2026-09-29").props.className).not.toContain("opacity-40");
+    // Faded like the customer's dimmed days (no dot), but still pressable; the day picked stays solid.
+    expect(view.getByTestId("month-calendar-day-2026-09-29").props.className).toContain("opacity-40");
+    expect(view.queryByTestId("month-calendar-marked-2026-09-29")).toBeNull();
+    expect(view.getByTestId("month-calendar-day-2026-09-28").props.className).not.toContain("opacity-40");
     expect(view.getByTestId("month-calendar-day-2026-09-29").props.accessibilityLabel).toContain("Closed day");
     expect(view.getByTestId("month-calendar-day-2026-09-29").props.accessibilityState.disabled).toBe(false);
 
     await fireEvent.press(view.getByTestId("month-calendar-day-2026-09-29"));
     expect(view.getByTestId("month-calendar-day-2026-09-29").props.className).toContain("bg-ink");
+    expect(view.getByTestId("month-calendar-day-2026-09-29").props.className).not.toContain("opacity-40");
     expect(view.queryByText("Unavailable on this date")).toBeNull();
     await fireEvent.press(view.getByTestId("continue"));
     expect(onContinue).toHaveBeenCalledTimes(1);

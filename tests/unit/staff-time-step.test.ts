@@ -7,6 +7,7 @@ jest.mock("../../src/features/availability/staff-api", () => ({ checkStaffBookin
 jest.mock("../../src/features/availability/api", () => ({ getAvailableSlots: jest.fn().mockResolvedValue([{ endsAt: "2099-01-05T12:30:00Z", localDate: "2099-01-05", localTime: "09:00", startsAt: "2099-01-05T12:00:00Z" }]) }));
 
 import { checkStaffBooking, listStaffDaySlots } from "../../src/features/availability/staff-api";
+import { getAvailableSlots } from "../../src/features/availability/api";
 import { TimeStep } from "../../src/features/availability/steps";
 import i18n from "../../src/i18n";
 import { localDateTimeToInstant } from "../../src/lib/dates/shop-time";
@@ -32,6 +33,7 @@ describe("TimeStep for the staff", () => {
   beforeAll(async () => i18n.changeLanguage("en"));
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(getAvailableSlots).mockReset().mockResolvedValue([{ endsAt: "2099-01-05T12:30:00Z", localDate: "2099-01-05", localTime: "09:00", startsAt: "2099-01-05T12:00:00Z" }]);
     jest.mocked(listStaffDaySlots).mockResolvedValue(slots);
     jest.mocked(checkStaffBooking).mockResolvedValue([]);
   });
@@ -137,6 +139,18 @@ describe("TimeStep for the staff", () => {
     expect(listStaffDaySlots).not.toHaveBeenCalled();
     expect(screen.queryByTestId("other-time-open")).toBeNull();
     expect(screen.queryByTestId("staff-busy-legend")).toBeNull();
+  });
+
+  it("a day with no times at all (closed or blocked) opens with Another time already open; a day with times does not", async () => {
+    jest.mocked(getAvailableSlots).mockResolvedValueOnce([]);
+    const closed = await show().view;
+
+    expect(await closed.findByTestId("other-time-input")).toBeTruthy();
+
+    const open = await show().view;
+
+    expect(await open.findByTestId("time-slot-09:00")).toBeTruthy();
+    expect(open.queryByTestId("other-time-input")).toBeNull();
   });
 
   it("the legend only shows when at least one time is busy", async () => {

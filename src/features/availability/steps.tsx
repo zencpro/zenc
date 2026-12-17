@@ -64,7 +64,8 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
   const language = useLanguage();
   const { supabase } = useSupabaseSession();
   const [pending, setPending] = useState<Pending | null>(null);
-  const [otherOpen, setOtherOpen] = useState(false);
+  // null: not decided by the staff yet. A day with no times at all (closed or blocked) opens the field by itself, because the grid is empty.
+  const [otherChoice, setOtherChoice] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
   // Off every time the step opens: the staff sees the customer grid until they ask for the times that are not free.
   const [showBusy, setShowBusy] = useState(false);
@@ -80,6 +81,7 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
     queryKey: ["staff-day-slots", professionalId, professionalServiceId, localDate, excludeAppointmentId ?? null],
     retry: false,
   });
+  const otherOpen = otherChoice ?? (staff && availability.isSuccess && availability.data.length === 0);
   const useStaffRows = staff && showBusy && staffSlots.isSuccess;
   const rows: StaffDaySlot[] = useStaffRows
     ? staffSlots.data.filter((slot) => new Date(slot.startsAt) > new Date())
@@ -138,7 +140,7 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
             <Text className="flex-1 text-sm font-sans text-neutral-700">{t("staffOverride.showBusy")}</Text>
             <Toggle accessibilityLabel={t("staffOverride.showBusy")} onValueChange={setShowBusy} testID="show-busy-toggle" value={showBusy} />
           </View>
-          <Button label={t("staffOverride.otherTime")} onPress={() => setOtherOpen((open) => !open)} testID="other-time-open" variant="outline" />
+          <Button label={t("staffOverride.otherTime")} onPress={() => setOtherChoice(!otherOpen)} testID="other-time-open" variant="outline" />
           {otherOpen ? <OtherTimeField busy={checking} onUse={(time) => void useOtherTime(time)} /> : null}
         </>
       ) : null}
