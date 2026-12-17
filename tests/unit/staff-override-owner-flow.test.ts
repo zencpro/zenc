@@ -30,7 +30,7 @@ jest.mock("../../src/features/services/api", () => ({
     { active: true, id: "ps2", professionalId: "p2", serviceId: "s1" },
     { active: true, id: "ps3", professionalId: "p1", serviceId: "s2" },
   ]),
-  listOwnerServices: jest.fn().mockResolvedValue([{ active: true, id: "s1", name: "Haircut" }, { active: true, id: "s2", name: "Beard" }]),
+  listOwnerServices: jest.fn().mockResolvedValue([{ active: true, id: "s1", name: "Haircut" }, { active: true, id: "s2", name: "Beard", priceOnRequest: true }]),
 }));
 // The calendar and the times are covered elsewhere: stubs that continue, and pick a fixed time.
 jest.mock("../../src/features/availability/steps", () => {
@@ -91,6 +91,26 @@ describe("OWNER > Agendar > O que agendar? > Serviço comum: a time that is not 
     await fireEvent.press(view.getByTestId("pick-confirmed"));
     await fireEvent.press(await view.findByTestId("owner-form-create"));
     await waitFor(() => expect(bookOwnerAppointment).toHaveBeenCalledWith({}, expect.objectContaining({ override: true, startsAt: "2099-12-10T13:30:00Z" })));
+  });
+
+  it("a price-on-request service: the confirmation of the time does not cover a longer duration (the server asks again); the same duration keeps it", async () => {
+    for (const [minutes, expected] of [["360", false], ["30", true]] as const) {
+      const view = await show();
+
+      await act(async () => open("/book-type"));
+      await fireEvent.press(view.getByTestId("booking-type-service"));
+      await fireEvent.press(await view.findByText("Ana Customer"));
+      await fireEvent.press(await view.findByTestId("category-card-c2"));
+      await fireEvent.press(await view.findByText("Beard"));
+      await fireEvent.press(await view.findByText("Bruno"));
+      await fireEvent.press(await view.findByTestId("stub-date-staff"));
+      await fireEvent.press(view.getByTestId("pick-confirmed"));
+      await fireEvent.changeText(await view.findByTestId("owner-form-price"), "800");
+      await fireEvent.changeText(view.getByTestId("owner-form-duration"), minutes);
+      await fireEvent.press(view.getByTestId("owner-form-create"));
+      await waitFor(() => expect(bookOwnerAppointment).toHaveBeenLastCalledWith({}, expect.objectContaining({ override: expected })));
+      await view.unmount();
+    }
   });
 
   it("when the time was taken meanwhile, it asks (keeping the choice) and books once confirmed", async () => {

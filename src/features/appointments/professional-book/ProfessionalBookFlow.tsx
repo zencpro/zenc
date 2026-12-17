@@ -33,7 +33,7 @@ import { categoryCards, servicesIn } from "../../services/category-step";
 import { priceText } from "../../services/price-text";
 import { useServiceCategories } from "../../services/use-service-categories";
 import { AgreedPriceFields } from "../AgreedPriceFields";
-import { parseAgreedPrice } from "../agreed-price";
+import { confirmationCovers, parseAgreedPrice } from "../agreed-price";
 import { CustomerPicker } from "../../customers/CustomerPicker";
 import type { PickedCustomer } from "../../customers/CustomerPicker";
 import { bookAsProfessional, professionalFindOrCreateCustomer, searchMyCustomers } from "../professional-booking";
@@ -155,7 +155,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
       router.navigate({ params: { booked: "1", date: chosen?.localDate ?? localDate }, pathname: "/my-agenda" } as never);
     },
   });
-  const confirm = (confirmed = confirmedAt !== null && confirmedAt === startsAt) => {
+  const confirm = (confirmed = confirmationCovers(confirmedAt !== null && confirmedAt === startsAt, agreed)) => {
     if (!startsAt || inFlight.current || book.isPending || (onRequest && agreed === null)) return;
     inFlight.current = true;
     book.mutate({ confirmed });

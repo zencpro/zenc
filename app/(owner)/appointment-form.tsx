@@ -15,7 +15,7 @@ import { Button } from "../../src/components/ui/Button";
 import { Input } from "../../src/components/ui/Input";
 import { Screen } from "../../src/components/ui/Screen";
 import { AgreedPriceFields } from "../../src/features/appointments/AgreedPriceFields";
-import { parseAgreedPrice } from "../../src/features/appointments/agreed-price";
+import { confirmationCovers, parseAgreedPrice } from "../../src/features/appointments/agreed-price";
 import { bookOwnerAppointment } from "../../src/features/appointments/owner-api";
 import { OverrideDialog } from "../../src/features/availability/OverrideDialog";
 import { DateStep, TimeStep } from "../../src/features/availability/steps";
@@ -332,7 +332,7 @@ export default function OwnerAppointmentFormScreen() {
                 </View>
                 {onRequest ? <AgreedPriceFields duration={agreedDuration} onDuration={setAgreedDuration} onPrice={setAgreedPrice} price={agreedPrice} testPrefix="owner-form" /> : null}
                 <Input label={t("book.notes")} multiline onChangeText={setNotes} placeholder={t("examples.notes")} testID="owner-form-notes" value={notes} />
-                <Button disabled={!selectedStartsAt || create.isPending || (onRequest && agreed === null)} label={t("owner.appointmentForm.create")} onPress={() => create.mutate({ confirmed: override })} size="lg" testID="owner-form-create" />
+                <Button disabled={!selectedStartsAt || create.isPending || (onRequest && agreed === null)} label={t("owner.appointmentForm.create")} onPress={() => create.mutate({ confirmed: confirmationCovers(override, agreed) })} size="lg" testID="owner-form-create" />
               </>
             ) : null}
             <OverrideDialog

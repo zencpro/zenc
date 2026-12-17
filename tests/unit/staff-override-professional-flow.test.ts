@@ -12,12 +12,13 @@ jest.mock("../../src/features/professionals/api", () => ({
   listMyProfessionalServices: jest.fn().mockResolvedValue([
     { active: true, durationMinutes: 30, priceCents: 4000, professionalServiceId: "ps1", serviceId: "s1", serviceName: "Haircut" },
     { active: true, durationMinutes: 30, priceCents: 3000, professionalServiceId: "ps2", serviceId: "s2", serviceName: "Beard" },
+    { active: true, durationMinutes: 60, priceCents: null, professionalServiceId: "ps3", serviceId: "s3", serviceName: "Braids" },
   ]),
 }));
 jest.mock("../../src/features/services/categories", () => ({
   listServiceCategories: jest.fn().mockResolvedValue([
     { id: "c1", name: "Hair", position: 1, serviceIds: ["s1"] },
-    { id: "c2", name: "Face", position: 2, serviceIds: ["s2"] },
+    { id: "c2", name: "Face", position: 2, serviceIds: ["s2", "s3"] },
   ]),
 }));
 jest.mock("../../src/features/appointments/professional-booking", () => ({
@@ -89,6 +90,23 @@ describe("PROFESSIONAL > Agendar > O que agendar?: a time that is not free", () 
       await fireEvent.press(await view.findByTestId("stub-date"));
       await fireEvent.press(await view.findByTestId(pick));
       await fireEvent.press(await view.findByTestId("professional-book-confirm"));
+      await waitFor(() => expect(bookAsProfessional).toHaveBeenLastCalledWith({}, expect.objectContaining({ override: expected })));
+      await view.unmount();
+    }
+  });
+
+  it("Serviço comum a combinar: a confirmation of the time does not cover a longer duration; the server asks again, and the same duration keeps it", async () => {
+    for (const [minutes, expected] of [["360", false], ["60", true]] as const) {
+      const view = await show("service");
+
+      await fireEvent.press(await view.findByTestId("option-c1"));
+      await fireEvent.press(await view.findByTestId("category-card-c2"));
+      await fireEvent.press(await view.findByTestId("option-ps3"));
+      await fireEvent.press(await view.findByTestId("stub-date"));
+      await fireEvent.press(await view.findByTestId("pick-confirmed"));
+      await fireEvent.changeText(await view.findByTestId("professional-book-price"), "800");
+      await fireEvent.changeText(view.getByTestId("professional-book-duration"), minutes);
+      await fireEvent.press(view.getByTestId("professional-book-confirm"));
       await waitFor(() => expect(bookAsProfessional).toHaveBeenLastCalledWith({}, expect.objectContaining({ override: expected })));
       await view.unmount();
     }

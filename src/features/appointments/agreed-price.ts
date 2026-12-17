@@ -11,3 +11,7 @@ export function parseAgreedPrice(priceText: string, durationText: string, estima
 
   return { agreedPriceCents: priceCents, durationMinutes: minutes === estimateMinutes ? null : minutes };
 }
+
+// The staff's confirmation of a time was given for the duration the time step checked (the estimate). Once the agreed duration is another one,
+// it covers nothing: the booking goes without the override and the server asks again for what the final duration runs into.
+export const confirmationCovers = (confirmed: boolean, agreed: { durationMinutes: number | null } | null) => confirmed && (agreed === null || agreed.durationMinutes === null);
