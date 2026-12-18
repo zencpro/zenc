@@ -23,7 +23,7 @@ import type { ShopAddress } from "../../src/features/shops/address";
 import { updateShopProfile } from "../../src/features/shops/api";
 import { lookupCep, mergeCepResult } from "../../src/features/shops/cep";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
-import { pickShopPhoto } from "../../src/features/shops/pick-photo";
+import { pickShopLogo, pickShopPhoto } from "../../src/features/shops/pick-photo";
 import { shopPhotoUrl, uploadShopPhoto } from "../../src/features/shops/shop-photos";
 import { errorMessage } from "../../src/i18n/errors";
 import { useBack } from "../../src/lib/navigation/use-back";
@@ -109,15 +109,20 @@ function ShopProfileForm() {
   // Photos are saved as soon as they are picked, like the profile photo of a person.
   const photo = useMutation({
     mutationFn: async (kind: "cover" | "logo") => {
-      const files = await pickShopPhoto(kind === "cover" ? 16 / 9 : 1, kind === "cover" ? [1280, 640] : [512]);
+      if (kind === "logo") {
+        const data = await pickShopLogo();
 
-      if (files === null || files === "invalid") return files;
-      await uploadShopPhoto(supabase, shop!.id, {
-        files: kind === "cover"
-          ? [{ column: "cover_path", data: files[0], kind: "cover" }, { column: "cover_thumb_path", data: files[1], kind: "cover-thumb" }]
-          : [{ column: "logo_path", data: files[0], kind: "logo" }],
-        previous: kind === "cover" ? [shop!.coverPath, shop!.coverThumbPath] : [shop!.logoPath],
-      });
+        if (data === null || data === "invalid") return data;
+        await uploadShopPhoto(supabase, shop!.id, { files: [{ column: "logo_path", data, kind: "logo" }], previous: [shop!.logoPath] });
+      } else {
+        const files = await pickShopPhoto(16 / 9, [1280, 640]);
+
+        if (files === null || files === "invalid") return files;
+        await uploadShopPhoto(supabase, shop!.id, {
+          files: [{ column: "cover_path", data: files[0], kind: "cover" }, { column: "cover_thumb_path", data: files[1], kind: "cover-thumb" }],
+          previous: [shop!.coverPath, shop!.coverThumbPath],
+        });
+      }
 
       return "saved" as const;
     },
@@ -163,7 +168,7 @@ function ShopProfileForm() {
               <View className="gap-3">
                 <Text className="text-base font-sans-semibold text-ink">{t("owner.shopProfile.logo")}</Text>
                 <Text className="text-sm font-sans text-neutral-600">{t("owner.shopProfile.logoHint")}</Text>
-                {logo ? <View className="h-[72px] w-[72px] overflow-hidden rounded-2xl bg-neutral-100"><Image source={{ uri: logo }} style={{ height: "100%", width: "100%" }} testID="profile-logo" /></View> : null}
+                {logo ? <View className="h-24 w-full rounded-2xl bg-neutral-100 p-2" testID="profile-logo-box"><Image resizeMode="contain" source={{ uri: logo }} style={{ height: "100%", width: "100%" }} testID="profile-logo" /></View> : null}
                 <Button disabled={!shop || photo.isPending} label={t("owner.shopProfile.logoPick")} onPress={() => photo.mutate("logo")} size="sm" testID="profile-logo-pick" variant="outline" />
               </View>
             </Card>

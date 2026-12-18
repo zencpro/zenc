@@ -16,7 +16,9 @@ export function centerCrop(width: number, height: number, ratio: number) {
 }
 
 // A new name per upload, so no browser or CDN keeps showing the old photo.
-export const photoPath = (shopId: string, kind: PhotoKind, now = Date.now()) => `${shopId}/${kind}-${now}.jpg`;
+// The logo is a PNG (a JPEG would paint its transparent background); the cover and its thumbnail are JPEG.
+const photoType = (kind: PhotoKind) => (kind === "logo" ? { extension: "png", mime: "image/png" } : { extension: "jpg", mime: "image/jpeg" });
+export const photoPath = (shopId: string, kind: PhotoKind, now = Date.now()) => `${shopId}/${kind}-${now}.${photoType(kind).extension}`;
 
 export const shopPhotoUrl = (supabase: Pick<SupabaseClient, "storage">, path: string | null) =>
   path ? supabase.storage.from(SHOP_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl : null;
@@ -34,7 +36,7 @@ export async function uploadShopPhoto(
   try {
     for (const file of input.files) {
       const path = photoPath(shopId, file.kind, input.now);
-      const { error } = await bucket.upload(path, file.data, { contentType: "image/jpeg" });
+      const { error } = await bucket.upload(path, file.data, { contentType: photoType(file.kind).mime });
 
       if (error) throw toDomainError({ code: "unknown" });
       uploaded.push(path);

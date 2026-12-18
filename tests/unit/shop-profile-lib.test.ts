@@ -38,6 +38,8 @@ describe("shop photos", () => {
   it("names every upload anew, inside the shop's folder", () => {
     expect(photoPath("shop-1", "cover", 5)).toBe("shop-1/cover-5.jpg");
     expect(photoPath("shop-1", "cover-thumb", 5)).toBe("shop-1/cover-thumb-5.jpg");
+    // The logo stays a PNG: JPEG would paint its transparent background.
+    expect(photoPath("shop-1", "logo", 5)).toBe("shop-1/logo-5.png");
   });
 
   function client(update: { error: unknown } = { error: null }) {
@@ -59,11 +61,19 @@ describe("shop photos", () => {
     expect(bucket.remove).toHaveBeenCalledWith(["shop-1/cover-1.jpg"]);
   });
 
+  it("uploads the logo as what it is, a PNG", async () => {
+    const { bucket, supabase } = client();
+
+    await uploadShopPhoto(supabase as never, "shop-1", { files: [{ column: "logo_path", data: bytes, kind: "logo" }], previous: [null], now: 9 });
+
+    expect(bucket.upload).toHaveBeenCalledWith("shop-1/logo-9.png", bytes, { contentType: "image/png" });
+  });
+
   it("removes what it uploaded and keeps the old photo when the shop cannot be updated", async () => {
     const { bucket, supabase } = client({ error: { code: "42501" } });
 
     await expect(uploadShopPhoto(supabase as never, "shop-1", { files: [{ column: "logo_path", data: bytes, kind: "logo" }], previous: ["shop-1/logo-1.jpg"], now: 9 })).rejects.toBeTruthy();
     expect(bucket.remove).toHaveBeenCalledTimes(1);
-    expect(bucket.remove).toHaveBeenCalledWith(["shop-1/logo-9.jpg"]);
+    expect(bucket.remove).toHaveBeenCalledWith(["shop-1/logo-9.png"]);
   });
 });

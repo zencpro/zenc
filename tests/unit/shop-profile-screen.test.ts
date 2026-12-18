@@ -156,4 +156,12 @@ describe("Perfil do estabelecimento", () => {
     expect(view.getByTestId("profile-name").props.value).toBe("Nome salvo por outro sócio");
     mockShop.name = "Studio Lua";
   });
+
+  it("shows the whole logo, not a crop of it", async () => {
+    Object.assign(mockShop, { logoPath: "s1/logo-1.png" });
+    const view = await show();
+
+    expect(view.getByTestId("profile-logo").props.resizeMode).toBe("contain");
+    Object.assign(mockShop, { logoPath: null });
+  });
 });

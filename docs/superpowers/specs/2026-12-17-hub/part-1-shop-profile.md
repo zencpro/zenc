@@ -21,9 +21,9 @@ The slug never changes (no grant, and no field). Professionals do not see the sc
 ### Photos
 
 - Public bucket `shop-photos`, 2 MB, `image/jpeg|png|webp`.
-- Paths: `<shop_id>/cover-<epoch>.jpg`, `<shop_id>/cover-thumb-<epoch>.jpg`, `<shop_id>/logo-<epoch>.jpg`. A new name per upload avoids stale CDN and browser caches; the client deletes the previous objects after saving.
+- Paths: `<shop_id>/cover-<epoch>.jpg`, `<shop_id>/cover-thumb-<epoch>.jpg`, `<shop_id>/logo-<epoch>.png`. A new name per upload avoids stale CDN and browser caches; the client deletes the previous objects after saving.
 - A photo is saved as soon as it is picked (as the person's avatar is), not by the screen's "Salvar". "Salvar" saves text, categories, the switch, address and contacts. The form loads once per shop, so the refetch after a photo does not discard typing.
-- Resize before upload with `expo-image-manipulator` (already used for avatars): cover 1280x720, thumbnail 640x360, logo 512x512, JPEG 0.8. Image transformations on the server are a paid Supabase feature, so the thumbnail is made on the device.
+- Resize before upload with `expo-image-manipulator` (already used for avatars): cover 1280x720, thumbnail 640x360, both JPEG 0.8. The logo is not cropped and not edited: its own proportions, largest side at most 1024, never enlarged, saved as PNG so transparency survives; a PNG over 2 MB is made smaller until it fits. Image transformations on the server are a paid Supabase feature, so the thumbnail is made on the device.
 - The web image picker ignores `allowsEditing` and `aspect`, so the app must center-crop to 16:9 itself on every platform.
 
 ### Categories

@@ -109,6 +109,83 @@ test("the profile shows what the business has, tells what is missing and saves i
   await expect(page.getByTestId("hub-missing-notice")).toHaveCount(0);
 });
 
+// A logo chosen in the browser: what reaches the storage, decoded again.
+async function uploadLogo(page: Page, make: { height: number; noise: boolean; width: number }) {
+  const calls: Record<string, unknown> = {};
+  const stored: Array<{ body: Buffer; path: string; type: string }> = [];
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, calls);
+  await page.route("**/storage/v1/object/shop-photos/**", async (route) => {
+    stored.push({ body: route.request().postDataBuffer()!, path: new URL(route.request().url()).pathname.split("/shop-photos/")[1], type: route.request().headers()["content-type"] ?? "" });
+    await json(route, { Key: "ok" });
+  });
+  await page.goto("/shop-profile");
+  await expect(page.getByTestId("shop-street")).toHaveValue("Rua A");
+  const source = await page.evaluate(({ height, noise, width }) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d")!;
+    if (noise) {
+      // Random colours do not compress: this PNG is far over 2 MB.
+      const pixels = context.createImageData(width, height);
+      for (let at = 0; at < pixels.data.length; at += 4) {
+        pixels.data.set([Math.random() * 256, Math.random() * 256, Math.random() * 256, 255], at);
+      }
+      context.putImageData(pixels, 0, 0);
+    }
+    // Transparent all around, with a mark in the middle (the noise keeps a transparent left half).
+    if (noise) context.clearRect(0, 0, width / 10, height);
+    else {
+      context.fillStyle = "#b5485d";
+      context.fillRect(width / 3, height / 3, width / 3, height / 3);
+    }
+
+    return canvas.toDataURL("image/png").split(",")[1];
+  }, make);
+  const chooser = page.waitForEvent("filechooser");
+
+  await page.getByTestId("profile-logo-pick").click();
+  await (await chooser).setFiles({ buffer: Buffer.from(source, "base64"), mimeType: "image/png", name: "logo.png" });
+  await expect.poll(() => calls.contact, { timeout: 20_000 }).toBeTruthy();
+
+  const file = stored[0];
+  const png = file.body.subarray(file.body.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47])));
+  const decoded = await page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+
+    return { centreAlpha: context.getImageData(bitmap.width / 2, bitmap.height / 2, 1, 1).data[3], cornerAlpha: context.getImageData(1, 1, 1, 1).data[3], height: bitmap.height, width: bitmap.width };
+  }, png.toString("base64"));
+
+  return { calls, decoded, file, size: png.length };
+}
+
+test("a wide transparent logo is stored as a PNG with its proportions and its transparency", async ({ page }) => {
+  const { calls, decoded, file } = await uploadLogo(page, { height: 500, noise: false, width: 2000 });
+
+  expect(file.path).toMatch(new RegExp(`^${shop}/logo-\\d+\\.png$`));
+  expect(file.body.includes(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe(true);
+  expect(file.type).toContain("image/png");
+  expect(decoded).toEqual({ centreAlpha: 255, cornerAlpha: 0, height: 256, width: 1024 });
+  expect(calls.contact).toEqual({ logo_path: file.path });
+});
+
+test("a logo too heavy for the bucket is made smaller, not refused", async ({ page }) => {
+  const { decoded, size } = await uploadLogo(page, { height: 1000, noise: true, width: 1500 });
+
+  expect(size).toBeLessThanOrEqual(2 * 1024 * 1024);
+  expect(decoded.width).toBeLessThan(1024);
+  expect(decoded.width / decoded.height).toBeCloseTo(1.5, 2);
+  expect(decoded.cornerAlpha).toBe(0);
+});
+
 test("a chosen cover is cropped to 16:9, uploaded with its thumbnail and saved", async ({ page }) => {
   const calls: Record<string, unknown> = {};
   const uploads: string[] = [];
@@ -214,5 +291,21 @@ test.describe("a stored CEP", () => {
 
     await expect(page.getByText("Profile saved.")).toBeVisible();
     expect(calls.contact).toMatchObject({ address_cep: "01310100" });
+  });
+});
+
+test.describe("a stored logo", () => {
+  test.use({ shop: { ...defaultShop, logo_path: "x/logo-1.png" } });
+
+  test("is shown whole on a neutral background, not cropped", async ({ page }) => {
+    await signInAsOwner(page);
+    await mockOwnerRest(page, {});
+    await page.route("**/storage/v1/object/public/shop-photos/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200"><rect x="0" y="0" width="80" height="200" fill="#b5485d"/><rect x="720" y="0" width="80" height="200" fill="#b5485d"/></svg>' }));
+    await page.goto("/shop-profile");
+    await expect(page.getByTestId("profile-logo-box")).toBeVisible();
+    // react-native-web paints an Image as a background: "contain" keeps both ends of a wide logo.
+    await expect.poll(() => page.getByTestId("profile-logo").evaluate((node) => [...node.querySelectorAll("div")].map((child) => getComputedStyle(child).backgroundSize).filter((size) => size !== "auto"))).toContain("contain");
+    await page.getByTestId("profile-logo-box").scrollIntoViewIfNeeded();
+    await page.getByTestId("profile-logo-box").screenshot({ path: "test-results/logo-preview.png" });
   });
 });
