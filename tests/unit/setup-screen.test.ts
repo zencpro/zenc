@@ -66,7 +66,9 @@ describe("owner setup checklist", () => {
 
     await fireEvent.press(view.getByTestId("setup-details-open"));
     await fireEvent.press(view.getByTestId("setup-hours-open"));
-    expect(mockPush.mock.calls.filter(([target]) => target?.pathname === "/shop" && target?.params?.from === "setup")).toHaveLength(2);
+    // "Dados do estabelecimento" lives in the profile screen; the hours stay in the old one.
+    expect(mockPush).toHaveBeenNthCalledWith(1, { params: { from: "setup" }, pathname: "/shop-profile" });
+    expect(mockPush).toHaveBeenNthCalledWith(2, { params: { from: "setup" }, pathname: "/shop" });
     await fireEvent.press(view.getByTestId("setup-services-open"));
     expect(mockPush).toHaveBeenCalledWith({ params: { from: "setup" }, pathname: "/services" });
     await fireEvent.press(view.getByTestId("setup-colours-open"));

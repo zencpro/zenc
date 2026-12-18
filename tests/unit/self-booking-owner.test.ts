@@ -1,8 +1,7 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 
-import { getShopBySlug, updateShopContact } from "../../src/features/shops/api";
-import { EMPTY_ADDRESS } from "../../src/features/shops/address";
+import { getShopBySlug, updateShopBooking } from "../../src/features/shops/api";
 import { SelfBookingCard } from "../../src/features/shops/SelfBookingCard";
 import i18n from "../../src/i18n";
 import { toDomainError } from "../../src/lib/errors/domain-errors";
@@ -16,16 +15,15 @@ describe("self-booking setting", () => {
     expect((await getShopBySlug(reading(row), "x"))?.selfBooking).toBe(expected);
   });
 
-  it("saves the switch with the rest of the business, and leaves it alone when not given", async () => {
+  it("saves the switch with the booking settings, and leaves it alone when not given", async () => {
     const eq = jest.fn().mockResolvedValue({ error: null });
     const update = jest.fn().mockReturnValue({ eq });
     const client = { from: () => ({ update }) } as never;
-    const input = { address: EMPTY_ADDRESS, phone: "", whatsapp: "" };
 
-    await updateShopContact(client, "s1", { ...input, selfBooking: false });
+    await updateShopBooking(client, "s1", { selfBooking: false });
     expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ self_booking_enabled: false }));
 
-    await updateShopContact(client, "s1", input);
+    await updateShopBooking(client, "s1", { bookingWindowDays: 30 });
     expect(update.mock.calls[1][0]).not.toHaveProperty("self_booking_enabled");
   });
 
