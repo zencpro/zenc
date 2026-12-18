@@ -26,7 +26,7 @@ import { updateShopProfile } from "../../src/features/shops/api";
 import { uploadShopPhoto } from "../../src/features/shops/shop-photos";
 import i18n from "../../src/i18n";
 
-const show = () => render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) }, React.createElement(ShopProfileScreen)));
+const show = () => render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } }) }, React.createElement(ShopProfileScreen)));
 
 describe("Perfil do estabelecimento", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
