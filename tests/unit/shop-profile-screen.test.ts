@@ -22,6 +22,7 @@ import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
 import ShopProfileScreen from "../../app/(owner)/shop-profile";
+import { lookupCep, mergeCepResult } from "../../src/features/shops/cep";
 import { updateShopProfile } from "../../src/features/shops/api";
 import { uploadShopPhoto } from "../../src/features/shops/shop-photos";
 import i18n from "../../src/i18n";
@@ -42,7 +43,7 @@ describe("Perfil do estabelecimento", () => {
     const view = await show();
 
     expect(view.getByTestId("hub-missing-notice")).toBeTruthy();
-    expect(view.getByText("Em breve o Zenc terá uma página onde clientes encontram estabelecimentos. Para aparecer nela, falta: foto de capa, categoria.")).toBeTruthy();
+    expect(view.getByText("Em breve o Zenc terá uma página onde clientes encontram estabelecimentos. Para aparecer nela, falta: foto, categoria.")).toBeTruthy();
   });
 
   it("says the profile is ready when nothing is missing, and nothing at all with the switch off", async () => {
@@ -107,5 +108,33 @@ describe("Perfil do estabelecimento", () => {
     expect(ImageManipulator.manipulateAsync).toHaveBeenNthCalledWith(1, "file://a.jpg", [crop, { resize: { width: 1280 } }], expect.objectContaining({ compress: 0.8, format: "jpeg" }));
     expect(ImageManipulator.manipulateAsync).toHaveBeenNthCalledWith(2, "file://a.jpg", [crop, { resize: { width: 640 } }], expect.anything());
     expect(jest.mocked(uploadShopPhoto).mock.calls[0][2].files.map((file) => [file.column, file.kind])).toEqual([["cover_path", "cover"], ["cover_thumb_path", "cover-thumb"]]);
+  });
+
+  it("opens with what the business already has", async () => {
+    Object.assign(mockShop, { categories: ["braids"], description: "Tranças com hora marcada" });
+    const view = await show();
+
+    expect(view.getByTestId("profile-name").props.value).toBe("Studio Lua");
+    expect(view.getByTestId("profile-description").props.value).toBe("Tranças com hora marcada");
+    expect(view.getByTestId("profile-category-braids").props.accessibilityState.checked).toBe(true);
+    expect(view.getByTestId("profile-category-spa").props.accessibilityState.checked).toBe(false);
+    expect(view.getByTestId("shop-cep").props.value).toBe("01310-100");
+    expect(view.getByTestId("shop-street").props.value).toBe("Rua A");
+    expect(view.getByTestId("shop-phone").props.value).toBe("(11) 99999-0000");
+  });
+
+  it("a typed CEP fills the address; an unknown one says so and keeps what was typed", async () => {
+    jest.mocked(lookupCep).mockResolvedValueOnce({ address: {}, status: "found" } as never);
+    jest.mocked(mergeCepResult).mockImplementation((address) => ({ ...address, city: "São Paulo", street: "Avenida Paulista" }));
+    const view = await show();
+
+    await fireEvent.changeText(view.getByTestId("shop-cep"), "04000000");
+    await waitFor(() => expect(view.getByTestId("shop-street").props.value).toBe("Avenida Paulista"));
+    expect(view.getByTestId("shop-city").props.value).toBe("São Paulo");
+
+    jest.mocked(lookupCep).mockResolvedValueOnce({ status: "not-found" });
+    await fireEvent.changeText(view.getByTestId("shop-cep"), "99999999");
+    expect(await view.findByText("CEP não encontrado, preencha o endereço.")).toBeVisible();
+    expect(view.getByTestId("shop-street").props.value).toBe("Avenida Paulista");
   });
 });
