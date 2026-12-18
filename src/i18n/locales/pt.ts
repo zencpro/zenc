@@ -1380,6 +1380,8 @@ export const pt: DeepStringRecord<typeof en> = {
       OWNER_STATUS_REQUEST_FAILED: "Não foi possível atualizar o status do agendamento.",
       PHONE_TAKEN: "Este número já está em outra conta. Se ele é seu, fale com a Zenc (contato@zencpro.com.br).",
       ACCOUNT_OWNED: "O cliente altera esses dados na conta Zenc.",
+      LINK_UNCONFIRMED: "Isto foi marcado pelo estabelecimento. Para mudar, fale com o estabelecimento.",
+      PHONE_CHANGE_LIMIT: "Limite de trocas de celular atingido. Tente mais tarde ou fale com a Zenc (contato@zencpro.com.br).",
       PROFILE_INVALID: "Informe seu nome e um telefone válido.",
       RECURRENCE_INVALID: "Escolha uma regra de recorrência válida dentro de 90 dias.",
       RECURRENCE_PRICE_INVALID: "Informe um preço de recorrência válido.",

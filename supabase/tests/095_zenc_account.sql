@@ -133,7 +133,11 @@ select is((select phone from public.profiles where user_id = pg_temp.u(6)), '819
 select lives_ok($$select pg_temp.signup(7, '{"full_name":"Dup","phone":"81966665555"}')$$, 'a taken phone does not break the signup');
 select is((select phone from public.profiles where user_id = pg_temp.u(7)), null, 'the second account has none');
 select pg_temp.as_user(pg_temp.u(7));
-select is(pg_temp.run($$select public.update_my_profile('Dup', '81 96666-5555')$$), 'P0066', 'saving a taken phone says so');
+select is(public.update_my_profile('Dup', '81 96666-5555') ->> 'code', 'P0066', 'saving a taken phone says so');
+-- The refusal counts towards the change limit (099); these cases are about something else.
+reset role;
+delete from public.phone_attempts;
+set local role authenticated;
 select is(pg_temp.run($$select public.update_my_profile('Dup', '+1 415 555 0100')$$), 'P0017', 'a new foreign number is refused');
 reset role;
 insert into public.customers (id, shop_id, user_id, full_name) values (pg_temp.id(3, 6), pg_temp.id(1, 1), pg_temp.u(7), 'Sem telefone');

@@ -1175,3 +1175,327 @@ begin
 end;
 $function$
 ;
+
+-- Phone changes reveal bookings: one a day and three in thirty days. The first number is free; a refused one counts.
+create table public.phone_attempts (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('first', 'changed', 'refused')),
+  at timestamptz not null default clock_timestamp()
+);
+create index phone_attempts_user_idx on public.phone_attempts (user_id, at);
+alter table public.phone_attempts enable row level security;
+revoke all on table public.phone_attempts from public, anon, authenticated;
+grant select, delete on table public.phone_attempts to service_role;
+
+alter table public.customer_phone_history drop constraint customer_phone_history_reason_check;
+alter table public.customer_phone_history add constraint customer_phone_history_reason_check
+  check (reason in ('migration', 'confirmed', 'shared_number', 'merge', 'sync', 'release'));
+
+create function public.lift_phone_limit(p_user uuid) returns void
+language sql security definer set search_path to '' as $$
+  delete from public.phone_attempts where user_id = p_user and kind <> 'first';
+$$;
+-- Support frees a number somebody else holds.
+create function public.release_phone(p_phone text) returns void
+language plpgsql security definer set search_path to '' as $$
+begin
+  insert into public.customer_phone_history (user_id, field, old_value, reason)
+  select p.user_id, 'phone', p.phone, 'release' from public.profiles p where p.phone = public.normalize_br_phone(p_phone);
+  update public.profiles set phone = null where phone = public.normalize_br_phone(p_phone);
+end;
+$$;
+revoke all on function public.lift_phone_limit(uuid), public.release_phone(text) from public, anon, authenticated;
+grant execute on function public.lift_phone_limit(uuid), public.release_phone(text) to service_role;
+
+drop function public.update_my_profile(text, text, text);
+CREATE OR REPLACE FUNCTION public.update_my_profile(p_full_name text, p_phone text, p_nickname text DEFAULT NULL::text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  actor uuid := auth.uid();
+  typed text := nullif(btrim(p_phone), '');
+  next_phone text;
+  current_phone text;
+begin
+  if actor is null then
+    raise exception using errcode = '42501', message = 'FORBIDDEN';
+  end if;
+  if btrim(coalesce(p_full_name, '')) = '' or char_length(btrim(coalesce(p_nickname, ''))) > 30 then
+    raise exception using errcode = 'P0017', message = 'PROFILE_INVALID';
+  end if;
+
+  select phone into current_phone from public.profiles where user_id = actor for update;
+  if typed is not null then
+    next_phone := public.normalize_br_phone(typed);
+    if next_phone is null then
+      -- A number stored before this rule, sent back unchanged, does not stop the rest of the save.
+      if regexp_replace(typed, '\D', '', 'g') = '' or not exists (select 1 from public.customers c where c.user_id = actor and c.phone is not null and public.same_phone(c.phone, typed)) then
+        raise exception using errcode = 'P0017', message = 'PROFILE_INVALID';
+      end if;
+      next_phone := current_phone;
+    end if;
+  end if;
+
+  if next_phone is not null and next_phone is distinct from current_phone and (
+      (select count(*) from public.phone_attempts t where t.user_id = actor and t.kind <> 'first' and t.at > clock_timestamp() - interval '1 day') >= 1
+      or (select count(*) from public.phone_attempts t where t.user_id = actor and t.kind <> 'first' and t.at > clock_timestamp() - interval '30 days') >= 3) then
+    raise exception using errcode = 'P0069', message = 'PHONE_CHANGE_LIMIT';
+  end if;
+
+  begin
+    update public.profiles
+    set full_name = btrim(p_full_name), nickname = nullif(btrim(p_nickname), ''), phone = next_phone, phone_taken = phone_taken and next_phone is null, updated_at = clock_timestamp()
+    where user_id = actor;
+  exception when unique_violation then
+    -- Answered as an error without raising: raising would undo the record of the attempt.
+    insert into public.phone_attempts (user_id, kind) values (actor, 'refused');
+    perform set_config('response.status', '400', true);
+
+    return json_build_object('code', 'P0066', 'message', 'PHONE_TAKEN', 'details', null, 'hint', null);
+  end;
+
+  if next_phone is distinct from current_phone then
+    if current_phone is null and not exists (select 1 from public.phone_attempts t where t.user_id = actor and t.kind = 'first') then
+      insert into public.phone_attempts (user_id, kind) values (actor, 'first');
+    elsif next_phone is not null then
+      insert into public.phone_attempts (user_id, kind) values (actor, 'changed');
+    elsif not exists (select 1 from public.phone_attempts t where t.user_id = actor and t.kind = 'first') then
+      -- Cleared: the next number is a change, not a first one.
+      insert into public.phone_attempts (user_id, kind) values (actor, 'first');
+    end if;
+    if next_phone is not null then
+      -- A new number brings the records under it.
+      begin
+        perform public.claim_my_records();
+      exception when others then
+        raise warning 'claim after phone change skipped: %', sqlerrm;
+      end;
+    end if;
+  end if;
+
+  return null;
+end;
+$function$
+;
+revoke all on function public.update_my_profile(text, text, text) from public, anon;
+grant execute on function public.update_my_profile(text, text, text) to authenticated;
+
+-- "Marina A.": what a business may see of an account it has no confirmed tie with.
+create function public.partial_name(p_user uuid) returns text
+language sql stable security definer set search_path to '' as $$
+  select w[1] || case when cardinality(w) > 1 then ' ' || upper(left(w[cardinality(w)], 1)) || '.' else '' end
+  from (select regexp_split_to_array(btrim(public.account_name(p_user)), '\s+') as w) x;
+$$;
+
+create function public.has_own_activity(p_customer uuid, p_user uuid) returns boolean
+language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.appointments a where a.customer_id = p_customer and public.booked_by_account(a.id))
+    or exists (select 1 from public.customer_packages p where p.customer_id = p_customer and p.sold_by_user_id = p_user)
+    or exists (select 1 from public.recurrence_requests r where r.customer_id = p_customer);
+$$;
+
+-- What the account booked or asked for, moved to another record of the same business.
+create function public.move_own_items(p_from uuid, p_to uuid, p_user uuid) returns void
+language plpgsql security definer set search_path to '' as $$
+begin
+  update public.recurrence_series s set customer_id = p_to
+  where s.customer_id = p_from and exists (select 1 from public.recurrence_requests r where r.series_id = s.id);
+  update public.appointments a set customer_id = p_to where a.customer_id = p_from and public.booked_by_account(a.id);
+  update public.recurrence_requests set customer_id = p_to where customer_id = p_from;
+  update public.customer_packages set customer_id = p_to where customer_id = p_from and sold_by_user_id = p_user;
+end;
+$$;
+
+create function public.drop_notices(p_user uuid, p_appointments uuid[], p_packages uuid[]) returns void
+language sql security definer set search_path to '' as $$
+  delete from public.notifications n where n.user_id = p_user and (n.appointment_id = any(p_appointments) or n.params ->> 'customer_package_id' = any(p_packages::text[]));
+  delete from public.notification_outbox o where o.recipient_user_id = p_user and o.sent_at is null and o.appointment_id = any(p_appointments);
+$$;
+
+-- "Não reconheço": the account refuses something the business booked. The business is not told.
+create function public.refuse_item(p_appointment_id uuid default null, p_package_id uuid default null) returns void
+language plpgsql security definer set search_path to '' as $$
+declare
+  actor uuid := auth.uid();
+  rec public.customers%rowtype;
+  link public.customer_links%rowtype;
+  appt public.appointments%rowtype;
+  pkg public.customer_packages%rowtype;
+  series uuid;
+  disputed uuid := p_package_id;
+  appointment_ids uuid[];
+  other uuid;
+begin
+  if p_appointment_id is not null then
+    select a.* into appt from public.appointments a join public.customers c on c.id = a.customer_id and c.user_id = actor
+    where a.id = p_appointment_id and not a.hidden_from_customer;
+    if appt.id is null or public.booked_by_account(appt.id) then
+      raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+    end if;
+    select i.customer_package_id into disputed from public.customer_package_items i where i.id = appt.customer_package_item_id;
+    series := appt.recurrence_series_id;
+  end if;
+  if disputed is not null then
+    select p.* into pkg from public.customer_packages p join public.customers c on c.id = p.customer_id and c.user_id = actor
+    where p.id = disputed and not p.hidden_from_customer;
+    if pkg.id is null or pkg.sold_by_user_id = actor then
+      raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+    end if;
+  end if;
+
+  select c.* into rec from public.customers c where c.id = coalesce(appt.customer_id, pkg.customer_id) and c.user_id = actor;
+  if rec.id is null then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('link:' || rec.shop_id || ':' || actor, 0));
+  select * into rec from public.customers where id = rec.id for update;
+  select * into link from public.customer_links l where l.customer_id = rec.id and l.user_id = actor and l.ended_at is null order by l.id limit 1;
+  if link.id is null then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
+
+  select coalesce(array_agg(a.id), array[]::uuid[]) into appointment_ids from public.appointments a
+  where a.customer_id = rec.id and (a.id = p_appointment_id
+    or (disputed is not null and a.customer_package_item_id in (select i.id from public.customer_package_items i where i.customer_package_id = disputed))
+    or (series is not null and a.recurrence_series_id = series));
+
+  if not public.has_own_activity(rec.id, actor) then
+    -- The whole record goes back to being only the business's, as it typed it.
+    select coalesce(array_agg(a.id), array[]::uuid[]) into appointment_ids from public.appointments a where a.customer_id = rec.id;
+    perform public.drop_notices(actor, appointment_ids, array(select p.id from public.customer_packages p where p.customer_id = rec.id));
+    update public.customers set user_id = null, full_name = link.typed_name, phone = link.typed_phone,
+      email = case when exists (select 1 from public.customers x where x.shop_id = rec.shop_id and x.id <> rec.id and lower(x.email) = lower(link.typed_email)) then null else link.typed_email end,
+      updated_at = clock_timestamp()
+    where id = rec.id;
+    update public.customer_links set ended_at = clock_timestamp(), ended_reason = 'refused' where customer_id = rec.id and ended_at is null;
+    update public.appointments set hidden_from_customer = false where customer_id = rec.id;
+    update public.customer_packages set hidden_from_customer = false where customer_id = rec.id;
+  else
+    perform public.drop_notices(actor, appointment_ids, array[disputed]);
+    insert into public.customers (shop_id, full_name, phone) values (rec.shop_id, link.typed_name, link.typed_phone) returning id into other;
+    update public.recurrence_series set customer_id = other where id = series and customer_id = rec.id;
+    update public.customer_packages set customer_id = other where id = disputed;
+    update public.appointments set customer_id = other where id = any(appointment_ids);
+    insert into public.customer_links (shop_id, customer_id, user_id, matched_by, typed_name, typed_phone, typed_email, ended_at, ended_reason)
+    values (rec.shop_id, other, actor, link.matched_by, link.typed_name, link.typed_phone, link.typed_email, clock_timestamp(), 'refused');
+  end if;
+
+  update public.appointments set refused_at = clock_timestamp() where id = p_appointment_id or (p_appointment_id is null and id = any(appointment_ids));
+end;
+$$;
+
+-- The business corrects the number or e-mail that matched a join nobody confirmed: the join ends, nothing is blocked.
+create function public.end_link_on_corrected_contact() returns trigger
+language plpgsql security definer set search_path to '' as $$
+declare account uuid := old.user_id; own uuid;
+begin
+  if not public.is_shop_owner(new.shop_id) or not exists (
+    select 1 from public.customer_links l where l.customer_id = new.id and l.ended_at is null and (
+      (l.matched_by = 'phone' and old.phone is not null and not public.same_phone(old.phone, new.phone))
+      or (l.matched_by = 'email' and old.email is not null and lower(old.email) is distinct from lower(new.email)))) then
+    return null;
+  end if;
+
+  update public.customer_links set ended_at = clock_timestamp(), ended_reason = 'contact_corrected' where customer_id = new.id and ended_at is null;
+  update public.customers set user_id = null where id = new.id;
+  update public.appointments set hidden_from_customer = false where customer_id = new.id;
+  update public.customer_packages set hidden_from_customer = false where customer_id = new.id;
+  if public.has_own_activity(new.id, account) then
+    insert into public.customers (shop_id, user_id, full_name) values (new.shop_id, account, public.partial_name(account)) returning id into own;
+    perform public.move_own_items(new.id, own, account);
+  end if;
+  perform public.drop_notices(account, array(select a.id from public.appointments a where a.customer_id = new.id), array(select p.id from public.customer_packages p where p.customer_id = new.id));
+
+  return null;
+end;
+$$;
+create trigger customers_end_link_on_correction after update of phone, email on public.customers
+for each row when (old.user_id is not null and old.confirmed_at is null) execute function public.end_link_on_corrected_contact();
+
+revoke all on function public.partial_name(uuid), public.has_own_activity(uuid, uuid), public.move_own_items(uuid, uuid, uuid),
+  public.drop_notices(uuid, uuid[], uuid[]), public.end_link_on_corrected_contact() from public, anon, authenticated;
+revoke all on function public.refuse_item(uuid, uuid) from public, anon;
+grant execute on function public.refuse_item(uuid, uuid) to authenticated;
+
+CREATE OR REPLACE FUNCTION public.prepare_account_deletion()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  actor uuid := auth.uid();
+  actor_role text;
+  my_professional uuid;
+  rec public.customers%rowtype;
+  anonymous uuid;
+begin
+  select role::text into actor_role from public.profiles where user_id = actor;
+  if actor is null or coalesce(actor_role, '') not in ('customer', 'professional') then
+    raise exception using errcode = '42501', message = 'FORBIDDEN';
+  end if;
+
+  select id into my_professional from public.professionals where user_id = actor;
+
+  -- Everything is checked before anything is touched.
+  if exists (
+    select 1 from public.appointments a
+    join public.customers c on c.id = a.customer_id and c.shop_id = a.shop_id
+    where c.user_id = actor and a.status in ('scheduled', 'confirmed') and a.starts_at > clock_timestamp()
+      -- What the business booked on a number-only join nobody proved cannot be cancelled by the account: it does not block.
+      and (public.booked_by_account(a.id) or not public.link_restricted(c.id))
+  ) or exists (
+    select 1 from public.recurrence_series s
+    join public.customers c on c.id = s.customer_id and c.shop_id = s.shop_id
+    where c.user_id = actor and s.active
+      and (exists (select 1 from public.recurrence_requests r where r.series_id = s.id) or not public.link_restricted(c.id))
+  ) or exists (
+    select 1 from public.appointments a
+    where a.professional_id = my_professional and a.status in ('scheduled', 'confirmed') and a.starts_at > clock_timestamp()
+  ) or exists (
+    select 1 from public.recurrence_series s
+    join public.professional_services bs on bs.id = s.professional_service_id
+    where bs.professional_id = my_professional and s.active
+  ) then
+    raise exception using errcode = 'P0018', message = 'ACCOUNT_DELETION_BLOCKED';
+  end if;
+
+  -- A join never confirmed: the business keeps its own record as it typed it; what the account booked goes anonymous.
+  for rec in select c.* from public.customers c where c.user_id = actor and public.record_private(c.id) for update loop
+    if public.has_own_activity(rec.id, actor) then
+      update public.customers set user_id = null where id = rec.id;
+      insert into public.customers (shop_id, full_name, active, anonymized_at, archived_at)
+      values (rec.shop_id, 'Cliente removido', false, clock_timestamp(), clock_timestamp()) returning id into anonymous;
+      perform public.move_own_items(rec.id, anonymous, actor);
+    else
+      update public.customers set user_id = null where id = rec.id;
+    end if;
+    update public.customer_links set ended_at = clock_timestamp(), ended_reason = 'account_deleted' where customer_id = rec.id and ended_at is null;
+    update public.appointments set hidden_from_customer = false where customer_id = rec.id;
+    update public.customer_packages set hidden_from_customer = false where customer_id = rec.id;
+  end loop;
+  -- What a business typed about this person goes with a confirmed record too (a refusal keeps only the number, which blocks).
+  update public.customer_links set typed_name = null, typed_email = null, typed_phone = case when ended_reason = 'refused' then typed_phone end
+  where customer_id in (select c.id from public.customers c where c.user_id = actor);
+
+  -- The history of those records holds their old names and phones: it goes with them.
+  delete from public.customer_phone_history h
+  where h.user_id = actor or h.customer_id in (select c.id from public.customers c where c.user_id = actor);
+
+  update public.customers
+  set full_name = 'Cliente removido', email = null, phone = null, user_id = null,
+      anonymized_at = clock_timestamp(), active = false,
+      archived_at = coalesce(archived_at, clock_timestamp()), updated_at = clock_timestamp()
+  where user_id = actor;
+
+  update public.professionals
+  set name = 'Barbeiro removido', user_id = null, active = false, bio = null, avatar_url = null,
+      archived_at = coalesce(archived_at, clock_timestamp()), updated_at = clock_timestamp()
+  where id = my_professional;
+end;
+$function$
+;

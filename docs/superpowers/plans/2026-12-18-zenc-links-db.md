@@ -25,6 +25,6 @@
 ## Tasks
 - [x] 1. Links and joins: table, `link_record`, staff paths, e-mail path, claim by phone, concurrency-safe. Test `097_customer_links.sql`.
 - [x] 2. Confirmation (N), restrictions (O), hidden history (K), what the account may read. Test `098_link_restrictions.sql`.
-- [ ] 3. Refusal, contact correction, phone limits (M), deletion, export. Test `099_link_refusal_limits.sql`; `095` updated for the json answer; the two error codes in the app.
+- [x] 3. Refusal, contact correction, phone limits (M), deletion, export. Test `099_link_refusal_limits.sql`; `095` updated for the json answer; the two error codes in the app.
 - [ ] 4. Concurrency script, production counts (`docs/ops/precheck-0117.sql`), rollback, old app with new database, real PostgREST check.
 - [ ] 5. Gates, push, report.

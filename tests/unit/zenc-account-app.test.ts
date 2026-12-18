@@ -90,6 +90,14 @@ describe("the account is the source on the customer's own screens", () => {
     expect(i18n.t("errors.codes.ACCOUNT_OWNED")).toBe("O cliente altera esses dados na conta Zenc.");
   });
 
+  it.each([
+    ["P0068", "LINK_UNCONFIRMED", "Isto foi marcado pelo estabelecimento. Para mudar, fale com o estabelecimento."],
+    ["P0069", "PHONE_CHANGE_LIMIT", "Limite de trocas de celular atingido. Tente mais tarde ou fale com a Zenc (contato@zencpro.com.br)."],
+  ])("explains %s", (sql, code, text) => {
+    expect(toDomainError({ code: sql }).code).toBe(code);
+    expect(i18n.t(`errors.codes.${code}` as never)).toBe(text);
+  });
+
   it("claims the walk-in history once when the customer area opens", async () => {
     const view = await show(CustomerLayout);
 

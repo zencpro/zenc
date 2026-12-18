@@ -29,6 +29,8 @@ export type DomainErrorCode =
   | "PROFILE_INVALID"
   | "PHONE_TAKEN"
   | "ACCOUNT_OWNED"
+  | "LINK_UNCONFIRMED"
+  | "PHONE_CHANGE_LIMIT"
   | "ACCOUNT_DELETION_BLOCKED"
   | "ACCOUNT_REQUEST_FAILED"
   | "PROFESSIONAL_NOT_LINKED"
@@ -224,6 +226,10 @@ export function toDomainError(error: { code?: string; details?: string | null; m
       return new DomainError("PHONE_TAKEN", "That number is already on another account.");
     case "P0067":
       return new DomainError("ACCOUNT_OWNED", "The customer changes this on their Zenc account.");
+    case "P0068":
+      return new DomainError("LINK_UNCONFIRMED", "The business booked this. Talk to them to change it.");
+    case "P0069":
+      return new DomainError("PHONE_CHANGE_LIMIT", "Phone change limit reached.");
     case "P0061":
       return new DomainError("TEAM_ALREADY_MEMBER", "This person is already on the team.");
     case "P0062":
