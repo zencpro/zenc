@@ -127,7 +127,7 @@ export const pt: DeepStringRecord<typeof en> = {
       fullNameTooLong: "Use até 100 caracteres.",
       password: "Use pelo menos 8 caracteres.",
       nickname: "Use até 30 caracteres.",
-      phone: "Informe um telefone válido.",
+      phone: "Informe DDD + número",
     },
   },
   home: {

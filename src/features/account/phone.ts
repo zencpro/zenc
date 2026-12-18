@@ -14,6 +14,16 @@ function withoutPrefixes(input: string) {
   return digits;
 }
 
+// The same rule as the database's normalize_br_phone (one table of cases tests both): the number as stored, or null when it is not one.
+export function normalizeBrPhone(input: string) {
+  let digits = withoutPrefixes(input);
+
+  // A mobile written from before the 9th digit.
+  if (/^\d{2}[6-9]\d{7}$/.test(digits)) digits = `${digits.slice(0, 2)}9${digits.slice(2)}`;
+
+  return /^[1-9][1-9](9\d{8}|[2-5]\d{7})$/.test(digits) ? digits : null;
+}
+
 export function phoneDigits(input: string) {
   return withoutPrefixes(input).slice(0, 11);
 }

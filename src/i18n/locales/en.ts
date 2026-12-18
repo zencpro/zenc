@@ -128,7 +128,7 @@ export const en = {
       fullNameTooLong: "Use up to 100 characters.",
       password: "Use at least 8 characters.",
       nickname: "Use up to 30 characters.",
-      phone: "Enter a valid phone number.",
+      phone: "Enter area code + number",
     },
   },
   home: {

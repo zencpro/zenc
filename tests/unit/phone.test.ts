@@ -1,4 +1,9 @@
-import { formatPhone, phoneDigits, phoneFromEdit } from "../../src/features/account/phone";
+import { readFileSync } from "fs";
+import { join } from "path";
+
+import { parseSignupInput } from "../../src/features/auth/validation";
+import i18n from "../../src/i18n";
+import { formatPhone, normalizeBrPhone, phoneDigits, phoneFromEdit } from "../../src/features/account/phone";
 
 describe("phoneDigits", () => {
   it("keeps digits only", () => {
@@ -90,5 +95,34 @@ describe("phoneFromEdit", () => {
     ["the first paste", "", "011 91234-5678", "11912345678"],
   ])("%s", (_name, previous, next, digits) => {
     expect(phoneFromEdit(previous, next)).toBe(digits);
+  });
+});
+
+// The rows of the database test, so that the app and normalize_br_phone cannot drift apart.
+const cases = [...readFileSync(join(__dirname, "..", "..", "supabase", "tests", "102_phone_cases.sql"), "utf8").matchAll(/^ {2}\('([^']*)', (?:'(\d+)'|NULL)\)[,;]$/gm)]
+  .map((match) => [match[1], match[2] ?? null] as const);
+
+describe("normalizeBrPhone matches the server's rule", () => {
+  it("reads the shared table", () => {
+    expect(cases.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it.each(cases)("%s -> %s", (typed, stored) => {
+    expect(normalizeBrPhone(typed)).toBe(stored);
+  });
+});
+
+describe("the signup form refuses what the server would drop", () => {
+  const form = { acceptedTerms: true, confirmPassword: "Valor-de-teste-1", email: "a@b.com", fullName: "Marina", nickname: "", password: "Valor-de-teste-1" };
+
+  it.each(cases.filter(([typed, stored]) => typed && !stored && /\d/.test(typed)))("%s", async (typed) => {
+    expect(parseSignupInput({ ...form, phone: typed })).toEqual({ errors: { phone: "auth.validation.phone" }, ok: false });
+  });
+
+  it("accepts an empty or a good one, and says what to type", async () => {
+    expect(parseSignupInput({ ...form, phone: "" }).ok).toBe(true);
+    expect(parseSignupInput({ ...form, phone: "81999991234" }).ok).toBe(true);
+    await i18n.changeLanguage("pt");
+    expect(i18n.t("auth.validation.phone")).toBe("Informe DDD + número");
   });
 });

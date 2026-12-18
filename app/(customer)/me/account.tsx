@@ -15,7 +15,7 @@ import { PhoneInput } from "../../../src/components/ui/MaskedInputs";
 import { Screen } from "../../../src/components/ui/Screen";
 import { changeEmail, updateMyProfile, uploadMyAvatar } from "../../../src/features/account/api";
 import { base64ToArrayBuffer, validateAvatar } from "../../../src/features/account/avatar";
-import { phoneDigits } from "../../../src/features/account/phone";
+import { normalizeBrPhone, phoneDigits } from "../../../src/features/account/phone";
 import { isValidEmail } from "../../../src/features/account/security";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
 import { listMyCustomers } from "../../../src/features/customers/api";
@@ -39,6 +39,7 @@ export default function AccountScreen() {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [nickname, setNickname] = useState("");
+  const [phoneError, setPhoneError] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [changingEmail, setChangingEmail] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -53,6 +54,12 @@ export default function AccountScreen() {
 
   useEffect(() => setNickname(profile.data?.nickname ?? ""), [profile.data?.nickname]);
 
+  const stored = phoneDigits(profile.data?.phone ?? customer?.phone ?? "");
+  // A number that is not one is said on the field. One stored before this rule, sent back unchanged, is left to the server.
+  const submit = () => {
+    if (phone && phone !== stored && !normalizeBrPhone(phone)) return setPhoneError(true);
+    save.mutate();
+  };
   const save = useMutation({
     mutationFn: () => updateMyProfile(supabase, { fullName, nickname: nickname.trim() || null, phone: phone.trim() || null }),
     onError: (caught) => fail(caught, t("profile.saveError")),
@@ -120,8 +127,8 @@ export default function AccountScreen() {
 
             <Input {...field(0)} autoCapitalize="words" autoComplete="name" label={t("common.fullName")} maxLength={100} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="profile-name" value={fullName} />
             <Input {...field(1)} autoCapitalize="words" label={t("common.nicknameOptional")} onChangeText={setNickname} placeholder={t("examples.nickname")} testID="profile-nickname" value={nickname} />
-            <PhoneInput {...field(2)} label={t("common.phoneOptional")} onChangeValue={setPhone} onSubmitEditing={() => !save.isPending && profile.data && save.mutate()} returnKeyType="done" testID="profile-phone" value={phone} />
-            <Button disabled={save.isPending || !profile.data} label={t("profile.save")} onPress={() => save.mutate()} testID="profile-save" />
+            <PhoneInput {...field(2)} label={t("common.phoneOptional")} error={phoneError ? t("auth.validation.phone") : undefined} onChangeValue={(value) => { setPhone(value); setPhoneError(false); }} onSubmitEditing={() => !save.isPending && profile.data && submit()} returnKeyType="done" testID="profile-phone" value={phone} />
+            <Button disabled={save.isPending || !profile.data} label={t("profile.save")} onPress={submit} testID="profile-save" />
 
             <Text className="pt-2 text-sm font-sans-medium text-neutral-600">{t("profile.account.emailLabel")}</Text>
             <Text className="text-base font-sans text-ink" testID="account-email">{session?.user.email}</Text>

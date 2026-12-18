@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { normalizeBrPhone } from "../account/phone";
+
 export type SignupInput = {
   acceptedTerms: true;
   email: string;
@@ -25,7 +27,7 @@ const signupSchema = z
     .string()
     .trim()
     .transform((value) => (value === "" ? null : value))
-    .refine((value) => value === null || /^[0-9+()\s-]{8,20}$/.test(value), "auth.validation.phone"),
+    .refine((value) => value === null || normalizeBrPhone(value) !== null, "auth.validation.phone"),
   confirmPassword: z.string(),
 })
   .refine((value) => value.password === value.confirmPassword, {
