@@ -54,7 +54,7 @@ select is(
 );
 
 select set_config('request.jwt.claim.sub', 'fa000000-0000-0000-0000-000000000005', true);
-select is((select full_name from public.ensure_my_customer('fa100000-0000-0000-0000-000000000001')), 'Pre A', 'the e-mail claim links the pre-created row of that shop');
+select is((select id from public.ensure_my_customer('fa100000-0000-0000-0000-000000000001')), 'fa300000-0000-0000-0000-000000000001'::uuid, 'the e-mail claim links the pre-created row of that shop');
 reset role;
 select is(
   (select user_id from public.customers where id = 'fa300000-0000-0000-0000-000000000002'),
