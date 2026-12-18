@@ -59,7 +59,10 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select set_config('request.jwt.claim.sub', 'f0000000-0000-0000-0000-000000000002', true);
 select is((select id from public.ensure_my_customer('f1000000-0000-0000-0000-000000000001')), 'f3000000-0000-0000-0000-000000000001'::uuid, 'a confirmed signup claims the existing same-email customer');
-select is((select full_name from public.ensure_my_customer('f1000000-0000-0000-0000-000000000001')), 'Pre Confirmed', 'the claimed row keeps its history and name');
+-- What the business typed stays on the row; the account is answered with its own name until the link is confirmed (0117).
+reset role;
+select is((select full_name from public.customers where id = 'f3000000-0000-0000-0000-000000000001'), 'Pre Confirmed', 'the claimed row keeps its history and name');
+set local role authenticated;
 
 select set_config('request.jwt.claim.sub', 'f0000000-0000-0000-0000-000000000003', true);
 select isnt((select id from public.ensure_my_customer('f1000000-0000-0000-0000-000000000001')), 'f3000000-0000-0000-0000-000000000002'::uuid, 'an unconfirmed signup never claims');
