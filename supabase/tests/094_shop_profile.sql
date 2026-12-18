@@ -3,6 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 
 select no_plan();
+-- The storage service deletes with this set; without it a trigger refuses every direct delete and the policies would never be reached.
+set local storage.allow_delete_query = 'true';
 
 create function pg_temp.u(n integer) returns uuid language sql as $$ select ('94000000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 create function pg_temp.as_user(who uuid) returns void language sql as $$
@@ -33,6 +35,11 @@ $$;
 create function pg_temp.upload(path text) returns text language sql as $$
   select pg_temp.run(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'shop-photos', path))
 $$;
+create function pg_temp.touch(what text) returns text language sql as $$
+  select pg_temp.run(case what
+    when 'update' then $q$update storage.objects set name = name where bucket_id = 'shop-photos' and name = '94100000-0000-0000-0000-000000000001/cover-1.jpg'$q$
+    else $q$delete from storage.objects where bucket_id = 'shop-photos' and name = '94100000-0000-0000-0000-000000000001/cover-1.jpg'$q$ end)
+$$;
 create function pg_temp.listed(shop uuid) returns boolean language sql security definer as $$ select public.is_shop_listed(s) from public.shops s where s.id = shop $$;
 
 select is((select public from storage.buckets where id = 'shop-photos'), true, 'the bucket is public');
@@ -60,6 +67,15 @@ select is(pg_temp.upload('94100000-0000-0000-0000-000000000001/logo-2.jpg'), 'ok
 select pg_temp.as_user(pg_temp.u(3));
 select is(pg_temp.patch($$description = 'x'$$), 'ok:0', 'a professional cannot edit');
 select is(pg_temp.upload('94100000-0000-0000-0000-000000000001/cover-9.jpg'), '42501', 'nor upload');
+select is(pg_temp.touch('update'), 'ok:0', 'nor replace a file');
+select is(pg_temp.touch('delete'), 'ok:0', 'nor delete one');
+select pg_temp.as_user(pg_temp.u(1));
+select is(pg_temp.touch('update'), 'ok:1', 'the owner replaces a file');
+select is(pg_temp.touch('delete'), 'ok:1', 'and deletes it');
+reset role;
+set local role anon;
+select is(pg_temp.upload('94100000-0000-0000-0000-000000000001/cover-8.jpg'), '42501', 'visitors cannot upload');
+reset role;
 select pg_temp.as_user(pg_temp.u(4));
 select is(pg_temp.patch($$description = 'x'$$), 'ok:0', 'a customer cannot edit');
 select is(pg_temp.upload('94100000-0000-0000-0000-000000000001/cover-9.jpg'), '42501', 'nor upload');
