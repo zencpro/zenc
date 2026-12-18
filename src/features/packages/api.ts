@@ -110,6 +110,7 @@ export async function getCustomerPackage(supabase: Client, id: string): Promise<
   return {
     ...sold,
     appointments,
+    ...(row.shop_timezone ? { shopTimezone: String(row.shop_timezone) } : {}),
     noShowCount: appointments.filter((appointment) => appointment.status === "no_show").length,
     remainingTotal: sold.items.reduce((sum, item) => sum + item.remaining, 0),
     totalUnits: sold.items.reduce((sum, item) => sum + item.quantity, 0),

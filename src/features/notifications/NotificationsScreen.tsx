@@ -71,9 +71,9 @@ export default function NotificationsScreen() {
     router.push(inboxRoute(item.kind, role, { appointmentId: item.appointmentId, startsAt: item.params.startsAt }) as never);
   };
 
-  const when = (startsAt: string) => {
+  const when = (startsAt: string, timeZone?: string) => {
     if (!startsAt) return "";
-    const local = formatInstantInShopTime(new Date(startsAt));
+    const local = formatInstantInShopTime(new Date(startsAt), timeZone);
 
     return `${formatDateNumeric(local.localDate, language)} ${local.localTime}`;
   };
@@ -115,7 +115,7 @@ export default function NotificationsScreen() {
                             amount: item.params.amountCents === null ? "" : formatPriceBRL(item.params.amountCents),
                             professionalName: item.params.professionalName,
                             customerName: item.params.customerName,
-                            date: item.kind === "payout_paid" ? formatDayMonth(item.params.paidOn) : when(item.params.startsAt),
+                            date: item.kind === "payout_paid" ? formatDayMonth(item.params.paidOn) : when(item.params.startsAt, item.businessTimezone),
                             name: item.params.name ?? "",
                             names: item.params.professionalNames,
                             label: recurrenceLabel(t, item.params.intervalWeeks ?? 1),

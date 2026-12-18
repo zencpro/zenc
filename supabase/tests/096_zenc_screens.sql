@@ -43,6 +43,7 @@ select pg_temp.as_user(pg_temp.u(4));
 select is((select string_agg(shop_name || '/' || shop_slug || '/' || coalesce(paid_at::text, '-'), ',' order by shop_name) from public.list_customer_packages()), 'Shop 1/t96-1/-,Shop 2/t96-2/-', 'the customer''s packages of every business, never the payment');
 select is((select count(*)::int from public.list_customer_packages(pg_temp.id(1, 1))), 1, 'the old call for one business still answers');
 select is((select public.get_customer_package((select id from public.list_customer_packages(pg_temp.id(1, 2)))) ->> 'shop_slug'), 't96-2', 'the package names its business');
+select is((select public.get_customer_package((select id from public.list_customer_packages(pg_temp.id(1, 2)))) ->> 'shop_timezone'), 'America/Sao_Paulo', 'and its time zone');
 select is((select string_agg(shop_name, ',' order by shop_name) from public.list_my_recurrence_requests()), 'Shop 1,Shop 2', 'plan requests of every business, named');
 select is((select count(*)::int from public.list_my_recurrence_requests(pg_temp.id(1, 1))), 1, 'and of one, as before');
 

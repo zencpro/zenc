@@ -43,6 +43,8 @@ jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: ()
 import CustomerLayout from "../../app/(customer)/_layout";
 import RecurrenceScreen from "../../app/(customer)/me/recurrence";
 import CustomerPackagesScreen from "../../app/(customer)/me/packages";
+import { getCustomerPackage } from "../../src/features/packages/api";
+import { PackageDetail } from "../../src/features/packages/PackageDetail";
 import { listNotifications } from "../../src/features/notifications/inbox-api";
 import { PhoneTakenNotice } from "../../src/features/account/PhoneTakenNotice";
 import { useBookAsCustomer } from "../../src/features/account/use-book-as-customer";
@@ -89,12 +91,13 @@ describe("packages and plans across businesses", () => {
 
 describe("notifications across businesses", () => {
   it("a customer's inbox has no business filter and names each one; a staff's stays on theirs", async () => {
-    mockRows = [{ appointment_id: null, created_at: "2099-01-01T00:00:00Z", id: "n1", kind: "appointment_confirmed", params: {}, read_at: null, shops: { name: "Loja 2" } }];
+    mockRows = [{ appointment_id: null, created_at: "2099-01-01T00:00:00Z", id: "n1", kind: "appointment_confirmed", params: {}, read_at: null, shops: { name: "Loja 2", timezone: "America/Manaus" } }];
 
     const mine = await listNotifications(mockSupabase as never, null);
 
     expect(calls.some(([method]) => method === "or")).toBe(false);
     expect(mine[0].businessName).toBe("Loja 2");
+    expect(mine[0].businessTimezone).toBe("America/Manaus");
     calls.length = 0;
     await listNotifications(mockSupabase as never, "shop1");
     expect(calls).toContainEqual(["or", ["shop_id.eq.shop1,shop_id.is.null"]]);
@@ -109,6 +112,18 @@ describe("notifications across businesses", () => {
     await show(Probe);
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("count_unread_notifications", { p_shop_id: null }));
+  });
+});
+
+describe("a package of another business", () => {
+  it("shows its appointments at that business's local time", async () => {
+    const detail = { ...sold(2), appointments: [{ id: "a1", price_cents: 1, professional_id: "p", professional_name: "Bia", service_id: "s", service_name: "Unha", starts_at: "2099-01-05T13:00:00Z", status: "scheduled" }], shop_timezone: "America/Manaus" };
+
+    mockRpc.mockResolvedValue({ data: detail, error: null });
+    const value = await getCustomerPackage(mockSupabase as never, "pk2");
+    const view = await render(React.createElement(PackageDetail, { detail: value, role: "customer" }));
+
+    expect(view.getByText(/09:00/)).toBeTruthy();
   });
 });
 

@@ -64,6 +64,7 @@ begin
   return jsonb_build_object(
     'id', cp.id, 'customer_id', cp.customer_id,
     'shop_id', cp.shop_id,
+    'shop_timezone', (select s.timezone from public.shops s where s.id = cp.shop_id),
     'shop_name', (select s.name from public.shops s where s.id = cp.shop_id),
     'shop_slug', (select s.slug from public.shops s where s.id = cp.shop_id),
     'customer_name', (select c.full_name from public.customers c where c.id = cp.customer_id and c.shop_id = cp.shop_id),

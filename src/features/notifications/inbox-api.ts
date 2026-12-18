@@ -25,6 +25,7 @@ export type InboxItem = {
   appointmentId: string | null;
   // Which business it is about; a customer's inbox spans them.
   businessName?: string;
+  businessTimezone?: string;
   createdAt: string;
   id: string;
   kind: InboxKind;
@@ -39,7 +40,7 @@ type Row = {
   kind: InboxKind;
   params: { amount_cents?: number; price_on_request?: boolean; package_name?: string; professional_name?: string; professional_names?: string[]; count?: number; customer_name?: string; interval_weeks?: number; name?: string; paid_on?: string; service_name?: string; starts_at?: string };
   read_at: string | null;
-  shops?: { name: string } | null;
+  shops?: { name: string; timezone?: string } | null;
 };
 
 // "Ana, Caio +2": the first names plus how many more are due than were listed.
@@ -51,13 +52,13 @@ function namesLabel(names: string[], count: number) {
 
 // With a business (staff): its rows plus the unscoped ones. Without (a customer): every business's.
 export async function listNotifications(supabase: Client, shopId: string | null, limit = 50): Promise<InboxItem[]> {
-  const all = supabase.from("notifications").select("id, kind, appointment_id, params, read_at, created_at, shops(name)");
+  const all = supabase.from("notifications").select("id, kind, appointment_id, params, read_at, created_at, shops(name, timezone)");
   const { data, error } = await (shopId ? all.or(`shop_id.eq.${shopId},shop_id.is.null`) : all).order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
 
   return ((data ?? []) as unknown as Row[]).map((row) => ({
     appointmentId: row.appointment_id,
-    ...(row.shops ? { businessName: row.shops.name } : {}),
+    ...(row.shops ? { businessName: row.shops.name, businessTimezone: row.shops.timezone } : {}),
     createdAt: row.created_at,
     id: row.id,
     kind: row.kind,
