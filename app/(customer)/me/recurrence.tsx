@@ -32,7 +32,9 @@ import {
   cancelMyRecurrenceRequest, listMyRecurrenceRequests, requestDisplayStatus, requestRecurrence, requestSeriesCancellation,
 } from "../../../src/features/recurrence/requests-api";
 import type { RecurrenceRequest } from "../../../src/features/recurrence/requests-api";
+import { useBookAsCustomer } from "../../../src/features/account/use-book-as-customer";
 import { useCurrentShop } from "../../../src/features/shops/CurrentShopProvider";
+import { useOpenOnBusiness } from "../../../src/features/shops/open-on-business";
 import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
@@ -75,7 +77,10 @@ export default function CustomerRecurrenceScreen() {
 
   const shopId = useCurrentShop().shop?.id ?? "";
   const professionals = useQuery({ enabled: Boolean(shopId), queryFn: () => listPublicProfessionals(supabase, shopId), queryKey: ["public-professionals", shopId] });
-  const requests = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyRecurrenceRequests(supabase, shopId), queryKey: ["my-recurrence-requests", shopId] });
+  // Every business's plans; a new one, or a change, is asked on that business's own address.
+  const requests = useQuery({ queryFn: () => listMyRecurrenceRequests(supabase, null), queryKey: ["my-recurrence-requests", "all"] });
+  const openOn = useOpenOnBusiness();
+  const bookAsCustomer = useBookAsCustomer();
 
   // Plan-first: every professional's plans merged, so one plan lists the professionals that offer it.
   const professionalList = professionals.data ?? [];
@@ -97,7 +102,8 @@ export default function CustomerRecurrenceScreen() {
   const all = requests.data ?? [];
   const currentPlans = all.filter((request) => CURRENT.includes(requestDisplayStatus(request)));
   const history = all.filter((request) => !CURRENT.includes(requestDisplayStatus(request)));
-  const currentPlan = currentPlans[0] ?? null;
+  const here = (request: RecurrenceRequest) => !request.shopId || request.shopId === shopId;
+  const currentPlan = currentPlans.find(here) ?? null;
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["my-recurrence-requests"] });
   const resetFlow = () => {
@@ -113,14 +119,14 @@ export default function CustomerRecurrenceScreen() {
     mutationFn: () => {
       const status = currentPlan ? requestDisplayStatus(currentPlan) : null;
 
-      return requestRecurrence(supabase, {
+      return bookAsCustomer(() => requestRecurrence(supabase, {
         professionalServiceId: professional?.professionalServiceId ?? "",
         replacesRequestId: replacing && status === "pending" ? currentPlan?.id : undefined,
         replacesSeriesId: replacing && currentPlan?.seriesId && (status === "active" || status === "cancel_requested") ? currentPlan.seriesId : undefined,
         startDate: chosen?.localDate ?? "",
         startTime: chosen?.localTime ?? "",
         weeks: offer?.weeks ?? 1,
-      });
+      }));
     },
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("recurrence.sendError")), variant: "error" }),
     onSuccess: () => {
@@ -163,6 +169,7 @@ export default function CustomerRecurrenceScreen() {
       <Card key={request.id} testID={`my-request-${request.id}`} variant="outlined">
         <View className={`gap-2 ${muted ? "opacity-60" : ""}`}>
           <Text className="text-base font-sans-semibold text-ink">{request.planName ?? request.serviceName} · {request.professionalName}</Text>
+          {request.shopName ? <Text className="text-sm font-sans-medium text-neutral-700">{request.shopName}</Text> : null}
           <Text className="text-sm font-sans text-neutral-600" style={{ fontVariant: ["tabular-nums"] }}>
             {recurrenceLabel(t, request.weeks)} · {formatDateNumeric(request.startDate, language)} {request.startTime}
           </Text>
@@ -171,6 +178,11 @@ export default function CustomerRecurrenceScreen() {
           {status === "pending" ? (
             <View className="flex-row">
               <Button disabled={cancel.isPending} label={t("recurrence.cancelRequest")} onPress={() => cancel.mutate(request.id)} size="sm" testID={`my-request-cancel-${request.id}`} variant="outline" />
+            </View>
+          ) : null}
+          {!muted && !here(request) ? (
+            <View className="flex-row">
+              <Button label={t("recurrence.changePlan")} onPress={() => openOn(request.shopSlug, "/me/recurrence")} size="sm" testID={`plan-change-at-${request.id}`} variant="outline" />
             </View>
           ) : null}
           {status === "active" && request.seriesId ? (
@@ -201,7 +213,7 @@ export default function CustomerRecurrenceScreen() {
 
             {step === "list" ? (
               <>
-                {bookingOff ? <SelfBookingOffNotice /> : currentPlans.length === 0 ? <Button label={t("recurrence.request")} onPress={() => startFlow(false)} testID="recurrence-request" /> : null}
+                {bookingOff ? <SelfBookingOffNotice /> : !currentPlan ? <Button label={t("recurrence.request")} onPress={() => startFlow(false)} testID="recurrence-request" /> : null}
                 {requests.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
                 {requests.data && requests.data.length === 0 ? <EmptyState title={t("recurrence.empty")} /> : null}
                 {currentPlans.map((request) => requestCard(request, false))}

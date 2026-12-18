@@ -33,7 +33,7 @@ export async function ensureMyCustomer(supabase: RpcClient, shopId: string) {
 
 // The walk-in history under the account's confirmed e-mail joins it, in every business (no-op when there is nothing).
 export async function claimMyRecords(supabase: RpcClient) {
-  await callRpc(supabase, "claim_my_records");
+  return Number((await callRpc(supabase, "claim_my_records")) ?? 0);
 }
 
 export async function updateMyProfile(

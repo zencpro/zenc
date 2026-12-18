@@ -23,6 +23,7 @@ export function SoldPackageCard({ onPress, showCustomer = true, showPayment = tr
             {showPayment && sold.status !== "ended" && sold.status !== "expired" ? <PaidBadge paid={sold.paidAt !== null} testID={`sold-paid-${sold.id}`} /> : null}
           </View>
           <Text className="text-lg font-display-semibold text-ink">{sold.name}</Text>
+          {!showCustomer && sold.shopName ? <Text className="text-sm font-sans-medium text-neutral-700">{sold.shopName}</Text> : null}
           {showCustomer ? <Text className="text-sm font-sans-medium text-neutral-700">{sold.customerName}</Text> : null}
           {running ? <Text className="text-sm font-sans text-neutral-600">{remainingServicesText(t, sold.remainingTotal)}</Text> : null}
           {sold.expiresOn ? <Text className="text-xs font-sans text-neutral-500">{t("owner.packages.validUntil", { date: formatDateNumeric(sold.expiresOn, language) })}</Text> : null}

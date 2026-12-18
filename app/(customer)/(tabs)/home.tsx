@@ -15,6 +15,7 @@ import { Button } from "../../../src/components/ui/Button";
 import { listMyAppointments } from "../../../src/features/appointments/lifecycle";
 import { useAppointmentCards } from "../../../src/features/appointments/use-appointment-cards";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
+import { PhoneTakenNotice } from "../../../src/features/account/PhoneTakenNotice";
 import { HomePackageCard } from "../../../src/features/packages/customer/HomePackageCard";
 import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
 import { useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
@@ -62,6 +63,7 @@ export default function CustomerHomeScreen() {
           <ScreenTopBar title={firstName ? t("home.greeting", { name: firstName }) : t("home.welcome")} />
           <View className="w-full max-w-[420px] gap-3">
             <InviteCard />
+            <PhoneTakenNotice />
             <Text className="text-sm font-sans-medium text-neutral-600">{t("home.nextAppointment")}</Text>
             {upcoming.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {upcoming.error ? <ErrorRetry message={t("home.loadError")} onRetry={() => void upcoming.refetch()} testID="home-retry" /> : null}

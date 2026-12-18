@@ -14,7 +14,7 @@ import { Button } from "../../../../src/components/ui/Button";
 import { Input } from "../../../../src/components/ui/Input";
 import { bookAppointment } from "../../../../src/features/appointments/api";
 import { listPublicProfessionals } from "../../../../src/features/professionals/api";
-import { listMyCustomers } from "../../../../src/features/customers/api";
+import { useBookAsCustomer } from "../../../../src/features/account/use-book-as-customer";
 import { useProfessionalServices } from "../../../../src/features/services/use-professional-services";
 import { errorMessage } from "../../../../src/i18n/errors";
 import { useLanguage } from "../../../../src/i18n/use-language";
@@ -57,26 +57,19 @@ export default function BookReviewScreen() {
   const services = useProfessionalServices(professionalId);
   const option = services.data?.find((candidate) => candidate.professionalServiceId === professionalServiceId);
   const professional = professionals.data?.find((candidate) => candidate.id === professionalId);
-  const customers = useQuery({
-    enabled: profile?.role === "customer" && Boolean(shopId),
-    queryFn: () => listMyCustomers(supabase, shopId),
-    queryKey: ["my-customers", shopId],
-  });
-  const customer = customers.data?.find(
-    (candidate) => candidate.active && candidate.userId === profile?.userId,
-  );
+  const bookAsCustomer = useBookAsCustomer();
   const booking = useMutation({
     mutationFn: (submittedNotes: string) => {
-      if (profile?.role !== "customer" || !customer || !startsAt) {
+      if (profile?.role !== "customer" || !startsAt) {
         throw new Error(NO_SLOT_SELECTED);
       }
-      return bookAppointment(supabase, {
+      return bookAsCustomer((customerId) => bookAppointment(supabase, {
         professionalServiceId,
-        customerId: customer.id,
+        customerId,
         notes: submittedNotes || null,
         source: "customer",
         startsAt,
-      });
+      }));
     },
     onError: (error) => {
       setFeedback({
@@ -143,17 +136,8 @@ export default function BookReviewScreen() {
             visible={feedback !== null}
           />
           <View className="w-full max-w-[420px] gap-2">
-            {customers.error ? (
-              <>
-                <Text className="text-sm font-sans text-danger-500">{t("book.customerError")}</Text>
-                <Button label={t("common.tryAgain")} onPress={() => void customers.refetch()} variant="outline" />
-              </>
-            ) : null}
-            {customers.isSuccess && !customer ? (
-              <Text className="text-sm font-sans text-danger-500">{t("book.customerMissing")}</Text>
-            ) : null}
             <Button
-              disabled={!startsAt || !customer || booking.isPending}
+              disabled={!startsAt || booking.isPending}
               label={t("book.confirm")}
               onPress={submit}
             />

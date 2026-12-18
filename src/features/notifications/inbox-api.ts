@@ -23,6 +23,8 @@ export type InboxKind =
 
 export type InboxItem = {
   appointmentId: string | null;
+  // Which business it is about; a customer's inbox spans them.
+  businessName?: string;
   createdAt: string;
   id: string;
   kind: InboxKind;
@@ -37,6 +39,7 @@ type Row = {
   kind: InboxKind;
   params: { amount_cents?: number; price_on_request?: boolean; package_name?: string; professional_name?: string; professional_names?: string[]; count?: number; customer_name?: string; interval_weeks?: number; name?: string; paid_on?: string; service_name?: string; starts_at?: string };
   read_at: string | null;
+  shops?: { name: string } | null;
 };
 
 // "Ana, Caio +2": the first names plus how many more are due than were listed.
@@ -46,18 +49,15 @@ function namesLabel(names: string[], count: number) {
   return `${names.join(", ")}${extra > 0 ? ` +${extra}` : ""}`;
 }
 
-// The shop's rows plus the unscoped ones (customer recurrence events carry no shop and show on every shop).
-export async function listNotifications(supabase: Client, shopId: string, limit = 50): Promise<InboxItem[]> {
-  const { data, error } = await supabase
-    .from("notifications")
-    .select("id, kind, appointment_id, params, read_at, created_at")
-    .or(`shop_id.eq.${shopId},shop_id.is.null`)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+// With a business (staff): its rows plus the unscoped ones. Without (a customer): every business's.
+export async function listNotifications(supabase: Client, shopId: string | null, limit = 50): Promise<InboxItem[]> {
+  const all = supabase.from("notifications").select("id, kind, appointment_id, params, read_at, created_at, shops(name)");
+  const { data, error } = await (shopId ? all.or(`shop_id.eq.${shopId},shop_id.is.null`) : all).order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
 
-  return ((data ?? []) as Row[]).map((row) => ({
+  return ((data ?? []) as unknown as Row[]).map((row) => ({
     appointmentId: row.appointment_id,
+    ...(row.shops ? { businessName: row.shops.name } : {}),
     createdAt: row.created_at,
     id: row.id,
     kind: row.kind,
@@ -79,7 +79,7 @@ export async function listNotifications(supabase: Client, shopId: string, limit 
   }));
 }
 
-export async function countUnread(supabase: Pick<SupabaseClient, "rpc">, shopId: string) {
+export async function countUnread(supabase: Pick<SupabaseClient, "rpc">, shopId: string | null) {
   const { data, error } = await supabase.rpc("count_unread_notifications", { p_shop_id: shopId });
   if (error) throw error;
 

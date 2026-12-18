@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 
 import { EmptyState } from "../../../components/domain/EmptyState";
 import { ScreenHeader } from "../../../components/domain/ScreenHeader";
@@ -9,6 +9,8 @@ import { SkeletonBlock } from "../../../components/domain/SkeletonLoader";
 import { Screen } from "../../../components/ui/Screen";
 import { RefreshableScrollView } from "../../../components/ui/RefreshableScrollView";
 import { errorMessage } from "../../../i18n/errors";
+import { useCurrentShop } from "../../shops/CurrentShopProvider";
+import { useOpenOnBusiness } from "../../shops/open-on-business";
 import { SelfBookingOffNotice, useSelfBookingOff } from "../../shops/SelfBookingOff";
 import { useBack } from "../../../lib/navigation/use-back";
 import { useRefreshAll } from "../../../lib/use-refresh";
@@ -20,12 +22,16 @@ import { PackageDetail } from "../PackageDetail";
 export function CustomerPackageScreen() {
   const { t } = useTranslation();
   const back = useBack();
-  const router = useRouter();
+  const openOn = useOpenOnBusiness();
+  const current = useCurrentShop().shop?.slug;
   const pull = useRefreshAll();
   const { supabase } = useSupabaseSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const bookingOff = useSelfBookingOff();
+  const offHere = useSelfBookingOff();
   const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
+  // Booking follows the package's business; whether it books online is answered on its own address.
+  const business = detail.data?.shopSlug;
+  const bookingOff = offHere && (!business || business === current);
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -36,7 +42,8 @@ export function CustomerPackageScreen() {
             {detail.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {detail.error ? <EmptyState title={errorMessage(detail.error, t, t("owner.packages.notFound"))} /> : null}
             {bookingOff && detail.data?.status === "active" ? <SelfBookingOffNotice /> : null}
-            {detail.data ? <PackageDetail detail={detail.data} onBookItem={bookingOff ? undefined : (item) => router.push(`/me/package-book?id=${detail.data.id}&serviceId=${item.serviceId}` as never)} role="customer" /> : null}
+            {detail.data?.shopName ? <Text className="text-base font-sans-semibold text-ink">{detail.data.shopName}</Text> : null}
+            {detail.data ? <PackageDetail detail={detail.data} onBookItem={bookingOff ? undefined : (item) => openOn(business, `/me/package-book?id=${detail.data.id}&serviceId=${item.serviceId}`)} role="customer" /> : null}
           </View>
         </View>
       </RefreshableScrollView>

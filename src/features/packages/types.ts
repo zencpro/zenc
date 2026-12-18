@@ -31,6 +31,9 @@ export type SoldPackage = {
   paidAt: string | null;
   priceCents: number;
   remainingTotal: number;
+  // The business, present where a customer's packages of several businesses are read.
+  shopName?: string;
+  shopSlug?: string;
   status: PackageStatus;
   totalUnits: number;
 };

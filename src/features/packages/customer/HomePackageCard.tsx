@@ -19,7 +19,10 @@ export function HomePackageCard({ onPress, sold }: { onPress: () => void; sold: 
       <Card variant="outlined">
         <View className="flex-row items-center gap-3">
           <Package color={colors.primary[600]} size={22} />
-          <Text className="flex-1 text-base font-sans-medium text-ink">{packageSummary(t, language, sold)}</Text>
+          <View className="flex-1">
+            <Text className="text-base font-sans-medium text-ink">{packageSummary(t, language, sold)}</Text>
+            {sold.shopName ? <Text className="text-sm font-sans text-neutral-600">{sold.shopName}</Text> : null}
+          </View>
         </View>
       </Card>
     </Pressable>

@@ -208,8 +208,6 @@ export const es: DeepStringRecord<typeof en> = {
     chooseTime: "Elige un horario disponible antes de reservar.",
     confirm: "Confirmar reserva",
     continue: "Continuar",
-    customerError: "No se pudo cargar tu perfil de cliente.",
-    customerMissing: "No encontramos un perfil de cliente activo para tu cuenta.",
     continueToCheckout: "Ir al pago",
     stepOf: "Paso {{current}} de {{total}} · {{name}}",
     categoryTitle: "Elige una categoría",
@@ -498,7 +496,7 @@ export const es: DeepStringRecord<typeof en> = {
     yourData: "Tus datos",
   },
   shop: { bookedByBusiness: "Las reservas las hace el negocio", call: "Llamar", contactToChange: "Para cambiar esta cita, contacta al establecimiento.", whatsapp: "WhatsApp" },
-  layout: { bootstrapError: "No se pudo configurar tu cuenta." },
+  zencAccount: { phoneTaken: "Ese celular ya está en otra cuenta, por eso no se guardó en esta. Indica otro número en Mis datos.", phoneTakenAction: "Abrir Mis datos" },
   webPush: {
     deniedBody: "Permite las notificaciones de este sitio en la configuración del navegador y recarga la página.",
     error: "No se pudieron activar las notificaciones. Inténtalo de nuevo.",

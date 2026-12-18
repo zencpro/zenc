@@ -12,6 +12,8 @@ jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: 
 jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => ({ packageId: "p1" }), useRouter: () => ({ replace: mockReplace }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+// The record is created right before the request (covered in zenc-screens-more).
+jest.mock("../../src/features/account/use-book-as-customer", () => ({ useBookAsCustomer: () => (action: (id: string) => unknown) => action("c1") }));
 jest.mock("../../src/features/packages/api", () => ({ requestPackage: jest.fn() }));
 jest.mock("../../src/features/packages/customer/use-my-packages", () => ({ useActivePackages: () => ({ data: [{ id: "p1", items: [{ serviceId: "sA" }], name: "Noiva", priceCents: 100 }], error: null, isLoading: false }) }));
 jest.mock("../../src/features/packages/customer/use-customer-booking-choices", () => ({ useCustomerBookingChoices: () => ({ data: [{ professionalId: "b1", professionalName: "Ana", professionalServiceId: "ps1", serviceId: "sA", serviceName: "Corte" }], error: null, isLoading: false }) }));

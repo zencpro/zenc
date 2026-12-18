@@ -12,6 +12,7 @@ import { Screen } from "../../../components/ui/Screen";
 import { errorMessage } from "../../../i18n/errors";
 import { useBack } from "../../../lib/navigation/use-back";
 import { useSupabaseSession } from "../../../providers/AppProviders";
+import { useBookAsCustomer } from "../../account/use-book-as-customer";
 import { requestPackage } from "../api";
 import { PackageBookingSteps } from "../BookingSteps";
 import { useActivePackages } from "./use-my-packages";
@@ -28,6 +29,7 @@ export function PackageRequestScreen() {
   const { packageId } = useLocalSearchParams<{ packageId?: string }>();
   const catalogue = useActivePackages();
   const choices = useCustomerBookingChoices();
+  const bookAsCustomer = useBookAsCustomer();
   const pkg = catalogue.data?.find((candidate) => candidate.id === packageId) ?? null;
   const services = new Set(pkg?.items.map((item) => item.serviceId));
   const options = (choices.data ?? []).filter((choice) => services.has(choice.serviceId));
@@ -64,7 +66,7 @@ export function PackageRequestScreen() {
                 confirmLabel={t("packages.customer.request")}
                 errorFallback={t("packages.customer.requestError")}
                 onConfirm={async (booking) => {
-                  await requestPackage(supabase, { notes: booking.notes, packageId: pkg.id, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
+                  await bookAsCustomer(() => requestPackage(supabase, { notes: booking.notes, packageId: pkg.id, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt }));
                   void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
                   void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
                   void queryClient.invalidateQueries({ queryKey: ["appointments"] });

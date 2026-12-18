@@ -42,19 +42,21 @@ export default function NotificationsScreen() {
   const { profile, supabase } = useSupabaseSession();
   const role = profile?.role ?? "customer";
   const back = useBack();
-  const shopId = useCurrentShop().shop?.id ?? "";
-  const items = useQuery({ enabled: Boolean(shopId), queryFn: () => listNotifications(supabase, shopId), queryKey: ["notifications", profile?.userId, shopId] });
+  // A customer's inbox spans businesses; staff see their own.
+  const current = useCurrentShop().shop?.id ?? "";
+  const shopId = role === "customer" ? null : current;
+  const items = useQuery({ enabled: role === "customer" || Boolean(current), queryFn: () => listNotifications(supabase, shopId), queryKey: ["notifications", profile?.userId, shopId] });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["notifications"] });
     void queryClient.invalidateQueries({ queryKey: ["notifications-unread"] });
   };
-  // Specific ids need no shop; "all" is limited to the current shop (plus the unscoped rows).
-  const read = useMutation({ mutationFn: (ids?: string[]) => markRead(supabase, ids, ids ? undefined : shopId), onSuccess: refresh });
+  // Specific ids need no shop; "all" is the staff's current business, or everything for a customer.
+  const read = useMutation({ mutationFn: (ids?: string[]) => markRead(supabase, ids, ids ? undefined : shopId ?? undefined), onSuccess: refresh });
   const [confirmAll, setConfirmAll] = useState(false);
   const [target, setTarget] = useState<InboxItem | null>(null);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const remove = useMutation({
-    mutationFn: (ids?: string[]) => deleteNotifications(supabase, ids, ids ? undefined : shopId),
+    mutationFn: (ids?: string[]) => deleteNotifications(supabase, ids, ids ? undefined : shopId ?? undefined),
     onError: () => setDeleteFailed(true),
     onSettled: () => {
       setConfirmAll(false);
@@ -107,6 +109,7 @@ export default function NotificationsScreen() {
                       <View className={`w-[3px] rounded-full ${item.readAt ? "bg-transparent" : "bg-primary-500"}`} testID={item.readAt ? undefined : `notification-unread-${item.id}`} />
                       <View className="flex-1 gap-1">
                         <Text className={`text-base text-ink ${item.readAt ? "font-sans-medium" : "font-sans-semibold"}`}>{t(text.titleKey)}</Text>
+                        {role === "customer" && item.businessName ? <Text className="text-xs font-sans-semibold text-neutral-700">{item.businessName}</Text> : null}
                         <Text className="text-sm font-sans text-neutral-600">
                           {t(text.bodyKey, {
                             amount: item.params.amountCents === null ? "" : formatPriceBRL(item.params.amountCents),

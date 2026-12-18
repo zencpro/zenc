@@ -4,22 +4,12 @@ import { join } from "path";
 const root = join(__dirname, "..", "..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
 
-describe("review screen customer feedback", () => {
+// The review screen used to need the customer's record before the button worked; the record is now created by the booking itself.
+describe("review screen and the customer's record", () => {
   const review = read("app/(customer)/(tabs)/book/review.tsx");
 
-  it("explains a failed customer lookup and offers a retry", () => {
-    expect(review).toContain('t("book.customerError")');
-    expect(review).toContain("customers.refetch()");
-    expect(review).toContain('t("common.tryAgain")');
-  });
-
-  it("explains a missing active customer", () => {
-    expect(review).toContain('t("book.customerMissing")');
-  });
-
-  it.each(["en", "pt", "es"])("%s locale has both keys", (locale) => {
-    const source = read(`src/i18n/locales/${locale}.ts`);
-    expect(source).toMatch(/customerError:/);
-    expect(source).toMatch(/customerMissing:/);
+  it("books through useBookAsCustomer, without looking for a record first", () => {
+    expect(review).toContain("bookAsCustomer((customerId) => bookAppointment(");
+    expect(review).not.toContain("listMyCustomers");
   });
 });
