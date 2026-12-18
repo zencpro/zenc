@@ -27,6 +27,7 @@ import { pickShopPhoto } from "../../src/features/shops/pick-photo";
 import { shopPhotoUrl, uploadShopPhoto } from "../../src/features/shops/shop-photos";
 import { errorMessage } from "../../src/i18n/errors";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 const DESCRIPTION_MAX = 300;
@@ -35,6 +36,13 @@ const NAME_MAX = 80;
 type Form = { address: ShopAddress; categories: string[]; description: string; hubVisible: boolean; name: string; phone: string; whatsapp: string };
 
 export default function OwnerShopProfileScreen() {
+  // A hidden tab stays mounted: without this it would reopen with old values and unsaved typing, and "Salvar" would write them back.
+  const { generation } = useFreshOnFocus();
+
+  return <ShopProfileForm key={generation} />;
+}
+
+function ShopProfileForm() {
   const { t } = useTranslation();
   const back = useBack();
   const queryClient = useQueryClient();

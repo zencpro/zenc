@@ -9,6 +9,8 @@ const mockReplace = jest.fn();
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ replace: mockReplace }) }));
+let mockGeneration = 0;
+jest.mock("../../src/lib/navigation/use-fresh-on-focus", () => ({ useFreshOnFocus: () => ({ generation: mockGeneration, restart: jest.fn() }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn/${path}` } }) }) } } }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop }) }));
@@ -136,5 +138,20 @@ describe("Perfil do estabelecimento", () => {
     await fireEvent.changeText(view.getByTestId("shop-cep"), "99999999");
     expect(await view.findByText("CEP não encontrado, preencha o endereço.")).toBeVisible();
     expect(view.getByTestId("shop-street").props.value).toBe("Avenida Paulista");
+  });
+
+  // The screen is a hidden tab: it stays mounted, so coming back must read the business again, not keep what was there.
+  it("starts over from the business data each time it is focused again", async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const tree = () => React.createElement(QueryClientProvider, { client }, React.createElement(ShopProfileScreen));
+    const view = await render(tree());
+
+    await fireEvent.changeText(view.getByTestId("profile-name"), "digitado e não salvo");
+    mockShop.name = "Nome salvo por outro sócio";
+    mockGeneration += 1;
+    await view.rerender(tree());
+
+    expect(view.getByTestId("profile-name").props.value).toBe("Nome salvo por outro sócio");
+    mockShop.name = "Studio Lua";
   });
 });
