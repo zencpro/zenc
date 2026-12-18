@@ -17,7 +17,7 @@ Mockups (the drawings stand in for the owners' photos):
 - Visitor profile: [shop-profile.png](2026-12-17-hub/shop-profile.png)
 - Search: [search.png](2026-12-17-hub/search.png) (only the search side; the profile in that round was rejected)
 
-Items marked **(proposed)** were not decided with the user; they are listed again under "Open decisions".
+Reviewed on 2026-12-17: the decisions are listed at the end.
 
 ## What the code does today (checked)
 
@@ -31,7 +31,7 @@ Items marked **(proposed)** were not decided with the user; they are listed agai
 | The top bar always draws the notification bell | `src/components/domain/ScreenTopBar.tsx:13` |
 | `anon` reads `shops` (all rows, including unfinished ones), `services`, `professionals` (active), `professional_services`, `shop_hours`, `service_categories` and links | `0004_initial_rls.sql:66`, `0030`, `0097` |
 | `anon` executes `get_available_slots` and `resolve_effective_service`; it does **not** execute `list_unavailable_dates`, `book_appointment` or any other booking RPC | verified on the local DB; `0076...sql:78` |
-| `get_available_slots` returns today's **past** times too (at 23:25 it returned 09:00 to 17:30) | latest definition, no `now()` filter |
+| `get_available_slots` returns today's past times; fixed separately in the app (branch `fix-past-slots`: `getAvailableSlots` keeps only the starts ahead) | latest definition has no `now()` filter |
 | Session cookie is shared across subdomains; auth flow is implicit (tokens in the link's hash), so an e-mail link works on another device | `src/lib/supabase/cookie-storage.ts`, `client.ts` |
 | Redirect allow-list: prod `https://*.zencpro.app/**`, dev only the workers.dev address, local includes `*.localhost` | `supabase/config.toml:43,113,142` |
 | `avatars` is the only storage bucket (public, 2 MB, jpeg/png/webp) | `0027_customer_profile.sql` |
@@ -52,7 +52,7 @@ New owner screen `app/(owner)/shop-profile.tsx`, "Perfil do estabelecimento", in
 6. Address with CEP, phone, WhatsApp (moved from `shop.tsx`, same components and CEP lookup).
 7. "Aparecer no hub" switch, default on.
 
-`app/(owner)/shop.tsx` keeps week hours and breaks, closed dates, booking window and self-booking. New title **(proposed)**: "Horários e agendamento". Its save writes hours, window and self-booking only; `updateShopContact` splits in two (profile fields, booking fields).
+`app/(owner)/shop.tsx` keeps week hours and breaks, closed dates, booking window and self-booking. New title: "Horários e agendamento". Its save writes hours, window and self-booking only; `updateShopContact` splits in two (profile fields, booking fields).
 
 The slug never changes (no grant, and no field). Professionals do not see the screen.
 
@@ -85,7 +85,7 @@ A shop is **listed** when all hold: `setup_completed_at` is set, `cover_path` is
 
 While `hub_visible` is on and something is missing, the profile screen and Gerenciar show what is missing with a button to the screen. With the switch off, nothing is shown.
 
-Because Part 1 ships before the hub, the notice must not claim the shop is visible. **(proposed)** copy: "Em breve o Zenc terá uma página onde clientes encontram estabelecimentos. Para aparecer nela, falta: foto, categoria." When complete: "Perfil pronto para a página de estabelecimentos." Part 3 changes it to "Seu estabelecimento aparece em zencpro.app".
+Because Part 1 ships before the hub, the notice must not claim the shop is visible. copy: "Em breve o Zenc terá uma página onde clientes encontram estabelecimentos. Para aparecer nela, falta: foto, categoria." When complete: "Perfil pronto para a página de estabelecimentos." Part 3 changes it to "Seu estabelecimento aparece em zencpro.app".
 
 ### Setup
 
@@ -125,11 +125,11 @@ Public reading goes through the bucket's public URL, so `anon` needs no storage 
 
 `<slug>.zencpro.app`, signed out, shop open: the visitor version of the customer "Início" ([shop-profile.png](2026-12-17-hub/shop-profile.png)), built from `Button`, `ShopInfoCard`, `ServiceCard`, `ProfessionalCard`, the bottom tabs and the shop theme.
 
-- Header: "Entrar" (and the way back to the hub, see open decisions).
+- Header: "Entrar". The "Zenc" link back to the hub ships with Part 3, not before (there is no hub to go to).
 - Cover, name, categories, description, "Agendar um horário".
 - "Endereço e horários" (`ShopInfoCard` with a `title` prop; today it prints the shop name).
-- Services with prices. Price on request shows "A combinar". When professionals charge differently, **(proposed)** "a partir de R$ X".
-- Team. Tapping a professional starts booking with them **(proposed)**.
+- Services with prices. Price on request shows "A combinar". When professionals charge differently, "a partir de R$ X".
+- Team. Tapping a professional starts booking with them.
 
 A shop without cover, categories or description shows the page without those blocks.
 
@@ -137,7 +137,7 @@ Signed-in customers keep today's Início plus a link to the same profile page at
 
 Self-booking off: "Agende pelo WhatsApp" replaces the button, service and professional cards are not tappable. Setup not finished: today's closed page, unchanged.
 
-Agenda and Perfil tabs: **(proposed)** each shows a "Entre para ver" prompt with a button, instead of redirecting (the pages are all mounted and swipeable, so redirects would fire while swiping).
+Agenda and Perfil tabs: each shows a "Entre para ver" prompt with a button, instead of redirecting (the pages are all mounted and swipeable, so redirects would fire while swiping).
 
 ### Routing and gates
 
@@ -162,12 +162,12 @@ Unchanged order: professional > category > service > date > time > review, all o
 
 Signed out, the review button says "Entrar para confirmar".
 
-1. It stores the choice in the browser, on the shop's own origin (`zenc.pendingBooking`: shopId, professionalId, professionalServiceId, categoryId or serviceId, localDate, startsAt, savedAt), valid 24 h, then opens `/login`.
+1. It stores the choice in the browser, on the shop's own origin (`zenc.pendingBooking`: shopId, professionalId, professionalServiceId, categoryId or serviceId, localDate, startsAt, notes, savedAt), valid 24 h, then opens `/login`.
 2. After login or signup the root redirect goes to the stored review, instead of `/`. Order: pending legal (`/accept-terms`) first, then the pending choice; then the customer layout runs `ensure_my_customer`; then the review is drawn. Staff accounts ignore and clear it.
 3. The stored choice is cleared when the review opens, when a booking succeeds, or after 24 h.
 4. The customer taps "Confirmar". Nothing is booked automatically.
 
-Notes typed before login are not kept **(proposed)**.
+Notes typed before login are kept in that stored choice only (same browser, same 24 h) and are put back in the review. They are never part of the e-mail link, so a confirmation opened on another device arrives without them.
 
 **E-mail confirmation** (hosted has confirmations on): `emailRedirectTo` is the review URL with the choice only: `/book/review?shopId&professionalId&professionalServiceId&localDate&startsAt` (plus `shop=` on the hosted dev address). No name, e-mail, phone or notes. With the implicit flow the link signs in on any tab or device. A new account recorded the legal versions in its metadata, so `/accept-terms` does not interrupt. Signup on a phone app keeps `zenc://`.
 
@@ -183,7 +183,7 @@ The review checks that `startsAt` is still in `get_available_slots` for that day
 
 - `grant execute on list_unavailable_dates to anon`, and, when `auth.uid()` is null, clamp the range to today through the shop's booking window and return nothing for unfinished or self-booking-off shops.
 - When `auth.uid()` is null, `get_available_slots` ignores `p_duration_minutes` and `p_exclude_appointment_id` (no visitor needs them).
-- Today's past times: filtered in the customer time step (the server already refuses them).
+- Today's past times are already filtered out in the app (fixed separately, before this part).
 
 **What opening `list_unavailable_dates` exposes:** the days a professional does not work, has blocked or is on leave. No appointment or customer data. The same can already be derived by calling `get_available_slots` day by day; the addition is that "does not work" becomes distinguishable from "fully booked". `book_appointment` and every other write stays closed to `anon`.
 
@@ -215,12 +215,32 @@ Bare domain, signed out or signed-in customer ([hub-mobile.png](2026-12-17-hub/h
 - `resolveAuthRedirect`: on the bare domain `/` is public. `app/index.tsx` renders the hub when there is no slug.
 - Signup and "create account" work on the bare domain (accounts are Zenc-wide). Terms are recorded from the metadata when the person first visits a shop, as today.
 - Native and the hosted dev address without `?shop=` also resolve to no slug, so they show the hub.
-- **Avatar** (the account screens live in the customer group and need a shop): **(proposed)** a small popup with the name and "Sair". Full account stays inside a shop.
+- A "Zenc" link back to the hub appears in the header of a shop's pages (first added here, not in Part 2).
+
+### Account from the hub
+
+Tapping the avatar opens the person's profile **in the hub**: a full screen on a phone, a panel sliding in from the right on desktop (wide screens), with the sub-screens opening inside the panel.
+
+Contents: today's customer profile menu without the shop-bound entries (recurrence and packages): account (photo, name, nickname, phone), security, settings, privacy, about, and sign out where it is today. The existing screens are reused, not forked:
+
+- The menu body of `app/(customer)/(tabs)/profile.tsx` moves into one component, rendered by the tab (with the shop entries) and by a new hub route `app/(customer)/me/index.tsx` (without them). The hub route is outside the tabs, so no bottom bar.
+- `CustomerLayout` with no shop skips the `ensure_my_customer` bootstrap. On a wide screen it draws the hub behind, a scrim, and its `Stack` in a right-hand column (about 420 px); the routes stay real routes, so browser Back and Android Back work, and closing goes to `/`.
+- `parents.ts`: with no shop, the parent of `/me/*` is `/me`, and of `/me` is `/`.
+- Only the profile menu and `me/account.tsx` use the current shop (`listMyCustomers`); security, settings, privacy, about and language do not.
+- Web push is subscribed per origin: the switch in settings on the hub subscribes the hub's origin. Verify that a notification still opens the shop's address.
+
+**Account with no shop visited yet.** A person who signed up on the hub has no `customers` row: `update_my_profile` raises `CUSTOMER_UNAVAILABLE` and the phone lives only in `customers`. Design:
+
+- `profiles.phone` (new, same format rule). `update_my_profile` writes it together with the name and nickname, then updates every `customers` row of the account, and no longer raises when there is none.
+- `ensure_my_customer` takes `profiles.phone` before the signup metadata when it creates a row.
+- The account screen reads the phone from the profile, falling back to the `customers` row (existing accounts have it only there; the first save copies it).
+- With no shop the screen takes the name from the profile. Photo already works (`set_my_avatar` needs no `customers` row).
 
 ### Data: `0116_hub.sql`
 
 - `list_hub_shops() returns jsonb`, security definer, `anon` and `authenticated`: for listed shops only, `{id, slug, name, categories, district, city, state, thumb_path, services: [{id, name, price_cents, from, price_on_request}]}`. Services: active, offered by at least one active professional; `price_cents` is the lowest among them, `from` true when they differ. One JSON value, so the 1000-row API limit does not apply.
 - `list_my_recent_shops() returns setof uuid`, `authenticated`: shops of the caller's appointments, newest first. Based on appointments, not on `customers` rows: merely visiting a shop signed in already creates one.
+- `profiles.phone`, `update_my_profile` and `ensure_my_customer` as in "Account from the hub" (`get_current_profile` returns the phone too).
 - The hub never selects from `shops` directly.
 
 ### Payload
@@ -240,7 +260,8 @@ searchShops(index, query): { corrected?: string; services: Suggestion[]; categor
 Pure functions, no library, results on every keystroke ([search.png](2026-12-17-hub/search.png)).
 
 - Normalise: lower case, strip accents (NFD), collapse punctuation.
-- Each query word must match something of the shop (AND across fields), so "unha boa viagem" works.
+- Filler words are ignored ("em", "de", "da", "do", "no", "na", "para", "com", "e"), so "unha em boa viagem" equals "unha boa viagem". A query made only of filler words behaves like an empty one (the normal page, no "no result").
+- Each remaining query word must match something of the shop (AND across fields), so "unha boa viagem" works.
 - A word matches by: equal, prefix, or typo (edit distance 1 from 4 letters, 2 from 8 letters, transposition counts 1).
 - Fields: shop name, category name and synonyms, service names, district, city.
 - Ranking: exact shop name, then category, service, place; typos below exact and prefix; ties keep the day's order.
@@ -262,9 +283,9 @@ Test on both, signed out and signed in, before calling Part 3 done. Also: a shop
 
 ### Tests
 
-- pgTAP: `list_hub_shops` returns only listed shops and only bookable services, lowest price and `from`, no other columns; `list_my_recent_shops` sees only the caller's.
-- Jest: search (accents, typos, partial and multiple words, synonyms, ranking, grouping, no result, performance), daily shuffle, chips, recents, `resolveShopRoute` table.
-- e2e: hub signed out and signed in on a bare host, filter, search, open a shop, desktop three columns, sticky search (computed CSS).
+- pgTAP: `list_hub_shops` returns only listed shops and only bookable services, lowest price and `from`, no other columns; `list_my_recent_shops` sees only the caller's; profile save with no `customers` row, with several, and the phone copied to a new one.
+- Jest: search (accents, typos, partial and multiple words, synonyms, ranking, grouping, no result, performance), daily shuffle, chips, recents, `resolveShopRoute` table; filler words; the account menu with and without a shop.
+- e2e: hub signed out and signed in on a bare host, filter, search, open a shop, desktop three columns, sticky search (computed CSS); the account full screen on a phone and as a side panel on desktop, saving with no shop visited.
 
 ## Cross-cutting
 
@@ -277,17 +298,17 @@ Test on both, signed out and signed in, before calling Part 3 done. Also: a shop
 
 Location, reviews, favourites, paid highlights, a cross-shop agenda, photo gallery, owner self-signup, dual-role accounts (next block), "sem preferência" professional.
 
-## Open decisions
+## Decisions (2026-12-17)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 | --- | --- | --- |
 | 1 | Title of the old shop screen | "Horários e agendamento" |
 | 2 | Part 1 wording before the hub exists | "Em breve o Zenc terá uma página..." (above) |
-| 3 | Existing shops enter the hub as soon as they add photo and category (switch on by default) | Yes, and tell the owners before Part 3 ships |
+| 3 | Existing shops enter the hub as soon as they add photo and category | Yes, and tell the owners before Part 3 ships |
 | 4 | Price when professionals differ | "a partir de R$ X" |
 | 5 | Tapping a professional on the profile starts booking with them | Yes |
 | 6 | Agenda and Perfil tabs signed out | In-page login prompt |
-| 7 | Way back to the hub from a shop | A small "Zenc" link in the visitor header, always shown; the mockup's "‹" only makes sense coming from the hub |
-| 8 | Avatar on the hub | Name and "Sair" only for now |
+| 7 | Way back to the hub from a shop | A "Zenc" link in the header, live only from Part 3 |
+| 8 | What the avatar on the hub opens | The profile inside the hub: full screen on a phone, right-hand panel on desktop |
 | 9 | Shops with self-booking off are listed | Yes; the profile offers WhatsApp |
-| 10 | Notes typed before login | Not kept |
+| 10 | Notes typed before login | Kept in the same browser with the stored choice (24 h), never in the e-mail link |
