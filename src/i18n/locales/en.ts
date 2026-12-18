@@ -411,6 +411,8 @@ export const en = {
     remaining_other: "{{count}} services left",
   },
   notifications: {
+    appointment_booked_for_you: { body: "{{serviceName}} · {{date}}", title: "{{business}} booked a time for you" },
+    records_found: { body: "We added to your account appointments that businesses had already recorded for you.", title: "We found appointments for you" },
     appointment_awaiting_price: { body: "{{serviceName}}, {{customerName}}, {{date}}. Agree the price on WhatsApp and confirm.", title: "New appointment, price on request" },
     appointment_awaiting_confirmation: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Awaiting confirmation" },
     appointment_booked: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "New appointment" },
@@ -497,6 +499,7 @@ export const en = {
     yourData: "Your data",
   },
   shop: { bookedByBusiness: "The business makes the bookings", call: "Call", contactToChange: "To change this appointment, contact the shop.", whatsapp: "WhatsApp" },
+  links: { lockedBody: "Booked by the business. To change it, talk to them.", notNow: "Not now", refuse: "I don't recognise this", refuseAppointmentBody: "This appointment leaves your account. If you never booked at this business yourself, everything it recorded for you leaves too. It is not notified; the record stays with it, marked as not recognised.", refuseError: "Could not finish. Try again.", refusePackageBody: "This package leaves your account. If you never booked at this business yourself, everything it recorded for you leaves too. It is not notified; the record stays with it.", refuseTitle: "Don't recognise this?", seeAgenda: "See agenda", talkToThem: "Talk to the business." },
   zencAccount: { phoneTaken: "That phone number is already on another account, so it was not saved on this one. Add another number in My details.", phoneTakenAction: "Open My details" },
   webPush: {
     deniedBody: "Allow notifications for this site in your browser settings, then reload the page.",

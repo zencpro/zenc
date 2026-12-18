@@ -36,6 +36,11 @@ export async function claimMyRecords(supabase: RpcClient) {
   return Number((await callRpc(supabase, "claim_my_records")) ?? 0);
 }
 
+// "Não reconheço" on something a business booked or sold.
+export async function refuseItem(supabase: RpcClient, item: { p_appointment_id: string } | { p_package_id: string }) {
+  await callRpc(supabase, "refuse_item", item);
+}
+
 export async function updateMyProfile(
   supabase: RpcClient,
   input: { fullName: string; nickname: string | null; phone: string | null },

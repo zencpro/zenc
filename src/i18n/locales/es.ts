@@ -410,6 +410,8 @@ export const es: DeepStringRecord<typeof en> = {
     remaining_other: "faltan {{count}} servicios",
   },
   notifications: {
+    appointment_booked_for_you: { body: "{{serviceName}} · {{date}}", title: "{{business}} reservó una cita para ti" },
+    records_found: { body: "Añadimos a tu cuenta citas que establecimientos ya habían registrado para ti.", title: "Encontramos citas para ti" },
     appointment_awaiting_price: { body: "{{serviceName}}, {{customerName}}, {{date}}. Acuerda el valor por WhatsApp y confirma.", title: "Nueva cita a convenir" },
     appointment_awaiting_confirmation: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Pendiente de confirmación" },
     appointment_booked: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Nueva cita" },
@@ -496,6 +498,7 @@ export const es: DeepStringRecord<typeof en> = {
     yourData: "Tus datos",
   },
   shop: { bookedByBusiness: "Las reservas las hace el negocio", call: "Llamar", contactToChange: "Para cambiar esta cita, contacta al establecimiento.", whatsapp: "WhatsApp" },
+  links: { lockedBody: "Reservado por el establecimiento. Para cambiarlo, habla con ellos.", notNow: "Ahora no", refuse: "No lo reconozco", refuseAppointmentBody: "Esta cita sale de tu cuenta. Si nunca reservaste por tu cuenta en ese establecimiento, sale todo lo que registró para ti. No recibe aviso; el registro sigue con él, marcado como no reconocido.", refuseError: "No se pudo completar. Inténtalo de nuevo.", refusePackageBody: "Este paquete sale de tu cuenta. Si nunca reservaste por tu cuenta en ese establecimiento, sale todo lo que registró para ti. No recibe aviso; el registro sigue con él.", refuseTitle: "¿No reconoces esto?", seeAgenda: "Ver agenda", talkToThem: "Habla con el establecimiento." },
   zencAccount: { phoneTaken: "Ese celular ya está en otra cuenta, por eso no se guardó en esta. Indica otro número en Mis datos.", phoneTakenAction: "Abrir Mis datos" },
   webPush: {
     deniedBody: "Permite las notificaciones de este sitio en la configuración del navegador y recarga la página.",

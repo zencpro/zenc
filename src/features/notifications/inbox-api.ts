@@ -19,7 +19,9 @@ export type InboxKind =
   | "package_activated"
   | "package_ended"
   | "team_invite_accepted"
-  | "team_invite_declined";
+  | "team_invite_declined"
+  | "appointment_booked_for_you"
+  | "records_found";
 
 export type InboxItem = {
   appointmentId: string | null;

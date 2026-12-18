@@ -410,6 +410,8 @@ export const pt: DeepStringRecord<typeof en> = {
     remaining_other: "faltam {{count}} serviços",
   },
   notifications: {
+    appointment_booked_for_you: { body: "{{serviceName}} · {{date}}", title: "{{business}} agendou um horário para você" },
+    records_found: { body: "Juntamos à sua conta horários que estabelecimentos já tinham registrado para você.", title: "Encontramos agendamentos para você" },
     appointment_awaiting_price: { body: "{{serviceName}}, {{customerName}}, {{date}}. Combine o valor pelo WhatsApp e confirme.", title: "Novo agendamento a combinar" },
     appointment_awaiting_confirmation: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Aguardando confirmação" },
     appointment_booked: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Novo agendamento" },
@@ -496,6 +498,7 @@ export const pt: DeepStringRecord<typeof en> = {
     yourData: "Seus dados",
   },
   shop: { bookedByBusiness: "Os agendamentos são feitos pelo estabelecimento", call: "Ligar", contactToChange: "Para alterar este agendamento, fale com o estabelecimento.", whatsapp: "WhatsApp" },
+  links: { lockedBody: "Marcado pelo estabelecimento. Para mudar, fale com a loja.", notNow: "Agora não", refuse: "Não reconheço", refuseAppointmentBody: "Este horário sai da sua conta. Se você nunca agendou por conta própria nesse estabelecimento, sai tudo o que ele registrou para você. Ele não recebe aviso; o registro continua com ele, marcado como não reconhecido.", refuseError: "Não foi possível concluir. Tente de novo.", refusePackageBody: "Este pacote sai da sua conta. Se você nunca agendou por conta própria nesse estabelecimento, sai tudo o que ele registrou para você. Ele não recebe aviso; o registro continua com ele.", refuseTitle: "Não reconhece este item?", seeAgenda: "Ver agenda", talkToThem: "Fale com o estabelecimento." },
   zencAccount: { phoneTaken: "Esse celular já está em outra conta, por isso não foi salvo nesta. Informe outro número em Meus dados.", phoneTakenAction: "Abrir Meus dados" },
   webPush: {
     deniedBody: "Permita as notificações deste site nas configurações do navegador e recarregue a página.",

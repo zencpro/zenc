@@ -108,8 +108,8 @@ export default function NotificationsScreen() {
                     <View className="flex-row gap-3">
                       <View className={`w-[3px] rounded-full ${item.readAt ? "bg-transparent" : "bg-primary-500"}`} testID={item.readAt ? undefined : `notification-unread-${item.id}`} />
                       <View className="flex-1 gap-1">
-                        <Text className={`text-base text-ink ${item.readAt ? "font-sans-medium" : "font-sans-semibold"}`}>{t(text.titleKey)}</Text>
-                        {role === "customer" && item.businessName ? <Text className="text-xs font-sans-semibold text-neutral-700">{item.businessName}</Text> : null}
+                        <Text className={`text-base text-ink ${item.readAt ? "font-sans-medium" : "font-sans-semibold"}`}>{t(text.titleKey, { business: item.businessName ?? t("appointments.fallbackShop") })}</Text>
+                        {role === "customer" && item.businessName && item.kind !== "appointment_booked_for_you" ? <Text className="text-xs font-sans-semibold text-neutral-700">{item.businessName}</Text> : null}
                         <Text className="text-sm font-sans text-neutral-600">
                           {t(text.bodyKey, {
                             amount: item.params.amountCents === null ? "" : formatPriceBRL(item.params.amountCents),

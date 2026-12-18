@@ -27,6 +27,8 @@ import { useRefresh } from "../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 import { Screen } from "../../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
+import { RefuseItem } from "../../../src/features/account/RefuseItem";
+import { BusinessContact } from "../../../src/features/shops/BusinessContact";
 import { formatShopAddress } from "../../../src/features/shops/address";
 
 export default function AgendaScreen() {
@@ -122,7 +124,8 @@ export default function AgendaScreen() {
                 testID={`appointment-rebook-${appointment.id}`}
               />
             )}
-            {withActions ? (
+            {withActions && appointment.locked && business ? <BusinessContact contact={business} /> : null}
+            {withActions && !appointment.locked ? (
               <>
               {!open ? (
                 <View className="gap-2">
@@ -168,6 +171,7 @@ export default function AgendaScreen() {
               )}
               </>
             ) : null}
+            {appointment.refusable ? <RefuseItem appointmentId={appointment.id} onDone={() => setSelectedId(null)} /> : null}
           </View>
         ) : null}
       </View>

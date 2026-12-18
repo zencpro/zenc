@@ -26,6 +26,12 @@ const APPOINTMENT_EVENTS: Record<string, Catalog> = {
     es: { body: (s, w) => `${s} el ${w}.`, title: "Cita reservada" },
     pt: { body: (s, w) => `${s} em ${w}.`, title: "Agendamento confirmado" },
   },
+  // The booking that joined the record to the account: under the business's name it reads "<business>: booked a time for you".
+  "appointment.booked_for_you": {
+    en: { body: (s, w) => `${s} on ${w}.`, title: "Booked a time for you" },
+    es: { body: (s, w) => `${s} el ${w}.`, title: "Reservó una cita para ti" },
+    pt: { body: (s, w) => `${s} em ${w}.`, title: "Agendou um horário para você" },
+  },
   "appointment.cancelled": {
     en: { body: (s, w) => `${s} on ${w} was cancelled.`, title: "Appointment cancelled" },
     es: { body: (s, w) => `Cita de ${s} el ${w} fue cancelada.`, title: "Cita cancelada" },
@@ -195,6 +201,15 @@ function formatDate(occurrenceDate: unknown, locale: Locale) {
   return new Intl.DateTimeFormat(LOCALE_TAG[locale], { day: "numeric", month: "short", timeZone: "UTC", weekday: "short" }).format(date);
 }
 
+const BOOKED_BY: Record<Locale, string> = { en: "booked by the account", es: "reservado por la cuenta", pt: "agendado pela conta" };
+
+// The record's name, plus who booked when an account that nothing confirmed did it for itself.
+function customerName(payload: Record<string, unknown>, language: Locale) {
+  const name = typeof payload.customer_name === "string" ? payload.customer_name : "";
+
+  return typeof payload.booked_by_account === "string" ? `${name} (${BOOKED_BY[language]} ${payload.booked_by_account})` : name;
+}
+
 export function buildMessage(
   eventType: string,
   locale: unknown,
@@ -236,7 +251,7 @@ export function buildMessage(
     const template = PRICE_ON_REQUEST_AWAITING[language];
 
     return {
-      body: template.body({ customer: text(payload.customer_name), service: text(payload.service_name) || GENERIC_SERVICE[language], when: formatWhen(payload.starts_at, language, timeZone) }),
+      body: template.body({ customer: customerName(payload, language), service: text(payload.service_name) || GENERIC_SERVICE[language], when: formatWhen(payload.starts_at, language, timeZone) }),
       title: template.title,
     };
   }
@@ -249,7 +264,7 @@ export function buildMessage(
 
     return {
       body: template.body({
-        customer: text(payload.customer_name),
+        customer: customerName(payload, language),
         frequency: frequency(language, payload.interval_weeks),
         service: text(payload.service_name) || GENERIC_SERVICE[language],
         when: formatWhen(payload.starts_at, language, timeZone),
