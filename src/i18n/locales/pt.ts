@@ -119,6 +119,7 @@ export const pt: DeepStringRecord<typeof en> = {
       title: "Criar conta",
     },
     validation: {
+      phoneTaken: "Este telefone já está em outra conta. Use outro ou deixe em branco. Se ele é seu, fale com a Zenc.",
       passwordMismatch: "As senhas não coincidem.",
       acceptTerms: "Aceite os termos e a política de privacidade para continuar.",
       email: "Informe um e-mail válido.",

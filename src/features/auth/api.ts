@@ -72,6 +72,29 @@ export async function signInWithPassword(
   throwIfError(error);
 }
 
+const PHONE_CHECK_TIMEOUT_MS = 3000;
+
+// Asked once, when the form is submitted with a phone, before any account exists. Only a clear "no" stops the signup: a failed or slow
+// check lets it go on, and the database still refuses the number to a second account.
+export async function signupPhoneAvailable(supabase: Pick<AuthSupabaseClient, "rpc">, phone: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  try {
+    const answer = await Promise.race([
+      Promise.resolve(supabase.rpc("signup_phone_available", { p_phone: phone })),
+      new Promise<{ data: boolean }>((resolve) => {
+        timer = setTimeout(() => resolve({ data: true }), PHONE_CHECK_TIMEOUT_MS);
+      }),
+    ]);
+
+    return answer.data !== false;
+  } catch {
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function signUpCustomer(
   supabase: Pick<AuthSupabaseClient, "auth">,
   input: SignupInput,

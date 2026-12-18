@@ -120,6 +120,7 @@ export const en = {
       title: "Create account",
     },
     validation: {
+      phoneTaken: "This phone number is already on another account. Use another or leave it empty. If it is yours, contact Zenc.",
       passwordMismatch: "Passwords do not match.",
       acceptTerms: "Accept the terms and privacy policy to continue.",
       email: "Enter a valid email.",
