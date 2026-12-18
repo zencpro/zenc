@@ -22,6 +22,8 @@ Part of [the Zenc hub spec](../2026-12-17-hub-design.md).
 - A phone-only match shows only what is ahead or still active; the older history stays with the shop. An e-mail match shows everything.
 - Lookup is exact only, shows a partial name, is limited to 30 an hour and 100 a day per shop with a visible message, the phone is unique, and support can release a number.
 
+Decided by the user later (2026-12-18): **the automatic phone join applies to every account**, existing ones included, with a confirmed e-mail; the migration itself joins nothing. Refused phone attempts count towards the change limit. A phone-only record does not merge into a record of the account that has no completed visit the account booked (it would lift the restrictions).
+
 ## What the code does today
 
 | Fact | Where |
@@ -208,7 +210,10 @@ Three (approved 2026-12-18):
 
 - **2a-i, the account** (`0115_zenc_account.sql`): normalisation, `profiles.phone`, the confirmed mark and the sync (protection N lives here: without it, linking by e-mail would show a shop the account's data), data migration with history, the complete merge, e-mail claim at sign-in, signup phone, profile save without a record, account screen, read-only name and phone in the owner's form for confirmed customers. Screens stay per business.
 - **2a-ii, Zenc-wide screens** (`0116`): no record on visit; agenda, plans, packages, notifications and profile across businesses with the name on each item; actions on the item's address; packages listable without a record.
-- **2b, staff field and linking** (`0117_customer_links.sql`): shop search, Zenc lookup, preview and limit, `customer_links`, phone joins, the restrictions, `hidden_from_customer`, "Não reconheço", the phone change limit, "Agendado pela conta", notices, **the customer photo (`customers.avatar_path`)**, privacy text.
+- **2b, in three (approved 2026-12-18):**
+  - **2b-1, the links in the database** (`0117_customer_links.sql`): `customer_links`, joins at booking, sale, plan, sign-in and phone change, decisions K, M, N, O, "Não reconheço", merge, deletion, export. Not released without 2b-2.
+  - **2b-2, the customer and the notices:** "Falar com a loja", "Não reconheço", the two notices, "Agendado pela conta" and the staff mark, privacy policy and terms.
+  - **2b-3, the staff field** (`0118`): shop search, Zenc lookup, preview and limit (the "has an account" answer of registering an e-mail counts in it), customer photo.
 
 **Confirmed, for records that already had an account** when 2a-i ships: a booking with source `customer`, or a completed visit. The others keep exactly the name and phone they had. The data migration copies the account's name and phone to confirmed records only, and every replaced value goes to `customer_phone_history` (which holds names too).
 
