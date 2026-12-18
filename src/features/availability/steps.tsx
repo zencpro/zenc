@@ -85,7 +85,8 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
   });
   // Today, the staff's candidate times all behind us: nothing can be booked there (the server refuses past starts), so no busy toggle and nothing opens by itself.
   const todayPassed = staff && isToday && staffSlots.isSuccess && staffSlots.data.length > 0 && staffSlots.data.every((slot) => new Date(slot.startsAt) <= new Date());
-  const otherOpen = otherChoice ?? (staff && availability.isSuccess && availability.data.length === 0 && !todayPassed);
+  // Today it waits for the staff list: until then the empty grid may only mean the times have passed.
+  const otherOpen = otherChoice ?? (staff && availability.isSuccess && availability.data.length === 0 && !todayPassed && !(isToday && staffSlots.isLoading));
   const useStaffRows = staff && showBusy && staffSlots.isSuccess;
   const rows: StaffDaySlot[] = useStaffRows
     ? staffSlots.data.filter((slot) => new Date(slot.startsAt) > new Date())

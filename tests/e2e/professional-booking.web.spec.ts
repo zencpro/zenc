@@ -308,8 +308,11 @@ test("keeping the current time goes back to the agenda without calling the datab
   expect(rescheduled).toBe(false);
 });
 
+// A fixed noon in São Paulo: "in 15 minutes" from the real clock is tomorrow's agenda when the suite runs just before midnight.
+const NOON = new Date("2026-12-16T15:00:00Z");
+
 function upcomingRow(phone: string | null) {
-  const start = new Date(Date.now() + 15 * 60 * 1000);
+  const start = new Date(NOON.getTime() + 15 * 60 * 1000);
   const end = new Date(start.getTime() + 30 * 60 * 1000);
 
   return {
@@ -319,6 +322,7 @@ function upcomingRow(phone: string | null) {
 }
 
 test("an upcoming appointment of an account-less customer offers a WhatsApp reminder", async ({ page }) => {
+  await page.clock.setFixedTime(NOON);
   await signIn(page, professionalUserId);
   await mockProfessionalRest(page, async (route, url) => {
     if (url.pathname.endsWith("/rpc/list_my_professional_agenda")) return json(route, [upcomingRow("11999990001")]).then(() => true);
@@ -337,6 +341,7 @@ test("an upcoming appointment of an account-less customer offers a WhatsApp remi
 });
 
 test("no reminder button without a phone number", async ({ page }) => {
+  await page.clock.setFixedTime(NOON);
   await signIn(page, professionalUserId);
   await mockProfessionalRest(page, async (route, url) => {
     if (url.pathname.endsWith("/rpc/list_my_professional_agenda")) return json(route, [upcomingRow(null)]).then(() => true);
