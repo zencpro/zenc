@@ -163,9 +163,11 @@ select is(pg_temp.try_save('A', null), 'saved', 'clearing is allowed');
 select is(pg_temp.try_save('A', '81933330003'), 'P0069', 'setting after clearing counts');
 select pg_temp.age_attempts(2);
 select is(pg_temp.try_save('A', '81933330021'), 'P0066', 'a taken number is refused');
-select is(pg_temp.try_save('A', '81933330003'), 'P0069', 'and the refusal counts');
+select is(pg_temp.try_save('A', '81933330021'), 'P0066', 'twice');
+select is(pg_temp.try_save('A', '81933330003'), 'saved', 'two refusals leave room for the right number; second change in thirty days');
 select pg_temp.age_attempts(2);
-select is(pg_temp.try_save('A', '81933330003'), 'saved', 'third counted attempt in thirty days');
+select is(pg_temp.try_save('A', '81933330021'), 'P0066', 'refusals do not use the thirty days');
+select is(pg_temp.try_save('A', '81933330005'), 'saved', 'third change in thirty days');
 select pg_temp.age_attempts(2);
 select is(pg_temp.try_save('A', '81933330004'), 'P0069', 'no fourth');
 select is(pg_temp.run(format('select public.lift_phone_limit(%L)', pg_temp.u(20))), '42501', 'nobody lifts their own limit');
@@ -180,14 +182,18 @@ select is((select phone from public.profiles where user_id = pg_temp.u(21)), nul
 select is((select old_value from public.customer_phone_history where reason = 'release'), '81933330021', 'and it is logged');
 select pg_temp.as_user(pg_temp.u(20));
 select is(pg_temp.try_save('A', '81933330021'), 'saved', 'after support lifts');
--- A new account probing: one refused number a day.
+-- A new account probing: three refused numbers a day, then nothing that could tell free from taken.
 reset role;
 select pg_temp.signup(22);
 select pg_temp.as_user(pg_temp.u(22));
-select is(pg_temp.try_save('B', '81933330021'), 'P0066', 'probe');
-select is(pg_temp.try_save('B', '81933330021'), 'P0069', 'no second probe');
+select is(pg_temp.try_save('B', '81933330021'), 'P0066', 'probe 1');
+select is(pg_temp.try_save('B', '81933330021'), 'P0066', 'probe 2');
+select is(pg_temp.try_save('B', '81933330021'), 'P0066', 'probe 3');
+select is(pg_temp.try_save('B', '81933330021'), 'P0069', 'no fourth');
 select is(pg_temp.try_save('B', '81933330099'), 'P0069', 'free or taken answer the same');
 select is(pg_temp.try_save('B name', null), 'saved', 'the rest of the profile still saves');
+select pg_temp.age_attempts(2);
+select is(pg_temp.try_save('B', '81933330099'), 'saved', 'the next day, the first number, still free');
 
 -- Account deletion with an unconfirmed number-only join.
 reset role;

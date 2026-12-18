@@ -28,4 +28,10 @@ grep -h ERROR b.out | head -2
 { as 13; echo "select public.update_my_profile('A', '81922220003'); commit;"; } | run > b.out; wait
 check "one change counted, the other refused" "select (select count(*) from public.phone_attempts where user_id = t117.u(13) and kind = 'changed') = 1 and (select phone from public.profiles where user_id = t117.u(13)) = '81922220002'"
 grep -q PHONE_CHANGE_LIMIT b.out && echo "t  the second is told the limit" || echo "f  the second is told the limit"
-rm -f a.out b.out
+# 5. Refused numbers sent at the same time: the fourth and beyond are turned away, none slips past the count.
+{ as 10; echo "select public.update_my_profile('Ten', '81922220002'); commit;"; } | run > /dev/null
+docker exec supabase_db_zenc psql -U postgres -d "$db" -qc "delete from public.phone_attempts; update public.profiles set phone = null where user_id = t117.u(10)"
+for i in 1 2 3 4 5 6; do { as 10; echo "select public.update_my_profile('Ten', '81922220002') ->> 'code'; select pg_sleep(0.3); commit;"; } | run > r$i.out & done; wait
+check "three refused attempts recorded, no more" "select count(*) = 3 from public.phone_attempts where user_id = t117.u(10) and kind = 'refused'"
+[ "$(grep -l PHONE_CHANGE_LIMIT r*.out | wc -l)" = 3 ] && echo "t  the other three are told the limit" || echo "f  the other three are told the limit"
+rm -f a.out b.out r*.out

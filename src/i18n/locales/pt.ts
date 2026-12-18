@@ -1381,7 +1381,7 @@ export const pt: DeepStringRecord<typeof en> = {
       PHONE_TAKEN: "Este número já está em outra conta. Se ele é seu, fale com a Zenc (contato@zencpro.com.br).",
       ACCOUNT_OWNED: "O cliente altera esses dados na conta Zenc.",
       LINK_UNCONFIRMED: "Isto foi marcado pelo estabelecimento. Para mudar, fale com o estabelecimento.",
-      PHONE_CHANGE_LIMIT: "Limite de trocas de celular atingido. Tente mais tarde ou fale com a Zenc (contato@zencpro.com.br).",
+      PHONE_CHANGE_LIMIT: "Limite atingido: até 3 números recusados por dia e 1 troca por dia (3 em 30 dias). Tente mais tarde ou fale com a Zenc (contato@zencpro.com.br).",
       PROFILE_INVALID: "Informe seu nome e um telefone válido.",
       RECURRENCE_INVALID: "Escolha uma regra de recorrência válida dentro de 90 dias.",
       RECURRENCE_PRICE_INVALID: "Informe um preço de recorrência válido.",

@@ -178,6 +178,8 @@ A phone-only join is direct. Someone who signs up with another person's number, 
 
 **What still remains after the proof rule:**
 
+- Staff learn that a number has an account by making a real booking on a record that carries it (the record then shows an account). Accepted (user, 2026-12-18); the lookup limit of 2b-3 does not cover this path.
+
 - The wrong account sees where and when the person will be, including what the shop books for them later, and keeps seeing it until the shop corrects the number or support acts.
 - It can book in its own name on that record (the shop sees "Agendado pela conta ..." with the partial name) and becomes confirmed if it attends and the visit is closed. That takes going to the shop.
 - It also becomes confirmed if staff mark as completed a booking it made and did not attend, instead of "não compareceu".
@@ -189,7 +191,7 @@ The change limit does not cover a **new** account, whose first number is free: t
 
 The message says "Este número já está em outra conta. Se ele é seu, fale com a Zenc" (contato@); support releases it with a service-role function that logs the release. No automatic takeover, no SMS yet.
 
-Changing the phone now reveals bookings, so it is limited to **once a day and 3 times in 30 days**, counted in a log of changes; support can lift it. The first phone ever set on an account is not counted. Clearing the number and setting another counts, or the limit could be walked around.
+Changing the phone now reveals bookings, so accepted changes are limited to **once a day and 3 times in 30 days**, counted in a log; support can lift it. The first phone ever set on an account is not counted. Clearing the number and setting another counts, or the limit could be walked around. A number another account holds is refused and **3 refusals a day** are allowed per account (user's decision, 2026-12-18); a refusal at signup does not count.
 
 ## Other functions and documents
 

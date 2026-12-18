@@ -1178,7 +1178,7 @@ end;
 $function$
 ;
 
--- Phone changes reveal bookings: one a day and three in thirty days. The first number is free; a refused one counts.
+-- Phone changes reveal bookings: one a day and three in thirty days, the first free. Refused numbers: three a day.
 create table public.phone_attempts (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -1242,9 +1242,11 @@ begin
     end if;
   end if;
 
+  -- Three refused numbers a day (a taken one says it has an account); accepted changes one a day and three in thirty days.
   if next_phone is not null and next_phone is distinct from current_phone and (
-      (select count(*) from public.phone_attempts t where t.user_id = actor and t.kind <> 'first' and t.at > clock_timestamp() - interval '1 day') >= 1
-      or (select count(*) from public.phone_attempts t where t.user_id = actor and t.kind <> 'first' and t.at > clock_timestamp() - interval '30 days') >= 3) then
+      (select count(*) from public.phone_attempts t where t.user_id = actor and t.kind = 'refused' and t.at > clock_timestamp() - interval '1 day') >= 3
+      or (select count(*) from public.phone_attempts t where t.user_id = actor and t.kind = 'changed' and t.at > clock_timestamp() - interval '1 day') >= 1
+      or (select count(*) from public.phone_attempts t where t.user_id = actor and t.kind = 'changed' and t.at > clock_timestamp() - interval '30 days') >= 3) then
     raise exception using errcode = 'P0069', message = 'PHONE_CHANGE_LIMIT';
   end if;
 

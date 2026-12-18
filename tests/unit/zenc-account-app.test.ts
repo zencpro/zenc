@@ -92,7 +92,7 @@ describe("the account is the source on the customer's own screens", () => {
 
   it.each([
     ["P0068", "LINK_UNCONFIRMED", "Isto foi marcado pelo estabelecimento. Para mudar, fale com o estabelecimento."],
-    ["P0069", "PHONE_CHANGE_LIMIT", "Limite de trocas de celular atingido. Tente mais tarde ou fale com a Zenc (contato@zencpro.com.br)."],
+    ["P0069", "PHONE_CHANGE_LIMIT", "Limite atingido: até 3 números recusados por dia e 1 troca por dia (3 em 30 dias). Tente mais tarde ou fale com a Zenc (contato@zencpro.com.br)."],
   ])("explains %s", (sql, code, text) => {
     expect(toDomainError({ code: sql }).code).toBe(code);
     expect(i18n.t(`errors.codes.${code}` as never)).toBe(text);
