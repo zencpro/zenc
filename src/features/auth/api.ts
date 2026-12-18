@@ -10,6 +10,7 @@ type CurrentProfileRow = {
   email_reminders?: boolean;
   full_name?: string | null;
   nickname?: string | null;
+  phone?: string | null;
   role: Profile["role"];
   user_id: string;
 };
@@ -25,6 +26,7 @@ function toProfile(row: CurrentProfileRow): Profile {
     ...(typeof row.avatar_path !== "undefined" ? { avatarPath: row.avatar_path } : {}),
     ...(typeof row.email_reminders !== "undefined" ? { emailReminders: row.email_reminders } : {}),
     ...(typeof row.nickname !== "undefined" ? { nickname: row.nickname } : {}),
+    ...(typeof row.phone !== "undefined" ? { phone: row.phone } : {}),
     ...(typeof row.full_name !== "undefined"
       ? { fullName: row.full_name ?? null }
       : {}),

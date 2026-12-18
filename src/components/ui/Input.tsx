@@ -9,7 +9,7 @@ import { useColors } from "../../lib/design/theme/ThemeProvider";
 
 type PassThroughProps = Pick<
   TextInputProps,
-  "autoCapitalize" | "autoComplete" | "autoCorrect" | "keyboardType" | "maxLength" | "onSubmitEditing" | "returnKeyType" | "textContentType"
+  "autoCapitalize" | "autoComplete" | "autoCorrect" | "editable" | "keyboardType" | "maxLength" | "onSubmitEditing" | "returnKeyType" | "textContentType"
 >;
 
 // What a TextInput ref points to (the strict React Native types no longer let the component be used as its own instance type).

@@ -52,7 +52,7 @@ export default function CustomerHomeScreen() {
   const queryClient = useQueryClient();
   // The invite card is optional: a pull reads it again but does not keep the spinner waiting for it.
   const refresh = useRefresh([upcoming.refetch, customers.refetch, packages.refetch, async () => void queryClient.invalidateQueries({ queryKey: ["my-team-invites"] })]);
-  const firstName = profile.data?.nickname || customers.data?.[0]?.fullName.split(" ")[0];
+  const firstName = profile.data?.nickname || (profile.data?.fullName || customers.data?.[0]?.fullName)?.split(" ")[0];
 
   return (
     <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">

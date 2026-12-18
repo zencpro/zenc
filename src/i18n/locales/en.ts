@@ -1381,6 +1381,8 @@ export const en = {
       INVALID_BOOKING_START: "Choose a future available time.",
       OWNER_AGENDA_REQUEST_FAILED: "Unable to load the owner agenda.",
       OWNER_STATUS_REQUEST_FAILED: "Unable to update the appointment status.",
+      PHONE_TAKEN: "This number is already on another account. If it is yours, contact Zenc (contato@zencpro.com.br).",
+      ACCOUNT_OWNED: "The customer changes this on their Zenc account.",
       PROFILE_INVALID: "Enter your name and a valid phone number.",
       RECURRENCE_INVALID: "Choose a valid recurrence rule and 90-day window.",
       RECURRENCE_PRICE_INVALID: "Enter a valid recurrence price.",

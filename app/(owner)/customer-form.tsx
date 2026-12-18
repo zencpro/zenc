@@ -75,6 +75,8 @@ function CustomerForm() {
   });
 
   const loading = shop.isLoading || customers.isLoading;
+  // A confirmed customer's name, e-mail and phone are their account's: the server refuses a change, so the fields only show them.
+  const owned = Boolean(customer?.confirmedAt);
   const [matches, setMatches] = useState<CustomerNameMatch[]>([]);
   // A ref, not state: two taps in the same frame must not ask (or create) twice.
   const checking = useRef(false);
@@ -111,9 +113,11 @@ function CustomerForm() {
             {!id || customer ? (
               <Card>
                 <View className="gap-3">
-                  <Input {...field(0)} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
-                  <Input {...field(1)} autoCapitalize="none" autoComplete="email" keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
-                  <PhoneInput {...field(2)} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
+                  <Input {...field(0)} editable={!owned} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
+                  <Input {...field(1)} autoCapitalize="none" autoComplete="email" editable={!owned} keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
+                  <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
+                  {owned ? <Text className="text-sm font-sans text-neutral-600" testID="customer-account-owned">{t("errors.codes.ACCOUNT_OWNED")}</Text> : (
+                    <>
                   {fullName.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID="customer-no-email">{t("owner.customers.noEmailHint")}</Text> : null}
                   <Button
                     disabled={!canSubmitCustomerForm({ fullName, isLoading: loading, isSaving: save.isPending, shopId })}
@@ -121,6 +125,8 @@ function CustomerForm() {
                     onPress={() => void submit()}
                     testID="customer-save"
                   />
+                    </>
+                  )}
                 </View>
               </Card>
             ) : null}

@@ -1,6 +1,8 @@
 export type Customer = {
   active: boolean;
   archivedAt: string | null;
+  // Set once the customer booked there or a visit was completed: name, e-mail and phone are then the account's.
+  confirmedAt?: string | null;
   email: string | null;
   fullName: string;
   id: string;
@@ -20,6 +22,7 @@ export type CustomerInput = {
 export type CustomerRow = {
   active: boolean;
   archived_at: string | null;
+  confirmed_at?: string | null;
   email: string | null;
   full_name: string;
   id: string;

@@ -5,7 +5,7 @@ import { Text, View } from "react-native";
 
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Button } from "../../src/components/ui/Button";
-import { ensureMyCustomer } from "../../src/features/account/api";
+import { claimMyRecords, ensureMyCustomer } from "../../src/features/account/api";
 import { usePushRegistration } from "../../src/features/notifications/use-push-registration";
 import { useHardwareBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
@@ -28,6 +28,19 @@ export default function CustomerLayout() {
   });
 
   usePushRegistration(Boolean(bootstrap.data));
+
+  // Once per sign-in, in the background: it never holds the screens, and a failure only means the history joins next time.
+  useQuery({
+    enabled: profile?.role === "customer",
+    queryFn: async () => {
+      await claimMyRecords(supabase);
+
+      return true;
+    },
+    queryKey: ["claim-my-records", profile?.userId],
+    retry: false,
+    staleTime: Infinity,
+  });
 
   if (bootstrap.isError) {
     return (
