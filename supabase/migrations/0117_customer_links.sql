@@ -499,3 +499,679 @@ begin
 end;
 $function$
 ;
+
+-- The record holds what the business typed until a join is confirmed: the account does not read it.
+create function public.record_private(p_customer uuid) returns boolean
+language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.customers c join public.customer_links l on l.customer_id = c.id and l.ended_at is null where c.id = p_customer and c.confirmed_at is null);
+$$;
+create function public.is_my_record(p_customer uuid, p_shop uuid) returns boolean
+language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.customers c where c.id = p_customer and c.shop_id = p_shop and c.user_id = auth.uid());
+$$;
+create function public.account_name(p_user uuid) returns text
+language sql stable security definer set search_path to '' as $$
+  select coalesce(nullif(btrim(p.full_name), ''), split_part(u.email, '@', 1)) from public.profiles p join auth.users u on u.id = p.user_id where p.user_id = p_user;
+$$;
+revoke all on function public.record_private(uuid), public.is_my_record(uuid, uuid), public.account_name(uuid) from public, anon, authenticated;
+grant execute on function public.record_private(uuid), public.is_my_record(uuid, uuid) to authenticated;
+
+drop policy customers_select_self on public.customers;
+create policy customers_select_self on public.customers for select to authenticated using ((select auth.uid()) = user_id and not public.record_private(id));
+drop policy appointments_select_self on public.appointments;
+create policy appointments_select_self on public.appointments for select to authenticated using (not hidden_from_customer and public.is_my_record(customer_id, shop_id));
+
+CREATE OR REPLACE FUNCTION public.confirm_customer_from_appointment()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+begin
+  if (tg_op = 'INSERT' and new.source = 'customer')
+    or (new.status = 'completed' and new.starts_at <= clock_timestamp() and (tg_op = 'INSERT' or old.status is distinct from new.status)) then
+    begin
+      -- A join by number alone is confirmed only by a completed visit the account booked.
+      if public.link_restricted(new.customer_id) and not (new.status = 'completed' and new.starts_at <= clock_timestamp() and public.booked_by_account(new.id)) then
+        return null;
+      end if;
+      update public.customers set confirmed_at = clock_timestamp()
+      where id in (select c.id from public.customers c where c.id = new.customer_id and c.user_id is not null and c.confirmed_at is null for no key update skip locked);
+      update public.customer_links set confirmed_at = clock_timestamp()
+      where customer_id = new.customer_id and ended_at is null and confirmed_at is null
+        and exists (select 1 from public.customers c where c.id = new.customer_id and c.confirmed_at is not null);
+    exception when others then
+      raise warning 'customer confirmation skipped: %', sqlerrm;
+    end;
+  end if;
+
+  return null;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.cancel_appointment(appointment_id uuid)
+ RETURNS SETOF appointments
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  actor_id uuid := auth.uid();
+  target record;
+  owner_actor boolean;
+  staff_actor boolean;
+begin
+  if actor_id is null then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
+
+  select appointments.*, customers.user_id as customer_user_id
+  into target
+  from public.appointments
+  join public.customers
+    on customers.id = appointments.customer_id
+   and customers.shop_id = appointments.shop_id
+  where appointments.id = $1
+  for update of appointments;
+
+  if not found or target.status not in ('scheduled', 'confirmed') then
+    raise exception using errcode = 'P0012', message = 'APPOINTMENT_NOT_FOUND';
+  end if;
+
+  owner_actor := public.is_shop_owner(target.shop_id);
+  -- The professional who owns the appointment manages it like the owner: no 90-minute lock, no daily limit.
+  staff_actor := owner_actor or exists (
+    select 1 from public.professionals b where b.id = target.professional_id and b.user_id = actor_id and b.active
+  );
+  if not staff_actor and target.customer_user_id is distinct from actor_id then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
+
+  -- A number-only join that nothing proved changes nothing the business booked.
+  if not staff_actor and public.link_restricted(target.customer_id) and not public.booked_by_account(target.id) then
+    raise exception using errcode = 'P0068', message = 'LINK_UNCONFIRMED';
+  end if;
+
+  if not staff_actor
+    and target.starts_at - clock_timestamp() < interval '90 minutes'
+  then
+    raise exception using errcode = 'P0011', message = 'APPOINTMENT_LIFECYCLE_LOCKED';
+  end if;
+
+  return query
+  update public.appointments
+  set status = 'cancelled', updated_at = clock_timestamp()
+  where id = target.id
+  returning *;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.reschedule_appointment(appointment_id uuid, new_starts_at timestamp with time zone, target_override boolean DEFAULT false)
+ RETURNS SETOF appointments
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  actor_id uuid := auth.uid();
+  target record;
+  owner_actor boolean;
+  staff_actor boolean;
+  target_local_day date;
+  daily_lock_key bigint;
+  blockers text[] := '{}';
+  local_start timestamp;
+begin
+  if actor_id is null then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
+
+  select appointments.*, customers.user_id as customer_user_id, shops.timezone, cp.expires_on as package_expires_on
+  into target
+  from public.appointments
+  join public.customers
+    on customers.id = appointments.customer_id
+   and customers.shop_id = appointments.shop_id
+  join public.shops on shops.id = appointments.shop_id
+  left join public.customer_package_items cpi on cpi.id = appointments.customer_package_item_id
+  left join public.customer_packages cp on cp.id = cpi.customer_package_id
+  where appointments.id = $1
+  for update of appointments;
+
+  if not found or target.status not in ('scheduled', 'confirmed') then
+    raise exception using errcode = 'P0012', message = 'APPOINTMENT_NOT_FOUND';
+  end if;
+
+  owner_actor := public.is_shop_owner(target.shop_id);
+  -- The professional who owns the appointment manages it like the owner: no 90-minute lock, no daily limit.
+  staff_actor := owner_actor or exists (
+    select 1 from public.professionals b where b.id = target.professional_id and b.user_id = actor_id and b.active
+  );
+  if not staff_actor and target.customer_user_id is distinct from actor_id then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
+
+  -- A number-only join that nothing proved changes nothing the business booked.
+  if not staff_actor and public.link_restricted(target.customer_id) and not public.booked_by_account(target.id) then
+    raise exception using errcode = 'P0068', message = 'LINK_UNCONFIRMED';
+  end if;
+
+  if not staff_actor
+    and target.starts_at - clock_timestamp() < interval '90 minutes'
+  then
+    raise exception using errcode = 'P0011', message = 'APPOINTMENT_LIFECYCLE_LOCKED';
+  end if;
+
+  if $2 <= clock_timestamp() then
+    raise exception using errcode = 'P0009', message = 'INVALID_BOOKING_START';
+  end if;
+
+  target_local_day := ($2 at time zone target.timezone)::date;
+
+  -- A customer must keep a package appointment within the package's validity; the business may move it past the last day (the "kept after
+  -- expiry" case).
+  if not staff_actor and target.package_expires_on is not null and target_local_day > target.package_expires_on then
+    raise exception using errcode = 'P0050', message = 'PACKAGE_EXPIRED';
+  end if;
+  daily_lock_key := hashtextextended(
+    format('%s:%s:%s', target.shop_id, target.customer_id, target_local_day),
+    0
+  );
+  perform pg_advisory_xact_lock(daily_lock_key);
+
+  if not staff_actor and exists (
+    select 1
+    from public.appointments
+    where shop_id = target.shop_id
+      and customer_id = target.customer_id
+      and id <> target.id
+      and status <> 'cancelled'
+      and (starts_at at time zone target.timezone)::date = target_local_day
+  ) then
+    raise exception using errcode = 'P0002', message = 'DAILY_BOOKING_LIMIT';
+  end if;
+
+  -- The cancellation below is only a way to free the slot while it is checked: the package trigger must not treat it as a real one.
+  perform set_config('zenc.rescheduling', 'on', true);
+  update public.appointments
+  set status = 'cancelled', updated_at = clock_timestamp()
+  where id = target.id;
+  perform set_config('zenc.rescheduling', 'off', true);
+
+  if target_override and not staff_actor then
+    raise exception using errcode = 'P0008', message = 'BOOKING_FORBIDDEN';
+  end if;
+
+  if staff_actor then
+    -- Staff: a start on a 5-minute mark; the reasons say why the time is not free (this appointment is cancelled above, so it does not count).
+    local_start := $2 at time zone target.timezone;
+    if extract(second from local_start) <> 0 or mod(extract(minute from local_start)::integer, 5) <> 0 then
+      raise exception using errcode = 'P0009', message = 'INVALID_BOOKING_START';
+    end if;
+    blockers := public.booking_blockers(
+      target.professional_id, $2, $2 + target.service_duration_minutes_snapshot * interval '1 minute',
+      $2 + (target.service_duration_minutes_snapshot + target.professional_buffer_minutes_snapshot) * interval '1 minute', target.id
+    );
+    if cardinality(blockers) > 0 and not target_override then
+      raise exception using errcode = 'P0065', message = 'BOOKING_NEEDS_CONFIRMATION', detail = array_to_string(blockers, ',');
+    end if;
+  elsif not exists (
+    select 1
+    from public.get_available_slots(
+      target.professional_id,
+      target_local_day,
+      target.professional_service_id
+    ) slot
+    where slot.starts_at = $2
+  ) then
+    raise exception using errcode = 'P0001', message = 'SLOT_UNAVAILABLE';
+  end if;
+
+  begin
+    return query
+    update public.appointments
+    set
+      starts_at = $2,
+      ends_at = $2 + target.service_duration_minutes_snapshot * interval '1 minute',
+      occupied_until = $2 + (
+        target.service_duration_minutes_snapshot + target.professional_buffer_minutes_snapshot
+      ) * interval '1 minute',
+      status = target.status,
+      overlap_allowed = target_override and 'occupied' = any(blockers),
+      updated_at = clock_timestamp()
+    where id = target.id
+    returning *;
+  exception
+    when exclusion_violation then
+      raise exception using errcode = 'P0001', message = 'SLOT_UNAVAILABLE';
+  end;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.book_package_item(target_customer_package_id uuid, target_professional_service_id uuid, target_starts_at timestamp with time zone, target_notes text DEFAULT NULL::text, target_override boolean DEFAULT false)
+ RETURNS SETOF appointments
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  actor_id uuid := auth.uid();
+  pkg record;
+  service_row record;
+  item public.customer_package_items%rowtype;
+  booking_source public.appointment_source;
+  local_day date;
+begin
+  if actor_id is null then
+    raise exception using errcode = 'P0008', message = 'BOOKING_FORBIDDEN';
+  end if;
+
+  -- The package row lock serializes the bookings of one package, so the remaining count below cannot be raced.
+  select cp.*, c.user_id as customer_user_id, sh.timezone, sh.setup_completed_at
+  into pkg
+  from public.customer_packages cp
+  join public.customers c on c.id = cp.customer_id and c.shop_id = cp.shop_id
+  join public.shops sh on sh.id = cp.shop_id
+  where cp.id = target_customer_package_id
+  for update of cp;
+
+  if not found then
+    raise exception using errcode = 'P0048', message = 'PACKAGE_NOT_AVAILABLE';
+  end if;
+
+  select ps.id, ps.professional_id, ps.service_id, ps.shop_id
+  into service_row
+  from public.professional_services ps
+  where ps.id = target_professional_service_id;
+
+  if not found then
+    raise exception using errcode = 'P0004', message = 'SERVICE_UNAVAILABLE';
+  end if;
+
+  if pkg.customer_user_id = actor_id then
+    booking_source := 'customer';
+  elsif public.is_shop_owner(pkg.shop_id) then
+    booking_source := 'owner';
+  elsif public.is_own_professional(service_row.professional_id) and service_row.shop_id = pkg.shop_id then
+    booking_source := 'professional';
+  else
+    raise exception using errcode = 'P0008', message = 'BOOKING_FORBIDDEN';
+  end if;
+
+  if booking_source = 'customer' and pkg.sold_by_user_id is distinct from actor_id and public.link_restricted(pkg.customer_id) then
+    raise exception using errcode = 'P0068', message = 'LINK_UNCONFIRMED';
+  end if;
+  if pkg.setup_completed_at is null then
+    raise exception using errcode = 'P0044', message = 'SHOP_NOT_READY';
+  end if;
+  if pkg.status <> 'active' or service_row.shop_id <> pkg.shop_id then
+    raise exception using errcode = 'P0048', message = 'PACKAGE_NOT_AVAILABLE';
+  end if;
+
+  select * into item from public.customer_package_items i where i.customer_package_id = pkg.id and i.service_id = service_row.service_id;
+  if not found then
+    raise exception using errcode = 'P0048', message = 'PACKAGE_NOT_AVAILABLE';
+  end if;
+
+  local_day := (target_starts_at at time zone pkg.timezone)::date;
+  if pkg.expires_on is not null and local_day > pkg.expires_on then
+    raise exception using errcode = 'P0050', message = 'PACKAGE_EXPIRED';
+  end if;
+
+  return query
+  select * from public.book_appointment_internal(
+    target_professional_service_id, pkg.customer_id, target_starts_at, booking_source, target_notes,
+    null, null, null, item.id, public.package_item_price(item.id), null, null, target_override
+  );
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.request_series_cancellation(target_series_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  series_row public.recurrence_series%rowtype;
+  cust public.customers%rowtype;
+  bs public.professional_services%rowtype;
+  owner_user uuid;
+  professional_user uuid;
+  params jsonb;
+begin
+  select * into series_row from public.recurrence_series where id = target_series_id for update;
+  select * into cust from public.customers where id = series_row.customer_id and user_id = auth.uid();
+  if series_row.id is null or cust.id is null or not series_row.active or series_row.cancel_requested_at is not null then
+    raise exception using errcode = 'P0037', message = 'RECURRENCE_CANCEL_NOT_ALLOWED';
+  end if;
+
+  if public.link_restricted(cust.id) and not exists (select 1 from public.recurrence_requests r where r.series_id = series_row.id) then
+    raise exception using errcode = 'P0068', message = 'LINK_UNCONFIRMED';
+  end if;
+
+  update public.recurrence_series set cancel_requested_at = clock_timestamp(), updated_at = clock_timestamp() where id = series_row.id;
+
+  select * into bs from public.professional_services where id = series_row.professional_service_id;
+  select user_id into professional_user from public.professionals where id = bs.professional_id;
+  params := jsonb_build_object('customer_name', cust.full_name, 'interval_weeks', series_row.interval_weeks,
+    'service_name', (select name from public.services where id = bs.service_id));
+  perform public.add_inbox_event(professional_user, series_row.shop_id, 'recurrence_cancel_requested', params, format('reccancelreq:%s:%s', series_row.id, professional_user), 'recurrence.cancel_requested');
+  for owner_user in select public.shop_partner_ids(series_row.shop_id) loop
+    if owner_user is distinct from professional_user then
+      perform public.add_inbox_event(owner_user, series_row.shop_id, 'recurrence_cancel_requested', params, format('reccancelreq:%s:%s', series_row.id, owner_user), 'recurrence.cancel_requested');
+    end if;
+  end loop;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.request_recurrence(target_professional_service_id uuid, target_interval_weeks integer, target_start_date date, target_start_time time without time zone, target_replaces_series_id uuid DEFAULT NULL::uuid, target_replaces_request_id uuid DEFAULT NULL::uuid)
+ RETURNS SETOF recurrence_requests
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  bs public.professional_services%rowtype;
+  cust public.customers%rowtype;
+  tz text;
+  local_today date;
+  created public.recurrence_requests%rowtype;
+  owner_user uuid;
+  professional_user uuid;
+  params jsonb;
+begin
+  select * into bs from public.professional_services where id = target_professional_service_id and active;
+  select * into cust from public.customers where user_id = auth.uid() and shop_id = bs.shop_id and active;
+  if bs.id is null or cust.id is null then
+    raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
+  end if;
+  if target_replaces_series_id is not null and not exists (
+    select 1 from public.recurrence_series s where s.id = target_replaces_series_id and s.customer_id = cust.id and s.active
+  ) then
+    raise exception using errcode = 'P0015', message = 'RECURRENCE_INVALID';
+  end if;
+  if target_replaces_series_id is not null and public.link_restricted(cust.id) and not exists (select 1 from public.recurrence_requests r where r.series_id = target_replaces_series_id) then
+    raise exception using errcode = 'P0068', message = 'LINK_UNCONFIRMED';
+  end if;
+  if target_replaces_request_id is not null then
+    update public.recurrence_requests set status = 'cancelled', decided_at = clock_timestamp()
+    where id = target_replaces_request_id and customer_id = cust.id and status = 'pending';
+    if not found then
+      raise exception using errcode = 'P0015', message = 'RECURRENCE_INVALID';
+    end if;
+  end if;
+  select timezone into tz from public.shops where id = bs.shop_id;
+  local_today := (clock_timestamp() at time zone tz)::date;
+  if not exists (select 1 from public.recurrence_plans pl where pl.service_id = bs.service_id and pl.interval_weeks = target_interval_weeks and pl.active)
+     or target_start_date < local_today or target_start_date > local_today + 90 then
+    raise exception using errcode = 'P0015', message = 'RECURRENCE_INVALID';
+  end if;
+  if not exists (
+    select 1 from public.get_available_slots(bs.professional_id, target_start_date, bs.id) slot where slot.local_time = target_start_time
+  ) then
+    raise exception using errcode = 'P0001', message = 'SLOT_UNAVAILABLE';
+  end if;
+
+  insert into public.recurrence_requests (shop_id, customer_id, professional_id, professional_service_id, interval_weeks, local_start_date, local_start_time, replaces_series_id)
+  values (bs.shop_id, cust.id, bs.professional_id, bs.id, target_interval_weeks, target_start_date, target_start_time, target_replaces_series_id)
+  returning * into created;
+
+  select user_id into professional_user from public.professionals where id = bs.professional_id;
+  params := jsonb_build_object('customer_name', cust.full_name, 'interval_weeks', target_interval_weeks,
+    'service_name', (select name from public.services where id = bs.service_id));
+  perform public.add_inbox_event(professional_user, bs.shop_id, 'recurrence_requested', params, format('recreq:%s:%s', created.id, professional_user), 'recurrence.requested');
+  for owner_user in select public.shop_partner_ids(bs.shop_id) loop
+    if owner_user is distinct from professional_user then
+      perform public.add_inbox_event(owner_user, bs.shop_id, 'recurrence_requested', params, format('recreq:%s:%s', created.id, owner_user), 'recurrence.requested');
+    end if;
+  end loop;
+
+  return next created;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.ensure_my_customer(p_shop_id uuid)
+ RETURNS customers
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  actor uuid := auth.uid();
+  account_email text;
+  account_confirmed boolean;
+  meta jsonb;
+  result public.customers;
+begin
+  if actor is null
+    or coalesce((select role::text from public.profiles where user_id = actor), '') <> 'customer'
+  then
+    raise exception using errcode = '42501', message = 'FORBIDDEN';
+  end if;
+
+  if not exists (select 1 from public.shops where id = p_shop_id) then
+    raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
+  end if;
+
+  select email, email_confirmed_at is not null, coalesce(raw_user_meta_data, '{}'::jsonb)
+  into account_email, account_confirmed, meta
+  from auth.users where id = actor;
+
+  if account_confirmed and (select email_claim_enabled from public.app_settings) then
+    perform public.claim_shop_records(actor, p_shop_id, account_email);
+  end if;
+
+  -- A record the customer creates is theirs from the start. Inserted only when missing: the copy trigger must not run on every visit.
+  if not exists (select 1 from public.customers where shop_id = p_shop_id and user_id = actor) then
+    insert into public.customers (shop_id, user_id, full_name, email, phone, confirmed_at)
+    values (
+      p_shop_id,
+      actor,
+      coalesce((select full_name from public.profiles where user_id = actor), split_part(account_email, '@', 1)),
+      case when exists (
+        select 1 from public.customers x where x.shop_id = p_shop_id and lower(x.email) = lower(account_email)
+      ) then null else account_email end,
+      coalesce((select phone from public.profiles where user_id = actor), nullif(btrim(meta ->> 'phone'), '')),
+      clock_timestamp()
+    )
+    on conflict (shop_id, user_id) where user_id is not null do nothing;
+  end if;
+
+  select * into result from public.customers where shop_id = p_shop_id and user_id = actor;
+  perform public.record_signup_consents(actor);
+
+  -- A record joined and not yet confirmed holds what the business typed: the account gets its own data.
+  if public.record_private(result.id) then
+    result.full_name := public.account_name(actor);
+    result.phone := (select p.phone from public.profiles p where p.user_id = actor);
+    result.email := account_email;
+  end if;
+
+  return result;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.list_customer_packages(p_shop_id uuid DEFAULT NULL::uuid, p_status package_status DEFAULT NULL::package_status, p_customer_id uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(id uuid, customer_id uuid, customer_name text, package_id uuid, name text, price_cents integer, status package_status, paid_at timestamp with time zone, activated_at timestamp with time zone, expires_on date, no_show_count integer, remaining_total integer, total_units integer, items jsonb, shop_id uuid, shop_name text, shop_slug text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  staff boolean := p_shop_id is not null and (public.is_shop_owner(p_shop_id) or public.is_shop_professional(p_shop_id));
+begin
+  if auth.uid() is null then
+    return;
+  end if;
+
+  return query
+  select cp.id, cp.customer_id, case when not staff and public.record_private(c.id) then public.account_name(c.user_id) else c.full_name end, cp.package_id, cp.name, cp.price_cents, cp.status,
+    -- Payment is the business's information: a customer's own list never carries it.
+    case when staff then cp.paid_at end,
+    cp.activated_at, cp.expires_on,
+    (select count(*)::integer from public.appointments a join public.customer_package_items i on i.id = a.customer_package_item_id
+      where i.customer_package_id = cp.id and a.status = 'no_show'),
+    (select coalesce(sum(i.quantity), 0)::integer from public.customer_package_items i where i.customer_package_id = cp.id)
+      - (select count(*)::integer from public.appointments a join public.customer_package_items i on i.id = a.customer_package_item_id
+         where i.customer_package_id = cp.id and a.status in ('scheduled', 'confirmed', 'completed')),
+    (select coalesce(sum(i.quantity), 0)::integer from public.customer_package_items i where i.customer_package_id = cp.id),
+    public.package_items_progress(cp.id),
+    sh.id, sh.name, sh.slug
+  from public.customer_packages cp
+  join public.customers c on c.id = cp.customer_id and c.shop_id = cp.shop_id
+  join public.shops sh on sh.id = cp.shop_id
+  -- No business: the caller's own packages, everywhere (never a staff listing). One business: as before.
+  where (case when p_shop_id is null then c.user_id = auth.uid() else cp.shop_id = p_shop_id and public.can_view_customer_package(cp.shop_id, cp.customer_id) end)
+    and (staff or not cp.hidden_from_customer)
+    and (p_status is null or cp.status = p_status)
+    and (p_customer_id is null or cp.customer_id = p_customer_id)
+  order by cp.created_at desc, cp.id;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.get_customer_package(target_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  cp public.customer_packages%rowtype;
+  staff boolean;
+begin
+  select * into cp from public.customer_packages where id = target_id;
+  if not found or not public.can_view_customer_package(cp.shop_id, cp.customer_id) then
+    raise exception using errcode = 'P0048', message = 'PACKAGE_NOT_AVAILABLE';
+  end if;
+  staff := public.is_shop_owner(cp.shop_id) or public.is_shop_professional(cp.shop_id);
+  if not staff and cp.hidden_from_customer then
+    raise exception using errcode = 'P0048', message = 'PACKAGE_NOT_AVAILABLE';
+  end if;
+
+  return jsonb_build_object(
+    'id', cp.id, 'customer_id', cp.customer_id,
+    'shop_id', cp.shop_id,
+    'shop_timezone', (select s.timezone from public.shops s where s.id = cp.shop_id),
+    'shop_name', (select s.name from public.shops s where s.id = cp.shop_id),
+    'shop_slug', (select s.slug from public.shops s where s.id = cp.shop_id),
+    'customer_name', (select case when not staff and public.record_private(c.id) then public.account_name(c.user_id) else c.full_name end from public.customers c where c.id = cp.customer_id and c.shop_id = cp.shop_id),
+    'package_id', cp.package_id, 'name', cp.name, 'price_cents', cp.price_cents, 'status', cp.status,
+    'paid_at', case when staff then cp.paid_at end,
+    'activated_at', cp.activated_at, 'expires_on', cp.expires_on, 'validity_days', cp.validity_days,
+    'items', public.package_items_progress(cp.id),
+    'appointments', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', a.id, 'starts_at', a.starts_at, 'status', a.status, 'service_id', a.service_id, 'service_name', a.service_name_snapshot,
+        'professional_id', a.professional_id, 'professional_name', pr.name, 'price_cents', a.service_price_cents_snapshot
+      ) order by a.starts_at, a.id)
+      from public.appointments a
+      join public.customer_package_items i on i.id = a.customer_package_item_id
+      join public.professionals pr on pr.id = a.professional_id and pr.shop_id = a.shop_id
+      where i.customer_package_id = cp.id and (staff or not a.hidden_from_customer)
+    ), '[]'::jsonb)
+  );
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.add_inbox_notification(target_user uuid, target_kind text, appt appointments, key_suffix text DEFAULT ''::text, push_event text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  event_params jsonb;
+  inbox_key text := format('%s:%s:%s%s', appt.id, target_kind, target_user, key_suffix);
+begin
+  if target_user is null or target_user is not distinct from auth.uid() then
+    return;
+  end if;
+
+  select jsonb_build_object(
+    'service_name', appt.service_name_snapshot,
+    'starts_at', appt.starts_at,
+    'customer_name', case when c.user_id = target_user and public.record_private(c.id) then public.account_name(target_user) else c.full_name end,
+    'professional_name', b.name
+  ) || case when appt.price_on_request then jsonb_build_object('price_on_request', true) else '{}'::jsonb end
+  || case when appt.customer_package_item_id is null then '{}'::jsonb else coalesce((
+    select jsonb_build_object('package_name', cp.name)
+    from public.customer_package_items i join public.customer_packages cp on cp.id = i.customer_package_id
+    where i.id = appt.customer_package_item_id
+  ), '{}'::jsonb) end
+  into event_params
+  from public.customers c, public.professionals b
+  where c.id = appt.customer_id and c.shop_id = appt.shop_id
+    and b.id = appt.professional_id and b.shop_id = appt.shop_id;
+
+  if event_params is null then
+    return;
+  end if;
+
+  insert into public.notifications (user_id, kind, appointment_id, params, event_key)
+  values (target_user, target_kind, appt.id, event_params, inbox_key)
+  on conflict (event_key) do nothing;
+
+  if found and push_event is not null then
+    insert into public.notification_outbox (event_key, event_type, recipient_user_id, appointment_id, payload)
+    values (
+      'push:' || inbox_key, push_event, target_user, appt.id,
+      event_params || jsonb_build_object('appointment_id', appt.id, 'shop_id', appt.shop_id, 'status', appt.status)
+    )
+    on conflict (event_key) do nothing;
+  end if;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.export_my_data()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  actor uuid := auth.uid();
+begin
+  if actor is null then
+    raise exception using errcode = '42501', message = 'FORBIDDEN';
+  end if;
+
+  return jsonb_build_object(
+    'exported_at', clock_timestamp(),
+    'account_email', (select email from auth.users where id = actor),
+    'profile', (select to_jsonb(p) from public.profiles p where p.user_id = actor),
+    'customers', coalesce((select jsonb_agg(to_jsonb(c) - case when public.record_private(c.id) then array['full_name', 'email', 'phone'] else array[]::text[] end) from public.customers c where c.user_id = actor), '[]'::jsonb),
+    'professionals', coalesce((select jsonb_agg(to_jsonb(b)) from public.professionals b where b.user_id = actor), '[]'::jsonb),
+    'appointments', coalesce((
+      select jsonb_agg(to_jsonb(a) order by a.starts_at)
+      from public.appointments a
+      join public.customers c on c.id = a.customer_id and c.shop_id = a.shop_id
+      where c.user_id = actor and not a.hidden_from_customer
+    ), '[]'::jsonb),
+    'recurrence_series', coalesce((
+      select jsonb_agg(to_jsonb(s))
+      from public.recurrence_series s
+      join public.customers c on c.id = s.customer_id and c.shop_id = s.shop_id
+      where c.user_id = actor
+    ), '[]'::jsonb),
+    'consents', coalesce((select jsonb_agg(to_jsonb(k) order by k.accepted_at) from public.consents k where k.user_id = actor), '[]'::jsonb),
+    'notification_tokens', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'platform', t.platform, 'active', t.active,
+        'token_suffix', right(t.expo_push_token, 6), 'web_origin', t.web_origin, 'created_at', t.created_at))
+      from public.notification_tokens t where t.user_id = actor
+    ), '[]'::jsonb)
+  );
+end;
+$function$
+;
