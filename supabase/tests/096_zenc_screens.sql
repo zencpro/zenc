@@ -69,5 +69,15 @@ select is(pg_temp.run('select * from public.list_customer_packages()'), '42501',
 select is(pg_temp.run('select * from public.list_my_recurrence_requests()'), '42501', 'no requests');
 select is(pg_temp.run(format('select * from public.list_active_packages(%L)', pg_temp.id(1, 1))), '42501', 'no catalogue through this call');
 
+-- What the app's appointment query embeds: the customer must be able to read the business and the professional of their own items.
+reset role;
+insert into public.appointments (shop_id, customer_id, professional_id, professional_service_id, service_id, service_name_snapshot, service_price_cents_snapshot, service_duration_minutes_snapshot, professional_buffer_minutes_snapshot, starts_at, ends_at, occupied_until, status, source)
+select pg_temp.id(1, n), pg_temp.id(3, n), pg_temp.id(2, n), pg_temp.id(5, n), pg_temp.id(4, n), 'Cut', 1000, 30, 0, now() + n * interval '1 day', now() + n * interval '1 day' + interval '30 minutes', now() + n * interval '1 day' + interval '30 minutes', 'scheduled', 'customer' from generate_series(1, 2) n;
+select pg_temp.as_user(pg_temp.u(4));
+select is((select string_agg(s.name || '/' || s.slug || '/' || s.timezone || '/' || s.self_booking_enabled || '/' || p.name, ',' order by s.name)
+  from public.appointments a
+  join (select id, name, slug, phone, whatsapp, self_booking_enabled, timezone, address_cep, address_street, address_number, address_complement, address_district, address_city, address_state, address_city_ibge from public.shops) s on s.id = a.shop_id
+  join (select id, name from public.professionals) p on p.id = a.professional_id), 'Shop 1/t96-1/America/Sao_Paulo/true/P1,Shop 2/t96-2/America/Sao_Paulo/true/P2', 'the customer reads each item''s business and professional');
+
 select * from finish();
 rollback;

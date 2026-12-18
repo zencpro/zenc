@@ -32,24 +32,24 @@ test("the bare domain offers staff login only", async ({ page }) => {
   await expect(page.getByText("Create account")).toHaveCount(0);
 });
 
-test("a customer sees only the current shop's data and bootstraps there", async ({ page }) => {
-  let bootstrapShop: unknown = null;
+test("a customer's home reads every business's agenda, and the visit creates no record", async ({ page }) => {
+  let ensured = 0;
   const customerRequests: string[] = [];
+  const appointmentRequests: string[] = [];
 
   await signInAsCustomer(page);
   await mockCustomerRest(page, async (route, url) => {
-    if (url.pathname.endsWith("/rpc/ensure_my_customer")) {
-      bootstrapShop = JSON.parse(route.request().postData() ?? "{}").p_shop_id;
-
-      return json(route, customerRow()), true;
-    }
+    if (url.pathname.endsWith("/rpc/ensure_my_customer")) return (ensured += 1), json(route, customerRow()), true;
     if (url.pathname.endsWith("/customers")) customerRequests.push(url.search);
+    if (url.pathname.endsWith("/appointments")) return appointmentRequests.push(url.search), json(route, []), true;
   });
   await page.goto("/home");
 
-  await expect.poll(() => bootstrapShop).toBe("11111111-1111-4111-8111-111111111111");
-  // Every read of the customer's own rows is narrowed to this shop (an account has one customer row per shop).
+  await expect.poll(() => appointmentRequests.length).toBeGreaterThan(0);
+  expect(appointmentRequests.some((search) => search.includes("shop_id=eq."))).toBe(false);
+  // The customer's own record is still read for this business only (an account has one per business).
   await expect.poll(() => customerRequests.some((search) => search.includes("shop_id=eq.11111111-1111-4111-8111-111111111111"))).toBe(true);
+  expect(ensured).toBe(0);
 });
 
 test("a customer opening the booking tab on shop A is sent to shop A's professionals", async ({ page }) => {

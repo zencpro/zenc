@@ -17,6 +17,11 @@ export function customerRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+// The business of a customer's appointment, which comes embedded in the same query.
+export function businessRow(overrides: Record<string, unknown> = {}) {
+  return { address_cep: null, address_city: null, address_city_ibge: null, address_complement: null, address_district: null, address_number: null, address_state: null, address_street: null, id: shopId, name: "Shop", phone: null, self_booking_enabled: true, slug: "shop-a", timezone: "America/Sao_Paulo", whatsapp: null, ...overrides };
+}
+
 export function appointmentRow(overrides: Record<string, unknown> = {}) {
   const start = new Date(Date.now() + 5 * 24 * 3600 * 1000);
   start.setUTCMinutes(0, 0, 0);
@@ -28,6 +33,7 @@ export function appointmentRow(overrides: Record<string, unknown> = {}) {
     id: "appointment-upcoming", notes: null, occupied_until: end.toISOString(),
     service_duration_minutes_snapshot: 30, service_id: "service-1", service_name_snapshot: "Browser Cut",
     service_price_cents_snapshot: 4000, shop_id: shopId, source: "customer",
+    professionals: { name: "Browser Professional" }, shops: businessRow(),
     starts_at: start.toISOString(), status: "scheduled", updated_at: "2026-08-13T10:00:00Z", ...overrides,
   };
 }

@@ -84,10 +84,10 @@ select is((select count(*)::int from public.list_active_packages('f8100000-0000-
 select throws_ok($$ select public.set_package_active(current_setting('t68.pkg')::uuid, false) $$, 'P0010', 'APPOINTMENT_FORBIDDEN', 'a customer cannot deactivate packages');
 
 select set_config('request.jwt.claim.sub', 'f8000000-0000-0000-0000-000000000005', true);
-select is((select count(*)::int from public.list_active_packages('f8100000-0000-0000-0000-000000000001')), 0, 'a customer of another shop sees nothing');
+select is((select count(*)::int from public.list_active_packages('f8100000-0000-0000-0000-000000000001')), 1, 'any signed-in account sees what a business offers');
 
 select set_config('request.jwt.claim.sub', 'f8000000-0000-0000-0000-000000000004', true);
-select is((select count(*)::int from public.list_active_packages('f8100000-0000-0000-0000-000000000001')), 0, 'another shop''s owner sees nothing');
+select is((select count(*)::int from public.list_active_packages('f8100000-0000-0000-0000-000000000001')), 1, 'another shop''s owner too, but cannot touch it (below)');
 select throws_ok($$ select public.save_package(current_setting('t68.pkg')::uuid, 'f8100000-0000-0000-0000-000000000002', 'Hijack', null, 1, null, '[{"service_id":"f8400000-0000-0000-0000-000000000003","quantity":1}]'::jsonb, true) $$, 'P0010', 'APPOINTMENT_FORBIDDEN', 'an owner cannot edit another shop''s package through their own shop id');
 
 reset role;
