@@ -39,7 +39,9 @@ from (values
   (11, 2, 0, 'Balcao sem email', '81 3333-0011', null, true, 1),
   (12, 3, 9, 'Nove arquivado', '81944440009', null, false, 1),
   (13, 1, 0, 'Cliente removido', null, null, false, 1),
-  (14, 2, 6, 'Seis', null, null, true, 1)
+  (14, 2, 6, 'Seis', null, null, true, 1),
+  -- account 5: its only valid number was typed by a shop the customer never acted at; the confirmed record of shop 1 must not receive it
+  (15, 2, 5, 'Cinco na loja 2', '81955550005', null, true, 1)
 ) as t(r, s, a, nm, ph, em, act, d);
 
 -- Confirmed by the data: records 1, 2 (customer booking), 4, 5, 6, 7, 8, 9, 12 (completed). Record 3 is not (only a staff booking), nor 14.

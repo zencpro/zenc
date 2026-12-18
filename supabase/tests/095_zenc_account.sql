@@ -109,6 +109,15 @@ select is(pg_temp.run(format($$update public.customers set full_name = 'Balcao S
 reset role;
 update public.customers set active = true, archived_at = null where id = pg_temp.id(3, 1);
 
+-- A number the account takes over from one shop's record replaces another shop's: what that shop had is kept.
+select pg_temp.signup(9, '{"full_name":"Duda"}');
+insert into public.customers (id, shop_id, user_id, full_name, phone, confirmed_at) values (pg_temp.id(3, 21), pg_temp.id(1, 2), pg_temp.u(9), 'Duda', null, now());
+update public.customers set phone = '81933332222' where id = pg_temp.id(3, 21);
+insert into public.customers (id, shop_id, user_id, full_name, phone) values (pg_temp.id(3, 22), pg_temp.id(1, 1), pg_temp.u(9), 'Duda', '81944443333');
+select pg_temp.visit(22, 'customer', 9);
+select is(pg_temp.rec(21), 'Duda|81944443333|yes', 'the account took the number and it reached the other confirmed record');
+select ok(exists (select 1 from public.customer_phone_history where customer_id = pg_temp.id(3, 21) and reason = 'sync' and old_value = '81933332222'), 'and the replaced one is kept');
+
 -- The confirmation never makes the booking fail.
 update public.customers set user_id = pg_temp.u(5), confirmed_at = null where id = pg_temp.id(3, 3);
 update public.customers set user_id = null where id = pg_temp.id(3, 3);

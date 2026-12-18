@@ -10,7 +10,8 @@ select 'account 1: newest confirmed phone', (select phone from public.profiles w
 select 'account 1: confirmed records carry it, the other keeps its own', (select string_agg(phone, ',' order by id) from public.customers where user_id = public.f(0, 1)) = '81911110002,81911110002,81911110003';
 select 'shared number goes to neither', (select count(*) from public.profiles where user_id in (public.f(0, 2), public.f(0, 3)) and phone is null) = 2;
 select 'shared number is logged for both', (select count(*) from public.customer_phone_history where reason = 'shared_number') = 2;
-select 'foreign and short stay on the record only', (select count(*) from public.profiles where user_id in (public.f(0, 4), public.f(0, 5)) and phone is null) = 2 and (select string_agg(phone, ',' order by id) from public.customers where id in (public.f(3, 6), public.f(3, 7))) = '14155550100,9999';
+select 'foreign and short stay on the record only', (select phone from public.profiles where user_id = public.f(0, 4)) is null and (select string_agg(phone, ',' order by id) from public.customers where id in (public.f(3, 6), public.f(3, 7))) = '14155550100,9999';
 select '+55 and missing 9 are normalised', (select string_agg(phone, ',' order by user_id) from public.profiles where user_id in (public.f(0, 7), public.f(0, 8))) = '81977770007,81988880008';
 select 'signup-only phone goes to the account, its unconfirmed record stays empty', (select phone from public.profiles where user_id = public.f(0, 6)) = '81966660006' and (select phone from public.customers where id = public.f(3, 14)) is null;
 select 'archived confirmed record too', (select phone from public.profiles where user_id = public.f(0, 9)) = '81944440009';
+select 'a number typed by one shop never reaches another through the migration', (select phone from public.profiles where user_id = public.f(0, 5)) = '81955550005' and (select phone from public.customers where id = public.f(3, 7)) = '9999';

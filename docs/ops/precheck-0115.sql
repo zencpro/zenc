@@ -14,14 +14,14 @@ per_account as (
   select user_id, count(distinct normal) as numbers from digits where user_id is not null group by user_id
 ),
 chosen as (
-  select distinct on (user_id) user_id, normal from digits where user_id is not null and normal is not null order by user_id, confirmed desc, updated_at desc
+  select distinct on (user_id) user_id, normal, confirmed from digits where user_id is not null and normal is not null order by user_id, confirmed desc, updated_at desc
 )
 select 'records' as what, count(*) from digits
 union all select 'records with an account', count(*) from digits where user_id is not null
 union all select 'of those, confirmed (will take the account name and phone)', count(*) from digits where user_id is not null and confirmed
 union all select 'of those, not confirmed (stay exactly as they are)', count(*) from digits where user_id is not null and not confirmed
 union all select 'accounts with two or more different numbers', count(*) from per_account where numbers > 1
-union all select 'confirmed records whose number will change', count(*) from digits d join chosen ch using (user_id) where d.confirmed and d.phone is not null and d.normal is distinct from ch.normal
+union all select 'confirmed records whose number will change', count(*) from digits d join chosen ch using (user_id) where d.confirmed and ch.confirmed and d.phone is not null and d.normal is distinct from ch.normal
 union all select 'numbers shared by two or more accounts (neither gets it)', count(*) from (select normal from chosen group by normal having count(*) > 1) s
 union all select 'phones that are not a valid Brazilian number', count(*) from digits where coalesce(phone, '') <> '' and normal is null
 union all select 'records without account with an e-mail (can join at sign-in)', (select count(*) from public.customers where user_id is null and active and email is not null)
