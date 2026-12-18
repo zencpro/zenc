@@ -64,7 +64,7 @@ The review checks that `startsAt` is still in `get_available_slots` for that day
 
 - `grant execute on list_unavailable_dates to anon`, and, when `auth.uid()` is null, clamp the range to today through the shop's booking window and return nothing for unfinished or self-booking-off shops.
 - When `auth.uid()` is null, `get_available_slots` ignores `p_duration_minutes` and `p_exclude_appointment_id` (no visitor needs them).
-- Today's past times are already filtered out in the app (fixed separately, before this part).
+- Today's past times are already filtered out in the app (PR #154, tested by the user, merges once CI passes).
 
 **What opening `list_unavailable_dates` exposes:** the days a professional does not work, has blocked or is on leave. No appointment or customer data. The same can already be derived by calling `get_available_slots` day by day; the addition is that "does not work" becomes distinguishable from "fully booked". `book_appointment` and every other write stays closed to `anon`.
 

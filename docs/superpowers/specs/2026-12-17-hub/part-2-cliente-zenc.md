@@ -12,7 +12,7 @@ Part of [the Zenc hub spec](../2026-12-17-hub-design.md).
 - Visiting a shop creates no row. It is created at the first booking or purchase.
 - The phone is optional and unique per account; a taken number gets a clear message. Records without an account are outside this rule.
 - Staff (owner and professional) use one field in the customer step: empty shows the shop's recent customers; a partial name, phone or e-mail searches only the shop's own customers with today's visibility; a **full** phone or e-mail with no match in the shop searches all Zenc accounts; otherwise "Novo cliente". The Zenc-wide match shows only a partial name ("Marina A.") and that an account exists. No browsing, no name search across shops, rate-limited.
-- First booking by a shop new to that customer: the customer gets a notification and answers "É meu" or "Não sou eu". The slot is held meanwhile and the shop gets no more data. "É meu" joins the customer to the shop; "Não sou eu" leaves the booking on the shop's agenda as a record without account and tells the shop to check the number. Staff flows never wait for it.
+- Whenever staff book for, or sell to, a **record without account** whose phone or e-mail matches a Zenc account, however the record was picked (recent list, partial name, full phone, new registration): the customer gets a notification and answers "É meu" or "Não sou eu". The slot is held meanwhile and the shop gets no more data. "É meu" joins the customer to the shop; "Não sou eu" leaves the booking on the shop's agenda as a record without account and tells the shop to check the number. Staff flows never wait for it.
 
 ## What the code does today
 
@@ -88,29 +88,46 @@ Claiming a walk-in record later follows the same order: the account's phone wins
 ## Staff: one customer field
 
 - `search_shop_customers(term)` for owner and professional: empty returns recent ones; otherwise today's matching and visibility. It replaces the client-side filtering of the owner's full list in the customer step.
-- When the term is a valid full phone or e-mail and nothing matched, `find_zenc_account(term)`:
+- When the term is a valid full phone or e-mail and nothing matched in what the caller can see, `find_zenc_account(term)`:
   - If the account already has a row in this shop (served by a colleague, so hidden from this professional), it returns that row; booking is direct.
-  - If a record without account in the shop has that number, it returns that record.
-  - Otherwise it returns a partial name and an opaque one-time `lookup_token`. Never `user_id`, phone, e-mail or photo.
-- Rate limit, in a table of lookups (shop, staff user, hash of the term, found, time): 10 an hour and 30 a day per shop. Above it the field behaves as "nothing found".
-- "Novo cliente" with an e-mail or phone that matches an account follows the same path as picking the match, so the form cannot be used to skip it.
+  - If a record without account in the shop has that phone or e-mail, it returns that record (the claim opens when it is booked, below).
+  - Otherwise it returns only a partial name. Picking it registers a record without account holding the partial name and the term the staff typed. Never `user_id`, the other contact or the photo. No token is needed: the claim is opened by the booking itself.
+- Rate limit, in a table of lookups (shop, staff user, hash of the term, found, time): **30 an hour and 100 a day per shop**. On reaching it the field says "Limite de buscas na Zenc atingido. Cadastre o cliente manualmente." (not "nada encontrado"), and "Novo cliente" keeps working. Registering opens no claim by itself; the booking or sale that follows does, like any other.
 
 ## "É meu" / "Não sou eu"
 
-**State.** The booking or sale is made on an ordinary walk-in row (`user_id` null) holding only what the staff typed, plus a row in `customer_claims` (shop, customer row, target account, status `pending | accepted | rejected | expired`, created, expires, decided). Nothing else changes: RLS, reminders and the customer's lists already ignore rows without an account, and staff flows never look at the claim.
+**When a claim opens.** In the database, not in any screen: after a staff booking, package sale or plan (inserts into `appointments` with source owner or professional, `customer_packages`, `recurrence_series`) on a row with `user_id` null whose normalised phone equals a `profiles.phone`, or whose e-mail equals a confirmed customer account's e-mail. If they point at two different accounts, the e-mail wins (it is verified). So it does not matter how staff picked the record. A failure here never fails the booking, and the staff screens show nothing about it. Editing a record's phone opens nothing until the next booking or sale.
 
-**Lifetime.** Until the earlier of 7 days and the first appointment's start (7 days for a package alone). Expired claims leave the row as a walk-in.
+**State.** The booking or sale stays on that ordinary row, plus a row in `customer_claims` (shop, customer row, target account, matched by `email | phone`, status `pending | accepted | rejected | expired`, created, decided, the row's name, phone and e-mail as they were). RLS, reminders and the customer's lists already ignore rows without an account.
 
-**What the customer sees.** A notification and, in the bell and on the Agenda, a card: business name and address, service, professional, date and time (or package name), and the two buttons. No price history, no staff notes. RPCs: `list_my_claims`, `decide_claim(id, mine)`.
+**Lifetime.** Until the appointment starts; there is no day cap. A package or plan alone: 30 days from the sale. In one rule: a claim is answerable while the record has a one-off booking still to start, or for 30 days after a package or plan was sold on it, whichever ends later.
 
-- "É meu": `user_id` is set (the triggers bring name and phone); if the account already has a row there, the records merge as the e-mail claim does today. Later bookings by that shop go straight in.
-- "Não sou eu": claim rejected, the row stays a walk-in, the owner and the professional get "Confira o telefone de <nome digitado>".
+- **Appointment moved:** the deadline follows the new time.
+- **Appointment cancelled:** if nothing else keeps the claim open, it expires at once and the card disappears.
+- **Several bookings on the record:** still one claim. The card shows the next one and how many more; when one starts, the next holds it open.
+- Bookings generated by a plan do not extend it (otherwise a plan would keep it open for ever).
+- An expired claim is not a refusal: the next booking or sale opens a new one.
 
-**Plans and packages** sold to a Zenc-wide match hang on the same row, so they appear on acceptance and stay with the shop's record on rejection. The package's money is the shop's either way.
+**What the customer sees.** A notification and, in the bell and on the Agenda, a card: business name and address, service, professional, date and time (or package name), how many older visits the record has (see below), and the two buttons. No price history, no staff notes. RPCs: `list_my_claims`, `decide_claim(id, mine)`.
 
-**Abuse.** One pending claim per shop and account; after a rejection that shop can never open another for that account (it gets a plain walk-in, silently); at most 5 new claim notifications a day per account across all shops; the lookup limit above.
+- "É meu": `user_id` is set (the triggers bring name and phone; the old values stay in the claim row); if the account already has a row there, the records merge as the e-mail claim does today. Later bookings by that shop go straight in.
+- "Não sou eu": claim rejected, the row stays a record without account, the owner and the professional get "Confira o telefone de <nome digitado>".
 
-**E-mail typed by staff.** Today it links at once (`0096:85-90`). Recommendation: the same claim as for a phone. The automatic e-mail link stays only where the account holder acts (sign-in).
+**Older history at that shop.** The person confirms one booking, but linking the row would reveal all of it, and phones are not verified: a mistyped or recycled number would let a stranger who taps "É meu" read someone else's visits (services, dates, prices, booking notes).
+
+| | Show everything on acceptance | Show from the claimed booking on (recommended for phone matches) |
+| --- | --- | --- |
+| The real customer | sees past visits too | sees what is ahead; past visits stay only with the shop |
+| Wrong account | gets another person's history | gets one upcoming booking it was already shown |
+| Cost | none | one flag and one RLS condition |
+
+Recommendation: **matched by e-mail (verified), show everything; matched only by phone, hide what is already over.** On acceptance, the record's past appointments (ended or closed) and finished packages get `hidden_from_customer`; `appointments_select_self`, the package lists and `export_my_data` leave them out. Future bookings, packages with sessions left and active plans are always shown. The flag is per item, so it survives a merge. Support can show the rest, or unlink a wrong acceptance, with a logged service-role function. This is the one question still open for the user.
+
+**Plans and packages** sold to such a record hang on the same row, so they appear on acceptance and stay with the shop's record on rejection. The package's money is the shop's either way.
+
+**Abuse.** One pending claim per shop and account; after a rejection that shop can never open another for that account (bookings on any of its records stay silently without account); at most 5 new claim notifications a day per account across all shops; the lookup limit above.
+
+**E-mail typed by staff.** Today it links at once (`0096:85-90`). It now opens a claim like a phone. The automatic e-mail link stays only where the account holder acts (`claim_my_records` at sign-in), and there it must **skip records that account rejected** and mark its pending ones accepted: otherwise "Não sou eu" would be undone at the next sign-in.
 
 ## Someone else holding a number
 
@@ -118,7 +135,7 @@ Nothing is verified, so a wrong or malicious account can hold a number and block
 
 ## Other functions and documents
 
-- `find_or_create_customer_internal`: normalise the phone; e-mail and lookup-token paths open claims instead of linking.
+- `find_or_create_customer_internal`: normalise the phone and never link an account; the claim comes from the booking.
 - `sync_customer_email` can already hit the one-e-mail-per-shop index when a walk-in record holds the account's new address; the new triggers must merge or skip that record instead of failing the e-mail change.
 - Duplicate-customer dialog: keeps the same-name check inside the shop; adds an exact-phone match inside the shop.
 - Notifications: new kind for the claim and for the rejection; appointment notices and e-mail reminders keep following `customers.user_id`, so none are sent before acceptance. `dispatch-notifications` gets the new kinds.
@@ -134,11 +151,11 @@ After this part, being a customer is a property of the account (profile name, ph
 Too big for one. Two:
 
 - **2a, the account** (`0115_zenc_account.sql`): normalisation, `profiles.phone`, sync triggers, data migration, `claim_my_records`, no row on visit, Zenc-wide lists, account screens, read-only fields in the owner's form.
-- **2b, the staff field and claims** (`0116_customer_claims.sql`): shop search RPC, Zenc lookup and its limit, claims, notifications, privacy text.
+- **2b, the staff field and claims** (`0116_customer_claims.sql`): shop search RPC, Zenc lookup and its limit, claims, `hidden_from_customer`, the skip rule added to `claim_my_records`, notifications, privacy text. Until it ships, staff typing an account's e-mail still links at once.
 
 2a stands alone. Between them, staff keep today's screens; the only change they notice is the read-only fields.
 
 ## Tests
 
-- pgTAP: a normalisation table; uniqueness; the triggers (owner cannot change a linked row, can change a walk-in; profile changes reach every shop); migration cases on fixtures (two phones, shared number, claim with and without phone); `claim_my_records` across two shops; lookup visibility, masking and limits; claim lifecycle, expiry, rejection blocks, merge; deletion and export.
-- Jest and e2e: lists from two shops with names; visiting creates nothing and confirming creates the row; reschedule from another address opens the right one; the one-field search states; accept and reject; the account form's taken-number message.
+- pgTAP: a normalisation table; uniqueness; the triggers (owner cannot change a linked row, can change a walk-in; profile changes reach every shop); migration cases on fixtures (two phones, shared number, claim with and without phone); `claim_my_records` across two shops; lookup visibility, masking and the 30/100 limits; claims opened by booking, sale and plan however the record was picked, none for linked rows or after a rejection; deadline with a moved, a cancelled and several bookings, package and plan alone; hidden history for a phone match and full history for an e-mail match, through a merge too; `claim_my_records` skipping rejected records; deletion and export.
+- Jest and e2e: lists from two shops with names; visiting creates nothing and confirming creates the row; reschedule from another address opens the right one; the one-field search states, the limit message with manual registration still possible; accept and reject, with the older-visits line on the card; the account form's taken-number message.

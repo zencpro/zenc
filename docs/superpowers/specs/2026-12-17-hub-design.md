@@ -32,7 +32,7 @@ Mockups (the drawings stand in for the owners' photos): [hub on a phone](2026-12
 | The top bar always draws the notification bell | `src/components/domain/ScreenTopBar.tsx:13` |
 | `anon` reads `shops` (all rows, including unfinished ones), `services`, `professionals` (active), `professional_services`, `shop_hours`, `service_categories` and links | `0004_initial_rls.sql:66`, `0030`, `0097` |
 | `anon` executes `get_available_slots` and `resolve_effective_service`; it does **not** execute `list_unavailable_dates`, `book_appointment` or any other booking RPC | verified on the local DB; `0076...sql:78` |
-| `get_available_slots` returns today's past times; fixed separately in the app (branch `fix-past-slots`: `getAvailableSlots` keeps only the starts ahead) | latest definition has no `now()` filter |
+| `get_available_slots` returns today's past times; fixed separately in the app (PR #154, tested by the user, merges once CI passes: `getAvailableSlots` keeps only the starts ahead) | latest definition has no `now()` filter |
 | Session cookie is shared across subdomains; auth flow is implicit (tokens in the link's hash), so an e-mail link works on another device | `src/lib/supabase/cookie-storage.ts`, `client.ts` |
 | Redirect allow-list: prod `https://*.zencpro.app/**`, dev only the workers.dev address, local includes `*.localhost` | `supabase/config.toml:43,113,142` |
 | `avatars` is the only storage bucket (public, 2 MB, jpeg/png/webp) | `0027_customer_profile.sql` |
@@ -65,18 +65,19 @@ Location, reviews, favourites, paid highlights, photo gallery, owner self-signup
 | 8 | What the avatar on the hub opens | The profile inside the hub: full screen on a phone, right-hand panel on desktop |
 | 9 | Shops with self-booking off are listed | Yes; the profile offers WhatsApp |
 | 10 | Notes typed before login | Kept in the same browser with the stored choice (24 h), never in the e-mail link |
-
-## Open decisions (all from Part 2)
-
-| # | Question | Recommendation |
-| --- | --- | --- |
-| A | Keep name and phone on `customers` or remove them for linked rows | Keep as database-synced copies |
+| A | Name and phone on `customers` for linked rows | Kept as database-synced copies |
 | B | Same number on two existing accounts | Neither gets it; each is asked; history table |
-| C | E-mail typed by staff that matches an account | Same "É meu" confirmation as a phone, not an automatic link |
+| C | E-mail typed by staff that matches an account | "É meu" confirmation, no automatic link |
 | D | Foreign phone numbers on the account | Brazilian only for now |
-| E | Taken phone at signup (the visitor is not signed in, so checking would reveal accounts) | Create the account without it and say so on the first screen; the message in the form only when signed in |
-| F | How long "É meu" stays open | Until the appointment starts, at most 7 days |
+| E | Taken phone at signup | Account created without it, said on the first screen; the message in the form only when signed in |
+| F | How long "É meu" stays open | Until the appointment starts, no day cap; a package or plan alone, 30 days |
 | G | Someone holding another person's number | Support releases it; no SMS yet |
-| H | Lookup limits | 10 an hour, 30 a day per shop |
-| I | Actions on another business's item (reschedule, package, plan) | Open on that business's address |
-| J | Customer photo for shops | Copy it to the record; show only on customer detail screens |
+| H | Lookup limits | 30 an hour and 100 a day per shop; the field says when the limit is reached |
+| I | Actions on another business's item | Open on that business's address |
+| J | Customer photo for shops | Copied to the record; shown only on customer detail screens |
+
+## Open decision
+
+| Question | Recommendation |
+| --- | --- |
+| When "É meu" comes from a phone match, does the customer see the record's older history at that shop? (Part 2) | No: only what is ahead or still active. With a verified e-mail match, everything |
