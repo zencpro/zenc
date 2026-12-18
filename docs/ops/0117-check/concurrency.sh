@@ -1,0 +1,31 @@
+#!/bin/sh
+# Concurrent sessions against 0117. usage: concurrency.sh <scratch db that has 0117>   (never a database you care about: it commits fixtures)
+cd "$(dirname "$0")" || exit 1
+db=$1
+[ -n "$db" ] && [ "$db" != postgres ] || { echo "give a scratch database"; exit 1; }
+run() { docker exec -i supabase_db_zenc psql -U postgres -d "$db" -At -v ON_ERROR_STOP=1 -q -f - 2>&1; }
+run < setup.sql > /dev/null || { echo "setup failed"; exit 1; }
+as() { echo "begin; select t117.as_user(t117.u($1));"; }
+book() { echo "select t117.book(1, t117.id(3, $1), $2);"; }
+check() { r=$(echo "$2" | run | tail -1); echo "$r  $1"; }
+
+# 1. Two staff book the same new walk-in at once.
+{ as 1; book 1 2; echo "select pg_sleep(2); commit;"; } | run > a.out & sleep 0.7
+{ as 1; book 1 3; echo "commit;"; } | run > b.out; wait
+check "both booked, one record, one link" "select (select count(*) from public.appointments where customer_id = t117.id(3,1)) = 2 and (select count(*) from public.customer_links where customer_id = t117.id(3,1)) = 1"
+# 2. The account signs in while the business books its walk-in.
+{ as 1; book 2 4; echo "select pg_sleep(2); commit;"; } | run > a.out & sleep 0.7
+{ as 11; echo "select public.claim_my_records(); commit;"; } | run > b.out; wait
+check "booked, joined once" "select (select count(*) from public.appointments where customer_id = t117.id(3,2)) = 1 and (select user_id from public.customers where id = t117.id(3,2)) = t117.u(11) and (select count(*) from public.customer_links where customer_id = t117.id(3,2)) = 1"
+# 3. The business books the walk-in while the sign-in merges it into the account's record.
+{ as 12; echo "select public.claim_my_records(); select pg_sleep(2); commit;"; } | run > a.out & sleep 0.7
+{ as 1; book 3 5; echo "commit;"; } | run > b.out; wait
+check "the booking lands on the merged record" "select (select count(*) from public.appointments where customer_id = t117.id(3,30)) = 2 and not exists (select 1 from public.customers where id = t117.id(3,3))"
+grep -h ERROR b.out | head -2
+# 4. Two phone changes at once, after the first (free) number: one passes.
+{ as 13; echo "select public.update_my_profile('A', '81922220001'); commit;"; } | run > /dev/null
+{ as 13; echo "select public.update_my_profile('A', '81922220002'); select pg_sleep(2); commit;"; } | run > a.out & sleep 0.7
+{ as 13; echo "select public.update_my_profile('A', '81922220003'); commit;"; } | run > b.out; wait
+check "one change counted, the other refused" "select (select count(*) from public.phone_attempts where user_id = t117.u(13) and kind = 'changed') = 1 and (select phone from public.profiles where user_id = t117.u(13)) = '81922220002'"
+grep -q PHONE_CHANGE_LIMIT b.out && echo "t  the second is told the limit" || echo "f  the second is told the limit"
+rm -f a.out b.out
