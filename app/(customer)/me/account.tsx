@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -36,9 +36,8 @@ export default function AccountScreen() {
   const shopId = useCurrentShop().shop?.id ?? "";
   const customers = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyCustomers(supabase, shopId), queryKey: ["my-customers", shopId] });
   const customer = customers.data?.[0];
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [nickname, setNickname] = useState("");
+  // What the person typed; a field not touched follows the account, so data that arrives late never replaces the typing.
+  const [typed, setTyped] = useState<{ fullName?: string; nickname?: string; phone?: string }>({});
   const [phoneError, setPhoneError] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [changingEmail, setChangingEmail] = useState(false);
@@ -47,14 +46,12 @@ export default function AccountScreen() {
     setFeedback({ message: errorMessage(caught, t, fallback), variant: "error" });
 
   // The account is the source; a shop's record only fills a phone the account does not have yet (numbers from before the account kept one).
-  useEffect(() => {
-    setFullName(profile.data?.fullName || customer?.fullName || "");
-    setPhone(phoneDigits(profile.data?.phone ?? customer?.phone ?? ""));
-  }, [customer, profile.data?.fullName, profile.data?.phone]);
-
-  useEffect(() => setNickname(profile.data?.nickname ?? ""), [profile.data?.nickname]);
-
   const stored = phoneDigits(profile.data?.phone ?? customer?.phone ?? "");
+  const fullName = typed.fullName ?? (profile.data?.fullName || customer?.fullName || "");
+  const nickname = typed.nickname ?? profile.data?.nickname ?? "";
+  const phone = typed.phone ?? stored;
+  const type = (change: typeof typed) => setTyped((current) => ({ ...current, ...change }));
+
   // A number that is not one is said on the field. One stored before this rule, sent back unchanged, is left to the server.
   const submit = () => {
     if (phone && phone !== stored && !normalizeBrPhone(phone)) return setPhoneError(true);
@@ -63,10 +60,11 @@ export default function AccountScreen() {
   const save = useMutation({
     mutationFn: () => updateMyProfile(supabase, { fullName, nickname: nickname.trim() || null, phone: phone.trim() || null }),
     onError: (caught) => fail(caught, t("profile.saveError")),
-    onSuccess: () => {
+    onSuccess: async () => {
       setFeedback({ message: t("profile.saved"), variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["my-customers"] });
-      void queryClient.invalidateQueries({ queryKey: ["my-profile"] });
+      // The saved values are read again before the fields follow the account, so the old ones never flash.
+      await Promise.all([["my-customers"], ["my-profile"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      setTyped({});
     },
   });
 
@@ -125,9 +123,9 @@ export default function AccountScreen() {
               <Button label={t("profile.account.changePhoto")} onPress={() => photo.mutate()} size="sm" variant="ghost" />
             </View>
 
-            <Input {...field(0)} autoCapitalize="words" autoComplete="name" label={t("common.fullName")} maxLength={100} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="profile-name" value={fullName} />
-            <Input {...field(1)} autoCapitalize="words" label={t("common.nicknameOptional")} onChangeText={setNickname} placeholder={t("examples.nickname")} testID="profile-nickname" value={nickname} />
-            <PhoneInput {...field(2)} label={t("common.phoneOptional")} error={phoneError ? t("auth.validation.phone") : undefined} onChangeValue={(value) => { setPhone(value); setPhoneError(false); }} onSubmitEditing={() => !save.isPending && profile.data && submit()} returnKeyType="done" testID="profile-phone" value={phone} />
+            <Input {...field(0)} autoCapitalize="words" autoComplete="name" label={t("common.fullName")} maxLength={100} onChangeText={(value) => type({ fullName: value })} placeholder={t("examples.fullName")} testID="profile-name" value={fullName} />
+            <Input {...field(1)} autoCapitalize="words" label={t("common.nicknameOptional")} onChangeText={(value) => type({ nickname: value })} placeholder={t("examples.nickname")} testID="profile-nickname" value={nickname} />
+            <PhoneInput {...field(2)} label={t("common.phoneOptional")} error={phoneError ? t("auth.validation.phone") : undefined} onChangeValue={(value) => { type({ phone: value }); setPhoneError(false); }} onSubmitEditing={() => !save.isPending && profile.data && submit()} returnKeyType="done" testID="profile-phone" value={phone} />
             <Button disabled={save.isPending || !profile.data} label={t("profile.save")} onPress={submit} testID="profile-save" />
 
             <Text className="pt-2 text-sm font-sans-medium text-neutral-600">{t("profile.account.emailLabel")}</Text>

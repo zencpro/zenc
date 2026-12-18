@@ -86,6 +86,20 @@ describe("the account is the source on the customer's own screens", () => {
     expect(view.queryByText("Informe DDD + número")).toBeNull();
   });
 
+  it("keeps what is being typed when the shop's record arrives later", async () => {
+    let arrive: (rows: never[]) => void = () => undefined;
+    jest.mocked(listMyCustomers).mockReturnValue(new Promise((resolve) => { arrive = resolve as never; }));
+    const view = await show(AccountScreen);
+
+    await waitFor(() => expect(view.getByTestId("profile-name").props.value).toBe("Marina Alves"));
+    await fireEvent.changeText(view.getByTestId("profile-name"), "Marina Souza");
+    await fireEvent.changeText(view.getByTestId("profile-phone"), "81000000");
+    await act(async () => { arrive([record] as never[]); await new Promise((resolve) => setTimeout(resolve, 20)); });
+
+    expect(view.getByTestId("profile-name").props.value).toBe("Marina Souza");
+    expect(view.getByTestId("profile-phone").props.value).not.toBe("(81) 99999-1234");
+  });
+
   it("still saves a number stored before the rule, sent back unchanged", async () => {
     mockProfile = { ...mockProfile, phone: "14155550100" };
     const view = await show(AccountScreen);
