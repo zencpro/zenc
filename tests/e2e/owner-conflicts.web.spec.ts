@@ -39,7 +39,7 @@ async function openConflicts(page: Page, options: { failResolve?: boolean; slots
     if (path.endsWith("/shops")) return json(route, [{ id: shopId }]);
     if (path.endsWith("/rpc/list_owner_recurrence_conflicts")) return json(route, [conflict(OPEN, state.open ? "open" : "resolved"), conflict(DONE, "resolved")]);
     if (path.endsWith("/rpc/get_available_slots")) {
-      return json(route, options.slots ?? [{ ends_at: "2026-11-09T13:30:00Z", local_date: "2026-11-09", local_time: "11:00:00", starts_at: "2026-11-09T13:00:00Z" }]);
+      return json(route, options.slots ?? [{ ends_at: "2099-11-09T13:30:00Z", local_date: "2099-11-09", local_time: "11:00:00", starts_at: "2099-11-09T13:00:00Z" }]);
     }
     if (path.endsWith("/rpc/list_staff_day_slots")) return json(route, options.staffSlots ?? []);
     if (path.endsWith("/rpc/resolve_recurrence_conflict")) {
@@ -99,7 +99,7 @@ test("Reschedule is the booking steps: date, time, review, then it books and ret
   await expect(page.getByTestId("conflict-summary")).toContainText("New time");
   await page.getByTestId("conflict-confirm").click();
 
-  await expect.poll(() => resolves).toEqual([{ new_starts_at: "2026-11-09T13:00:00Z", target_conflict_id: OPEN }]);
+  await expect.poll(() => resolves).toEqual([{ new_starts_at: "2099-11-09T13:00:00Z", target_conflict_id: OPEN }]);
   await expect(page).toHaveURL(/\/recurrence-conflicts/);
   await expect(page.getByText("Rescheduled.")).toBeVisible();
   await expect(page.getByTestId(`conflict-${OPEN}`)).toContainText("Resolved");

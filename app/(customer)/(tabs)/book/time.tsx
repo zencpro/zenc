@@ -12,9 +12,11 @@ import { TimeSlotPicker } from "../../../../src/components/domain/TimeSlotPicker
 import type { TimeSlot } from "../../../../src/components/domain/TimeSlotPicker";
 import { Button } from "../../../../src/components/ui/Button";
 import { Screen } from "../../../../src/components/ui/Screen";
+import { allSlotsPassed } from "../../../../src/features/availability/api";
 import { getAvailableSlotsQueryOptions } from "../../../../src/features/availability/query";
 import type { AvailableSlot } from "../../../../src/features/availability/types";
 import { useLanguage } from "../../../../src/i18n/use-language";
+import { formatInstantInShopTime } from "../../../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../../../src/lib/i18n/format";
 import { useBack } from "../../../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../../../src/providers/AppProviders";
@@ -41,6 +43,12 @@ export default function BookTimeScreen() {
     ...getAvailableSlotsQueryOptions(supabase, { professionalId, professionalServiceId, localDate }),
     enabled: Boolean(professionalId && professionalServiceId && localDate),
   });
+  const passed = useQuery({
+    ...getAvailableSlotsQueryOptions(supabase, { professionalId, professionalServiceId, localDate }),
+    enabled: Boolean(professionalId && professionalServiceId && localDate),
+    select: allSlotsPassed,
+  });
+  const todayPassed = passed.data === true && localDate === formatInstantInShopTime(new Date()).localDate;
   const slots: TimeSlot[] = (availability.data ?? []).map((slot: AvailableSlot) => ({
     status: slot.startsAt === startsAt ? "selected" : "free",
     time: slot.localTime,
@@ -75,7 +83,7 @@ export default function BookTimeScreen() {
               </>
             ) : null}
             {availability.error ? <Text className="text-sm font-sans text-danger-500">{t("book.timesError")}</Text> : null}
-            {!availability.isLoading && !availability.error && slots.length === 0 ? <EmptyState title={t("book.noTimes")} /> : null}
+            {!availability.isLoading && !availability.error && slots.length === 0 ? (todayPassed ? <EmptyState subtitle={t("staffOverride.todayPassedHint")} title={t("staffOverride.todayPassed")} /> : <EmptyState title={t("book.noTimes")} />) : null}
             {slots.length > 0 ? <TimeSlotPicker onSelectSlot={selectSlot} slots={slots} /> : null}
           </View>
           <View className="w-full max-w-[420px]">

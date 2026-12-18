@@ -57,9 +57,15 @@ function toAvailableSlot(row: AvailableSlotRow): AvailableSlot {
   };
 }
 
+// The database answers every free time of the day, the ones already behind us included (and the server refuses to book those).
+export const futureSlots = <T extends { startsAt: string }>(slots: T[]) => slots.filter((slot) => new Date(slot.startsAt) > new Date());
+// The day had times and every one of them is behind us.
+export const allSlotsPassed = (slots: Array<{ startsAt: string }>) => slots.length > 0 && futureSlots(slots).length === 0;
+
 export async function getAvailableSlots(
   supabase: AvailabilitySupabaseClient,
   input: AvailableSlotsInput,
+  { includePast = false }: { includePast?: boolean } = {},
 ) {
   const { data, error } = await supabase.rpc("get_available_slots", {
     professional_id: input.professionalId,
@@ -71,5 +77,7 @@ export async function getAvailableSlots(
     throw toAvailabilityError(error);
   }
 
-  return (data ?? []).map((row: unknown) => toAvailableSlot(row as AvailableSlotRow));
+  const slots: AvailableSlot[] = (data ?? []).map((row: unknown) => toAvailableSlot(row as AvailableSlotRow));
+
+  return includePast ? slots : futureSlots(slots);
 }
