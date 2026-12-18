@@ -113,15 +113,12 @@ Claiming a walk-in record later follows the same order: the account's phone wins
 - "É meu": `user_id` is set (the triggers bring name and phone; the old values stay in the claim row); if the account already has a row there, the records merge as the e-mail claim does today. Later bookings by that shop go straight in.
 - "Não sou eu": claim rejected, the row stays a record without account, the owner and the professional get "Confira o telefone de <nome digitado>".
 
-**Older history at that shop.** The person confirms one booking, but linking the row would reveal all of it, and phones are not verified: a mistyped or recycled number would let a stranger who taps "É meu" read someone else's visits (services, dates, prices, booking notes).
+**Older history at that shop (decided).** The person confirms one booking, but linking the row would reveal all of it, and phones are not verified: a mistyped or recycled number would let a stranger who taps "É meu" read someone else's visits (services, dates, prices, booking notes). So:
 
-| | Show everything on acceptance | Show from the claimed booking on (recommended for phone matches) |
-| --- | --- | --- |
-| The real customer | sees past visits too | sees what is ahead; past visits stay only with the shop |
-| Wrong account | gets another person's history | gets one upcoming booking it was already shown |
-| Cost | none | one flag and one RLS condition |
+- **Matched by confirmed e-mail:** the customer sees everything.
+- **Matched only by phone:** the customer sees only what is ahead or still active; the older history stays with the shop.
 
-Recommendation: **matched by e-mail (verified), show everything; matched only by phone, hide what is already over.** On acceptance, the record's past appointments (ended or closed) and finished packages get `hidden_from_customer`; `appointments_select_self`, the package lists and `export_my_data` leave them out. Future bookings, packages with sessions left and active plans are always shown. The flag is per item, so it survives a merge. Support can show the rest, or unlink a wrong acceptance, with a logged service-role function. This is the one question still open for the user.
+On a phone-only acceptance, the record's past appointments (ended or closed) and finished packages get `hidden_from_customer`; `appointments_select_self`, the package lists and `export_my_data` leave them out. Future bookings, packages with sessions left and active plans are always shown. The flag is per item, so it survives a merge. Support can show the rest, or unlink a wrong acceptance, with a logged service-role function.
 
 **Plans and packages** sold to such a record hang on the same row, so they appear on acceptance and stay with the shop's record on rejection. The package's money is the shop's either way.
 

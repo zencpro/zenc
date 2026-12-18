@@ -75,9 +75,4 @@ Location, reviews, favourites, paid highlights, photo gallery, owner self-signup
 | H | Lookup limits | 30 an hour and 100 a day per shop; the field says when the limit is reached |
 | I | Actions on another business's item | Open on that business's address |
 | J | Customer photo for shops | Copied to the record; shown only on customer detail screens |
-
-## Open decision
-
-| Question | Recommendation |
-| --- | --- |
-| When "É meu" comes from a phone match, does the customer see the record's older history at that shop? (Part 2) | No: only what is ahead or still active. With a verified e-mail match, everything |
+| K | Older history at the shop when "É meu" comes from a phone match | Not shown: only what is ahead or still active; the older history stays with the shop. Matched by confirmed e-mail: everything |
