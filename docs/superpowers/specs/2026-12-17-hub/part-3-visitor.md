@@ -44,7 +44,7 @@ Unchanged order: professional > category > service > date > time > review, all o
 Signed out, the review button says "Entrar para confirmar".
 
 1. It stores the choice in the browser, on the shop's own origin (`zenc.pendingBooking`: shopId, professionalId, professionalServiceId, categoryId or serviceId, localDate, startsAt, notes, savedAt), valid 24 h, then opens `/login`.
-2. After login or signup the root redirect goes to the stored review, instead of `/`. Order: pending legal (`/accept-terms`) first, then the pending choice. No `customers` row is created on arrival (Part 2): "Confirmar" calls `ensure_my_customer` and then books. Staff accounts ignore and clear it.
+2. After login or signup the root redirect goes to the stored review, instead of `/`. Order: pending legal (`/accept-terms`) first, then `claim_my_records` (Part 2), then the pending choice. "Encontramos agendamentos para você" shows as a notice on whatever screen comes next, the resumed review included; it never takes the person away from it. No `customers` row is created on arrival (Part 2): "Confirmar" calls `ensure_my_customer` and then books. Staff accounts ignore and clear it.
 3. The stored choice is cleared when the review opens, when a booking succeeds, or after 24 h.
 4. The customer taps "Confirmar". Nothing is booked automatically.
 

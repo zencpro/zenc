@@ -67,12 +67,21 @@ Location, reviews, favourites, paid highlights, photo gallery, owner self-signup
 | 10 | Notes typed before login | Kept in the same browser with the stored choice (24 h), never in the e-mail link |
 | A | Name and phone on `customers` for linked rows | Kept as database-synced copies |
 | B | Same number on two existing accounts | Neither gets it; each is asked; history table |
-| C | E-mail typed by staff that matches an account | "É meu" confirmation, no automatic link |
+| C | E-mail or phone typed by staff that matches an account | Links at once, no question; staff see the partial name before booking |
 | D | Foreign phone numbers on the account | Brazilian only for now |
 | E | Taken phone at signup | Account created without it, said on the first screen; the message in the form only when signed in |
-| F | How long "É meu" stays open | Until the appointment starts, no day cap; a package or plan alone, 30 days |
+| F | (was: how long a confirmation stays open) | No confirmation and no pending state; the customer can refuse with "Não reconheço" |
 | G | Someone holding another person's number | Support releases it; no SMS yet |
-| H | Lookup limits | 30 an hour and 100 a day per shop; the field says when the limit is reached |
+| H | Lookup limits | 30 an hour and 100 a day per shop, the name preview included; the field says when the limit is reached |
 | I | Actions on another business's item | Open on that business's address |
 | J | Customer photo for shops | Copied to the record; shown only on customer detail screens |
-| K | Older history at the shop when "É meu" comes from a phone match | Not shown: only what is ahead or still active; the older history stays with the shop. Matched by confirmed e-mail: everything |
+| K | Older history at the shop when the account matched only by phone | Not shown: only what is ahead or still active; the older history stays with the shop. Matched by confirmed e-mail: everything |
+| L | Someone who creates an account later and matches only by phone | Joins directly; accepted risk, revisit with WhatsApp or SMS verification |
+| M | Phone changes | Once a day and 3 in 30 days, first one free, support can lift |
+
+## Open decisions (Part 2)
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| N | Linking copies the account's full name, phone and photo into the shop's record. A shop that types any number and books learns them, although the search shows only a partial name. Keep it that way? | No: until the customer books there themselves or an appointment is completed, the record keeps what the shop typed and shows the partial name; full data follows after |
+| O | On a phone-only join, may the account cancel or move bookings the shop made? (the accepted risk was explained as seeing them) | Not from the app until the same proof as N; they can see them and use "Não reconheço" |

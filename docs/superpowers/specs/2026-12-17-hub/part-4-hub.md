@@ -21,6 +21,7 @@ Bare domain, signed out or signed-in customer ([hub-mobile.png](hub-mobile.png),
 - `resolveShopRoute`: `no-slug` returns `app` for signed out and customers (the "bare" message goes away; staff keep the redirect).
 - `resolveAuthRedirect`: on the bare domain `/` is public. `app/index.tsx` renders the hub when there is no slug.
 - Signup and "create account" work on the bare domain (accounts are Zenc-wide). Terms are recorded from the signup metadata at sign-in (Part 2 moves that out of `ensure_my_customer`); a phone already taken is handled as in Part 2.
+- After signing up or in on the hub, records join the account as in Part 2 and the hub shows "Encontramos agendamentos para você", leading to the profile's lists; those shops appear in "Recentes".
 - Native and the hosted dev address without `?shop=` also resolve to no slug, so they show the hub.
 - A "Zenc" link back to the hub appears in the header of a shop's pages (first added here, not in Part 3).
 
