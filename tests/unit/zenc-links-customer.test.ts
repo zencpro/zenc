@@ -31,6 +31,7 @@ import AgendaScreen from "../../app/(customer)/(tabs)/appointments";
 import { CustomerPackageScreen } from "../../src/features/packages/customer/CustomerPackageScreen";
 import { RecordsFoundNotice } from "../../src/features/notifications/RecordsFoundNotice";
 import { inboxRoute } from "../../src/features/notifications/inbox-route";
+import { listNotifications } from "../../src/features/notifications/inbox-api";
 import i18n from "../../src/i18n";
 
 const show = (screen: React.ComponentType) => render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } }) }, React.createElement(screen)));
@@ -130,6 +131,13 @@ describe("records found at sign-in", () => {
 
     await act(async () => undefined);
     expect(view.queryByTestId("confirm-dialog")).toBeNull();
+  });
+
+  it("keeps the account that booked next to the record's name in the staff inbox", async () => {
+    mockRows = [{ appointment_id: "a1", created_at: "2099-01-01T00:00:00Z", id: "n2", kind: "appointment_booked", params: { booked_by_account: "Marina A.", customer_name: "Maria" }, read_at: null, shops: null }];
+
+    expect((await listNotifications(mockSupabase as never, "shop1"))[0].params).toMatchObject({ bookedByAccount: "Marina A.", customerName: "Maria" });
+    expect(i18n.t("links.nameWithAccount", { account: "Marina A.", name: "Maria" })).toBe("Maria (agendado pela conta Marina A.)");
   });
 
   it("has its inbox texts and routes", () => {

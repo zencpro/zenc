@@ -13,6 +13,7 @@ import { StatusBadge } from "./StatusBadge";
 import type { AppointmentStatus } from "./StatusBadge";
 
 export type SheetAppointment = {
+  linkMark?: string | null;
   professionalName?: string;
   customerName: string;
   customerPhone: string | null;
@@ -61,6 +62,7 @@ export function AppointmentSheet({ appointment, busy, onCancel, onClose, onCorre
             <View className="flex-1 gap-1">
               <Text className="text-xl font-display-semibold text-ink" style={{ fontVariant: ["tabular-nums"] }}>{appointment.dateLabel} · {appointment.timeLabel}</Text>
               <StatusBadge status={appointment.status} />
+              {appointment.linkMark ? <Text className="text-sm font-sans text-neutral-700" testID={`${testPrefix}-sheet-link-mark`}>{appointment.linkMark}</Text> : null}
             </View>
             <Pressable accessibilityLabel={t("agendaCard.close")} accessibilityRole="button" className="h-11 w-11 items-center justify-center" hitSlop={8} onPress={onClose} testID={`${testPrefix}-sheet-close`}>
               <X color={colors.ink} size={22} />

@@ -114,7 +114,7 @@ export default function NotificationsScreen() {
                           {t(text.bodyKey, {
                             amount: item.params.amountCents === null ? "" : formatPriceBRL(item.params.amountCents),
                             professionalName: item.params.professionalName,
-                            customerName: item.params.customerName,
+                            customerName: item.params.bookedByAccount ? t("links.nameWithAccount", { account: item.params.bookedByAccount, name: item.params.customerName }) : item.params.customerName,
                             date: item.kind === "payout_paid" ? formatDayMonth(item.params.paidOn) : when(item.params.startsAt, item.businessTimezone),
                             name: item.params.name ?? "",
                             names: item.params.professionalNames,

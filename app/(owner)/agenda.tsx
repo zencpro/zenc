@@ -38,6 +38,7 @@ import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 import { useRefreshAll } from "../../src/lib/use-refresh";
+import { useLinkMarks } from "../../src/features/customers/use-link-marks";
 
 type AgendaView = "day" | "week" | "month";
 
@@ -66,6 +67,7 @@ export default function OwnerAgendaScreen() {
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
+  const marks = useLinkMarks();
   const shopName = useCurrentShop().shop?.name ?? "";
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   // Coming back from the new-appointment steps after a successful booking: confirm it here, once.
@@ -180,6 +182,7 @@ export default function OwnerAgendaScreen() {
                   awaitingPrice={awaitingPrice(appointment)}
                   busy={busy}
                   customerName={appointment.customerName}
+                  note={marks.appointment(appointment.id)}
                   key={appointment.id}
                   onComplete={() => update.mutate(completeInput(appointment))}
                   onConfirm={() => (awaitingPrice(appointment) ? agreement.open(pricing(appointment), true) : update.mutate({ id: appointment.id, status: "confirmed" }))}
@@ -209,6 +212,7 @@ export default function OwnerAgendaScreen() {
               appointment={openAppointment && openStart ? {
                 professionalName: openAppointment.professionalName,
                 customerName: openAppointment.customerName,
+                linkMark: marks.appointment(openAppointment.id),
                 customerPhone: openAppointment.customerPhone,
                 dateLabel: formatDateNumeric(openStart.localDate, language),
                 id: openAppointment.id,

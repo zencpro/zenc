@@ -18,6 +18,7 @@ import { Card } from "../../../src/components/ui/Card";
 import { Input } from "../../../src/components/ui/Input";
 import { Screen } from "../../../src/components/ui/Screen";
 import { getMyClient, setMyClientNote } from "../../../src/features/clients/api";
+import { useLinkMarks } from "../../../src/features/customers/use-link-marks";
 import { telUrl, whatsappUrl } from "../../../src/features/clients/format";
 import { ClientPackages } from "../../../src/features/packages/ClientPackages";
 import { errorMessage } from "../../../src/i18n/errors";
@@ -61,6 +62,7 @@ export default function ClientDetailScreen() {
 
   const date = (iso: string) => formatDateLabel(formatInstantInShopTime(new Date(iso)).localDate, language);
   const data = client.data;
+  const marks = useLinkMarks();
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -74,6 +76,7 @@ export default function ClientDetailScreen() {
               <>
                 <View className="items-center gap-3">
                   <Avatar name={data.customer.fullName} size={72} />
+                  {marks.record(id) ? <Text className="text-center text-sm font-sans text-neutral-700" testID="link-mark">{marks.record(id)}</Text> : null}
                   {data.customer.hasAccount ? null : <Text className="text-xs font-sans text-neutral-500">{t("professional.clients.noAccount")}</Text>}
                 </View>
 

@@ -12,6 +12,7 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
+import { useLinkMarks } from "../../src/features/customers/use-link-marks";
 import { PhoneInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
 import { phoneDigits } from "../../src/features/account/phone";
@@ -77,6 +78,7 @@ function CustomerForm() {
   const loading = shop.isLoading || customers.isLoading;
   // A confirmed customer's name, e-mail and phone are their account's: the server refuses a change, so the fields only show them.
   const owned = Boolean(customer?.confirmedAt);
+  const marks = useLinkMarks();
   const [matches, setMatches] = useState<CustomerNameMatch[]>([]);
   // A ref, not state: two taps in the same frame must not ask (or create) twice.
   const checking = useRef(false);
@@ -113,6 +115,7 @@ function CustomerForm() {
             {!id || customer ? (
               <Card>
                 <View className="gap-3">
+                  {marks.record(id) ? <Text className="text-sm font-sans text-neutral-700" testID="link-mark">{marks.record(id)}</Text> : null}
                   {owned ? <Text className="text-sm font-sans text-neutral-700" testID="customer-account-owned">{t("errors.codes.ACCOUNT_OWNED")}</Text> : null}
                   <Input {...field(0)} editable={!owned} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
                   <Input {...field(1)} autoCapitalize="none" autoComplete="email" editable={!owned} keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />

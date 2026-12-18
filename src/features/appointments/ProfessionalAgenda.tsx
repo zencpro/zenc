@@ -44,6 +44,7 @@ import { formatDateNumeric } from "../../lib/i18n/format";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { useRefreshAll } from "../../lib/use-refresh";
+import { useLinkMarks } from "../customers/use-link-marks";
 
 const DAYS_AHEAD = 30;
 const PENDING_DAYS_BACK = 30;
@@ -169,6 +170,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
 
 
   const agreement = usePriceAgreement(t, [["professional-agenda"], ["owner-agenda"]], () => setOpenId(null));
+  const marks = useLinkMarks();
   const shopName = useCurrentShop().shop?.name ?? "";
   const pricing = (appointment: ProfessionalAgendaAppointment) => ({ durationMinutes: appointment.serviceDurationMinutesSnapshot, id: appointment.id, priceCents: appointment.servicePriceCentsSnapshot, serviceName: appointment.serviceNameSnapshot });
   const busy = setStatus.isPending || cancel.isPending;
@@ -184,6 +186,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
         awaitingPrice={awaitingPrice(appointment)}
         busy={busy}
         customerName={appointment.customerName}
+                  note={marks.appointment(appointment.id)}
         key={appointment.id}
         onComplete={() => setStatus.mutate({
           ask: shouldAskPackagePaid(appointment, profile?.role === "owner" ? "owner" : "professional") && appointment.customerPackageId ? { id: appointment.customerPackageId, name: appointment.packageName ?? "" } : undefined,
@@ -265,6 +268,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
           <AppointmentSheet
             appointment={openAppointment && openStart ? {
               customerName: openAppointment.customerName,
+                linkMark: marks.appointment(openAppointment.id),
               customerPhone: openAppointment.customerPhone,
               dateLabel: formatDateNumeric(openStart.localDate, language),
               id: openAppointment.id,
