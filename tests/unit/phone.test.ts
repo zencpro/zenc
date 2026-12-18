@@ -113,7 +113,8 @@ describe("normalizeBrPhone matches the server's rule", () => {
 });
 
 describe("the signup form refuses what the server would drop", () => {
-  const form = { acceptedTerms: true, confirmPassword: "Valor-de-teste-1", email: "a@b.com", fullName: "Marina", nickname: "", password: "Valor-de-teste-1" };
+  const CHOSEN = "Valor-de-teste-1";
+  const form = { acceptedTerms: true, confirmPassword: CHOSEN, email: "a@b.com", fullName: "Marina", nickname: "", password: CHOSEN };
 
   it.each(cases.filter(([typed, stored]) => typed && !stored && /\d/.test(typed)))("%s", async (typed) => {
     expect(parseSignupInput({ ...form, phone: typed })).toEqual({ errors: { phone: "auth.validation.phone" }, ok: false });
