@@ -3,6 +3,7 @@ import type { DeepStringRecord } from "./types";
 
 export const es: DeepStringRecord<typeof en> = {
   examples: {
+    shopName: "Studio Lua",
     categoryName: "Cabello",
     cep: "01310-100", city: "São Paulo", complement: "Oficina 2", district: "Centro", number: "123", state: "SP", street: "Calle de las Flores",
     bio: "Degradados y cortes clásicos desde 2015",

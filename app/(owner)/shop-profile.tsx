@@ -162,7 +162,7 @@ export default function OwnerShopProfileScreen() {
 
             <Card>
               <View className="gap-3">
-                <Input error={nameError ? t("owner.shopProfile.nameRequired") : undefined} label={t("owner.shopProfile.name")} maxLength={NAME_MAX} onChangeText={(name) => patch({ name })} testID="profile-name" value={form.name} />
+                <Input error={nameError ? t("owner.shopProfile.nameRequired") : undefined} label={t("owner.shopProfile.name")} maxLength={NAME_MAX} onChangeText={(name) => patch({ name })} placeholder={t("examples.shopName")} testID="profile-name" value={form.name} />
                 <Input label={t("owner.shopProfile.description")} maxLength={DESCRIPTION_MAX} multiline onChangeText={(description) => patch({ description })} placeholder={t("owner.shopProfile.descriptionExample")} testID="profile-description" value={form.description} />
                 <Text className="self-end text-xs font-sans text-neutral-600">{`${form.description.length}/${DESCRIPTION_MAX}`}</Text>
               </View>
