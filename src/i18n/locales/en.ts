@@ -524,6 +524,10 @@ export const en = {
     stepShareOrMenu: "Tap the Share icon. If you do not see it, tap the browser menu first.",
   },
   shopLinkScreen: { copied: "Link copied", copy: "Copy link", download: "Download QR (PNG)", downloadFailed: "Could not download the QR code.", failed: "Could not share. Copy the link by hand.", introOwner: "Show this QR code or send the link so your customers can book.", introProfessional: "This is the business link. Share it with your customers: they can book with any professional.", qrLabel: "Business QR code", share: "Share", toAgenda: "Go to the agenda", title: "Link and QR code", titleProfessional: "Business link" },
+  directory: {
+    categories: { barber: "Barbershop", salon: "Beauty salon", nails: "Nails", lashes: "Lashes and brows", makeup: "Makeup", braids: "Braids", aesthetics: "Aesthetics", waxing: "Hair removal", spa: "Spa and massage" },
+    terms: { barber: "barber, haircut, beard", salon: "hairdresser, hair stylist, colouring, blow-dry", nails: "manicure, pedicure, nail designer, extensions", lashes: "lash designer, brow designer, extensions", makeup: "makeup artist, bridal", braids: "braider, box braids", aesthetics: "aesthetician, facial cleansing", waxing: "waxing, laser", spa: "massage therapist, relaxation" },
+  },
   setup: {
     agreement: {
       accept: "I have read and accept",
@@ -536,8 +540,8 @@ export const en = {
       title: "Colours",
     },
     details: {
-      hint: "Name, WhatsApp or phone, and address with postcode.",
-      title: "Business details",
+      hint: "Profile: name, WhatsApp or phone, and address with postcode.",
+      title: "Business profile",
     },
     finish: {
       error: "Could not open the agenda. Check the steps and try again.",
@@ -609,6 +613,7 @@ export const en = {
       saved: "Colours saved.",
       title: "App appearance",
     },
+    shopProfile: { title: "Business profile", cover: "Cover photo", coverPick: "Choose cover photo", coverEmpty: "No photo", preview: "This is how the card will look", logo: "Logo (optional)", logoHint: "Kept for later use. Customers do not see the logo yet.", logoPick: "Choose logo", name: "Business name", nameRequired: "Enter the business name.", description: "Short description (optional)", descriptionExample: "E.g. Haircuts and beard by appointment.", categories: "Categories", categoriesHint: "Choose one or more.", hubVisible: "Show in the hub", hubVisibleHint: "When off, the business does not appear on Zenc's page of businesses.", save: "Save profile", saved: "Profile saved.", saveError: "Could not save the profile.", photoError: "Could not upload the photo.", photoInvalid: "That image could not be used. Try another one.", ready: "Profile ready for the page of businesses.", missing: "Soon Zenc will have a page where customers find businesses. To appear there, you still need: {{items}}.", complete: "Complete profile", missingItems: { setup: "finish the setup", photo: "cover photo", category: "category" } },
     shop: {
       window: {
         chip_one: "{{count}} day",
@@ -651,7 +656,7 @@ export const en = {
       save: "Save",
       saved: "Shop details saved.",
       saveError: "Could not save the shop details.",
-      title: "Shop details",
+      title: "Hours and booking",
       whatsapp: "WhatsApp",
     },
     profile: {
@@ -735,7 +740,8 @@ export const en = {
     manage: { linkQr: "Link and QR code", packages: "Packages", payouts: "Payouts", plans: "Recurrence plans", recurring: "Recurring customers", conflicts: "Recurrence conflicts", title: "Manage" },
     settings: {
       appearanceLink: "App appearance",
-      shopLink: "Shop details and hours",
+      shopLink: "Hours and booking",
+      profileLink: "Business profile",
       ownerFallback: "Owner",
       title: "Owner settings",
     },

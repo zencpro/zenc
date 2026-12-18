@@ -523,6 +523,10 @@ export const es: DeepStringRecord<typeof en> = {
     stepShareOrMenu: "Toca el icono de Compartir. Si no aparece, toca primero el menú del navegador.",
   },
   shopLinkScreen: { copied: "Enlace copiado", copy: "Copiar enlace", download: "Descargar QR (PNG)", downloadFailed: "No se pudo descargar el código QR.", failed: "No se pudo compartir. Copie el enlace manualmente.", introOwner: "Muestre este código QR o envíe el enlace para que sus clientes reserven.", introProfessional: "Este es el enlace del establecimiento. Compártalo con sus clientes: pueden reservar con cualquier profesional.", qrLabel: "Código QR del establecimiento", share: "Compartir", toAgenda: "Ir a la agenda", title: "Enlace y código QR", titleProfessional: "Enlace del establecimiento" },
+  directory: {
+    categories: { barber: "Barbería", salon: "Salón de belleza", nails: "Uñas", lashes: "Pestañas y cejas", makeup: "Maquillaje", braids: "Trenzas", aesthetics: "Estética", waxing: "Depilación", spa: "Spa y masajes" },
+    terms: { barber: "barbero, corte, barba", salon: "peluquería, estilista, color, peinado", nails: "manicura, pedicura, nail designer, extensión", lashes: "lash designer, diseño de cejas, extensiones", makeup: "maquillador, novias", braids: "trencista, box braids", aesthetics: "esteticista, limpieza facial", waxing: "depiladora, cera, láser", spa: "masajista, relajación" },
+  },
   setup: {
     agreement: {
       accept: "He leído y acepto",
@@ -535,8 +539,8 @@ export const es: DeepStringRecord<typeof en> = {
       title: "Colores",
     },
     details: {
-      hint: "Nombre, WhatsApp o teléfono y dirección con código postal.",
-      title: "Datos del establecimiento",
+      hint: "Perfil: nombre, WhatsApp o teléfono y dirección con código postal.",
+      title: "Perfil del establecimiento",
     },
     finish: {
       error: "No se pudo abrir la agenda. Revise los pasos e inténtelo de nuevo.",
@@ -608,6 +612,7 @@ export const es: DeepStringRecord<typeof en> = {
       saved: "Colores guardados.",
       title: "Apariencia de la app",
     },
+    shopProfile: { title: "Perfil del establecimiento", cover: "Foto de portada", coverPick: "Elegir foto de portada", coverEmpty: "Sin foto", preview: "Así se verá la tarjeta", logo: "Logo (opcional)", logoHint: "Lo guardamos para más adelante. Los clientes todavía no ven el logo.", logoPick: "Elegir logo", name: "Nombre del establecimiento", nameRequired: "Indica el nombre del establecimiento.", description: "Descripción corta (opcional)", descriptionExample: "Ej.: Corte y barba con cita.", categories: "Categorías", categoriesHint: "Elige una o más.", hubVisible: "Aparecer en el hub", hubVisibleHint: "Si lo apagas, el establecimiento no aparece en la página de establecimientos de Zenc.", save: "Guardar perfil", saved: "Perfil guardado.", saveError: "No se pudo guardar el perfil.", photoError: "No se pudo enviar la foto.", photoInvalid: "Esa imagen no se pudo usar. Prueba otra.", ready: "Perfil listo para la página de establecimientos.", missing: "Pronto Zenc tendrá una página donde los clientes encuentran establecimientos. Para aparecer en ella, falta: {{items}}.", complete: "Completar perfil", missingItems: { setup: "terminar la configuración", photo: "foto de portada", category: "categoría" } },
     shop: {
       window: {
         chip_one: "{{count}} día",
@@ -650,7 +655,7 @@ export const es: DeepStringRecord<typeof en> = {
       save: "Guardar",
       saved: "Datos del establecimiento guardados.",
       saveError: "No se pudieron guardar los datos del establecimiento.",
-      title: "Datos del establecimiento",
+      title: "Horarios y reservas",
       whatsapp: "WhatsApp",
     },
     profile: {
@@ -734,7 +739,8 @@ export const es: DeepStringRecord<typeof en> = {
     manage: { linkQr: "Enlace y código QR", packages: "Paquetes", payouts: "Pagos a profesionales", plans: "Planes de recurrencia", recurring: "Clientes recurrentes", conflicts: "Conflictos de recurrencia", title: "Gestionar" },
     settings: {
       appearanceLink: "Apariencia de la app",
-      shopLink: "Datos y horarios del establecimiento",
+      shopLink: "Horarios y reservas",
+      profileLink: "Perfil del establecimiento",
       ownerFallback: "Propietario",
       title: "Ajustes del propietario",
     },
