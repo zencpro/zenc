@@ -78,5 +78,5 @@ Location, reviews, favourites, paid highlights, photo gallery, owner self-signup
 | K | Older history at the shop when the account matched only by phone | Not shown: only what is ahead or still active; the older history stays with the shop. Matched by confirmed e-mail: everything |
 | L | Someone who creates an account later and matches only by phone | Joins directly; accepted risk, revisit with WhatsApp or SMS verification |
 | M | Phone changes | Once a day and 3 in 30 days, first one free, support can lift |
-| N | What the shop learns from a link | Nothing beyond the partial name until the customer books there themselves or a visit is completed; the record keeps what staff typed |
-| O | What an automatic phone-only join may change | Until the same proof: sees the shop's items, cannot cancel, move, use a package or change a plan; "Falar com a loja". Staff-checked and e-mail matches work normally. No notice to the shop |
+| N | What the shop learns from a link | Nothing beyond the partial name until the link is confirmed; the record keeps what staff typed. Checked and e-mail links: confirmed by the customer's own booking or a completed visit. Automatic phone-only: only by a completed visit the account booked |
+| O | What an automatic phone-only join may change | Until that same proof: sees the shop's items, cannot cancel, move, use a package or change a plan; "Falar com a loja". Its own bookings are always its own. Staff-checked and e-mail matches work normally. No notice to the shop |

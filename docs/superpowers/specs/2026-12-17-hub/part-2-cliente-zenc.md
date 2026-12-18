@@ -16,8 +16,8 @@ Part of [the Zenc hub spec](../2026-12-17-hub-design.md).
   - Staff find the account by full phone or e-mail and check the partial name; the booking or sale links the shop's record at once, the item appears in the customer's app and they are told "<estabelecimento> agendou um horário para você".
   - The same for a record without account whose phone or e-mail matches an account, however staff picked it. Staff see the account's partial name before booking, so a mismatch can be noticed.
   - Someone who creates the account later joins the records that match their confirmed e-mail **or only their phone**, and the app says "Encontramos agendamentos para você".
-- Until the customer books at the shop themselves or a visit is completed, the shop's record keeps what staff typed and shows only the partial name: no full name, phone or photo.
-- On an automatic phone-only join the customer sees the shop's items but cannot change them in the app until the same proof.
+- Until the link is confirmed, the shop's record keeps what staff typed and shows only the partial name: no full name, phone or photo. What confirms it depends on how it was made ("Confirmed links").
+- On an automatic phone-only join the customer sees the shop's items but cannot change them in the app until a visit they booked themselves is completed.
 - The shop gets no notification about any of this.
 - A phone-only match shows only what is ahead or still active; the older history stays with the shop. An e-mail match shows everything.
 - Lookup is exact only, shows a partial name, is limited to 30 an hour and 100 a day per shop with a visible message, the phone is unique, and support can release a number.
@@ -121,11 +121,23 @@ When a record joins an account: the account's phone wins; if the account has non
 
 ### Confirmed links
 
-A link is **confirmed** when the customer books at that shop themselves, or a visit of that record is completed after the link (history completed before it does not count). A row the customer created by booking is confirmed from the start.
+Two kinds of link, two proofs:
 
-Until then:
+| Link | Confirmed when |
+| --- | --- |
+| Staff-checked, or matched by confirmed e-mail | the customer books at that shop themselves, **or** a visit of the record is completed after the link |
+| Automatic phone-only (below) | **only** when a visit **booked by that account** is completed. Booking alone does not, and neither does a visit the shop booked |
 
-- The shop's record keeps the name, phone and e-mail staff typed; staff screens add "Conta Zenc: Marina A.". No full name, phone or photo reaches the shop.
+History completed before the link never counts. A row the customer created by booking is confirmed from the start.
+
+**"Completed"** means `appointments.status = 'completed'`, which only staff set, from `scheduled` or `confirmed`. `cancelled` and `no_show` do not count. Nothing closes a booking by itself (no job does), so one nobody closes stays `scheduled` or `confirmed` and never confirms; the restriction then stays, with "Falar com a loja". The status functions do not check the time today, so the confirmation requires the start to be in the past when the status is set.
+
+**"Booked by that account"** means a booking with source `customer` (a later move by staff does not change it), a package session the account booked, or an occurrence of a plan the account asked for.
+
+Until confirmed:
+
+- The shop's record keeps the name, phone and e-mail staff typed; staff screens add "Conta Zenc: Marina A.". No full name, phone or photo of the account reaches the shop.
+- **The account's own bookings** show who is coming without touching the record: the agenda item, its detail and the staff notifications read "Agendado pela conta Marina A." next to the record's typed name. The contact is the record's phone, which is the number that matched. No photo. Computed when read, stored nowhere.
 - The account sees the items, but not the shop's typed name or e-mail: its own rows of unconfirmed links are read through a function that omits them, and `export_my_data` omits them too.
 
 On confirmation the account's name, phone and photo are copied to the record (the typed ones stay in `customer_links`).
@@ -136,7 +148,7 @@ If the shop corrects the phone or e-mail that matched on an unconfirmed record, 
 
 It applies to a link that (a) matched by phone only and (b) nobody checked: made at sign-in or on a phone change, or at a booking where staff were not shown the partial name (lookup limit reached). "Checked" means the lookups log holds a lookup or preview of that number by that staff member shortly before the booking. A confirmed e-mail match or a checked link has no restriction.
 
-Until the link is confirmed, on items the shop created:
+Until the link is confirmed, on items the shop created (what the account booked itself is always its own to cancel and move):
 
 | Action | Allowed |
 | --- | --- |
@@ -148,7 +160,7 @@ Until the link is confirmed, on items the shop created:
 
 Enforced in those functions (`LINK_UNCONFIRMED`), not only on the screen. In their place the app offers **"Falar com a loja"**: WhatsApp, else the phone; a shop with neither (only old or cleared records, setup requires one) shows its address and "Fale com o estabelecimento".
 
-The same links never block account deletion: `prepare_account_deletion` unlinks and restores them instead of refusing because of the shop's future bookings (which the account cannot cancel) or writing "Cliente removido" over them.
+The shop's bookings on these links never block account deletion (the account cannot cancel them): `prepare_account_deletion` unlinks and restores the record instead of writing "Cliente removido" over it, and moves what the account booked itself to an anonymised record. Its own future bookings block deletion as today, since it can cancel them.
 
 ### "Não reconheço" (customer)
 
@@ -162,7 +174,12 @@ A discreet action on an item staff created (appointment with source owner or pro
 
 A phone-only join is direct. Someone who signs up with another person's number, before that person has an account, sees where and when they will be. A one-time confirmation by the shop was recommended and declined. **Revisit when WhatsApp or SMS verification exists.** What limits it meanwhile: one account per number, a confirmed e-mail, the phone change limit, hidden history, no changes until confirmed.
 
-**Known weakness of the proof:** "books there themselves" is something the wrong account can do at will, and a completed visit by the real person confirms whichever account holds their number. Either one lifts the restriction and hands the shop's record that account's data.
+**What still remains after the proof rule:**
+
+- The wrong account sees where and when the person will be, including what the shop books for them later, and keeps seeing it until the shop corrects the number or support acts.
+- It can book in its own name on that record (the shop sees "Agendado pela conta ..." with the partial name) and becomes confirmed if it attends and the visit is closed. That takes going to the shop.
+- It also becomes confirmed if staff mark as completed a booking it made and did not attend, instead of "não compareceu".
+- The person whose number it is finds it taken when they sign up, and needs support.
 
 The change limit does not cover a **new** account, whose first number is free: the exposed people are exactly those who have no account yet.
 
@@ -196,5 +213,5 @@ Without claims it is smaller, but still two:
 
 ## Tests
 
-- pgTAP: a normalisation table; uniqueness; the sync triggers (owner cannot change a linked row, can change a walk-in; profile changes reach every shop); migration cases on fixtures; the merge with a package and a plan request on the walk-in; linking by booking, sale and plan however the record was picked; e-mail over phone; no phone join without a confirmed e-mail; hidden history for a phone match and everything for an e-mail match, through a merge too; confirmation by own booking and by a visit completed after the link (not before); the shop sees typed data and the partial name until then; each restricted function refusing an unchecked phone-only link and allowing a checked or e-mail one; correcting the matched contact; "Não reconheço" with and without own activity, no notification, the marks; a blocked pair never relinks by booking, sign-in or phone change; lookup visibility, masking, the 30/100 limits, previews counted; the 1-a-day and 3-in-30-days limit, first number free, clear-and-set counted; deletion of an account with unconfirmed links and future shop bookings; export.
-- Jest and e2e: lists from two shops with names; visiting creates nothing and confirming creates the row; reschedule from another address opens the right one; the one-field search states, partial name before booking, the limit message with manual registration; "Encontramos agendamentos para você"; "Não reconheço" and the mark; "Falar com a loja" with WhatsApp, phone only and neither; the account form's taken-number and change-limit messages.
+- pgTAP: a normalisation table; uniqueness; the sync triggers (owner cannot change a linked row, can change a walk-in; profile changes reach every shop); migration cases on fixtures; the merge with a package and a plan request on the walk-in; linking by booking, sale and plan however the record was picked; e-mail over phone; no phone join without a confirmed e-mail; hidden history for a phone match and everything for an e-mail match, through a merge too; confirmation per kind of link: own booking or completed visit for checked and e-mail links; for an automatic phone-only one, only a completed visit the account booked (not its booking alone, not the shop's visit, not history, not `no_show`, not a future start); the shop sees typed data and the partial name until then, and "Agendado pela conta" on the account's own bookings in agendas and notifications; own bookings always cancellable and movable; each restricted function refusing an unchecked phone-only link and allowing a checked or e-mail one; correcting the matched contact; "Não reconheço" with and without own activity, no notification, the marks; a blocked pair never relinks by booking, sign-in or phone change; lookup visibility, masking, the 30/100 limits, previews counted; the 1-a-day and 3-in-30-days limit, first number free, clear-and-set counted; deletion of an account with unconfirmed links: shop bookings do not block, own future ones do, own past ones move to an anonymised record; export.
+- Jest and e2e: lists from two shops with names; visiting creates nothing and confirming creates the row; reschedule from another address opens the right one; the one-field search states, partial name before booking, the limit message with manual registration; "Encontramos agendamentos para você"; "Não reconheço" and the mark; "Falar com a loja" with WhatsApp, phone only and neither; "Agendado pela conta" on the staff agenda; the account form's taken-number and change-limit messages.
