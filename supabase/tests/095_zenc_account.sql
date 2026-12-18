@@ -145,14 +145,20 @@ insert into public.packages (id, shop_id, name, price_cents) values (pg_temp.id(
 insert into public.customer_packages (shop_id, customer_id, package_id, name, price_cents, status) values (pg_temp.id(1, 1), pg_temp.id(3, 12), pg_temp.id(6, 1), 'Pack', 5000, 'active');
 insert into public.recurrence_requests (shop_id, customer_id, professional_id, professional_service_id, interval_weeks, local_start_date, local_start_time)
 values (pg_temp.id(1, 1), pg_temp.id(3, 12), pg_temp.id(2, 1), pg_temp.id(5, 1), 1, current_date + 7, '10:00');
+-- The account's side holds the same pending package and plan request: both survive the merge, one copy withdrawn.
+insert into public.customer_packages (shop_id, customer_id, package_id, name, price_cents, status) values (pg_temp.id(1, 1), pg_temp.id(3, 11), pg_temp.id(6, 1), 'Pack', 5000, 'pending'), (pg_temp.id(1, 1), pg_temp.id(3, 12), pg_temp.id(6, 1), 'Pack', 5000, 'pending');
+insert into public.recurrence_requests (shop_id, customer_id, professional_id, professional_service_id, interval_weeks, local_start_date, local_start_time)
+values (pg_temp.id(1, 1), pg_temp.id(3, 11), pg_temp.id(2, 1), pg_temp.id(5, 1), 2, current_date + 8, '11:00');
+insert into public.professional_customer_notes (professional_id, customer_id, note) values (pg_temp.id(2, 1), pg_temp.id(3, 11), 'nota da conta'), (pg_temp.id(2, 1), pg_temp.id(3, 12), 'nota do balcao');
 select pg_temp.as_user(pg_temp.u(8));
 select is(public.claim_my_records(), 2, 'both shops are claimed');
 select is(public.claim_my_records(), 0, 'only once');
 reset role;
 select is((select count(*)::int from public.customers where id = pg_temp.id(3, 12)), 0, 'the walk-in record of shop 1 merged into the account''s');
 select is((select count(*)::int from public.appointments where customer_id = pg_temp.id(3, 11)), 2, 'with its bookings');
-select is((select count(*)::int from public.customer_packages where customer_id = pg_temp.id(3, 11)), 1, 'its package');
-select is((select count(*)::int from public.recurrence_requests where customer_id = pg_temp.id(3, 11)), 1, 'and its plan request');
+select is((select count(*)::int from public.customer_packages where customer_id = pg_temp.id(3, 11)), 3, 'every package, the duplicate pending one included');
+select is((select string_agg(status::text, ',' order by status) from public.recurrence_requests where customer_id = pg_temp.id(3, 11)), 'pending,cancelled', 'and both plan requests, one withdrawn');
+select ok(exists (select 1 from public.customer_phone_history where field = 'note' and old_value = 'nota do balcao'), 'the note that could not be kept is in the history');
 select is(pg_temp.rec(13), 'C. Souza|81955554444|no', 'the claimed record of shop 2 keeps what the shop typed');
 select is((select user_id from public.customers where id = pg_temp.id(3, 13)), pg_temp.u(8), 'now linked');
 
