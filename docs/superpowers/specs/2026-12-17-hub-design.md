@@ -69,7 +69,7 @@ Location, reviews, favourites, paid highlights, photo gallery, owner self-signup
 | B | Same number on two existing accounts | Neither gets it; each is asked; history table |
 | C | E-mail or phone typed by staff that matches an account | Links at once, no question; staff see the partial name before booking |
 | D | Foreign phone numbers on the account | Brazilian only for now |
-| E | Taken phone at signup | Account created without it, said on the first screen; the message in the form only when signed in |
+| E | Taken phone at signup | (user, 2026-12-18) The signup form stops with the error on the phone field and no account is created: one anonymous yes/no call (`signup_phone_available`, a phone and no e-mail) on submit, before the signup. Limits: 20 an hour per address, 100 in all; past them, or if the call fails, the signup goes on and the old fallback applies (account without the number, notice on the first screen). Accepted: someone can learn that a number has a Zenc account within those limits; the address comes from a header that may be forged, so the total is the real limit. An auth hook was measured and dropped: it is not called for an e-mail that already exists, which would reveal registered e-mails |
 | F | (was: how long a confirmation stays open) | No confirmation and no pending state; the customer can refuse with "Não reconheço" |
 | G | Someone holding another person's number | Support releases it; no SMS yet |
 | H | Lookup limits | 30 an hour and 100 a day per shop, the name preview included; the field says when the limit is reached |

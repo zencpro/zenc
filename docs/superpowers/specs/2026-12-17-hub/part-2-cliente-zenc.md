@@ -85,6 +85,7 @@ When a record joins an account: the account's phone wins; if the account has non
 - The app calls it right before the first action that needs a row: confirming a booking, requesting a package or a plan.
 - `list_active_packages` no longer requires a row (any signed-in account).
 - `handle_new_auth_user` copies the signup phone to the profile when it is valid and free.
+- A taken phone is refused on the signup form itself (decision E): `signup_phone_available`, called once on submit and only with a phone; 20 checks an hour per address and 100 in all, counted per clock hour with a keyed hash of the address, kept 7 days (`signup_phone_checks`, readable by `service_role` to see abuse). The trigger and the unique index still settle two signups at once.
 
 ## The customer's screens, Zenc-wide
 
