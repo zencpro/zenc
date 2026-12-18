@@ -1,5 +1,6 @@
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
 
 import { base64ToArrayBuffer, validateAvatar } from "../account/avatar";
 import { centerCrop } from "./shop-photos";
@@ -7,7 +8,8 @@ import { centerCrop } from "./shop-photos";
 // Opens the system picker and answers one small JPEG per width, centre-cropped to the ratio. null: the owner cancelled.
 // The bytes come from the manipulator: fetch().arrayBuffer() returns broken data on React Native.
 export async function pickShopPhoto(ratio: number, widths: number[]): Promise<ArrayBuffer[] | "invalid" | null> {
-  const picked = await ImagePicker.launchImageLibraryAsync({ allowsEditing: true, aspect: ratio === 1 ? [1, 1] : [16, 9], mediaTypes: ["images"] });
+  // The system editor on iOS only crops squares (`aspect` is Android only): there the wide cover goes unedited, and the crop below frames it.
+  const picked = await ImagePicker.launchImageLibraryAsync({ allowsEditing: ratio === 1 || Platform.OS === "android", aspect: ratio === 1 ? [1, 1] : [16, 9], mediaTypes: ["images"] });
 
   if (picked.canceled) return null;
 

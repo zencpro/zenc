@@ -105,6 +105,8 @@ describe("Perfil do estabelecimento", () => {
 
     await act(async () => void fireEvent.press(view.getByTestId("profile-cover-pick")));
     await waitFor(() => expect(uploadShopPhoto).toHaveBeenCalled());
+    // iOS only offers a square editor (aspect is Android only): editing there would cut the cover twice.
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(expect.objectContaining({ allowsEditing: false }));
     const crop = { crop: { height: 2250, originX: 0, originY: 375, width: 4000 } };
 
     expect(ImageManipulator.manipulateAsync).toHaveBeenNthCalledWith(1, "file://a.jpg", [crop, { resize: { width: 1280 } }], expect.objectContaining({ compress: 0.8, format: "jpeg" }));
