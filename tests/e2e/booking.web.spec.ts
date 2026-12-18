@@ -4,7 +4,7 @@ import {
   appointmentRow, professionalId, professionalServiceId, customerId, customerUserId, json, mockCustomerRest, shopId, signInAsCustomer,
 } from "./customer-helpers";
 
-const slot = { ends_at: "2026-08-17T12:30:00Z", local_date: "2026-08-17", local_time: "09:00:00", starts_at: "2026-08-17T12:00:00Z" };
+const slot = { ends_at: "2099-08-17T12:30:00Z", local_date: "2099-08-17", local_time: "09:00:00", starts_at: "2099-08-17T12:00:00Z" };
 
 function bookingRest(
   page: import("@playwright/test").Page,
@@ -83,7 +83,7 @@ test("an authenticated customer can select a slot and submit a booking", async (
   // After confirming, the customer goes back to Home, where the confirmation is shown.
   await expect(page).toHaveURL(/\/home/);
   await expect(page.getByText("Booked! Waiting for the professional to confirm.")).toBeVisible();
-  expect(bookingPayload).toMatchObject({ customer_id: customerId, source: "customer", starts_at: "2026-08-17T12:00:00Z" });
+  expect(bookingPayload).toMatchObject({ customer_id: customerId, source: "customer", starts_at: "2099-08-17T12:00:00Z" });
 });
 
 test("the customer picks a category, then a service, and the booking finishes", async ({ page }) => {
@@ -176,7 +176,7 @@ test("a customer sees an unavailable error when booking loses the slot", async (
 
   await expect(page.getByText("That time is no longer available.")).toBeVisible();
   await expect(page.getByText("Booked! Waiting for the professional to confirm.")).not.toBeVisible();
-  expect(bookingPayload).toMatchObject({ customer_id: customerId, source: "customer", starts_at: "2026-08-17T12:00:00Z" });
+  expect(bookingPayload).toMatchObject({ customer_id: customerId, source: "customer", starts_at: "2099-08-17T12:00:00Z" });
 });
 
 async function openReview(page: import("@playwright/test").Page) {

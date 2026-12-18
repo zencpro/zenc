@@ -48,7 +48,7 @@ const clientRows = [
   { customer_id: "c2", email: "bia@x.com", full_name: "Bia Lima", has_account: true, is_lapsed: true, last_visit_at: "2026-07-01T15:00:00Z", next_visit_at: null, phone: null, visits: 2 },
 ];
 
-const slot = { ends_at: "2026-08-17T12:30:00Z", local_date: "2026-08-17", local_time: "09:00:00", starts_at: "2026-08-17T12:00:00Z" };
+const slot = { ends_at: "2099-08-17T12:30:00Z", local_date: "2099-08-17", local_time: "09:00:00", starts_at: "2099-08-17T12:00:00Z" };
 
 // The professional list, the services and the free slot of the customer booking flow (as in booking.web.spec.ts).
 const bookingHandler: RestHandler = async (route: Route, url: URL) => {
