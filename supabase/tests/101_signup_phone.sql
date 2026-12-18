@@ -24,6 +24,8 @@ create function pg_temp.counts() returns text language sql security definer as $
 $$;
 
 delete from public.signup_phone_checks;
+-- A schema-only copy of the database has no rows: the migration's key is put there if missing.
+insert into public.phone_check_key (key) values (extensions.gen_random_bytes(32)) on conflict do nothing;
 select pg_temp.signup(1, '81911101001'), pg_temp.signup(2, '81911101002');
 update public.profiles set role = 'owner' where user_id = 'a1010000-0000-0000-0000-000000000002';
 
