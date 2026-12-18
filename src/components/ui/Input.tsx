@@ -55,6 +55,8 @@ export function Input({
       ? "border-[1.5px] border-primary-400"
       : "border border-neutral-200";
   const heightClassName = multiline ? "min-h-input-height py-3" : "h-input-height";
+  // A field that cannot be typed in must look so: muted background and text, still readable.
+  const toneClassName = passThrough.editable === false ? "bg-neutral-100 text-neutral-600" : "bg-surface text-ink";
 
   return (
     <View className="gap-1">
@@ -62,7 +64,7 @@ export function Input({
       <View className="justify-center">
         <TextInput
           accessibilityLabel={label}
-          className={`${heightClassName} rounded-xl px-4 font-sans text-base text-ink bg-surface ${borderClassName} ${passwordField ? "pr-12" : ""}`}
+          className={`${heightClassName} rounded-xl px-4 font-sans text-base ${toneClassName} ${borderClassName} ${passwordField ? "pr-12" : ""}`}
           {...passThrough}
           multiline={multiline}
           onSubmitEditing={next ? () => next.current?.focus() : onSubmitEditing}

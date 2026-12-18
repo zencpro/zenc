@@ -113,10 +113,11 @@ function CustomerForm() {
             {!id || customer ? (
               <Card>
                 <View className="gap-3">
+                  {owned ? <Text className="text-sm font-sans text-neutral-700" testID="customer-account-owned">{t("errors.codes.ACCOUNT_OWNED")}</Text> : null}
                   <Input {...field(0)} editable={!owned} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
                   <Input {...field(1)} autoCapitalize="none" autoComplete="email" editable={!owned} keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
                   <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
-                  {owned ? <Text className="text-sm font-sans text-neutral-600" testID="customer-account-owned">{t("errors.codes.ACCOUNT_OWNED")}</Text> : (
+                  {owned ? null : (
                     <>
                   {fullName.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID="customer-no-email">{t("owner.customers.noEmailHint")}</Text> : null}
                   <Button

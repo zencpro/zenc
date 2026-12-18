@@ -114,6 +114,10 @@ describe("the owner's customer form", () => {
     await waitFor(() => expect(view.getByTestId("customer-name").props.value).toBe("Nome digitado pela loja"));
     for (const field of ["customer-name", "customer-email", "customer-phone"]) expect(view.getByTestId(field).props.editable).toBe(false);
     expect(view.getByText("O cliente altera esses dados na conta Zenc.")).toBeTruthy();
+    // Above the fields: it is read before trying to type in them.
+    const tree = JSON.stringify(view.toJSON());
+
+    expect(tree.indexOf("customer-account-owned")).toBeLessThan(tree.indexOf("customer-name"));
     expect(view.queryByTestId("customer-save")).toBeNull();
     expect(updateCustomer).not.toHaveBeenCalled();
   });

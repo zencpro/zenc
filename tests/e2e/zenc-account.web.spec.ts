@@ -54,6 +54,13 @@ test("the owner sees a confirmed customer's name, e-mail and phone as read-only"
   await page.goto(`/customer-form?id=${C1}`);
   await expect(page.getByTestId("customer-name")).toHaveValue("Marina Alves");
   for (const field of ["customer-name", "customer-email", "customer-phone"]) await expect(page.getByTestId(field)).not.toBeEditable();
-  await expect(page.getByText("The customer changes this on their Zenc account.")).toBeVisible();
+  const note = page.getByText("The customer changes this on their Zenc account.");
+
+  await expect(note).toBeVisible();
+  // The note comes before the fields, and a locked field is painted unlike an editable one.
+  expect((await note.boundingBox())!.y).toBeLessThan((await page.getByTestId("customer-name").boundingBox())!.y);
+  const paint = await page.getByTestId("customer-name").evaluate((node) => ({ background: getComputedStyle(node).backgroundColor, color: getComputedStyle(node).color }));
+
+  expect(paint.background).toBe("rgb(242, 238, 232)");
   await expect(page.getByTestId("customer-save")).toHaveCount(0);
 });
