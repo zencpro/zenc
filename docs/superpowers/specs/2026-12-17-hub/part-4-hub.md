@@ -39,7 +39,7 @@ Contents: the customer profile menu of Part 2, all of it, plans and packages inc
 
 The account with no shop visited yet needs nothing special here: after Part 2 name, phone and photo live on the account.
 
-### Data: `0118_hub.sql`
+### Data: `0119_hub.sql`
 
 - `list_hub_shops() returns jsonb`, security definer, `anon` and `authenticated`: for listed shops only, `{id, slug, name, categories, district, city, state, thumb_path, services: [{id, name, price_cents, from, price_on_request}]}`. Services: active, offered by at least one active professional; `price_cents` is the lowest among them, `from` true when they differ. One JSON value, so the 1000-row API limit does not apply.
 - `list_my_recent_shops() returns setof uuid`, `authenticated`: shops of the caller's appointments (not the ones hidden from the customer, Part 2), newest first. Based on appointments rather than `customers` rows: it needs the latest date, and a row can exist for a sale or a confirmed claim with no visit yet.

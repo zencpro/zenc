@@ -8,6 +8,8 @@ export type Profile = {
   emailReminders?: boolean;
   fullName?: string | null;
   nickname?: string | null;
+  // The account's phone (digits). Shops get it only on their confirmed records.
+  phone?: string | null;
   role: AppRole;
   userId: string;
 };

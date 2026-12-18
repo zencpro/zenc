@@ -20,7 +20,7 @@ export default function CustomerProfileScreen() {
   const profile = useMyProfile();
   const shopId = useCurrentShop().shop?.id ?? "";
   const customers = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyCustomers(supabase, shopId), queryKey: ["my-customers", shopId] });
-  const name = profile.data?.nickname || customers.data?.[0]?.fullName || profile.data?.fullName || "";
+  const name = profile.data?.nickname || profile.data?.fullName || customers.data?.[0]?.fullName || "";
 
   return (
     <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">

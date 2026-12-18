@@ -27,6 +27,8 @@ export type DomainErrorCode =
   | "APPOINTMENT_REQUEST_FAILED"
   | "BOOKING_REQUEST_FAILED"
   | "PROFILE_INVALID"
+  | "PHONE_TAKEN"
+  | "ACCOUNT_OWNED"
   | "ACCOUNT_DELETION_BLOCKED"
   | "ACCOUNT_REQUEST_FAILED"
   | "PROFESSIONAL_NOT_LINKED"
@@ -218,6 +220,10 @@ export function toDomainError(error: { code?: string; details?: string | null; m
       return new DomainError("SELF_BOOKING_OFF", "The business makes the bookings.");
     case "P0060":
       return new DomainError("TEAM_OTHER_BUSINESS", "This person already belongs to another business.");
+    case "P0066":
+      return new DomainError("PHONE_TAKEN", "That number is already on another account.");
+    case "P0067":
+      return new DomainError("ACCOUNT_OWNED", "The customer changes this on their Zenc account.");
     case "P0061":
       return new DomainError("TEAM_ALREADY_MEMBER", "This person is already on the team.");
     case "P0062":

@@ -204,12 +204,13 @@ After this part, being a customer is a property of the account (profile name, ph
 
 ## Splitting into pull requests
 
-Without claims it is smaller, but still two:
+Three (approved 2026-12-18):
 
-- **2a, the account** (`0115_zenc_account.sql`): normalisation, `profiles.phone`, sync triggers, data migration, the complete merge, e-mail claim at sign-in, no row on visit, Zenc-wide lists, account screens, read-only fields in the owner's form.
-- **2b, staff field and linking** (`0116_customer_links.sql`): shop search, Zenc lookup, preview and limit, `customer_links`, linking at booking and by phone, confirmation, the restrictions, `hidden_from_customer`, "Não reconheço", the phone change limit, the customer's notice, privacy text.
+- **2a-i, the account** (`0115_zenc_account.sql`): normalisation, `profiles.phone`, the confirmed mark and the sync (protection N lives here: without it, linking by e-mail would show a shop the account's data), data migration with history, the complete merge, e-mail claim at sign-in, signup phone, profile save without a record, account screen, read-only name and phone in the owner's form for confirmed customers. Screens stay per business.
+- **2a-ii, Zenc-wide screens** (`0116`): no record on visit; agenda, plans, packages, notifications and profile across businesses with the name on each item; actions on the item's address; packages listable without a record.
+- **2b, staff field and linking** (`0117_customer_links.sql`): shop search, Zenc lookup, preview and limit, `customer_links`, phone joins, the restrictions, `hidden_from_customer`, "Não reconheço", the phone change limit, "Agendado pela conta", notices, **the customer photo (`customers.avatar_path`)**, privacy text.
 
-2a stands alone and changes no rule about who sees what. The privacy text ships with 2b, before the first phone join.
+**Confirmed, for records that already had an account** when 2a-i ships: a booking with source `customer`, or a completed visit. The others keep exactly the name and phone they had. The data migration copies the account's name and phone to confirmed records only, and every replaced value goes to `customer_phone_history` (which holds names too).
 
 ## Tests
 

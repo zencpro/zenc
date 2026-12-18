@@ -60,7 +60,7 @@ Notes typed before login are kept in that stored choice only (same browser, same
 
 The review checks that `startsAt` is still in `get_available_slots` for that day; if not, or if the booking fails with slot taken, past start or closed window, show "Esse horário não está mais disponível. Escolha outro." and go to the time step with everything else kept (`router.replace` to its href, because a resumed link has no stack).
 
-### Database: `0117_visitor_availability.sql`
+### Database: `0118_visitor_availability.sql`
 
 - `grant execute on list_unavailable_dates to anon`, and, when `auth.uid()` is null, clamp the range to today through the shop's booking window and return nothing for unfinished or self-booking-off shops.
 - When `auth.uid()` is null, `get_available_slots` ignores `p_duration_minutes` and `p_exclude_appointment_id` (no visitor needs them).

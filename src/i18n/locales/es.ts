@@ -1380,6 +1380,8 @@ export const es: DeepStringRecord<typeof en> = {
       INVALID_BOOKING_START: "Elige un horario futuro y disponible.",
       OWNER_AGENDA_REQUEST_FAILED: "No se pudo cargar la agenda del propietario.",
       OWNER_STATUS_REQUEST_FAILED: "No se pudo actualizar el estado de la cita.",
+      PHONE_TAKEN: "Este número ya está en otra cuenta. Si es tuyo, escribe a Zenc (contato@zencpro.com.br).",
+      ACCOUNT_OWNED: "El cliente cambia estos datos en su cuenta Zenc.",
       PROFILE_INVALID: "Introduce tu nombre y un teléfono válido.",
       RECURRENCE_INVALID: "Elige una regla de recurrencia válida dentro de 90 días.",
       RECURRENCE_PRICE_INVALID: "Ingresa un precio de recurrencia válido.",

@@ -45,12 +45,11 @@ export default function AccountScreen() {
   const fail = (caught: unknown, fallback: string) =>
     setFeedback({ message: errorMessage(caught, t, fallback), variant: "error" });
 
+  // The account is the source; a shop's record only fills a phone the account does not have yet (numbers from before the account kept one).
   useEffect(() => {
-    if (customer) {
-      setFullName(customer.fullName);
-      setPhone(phoneDigits(customer.phone ?? ""));
-    }
-  }, [customer]);
+    setFullName(profile.data?.fullName || customer?.fullName || "");
+    setPhone(phoneDigits(profile.data?.phone ?? customer?.phone ?? ""));
+  }, [customer, profile.data?.fullName, profile.data?.phone]);
 
   useEffect(() => setNickname(profile.data?.nickname ?? ""), [profile.data?.nickname]);
 
@@ -121,8 +120,8 @@ export default function AccountScreen() {
 
             <Input {...field(0)} autoCapitalize="words" autoComplete="name" label={t("common.fullName")} maxLength={100} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="profile-name" value={fullName} />
             <Input {...field(1)} autoCapitalize="words" label={t("common.nicknameOptional")} onChangeText={setNickname} placeholder={t("examples.nickname")} testID="profile-nickname" value={nickname} />
-            <PhoneInput {...field(2)} label={t("common.phoneOptional")} onChangeValue={setPhone} onSubmitEditing={() => !save.isPending && customer && save.mutate()} returnKeyType="done" testID="profile-phone" value={phone} />
-            <Button disabled={save.isPending || !customer} label={t("profile.save")} onPress={() => save.mutate()} testID="profile-save" />
+            <PhoneInput {...field(2)} label={t("common.phoneOptional")} onChangeValue={setPhone} onSubmitEditing={() => !save.isPending && profile.data && save.mutate()} returnKeyType="done" testID="profile-phone" value={phone} />
+            <Button disabled={save.isPending || !profile.data} label={t("profile.save")} onPress={() => save.mutate()} testID="profile-save" />
 
             <Text className="pt-2 text-sm font-sans-medium text-neutral-600">{t("profile.account.emailLabel")}</Text>
             <Text className="text-base font-sans text-ink" testID="account-email">{session?.user.email}</Text>

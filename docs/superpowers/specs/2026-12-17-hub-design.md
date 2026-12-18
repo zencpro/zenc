@@ -7,9 +7,9 @@ Four parts, in this order, one file each:
 | # | Part | File | Migration | PRs |
 | --- | --- | --- | --- | --- |
 | 1 | Shop profile (owner side) | [part-1-shop-profile.md](2026-12-17-hub/part-1-shop-profile.md) | `0114` | 1 |
-| 2 | Cliente Zenc (the account is Zenc-wide) | [part-2-cliente-zenc.md](2026-12-17-hub/part-2-cliente-zenc.md) | `0115`, `0116` | 2 (2a, 2b) |
-| 3 | Browsing without login | [part-3-visitor.md](2026-12-17-hub/part-3-visitor.md) | `0117` | 1 |
-| 4 | The hub (`zencpro.app`) | [part-4-hub.md](2026-12-17-hub/part-4-hub.md) | `0118` | 1 |
+| 2 | Cliente Zenc (the account is Zenc-wide) | [part-2-cliente-zenc.md](2026-12-17-hub/part-2-cliente-zenc.md) | `0115`, `0116`, `0117` | 3 (2a-i, 2a-ii, 2b) |
+| 3 | Browsing without login | [part-3-visitor.md](2026-12-17-hub/part-3-visitor.md) | `0118` | 1 |
+| 4 | The hub (`zencpro.app`) | [part-4-hub.md](2026-12-17-hub/part-4-hub.md) | `0119` | 1 |
 
 ## Shared decisions
 

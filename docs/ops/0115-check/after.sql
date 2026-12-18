@@ -1,0 +1,17 @@
+-- Run AFTER 0115. Every line must answer "t".
+select 'row counts unchanged', (select count(*) from public.customers) = customers and (select count(*) from public.appointments) = appointments and (select count(*) from public.profiles) = profiles from public.before_counts;
+select 'e-mail and account links unchanged', not exists (select 1 from public.customers c join public.before_customers b using (id) where c.email is distinct from b.email or c.user_id is distinct from b.user_id);
+select 'unconfirmed and walk-in records byte for byte', not exists (select 1 from public.customers c join public.before_customers b using (id) where c.confirmed_at is null and (c.full_name, c.phone) is distinct from (b.full_name, b.phone));
+select 'every replaced phone is in the history', not exists (select 1 from public.customers c join public.before_customers b using (id) where b.phone is not null and c.phone is distinct from b.phone and not exists (select 1 from public.customer_phone_history h where h.customer_id = c.id and h.field = 'phone' and h.old_value = b.phone));
+select 'every replaced name is in the history', not exists (select 1 from public.customers c join public.before_customers b using (id) where c.full_name is distinct from b.full_name and not exists (select 1 from public.customer_phone_history h where h.customer_id = c.id and h.field = 'full_name' and h.old_value = b.full_name));
+select 'no phone was emptied', not exists (select 1 from public.customers c join public.before_customers b using (id) where b.phone is not null and c.phone is null);
+select 'confirmed exactly the records with a customer booking or a completed visit', (select string_agg(right(id::text, 2), ',' order by id) from public.customers where confirmed_at is not null) = '01,02,04,05,06,07,08,09,12';
+select 'account 1: newest confirmed phone', (select phone from public.profiles where user_id = public.f(0, 1)) = '81911110002';
+select 'account 1: confirmed records carry it, the other keeps its own', (select string_agg(phone, ',' order by id) from public.customers where user_id = public.f(0, 1)) = '81911110002,81911110002,81911110003';
+select 'shared number goes to neither', (select count(*) from public.profiles where user_id in (public.f(0, 2), public.f(0, 3)) and phone is null) = 2;
+select 'shared number is logged for both', (select count(*) from public.customer_phone_history where reason = 'shared_number') = 2;
+select 'foreign and short stay on the record only', (select phone from public.profiles where user_id = public.f(0, 4)) is null and (select string_agg(phone, ',' order by id) from public.customers where id in (public.f(3, 6), public.f(3, 7))) = '14155550100,9999';
+select '+55 and missing 9 are normalised', (select string_agg(phone, ',' order by user_id) from public.profiles where user_id in (public.f(0, 7), public.f(0, 8))) = '81977770007,81988880008';
+select 'signup-only phone goes to the account, its unconfirmed record stays empty', (select phone from public.profiles where user_id = public.f(0, 6)) = '81966660006' and (select phone from public.customers where id = public.f(3, 14)) is null;
+select 'archived confirmed record too', (select phone from public.profiles where user_id = public.f(0, 9)) = '81944440009';
+select 'a number only a shop typed goes to no account and to no other shop', (select phone from public.profiles where user_id = public.f(0, 5)) is null and (select phone from public.customers where id = public.f(3, 7)) = '9999';
