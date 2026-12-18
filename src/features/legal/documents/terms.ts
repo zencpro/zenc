@@ -3,7 +3,7 @@ import type { LegalDocument } from "../types";
 export const termsDocument: LegalDocument = {
   kind: "terms",
   title: "Termos de Uso",
-  version: "2026-11-26",
+  version: "2026-12-18",
   sections: [
     {
       id: "definicoes",
@@ -18,6 +18,7 @@ export const termsDocument: LegalDocument = {
       paragraphs: [
         "Para criar uma conta você precisa ter 18 anos ou mais e informar dados verdadeiros. Você é responsável pela guarda da sua senha e por tudo o que acontece na sua conta.",
         "A conta de cliente é única para todos os estabelecimentos. Contas de profissional e de dono ficam ligadas a um único estabelecimento.",
+        "Informe o seu próprio telefone. É proibido usar o telefone de outra pessoa: o número liga à sua conta os cadastros que os estabelecimentos fizeram com ele, como explica a Política de Privacidade.",
       ],
     },
     {

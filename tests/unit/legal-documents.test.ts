@@ -38,7 +38,7 @@ describe("privacy policy", () => {
 
   it("covers every item the LGPD checklist requires", () => {
     expect(ids).toEqual([
-      "quem-somos", "papeis", "dados", "finalidades-bases", "compartilhamento", "operadores-transferencia", "retencao",
+      "quem-somos", "papeis", "dados", "finalidades-bases", "compartilhamento", "vinculo", "operadores-transferencia", "retencao",
       "seguranca", "cookies", "direitos", "menores", "encarregado", "incidentes", "alteracoes",
     ]);
   });
@@ -91,5 +91,29 @@ describe("business agreement", () => {
     expect(text).toMatch(/48 \(quarenta e oito\) horas/);
     expect(text).toMatch(/Resolução CD\/ANPD nº 15\/2024/);
     expect(text).toMatch(/3 \(três\) dias úteis/);
+  });
+});
+
+describe("the text for records joining accounts", () => {
+  const text = (kind: "business" | "privacy" | "terms") => LEGAL_DOCUMENTS[kind].sections.flatMap((section) => section.paragraphs).join("\n");
+
+  it("is a new version of the three documents", () => {
+    expect([LEGAL_VERSIONS.privacy, LEGAL_VERSIONS.terms, LEGAL_VERSIONS.business]).toEqual(["2026-12-18", "2026-12-18", "2026-12-18"]);
+  });
+
+  it.each([
+    "quando o telefone dele é o telefone da sua conta",
+    "quando o e-mail dele é o seu e-mail confirmado",
+    "o histórico anterior fica só com o estabelecimento",
+    "primeiro nome e a inicial do sobrenome",
+    "Não reconheço",
+    "Use sempre o seu próprio telefone",
+  ])("the privacy policy says: %s", (phrase) => {
+    expect(text("privacy")).toContain(phrase);
+  });
+
+  it("tells the customer and the business their part", () => {
+    expect(text("terms")).toContain("telefone de outra pessoa");
+    expect(text("business")).toContain("ligado à conta Zenc");
   });
 });

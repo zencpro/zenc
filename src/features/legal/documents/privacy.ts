@@ -4,7 +4,7 @@ import type { LegalDocument } from "../types";
 export const privacyDocument: LegalDocument = {
   kind: "privacy",
   title: "Política de Privacidade",
-  version: "2026-11-26",
+  version: "2026-12-18",
   sections: [
     {
       id: "quem-somos",
@@ -21,6 +21,7 @@ export const privacyDocument: LegalDocument = {
         "A Zenc é CONTROLADORA dos dados da sua conta e do seu perfil (nome, e-mail, telefone, apelido, foto e aceites de documentos), dos registros de acesso e segurança e dos dados de erros do aplicativo.",
         "Quando você agenda um serviço, seu nome, telefone e e-mail são compartilhados com o estabelecimento escolhido. Esse estabelecimento passa a ser CONTROLADOR dos seus registros de atendimento (agendamentos, observações, histórico). Nesse caso a Zenc atua como OPERADORA, tratando os dados somente conforme as instruções do estabelecimento (art. 39 da LGPD).",
         "Sua conta é uma conta Zenc, única para todos os estabelecimentos. Somente donos e profissionais ficam ligados a um único estabelecimento.",
+        "O nome e o telefone da sua conta só você altera. O estabelecimento vê os dois quando o seu cadastro nele está confirmado (seção 5.1).",
       ],
     },
     {
@@ -28,6 +29,7 @@ export const privacyDocument: LegalDocument = {
       title: "3. Quais dados tratamos",
       paragraphs: [
         "Conta e perfil: nome, apelido, e-mail, telefone, foto, idioma e preferências de notificação.",
+        "Ligação com cadastros de estabelecimentos: por qual contato a ligação foi feita, quando, o que o estabelecimento havia digitado e as trocas e tentativas de telefone.",
         "Agendamentos: serviço, profissional, data e horário, status, observações registradas pelo estabelecimento e histórico de recorrências.",
         "Notificações: tokens de notificação do seu aparelho ou navegador, necessários para enviar lembretes e avisos.",
         "Dados técnicos: endereço IP, data e hora de acesso, tipo de aparelho e navegador, e relatórios de erro.",
@@ -48,9 +50,21 @@ export const privacyDocument: LegalDocument = {
       id: "compartilhamento",
       title: "5. Com quem compartilhamos",
       paragraphs: [
-        "Com o estabelecimento em que você agenda: nome, telefone, e-mail e dados do agendamento.",
+        "Com o estabelecimento em que você agenda ou que já tem o seu cadastro: nome, telefone, e-mail e dados do agendamento, nas condições da seção 5.1.",
         "Com operadores que prestam serviços à Zenc, listados na seção 6, sob contrato e apenas para os fins descritos aqui.",
         "Com autoridades, quando houver obrigação legal ou ordem judicial.",
+      ],
+    },
+    {
+      id: "vinculo",
+      title: "5.1. Quando o cadastro feito por um estabelecimento é ligado à sua conta",
+      paragraphs: [
+        "Um estabelecimento pode cadastrar você e marcar horários antes de você ter uma conta, ou sem você usar o aplicativo. Ligamos esse cadastro à sua conta em dois casos: quando o e-mail dele é o seu e-mail confirmado, ou quando o telefone dele é o telefone da sua conta e o seu e-mail está confirmado. Isso acontece quando o estabelecimento agenda, vende um pacote ou cria um plano para você, quando você entra no aplicativo e quando você troca o telefone. Você é avisado.",
+        "O que você vê: se a ligação foi pelo e-mail, todo o histórico. Se foi só pelo telefone, o que ainda vai acontecer e o que está em aberto; o histórico anterior fica só com o estabelecimento.",
+        "O que o estabelecimento vê: até a ligação ser confirmada, o cadastro continua com o nome e os contatos que ele mesmo digitou. Ele fica sabendo que existe uma conta e vê apenas o primeiro nome e a inicial do sobrenome (por exemplo, \"Marina A.\"). A ligação é confirmada quando você agenda nele ou comparece a um atendimento. Na ligação só por telefone, somente quando um atendimento que você marcou é concluído. Depois disso, ele passa a ver o nome e o telefone da sua conta.",
+        "Na ligação só por telefone, até a confirmação, você vê os horários, pacotes e planos que o estabelecimento criou, mas não os cancela, remarca, usa nem troca pelo aplicativo: fale com o estabelecimento. O que você mesmo marca é seu, e pode ser cancelado e remarcado normalmente.",
+        "Não reconheço: em um item criado por um estabelecimento, você pode tocar em \"Não reconheço\". Ele sai da sua conta; se você nunca agendou por conta própria naquele estabelecimento, sai tudo o que ele registrou para você. O estabelecimento não recebe aviso, mas o registro fica marcado como não reconhecido, e ele não é ligado de novo à sua conta automaticamente.",
+        `Use sempre o seu próprio telefone. O número decide quais cadastros chegam à sua conta: com o número de outra pessoa você veria os horários dela, e os seus não chegariam. Cada número vale para uma conta só, e há limite de trocas (1 por dia e 3 em 30 dias) e de tentativas com números já usados (3 por dia). Se o seu número estiver em outra conta, escreva para ${DPO_EMAIL}.`,
       ],
     },
     {
@@ -65,7 +79,7 @@ export const privacyDocument: LegalDocument = {
       id: "retencao",
       title: "7. Por quanto tempo guardamos",
       paragraphs: [
-        "Conta e perfil: até você excluir a conta. Ao excluir, seus dados pessoais são removidos e o histórico de atendimentos é anonimizado, para que o estabelecimento preserve seus registros financeiros sem identificar você.",
+        "Conta e perfil: até você excluir a conta. Ao excluir, seus dados pessoais são removidos e o histórico de atendimentos é anonimizado, para que o estabelecimento preserve seus registros financeiros sem identificar você. Um cadastro que ainda não tinha sido confirmado volta a ser só do estabelecimento, com o que ele mesmo digitou.",
         "Registros de acesso: 6 (seis) meses, conforme o art. 15 do Marco Civil da Internet (Lei 12.965/2014).",
         "Dados de erros: o mínimo necessário para corrigir a falha, em geral até 90 dias.",
         "Registros de atendimento: pelo prazo definido pelo estabelecimento controlador.",
