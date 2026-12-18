@@ -1729,3 +1729,67 @@ language sql stable security definer set search_path to '' as $$
 $$;
 revoke all on function public.locked_for_account(public.appointments), public.refusable_by_account(public.appointments), public.staff_link_marks() from public, anon;
 grant execute on function public.locked_for_account(public.appointments), public.refusable_by_account(public.appointments), public.staff_link_marks() to authenticated;
+
+-- Signup form: "that phone is on another account" before anything is created. A visitor can learn that a number has an account, within these
+-- limits: 20 answers an hour per address and 100 in all. Past them the answer is "available" and the signup goes on (the unique index, the
+-- signup trigger and phone_taken still hold). The address comes from a header a caller may forge, so the total is the real protection.
+create table public.phone_check_key (single boolean primary key default true check (single), key bytea not null);
+insert into public.phone_check_key (key) values (extensions.gen_random_bytes(32));
+-- Counts per clock hour and keyed hash of the address (no address, no number), kept a week so abuse can be seen.
+create table public.signup_phone_checks (
+  window_start timestamptz not null,
+  source bytea not null,
+  checks integer not null default 0,
+  taken integer not null default 0,
+  limited integer not null default 0,
+  primary key (window_start, source)
+);
+alter table public.phone_check_key enable row level security;
+alter table public.signup_phone_checks enable row level security;
+revoke all on table public.phone_check_key, public.signup_phone_checks from public, anon, authenticated;
+grant select on table public.signup_phone_checks to service_role;
+
+create function public.signup_phone_available(p_phone text) returns boolean
+language plpgsql volatile security definer set search_path to '' as $$
+declare
+  wanted text := public.normalize_br_phone(p_phone);
+  this_hour timestamptz := date_trunc('hour', clock_timestamp());
+  headers json;
+  who bytea;
+  mine integer;
+  total integer;
+  free boolean;
+begin
+  if wanted is null then return true; end if;
+  headers := nullif(current_setting('request.headers', true), '')::json;
+  select extensions.hmac(convert_to(coalesce(headers ->> 'cf-connecting-ip', split_part(headers ->> 'x-forwarded-for', ',', 1), ''), 'UTF8'), k.key, 'sha256')
+  into who from public.phone_check_key k;
+
+  -- One at a time within the hour, so that calls sent together cannot pass the limits.
+  perform pg_advisory_xact_lock(hashtextextended('signup_phone:' || this_hour::text, 0));
+  delete from public.signup_phone_checks c where c.window_start < this_hour - interval '7 days';
+  select coalesce(sum(c.checks), 0), coalesce(sum(c.checks) filter (where c.source = who), 0) into total, mine
+  from public.signup_phone_checks c where c.window_start = this_hour;
+
+  if total >= 100 or mine >= 20 then
+    -- Past the total, one row takes the rest: made-up addresses add nothing.
+    insert into public.signup_phone_checks (window_start, source, limited) values (this_hour, case when total >= 100 then ''::bytea else who end, 1)
+    on conflict (window_start, source) do update set limited = signup_phone_checks.limited + 1;
+
+    return true;
+  end if;
+
+  free := not exists (select 1 from public.profiles p where p.phone = wanted);
+  insert into public.signup_phone_checks (window_start, source, checks, taken) values (this_hour, who, 1, (not free)::integer)
+  on conflict (window_start, source) do update set checks = signup_phone_checks.checks + 1, taken = signup_phone_checks.taken + excluded.taken;
+
+  return free;
+exception when others then
+  -- The signup never fails because of this check.
+  raise warning 'signup phone check skipped: %', sqlerrm;
+
+  return true;
+end;
+$$;
+revoke all on function public.signup_phone_available(text) from public;
+grant execute on function public.signup_phone_available(text) to anon, authenticated;

@@ -1232,6 +1232,7 @@ drop function public.end_link_on_corrected_contact();
 drop function public.locked_for_account(appointments);
 drop function public.refusable_by_account(appointments);
 drop function public.staff_link_marks();
+drop function public.signup_phone_available(text);
 
 delete from public.notifications where kind in ('appointment_booked_for_you', 'records_found');
 delete from public.notification_outbox where event_type = 'appointment.booked_for_you';
@@ -1242,6 +1243,8 @@ alter table public.notification_outbox add constraint notification_outbox_event_
 
 drop table public.customer_links;
 drop table public.phone_attempts;
+drop table public.signup_phone_checks;
+drop table public.phone_check_key;
 alter table public.appointments drop column hidden_from_customer, drop column refused_at;
 alter table public.customer_packages drop column hidden_from_customer;
 update public.customer_phone_history set reason = 'sync' where reason = 'release';

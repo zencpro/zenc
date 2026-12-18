@@ -34,4 +34,8 @@ docker exec supabase_db_zenc psql -U postgres -d "$db" -qc "delete from public.p
 for i in 1 2 3 4 5 6; do { as 10; echo "select public.update_my_profile('Ten', '81922220002') ->> 'code'; select pg_sleep(0.3); commit;"; } | run > r$i.out & done; wait
 check "three refused attempts recorded, no more" "select count(*) = 3 from public.phone_attempts where user_id = t117.u(10) and kind = 'refused'"
 [ "$(grep -l PHONE_CHANGE_LIMIT r*.out | wc -l)" = 3 ] && echo "t  the other three are told the limit" || echo "f  the other three are told the limit"
-rm -f a.out b.out r*.out
+# 6. Signup phone checks at the same moment from one address: exactly the limit is answered.
+docker exec supabase_db_zenc psql -U postgres -d "$db" -qc "delete from public.signup_phone_checks"
+for i in $(seq 30); do echo "set request.headers = '{\"x-forwarded-for\":\"10.5.5.5\"}'; set role anon; select public.signup_phone_available('81922220002');" | run > s$i.out & done; wait
+check "twenty answered, ten let through unchecked" "select coalesce(sum(checks), 0) = 20 and coalesce(sum(limited), 0) = 10 from public.signup_phone_checks"
+rm -f a.out b.out r*.out s*.out
