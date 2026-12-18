@@ -32,7 +32,7 @@ Mockups (the drawings stand in for the owners' photos): [hub on a phone](2026-12
 | The top bar always draws the notification bell | `src/components/domain/ScreenTopBar.tsx:13` |
 | `anon` reads `shops` (all rows, including unfinished ones), `services`, `professionals` (active), `professional_services`, `shop_hours`, `service_categories` and links | `0004_initial_rls.sql:66`, `0030`, `0097` |
 | `anon` executes `get_available_slots` and `resolve_effective_service`; it does **not** execute `list_unavailable_dates`, `book_appointment` or any other booking RPC | verified on the local DB; `0076...sql:78` |
-| `get_available_slots` returns today's past times; fixed separately in the app (PR #154, tested by the user, merges once CI passes: `getAvailableSlots` keeps only the starts ahead) | latest definition has no `now()` filter |
+| `get_available_slots` returns today's past times; fixed separately in the app (PR #154, merged: `getAvailableSlots` keeps only the starts ahead) | latest definition has no `now()` filter |
 | Session cookie is shared across subdomains; auth flow is implicit (tokens in the link's hash), so an e-mail link works on another device | `src/lib/supabase/cookie-storage.ts`, `client.ts` |
 | Redirect allow-list: prod `https://*.zencpro.app/**`, dev only the workers.dev address, local includes `*.localhost` | `supabase/config.toml:43,113,142` |
 | `avatars` is the only storage bucket (public, 2 MB, jpeg/png/webp) | `0027_customer_profile.sql` |
@@ -78,10 +78,5 @@ Location, reviews, favourites, paid highlights, photo gallery, owner self-signup
 | K | Older history at the shop when the account matched only by phone | Not shown: only what is ahead or still active; the older history stays with the shop. Matched by confirmed e-mail: everything |
 | L | Someone who creates an account later and matches only by phone | Joins directly; accepted risk, revisit with WhatsApp or SMS verification |
 | M | Phone changes | Once a day and 3 in 30 days, first one free, support can lift |
-
-## Open decisions (Part 2)
-
-| # | Question | Recommendation |
-| --- | --- | --- |
-| N | Linking copies the account's full name, phone and photo into the shop's record. A shop that types any number and books learns them, although the search shows only a partial name. Keep it that way? | No: until the customer books there themselves or an appointment is completed, the record keeps what the shop typed and shows the partial name; full data follows after |
-| O | On a phone-only join, may the account cancel or move bookings the shop made? (the accepted risk was explained as seeing them) | Not from the app until the same proof as N; they can see them and use "Não reconheço" |
+| N | What the shop learns from a link | Nothing beyond the partial name until the customer books there themselves or a visit is completed; the record keeps what staff typed |
+| O | What an automatic phone-only join may change | Until the same proof: sees the shop's items, cannot cancel, move, use a package or change a plan; "Falar com a loja". Staff-checked and e-mail matches work normally. No notice to the shop |

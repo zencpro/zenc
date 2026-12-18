@@ -7,7 +7,7 @@ Part of [the Zenc hub spec](../2026-12-17-hub-design.md).
 ## Decided
 
 - Agenda, plans, packages and profile show **all** businesses, with the business name on each item, identical on the hub and on any shop address.
-- Name, phone and photo live only on the Zenc account and only the customer changes them. Shops read them. The owner cannot edit them for a customer with an account.
+- Name, phone and photo live only on the Zenc account and only the customer changes them. Shops read them once the link is confirmed (below). The owner cannot edit them for a customer with an account.
 - A `customers` row is the shop's record of the relationship: history, notes, active or archived, plans and packages sold there. Customers without an account stay as today (registered and edited by the shop) and join an account that matches their e-mail or phone (below).
 - Visiting a shop creates no row. It is created at the first booking or purchase.
 - The phone is optional and unique per account; a taken number gets a clear message. Records without an account are outside this rule.
@@ -16,6 +16,9 @@ Part of [the Zenc hub spec](../2026-12-17-hub-design.md).
   - Staff find the account by full phone or e-mail and check the partial name; the booking or sale links the shop's record at once, the item appears in the customer's app and they are told "<estabelecimento> agendou um horário para você".
   - The same for a record without account whose phone or e-mail matches an account, however staff picked it. Staff see the account's partial name before booking, so a mismatch can be noticed.
   - Someone who creates the account later joins the records that match their confirmed e-mail **or only their phone**, and the app says "Encontramos agendamentos para você".
+- Until the customer books at the shop themselves or a visit is completed, the shop's record keeps what staff typed and shows only the partial name: no full name, phone or photo.
+- On an automatic phone-only join the customer sees the shop's items but cannot change them in the app until the same proof.
+- The shop gets no notification about any of this.
 - A phone-only match shows only what is ahead or still active; the older history stays with the shop. An e-mail match shows everything.
 - Lookup is exact only, shows a partial name, is limited to 30 an hour and 100 a day per shop with a visible message, the phone is unique, and support can release a number.
 
@@ -46,12 +49,12 @@ Part of [the Zenc hub spec](../2026-12-17-hub-design.md).
 Removing them for linked rows would change the 15 functions that read them, the direct selects of the owner's customer list, the accent-insensitive name match and the professional's search, and leave two ways to read a name (account or walk-in) everywhere. With synced copies every read stays as it is, and the account is still the only place a linked customer's data can be written:
 
 - `profiles.phone` (new), normalised, with `unique (phone) where phone is not null`.
-- A trigger on `profiles` (name, phone, avatar) copies the values to every `customers` row of the account.
-- A `before insert or update` trigger on `customers`: when `user_id` is set, the copies come from the account, whatever was sent; a direct write by `authenticated` that changes name, phone or e-mail of a linked row raises `ACCOUNT_OWNED`. When `user_id` is cleared (account deletion) it does nothing.
+- A trigger on `profiles` (name, phone, avatar) copies the values to every **confirmed** `customers` row of the account (see "Confirmed links").
+- A `before insert or update` trigger on `customers`: on a confirmed link the copies come from the account, whatever was sent, and a direct write by `authenticated` that changes name, phone or e-mail raises `ACCOUNT_OWNED`. An unconfirmed link stays editable by the shop. When `user_id` is cleared (account deletion) it does nothing.
 - `customers.avatar_path` (new, same rule) so shops can show the photo; used on the customer's detail screens only.
 - The five referring tables do not change.
 
-The owner's customer form shows name and phone of a linked customer read-only, with "o cliente altera esses dados na conta Zenc".
+The owner's customer form shows name and phone of a confirmed customer read-only, with "o cliente altera esses dados na conta Zenc".
 
 `profiles` stays readable only by its owner: shops see the copies, and only for their own customers, which is what the privacy policy already says.
 
@@ -109,28 +112,57 @@ When a record joins an account: the account's phone wins; if the account has non
 - A failure to link never fails a booking.
 - If the account already has a row in that shop, the two merge, moving **all five** referring tables (today's merge misses packages and plan requests).
 
-**`customer_links`** is the only new table: shop, customer row, account, matched by `email | phone`, linked at, **the name, phone and e-mail the shop had typed**, ended at and why. It serves three things: restoring the shop's record on unlink (the sync overwrites its name and phone), never linking that shop and account again automatically once ended, and the phone-join notice.
+**`customer_links`** is the only new table: shop, customer row, account, matched by `email | phone`, linked at, whether staff checked the partial name, confirmed at, **the name, phone and e-mail the shop had typed**, ended at and why. It serves: knowing whether the link is confirmed or restricted, restoring the shop's record on unlink, and never linking that shop and account again automatically once refused.
 
 **Older history (decided).** Phones are not verified.
 
 - Matched by confirmed e-mail: the customer sees everything.
 - Matched only by phone: the record's past appointments (ended or closed) and finished packages get `hidden_from_customer`; `appointments_select_self`, the package lists, `export_my_data` and Recentes leave them out. Future bookings, packages with sessions left and active plans show. The flag is per item, so it survives a merge. Support can show the rest.
 
+### Confirmed links
+
+A link is **confirmed** when the customer books at that shop themselves, or a visit of that record is completed after the link (history completed before it does not count). A row the customer created by booking is confirmed from the start.
+
+Until then:
+
+- The shop's record keeps the name, phone and e-mail staff typed; staff screens add "Conta Zenc: Marina A.". No full name, phone or photo reaches the shop.
+- The account sees the items, but not the shop's typed name or e-mail: its own rows of unconfirmed links are read through a function that omits them, and `export_my_data` omits them too.
+
+On confirmation the account's name, phone and photo are copied to the record (the typed ones stay in `customer_links`).
+
+If the shop corrects the phone or e-mail that matched on an unconfirmed record, the link ends (no block): that is how a shop acts on a wrong number.
+
+### What an automatic phone-only join cannot do
+
+It applies to a link that (a) matched by phone only and (b) nobody checked: made at sign-in or on a phone change, or at a booking where staff were not shown the partial name (lookup limit reached). "Checked" means the lookups log holds a lookup or preview of that number by that staff member shortly before the booking. A confirmed e-mail match or a checked link has no restriction.
+
+Until the link is confirmed, on items the shop created:
+
+| Action | Allowed |
+| --- | --- |
+| See appointments, plans, packages ahead or active | yes |
+| Cancel or move an appointment (`cancel_appointment`, `reschedule_appointment`) | no |
+| Use a package session (`book_package_item`): it spends what someone prepaid | no |
+| Cancel or replace a plan (`request_series_cancellation`, `request_recurrence` with a replaced series) | no |
+| Book, or ask for a new plan or package of their own | yes |
+
+Enforced in those functions (`LINK_UNCONFIRMED`), not only on the screen. In their place the app offers **"Falar com a loja"**: WhatsApp, else the phone; a shop with neither (only old or cleared records, setup requires one) shows its address and "Fale com o estabelecimento".
+
+The same links never block account deletion: `prepare_account_deletion` unlinks and restores them instead of refusing because of the shop's future bookings (which the account cannot cancel) or writing "Cliente removido" over them.
+
 ### "Não reconheço" (customer)
 
 A discreet action on an item staff created (appointment with source owner or professional, or a plan or package the customer did not request).
 
-- **No activity of their own at that shop** (no booking they made, no plan or package they requested): the whole record is unlinked, the shop's typed name and contacts come back, the bookings stay on the shop's agenda, and that shop and account are never linked automatically again. If the customer later books there themselves, they get a new record of their own.
-- **They have booked there themselves:** the shop is not a stranger, and unlinking everything would take their own bookings away. Only the disputed item (with its plan or package, if it belongs to one) moves to a record without account; the rest stays and the link remains.
-- Either way the owner and the professional get "Confira o telefone de <nome>: o agendamento de <data> não foi reconhecido".
-
-### "Não é ela" (shop)
-
-On a **phone-only** join made by the account (sign-in or phone change), owner and the record's professional get a passive notice, "Marina Alves criou uma conta com o telefone desta cliente", with "Não é ela". It unlinks and restores the typed record, and blocks the pair. Nothing waits for it. No notice when the account already has its own activity at the shop.
+- **No activity of their own at that shop:** the whole record is unlinked, the typed name and contacts stay or come back, the bookings stay on the shop's agenda, and that shop and account are never linked automatically again. If the customer later books there themselves, they get a new record.
+- **They have booked there themselves:** only the disputed item (with its plan or package) moves to a record without account; the rest stays and the link remains.
+- **No notification to the shop.** The record and the appointment carry a small mark, "Telefone não reconhecido pelo cliente" ("Contato" when the match was by e-mail), seen when staff open them (`appointments.refused_at`, and the ended link).
 
 ### Accepted risk (user's decision, 2026-12-18)
 
-A phone-only join is direct. Someone who signs up with another person's number, before that person has an account, sees where and when they will be, and can cancel or move those bookings. A one-time confirmation by the shop was recommended and declined. **Revisit when WhatsApp or SMS verification exists.** What limits it meanwhile: one account per number, a confirmed e-mail, the phone change limit, hidden history, "Não é ela".
+A phone-only join is direct. Someone who signs up with another person's number, before that person has an account, sees where and when they will be. A one-time confirmation by the shop was recommended and declined. **Revisit when WhatsApp or SMS verification exists.** What limits it meanwhile: one account per number, a confirmed e-mail, the phone change limit, hidden history, no changes until confirmed.
+
+**Known weakness of the proof:** "books there themselves" is something the wrong account can do at will, and a completed visit by the real person confirms whichever account holds their number. Either one lifts the restriction and hands the shop's record that account's data.
 
 The change limit does not cover a **new** account, whose first number is free: the exposed people are exactly those who have no account yet.
 
@@ -145,9 +177,9 @@ Changing the phone now reveals bookings, so it is limited to **once a day and 3 
 - `find_or_create_customer_internal`: normalise the phone. Its immediate e-mail link now matches the design; it goes through the same linking function, so blocked pairs are respected.
 - `sync_customer_email` can already hit the one-e-mail-per-shop index when a walk-in record holds the account's new address; merge or skip that record instead of failing the e-mail change.
 - Duplicate-customer dialog: keeps the same-name check inside the shop; adds an exact-phone match inside the shop.
-- Notifications: "<estabelecimento> agendou um horário para você", the phone-join notice and the "não reconhecido" notice; appointment notices and e-mail reminders follow `customers.user_id` as today. `dispatch-notifications` gets the new kinds.
-- `prepare_account_deletion`: for a link with a stored typed record that only matched by phone and has no activity of the account's own, **unlink and restore** instead of writing "Cliente removido", so deleting a wrong account does not destroy the shop's record. Everything else as today, plus `avatar_path`. `export_my_data` follows the hidden flag.
-- Privacy policy (sections 1, 2, 5) and business terms: one Zenc account across businesses; staff can learn that an account exists, and a partial name, from a full phone or e-mail; records join the account automatically by e-mail or phone; how to refuse ("Não reconheço"); phone uniqueness and the change limit. A new version makes everyone accept again.
+- Notifications: "<estabelecimento> agendou um horário para você" (to the customer only); appointment notices and e-mail reminders follow `customers.user_id` as today. `dispatch-notifications` gets the new kinds.
+- `prepare_account_deletion`: unconfirmed links are unlinked and restored (above); confirmed ones as today, plus `avatar_path`. `export_my_data` follows the hidden flag.
+- Privacy policy (sections 1, 2, 5) and business terms: one Zenc account across businesses; staff can learn that an account exists, and a partial name, from a full phone or e-mail; records join the account automatically by e-mail or phone; how to refuse ("Não reconheço"), what a shop learns before and after confirmation; phone uniqueness and the change limit. A new version makes everyone accept again.
 
 ## Preparing dual-role (not built)
 
@@ -158,11 +190,11 @@ After this part, being a customer is a property of the account (profile name, ph
 Without claims it is smaller, but still two:
 
 - **2a, the account** (`0115_zenc_account.sql`): normalisation, `profiles.phone`, sync triggers, data migration, the complete merge, e-mail claim at sign-in, no row on visit, Zenc-wide lists, account screens, read-only fields in the owner's form.
-- **2b, staff field and linking** (`0116_customer_links.sql`): shop search, Zenc lookup, preview and limit, `customer_links`, linking at booking and by phone, `hidden_from_customer`, "Não reconheço", "Não é ela", the phone change limit, notices, privacy text.
+- **2b, staff field and linking** (`0116_customer_links.sql`): shop search, Zenc lookup, preview and limit, `customer_links`, linking at booking and by phone, confirmation, the restrictions, `hidden_from_customer`, "Não reconheço", the phone change limit, the customer's notice, privacy text.
 
 2a stands alone and changes no rule about who sees what. The privacy text ships with 2b, before the first phone join.
 
 ## Tests
 
-- pgTAP: a normalisation table; uniqueness; the sync triggers (owner cannot change a linked row, can change a walk-in; profile changes reach every shop); migration cases on fixtures; the merge with a package and a plan request on the walk-in; linking by booking, sale and plan however the record was picked; e-mail over phone; no phone join without a confirmed e-mail; hidden history for a phone match and everything for an e-mail match, through a merge too; "Não reconheço" with and without own activity; "Não é ela"; a blocked pair never relinks by booking, sign-in or phone change; lookup visibility, masking, the 30/100 limits, previews counted; the 1-a-day and 3-in-30-days limit, first number free, clear-and-set counted; deletion restoring a phone-only record; export.
-- Jest and e2e: lists from two shops with names; visiting creates nothing and confirming creates the row; reschedule from another address opens the right one; the one-field search states, partial name before booking, the limit message with manual registration; "Encontramos agendamentos para você"; both unlink actions; the account form's taken-number and change-limit messages.
+- pgTAP: a normalisation table; uniqueness; the sync triggers (owner cannot change a linked row, can change a walk-in; profile changes reach every shop); migration cases on fixtures; the merge with a package and a plan request on the walk-in; linking by booking, sale and plan however the record was picked; e-mail over phone; no phone join without a confirmed e-mail; hidden history for a phone match and everything for an e-mail match, through a merge too; confirmation by own booking and by a visit completed after the link (not before); the shop sees typed data and the partial name until then; each restricted function refusing an unchecked phone-only link and allowing a checked or e-mail one; correcting the matched contact; "Não reconheço" with and without own activity, no notification, the marks; a blocked pair never relinks by booking, sign-in or phone change; lookup visibility, masking, the 30/100 limits, previews counted; the 1-a-day and 3-in-30-days limit, first number free, clear-and-set counted; deletion of an account with unconfirmed links and future shop bookings; export.
+- Jest and e2e: lists from two shops with names; visiting creates nothing and confirming creates the row; reschedule from another address opens the right one; the one-field search states, partial name before booking, the limit message with manual registration; "Encontramos agendamentos para você"; "Não reconheço" and the mark; "Falar com a loja" with WhatsApp, phone only and neither; the account form's taken-number and change-limit messages.
