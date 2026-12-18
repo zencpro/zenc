@@ -48,7 +48,9 @@ begin
   if shop is null then return p_customer; end if;
   perform pg_advisory_xact_lock(hashtextextended('link:' || shop || ':' || p_user, 0));
   select * into rec from public.customers where id = p_customer for update;
-  if not found or rec.user_id is not null or not rec.active or rec.anonymized_at is not null then return p_customer; end if;
+  -- Merged away while this one waited: what stands is the account's record there.
+  if not found then return coalesce((select c.id from public.customers c where c.shop_id = shop and c.user_id = p_user), p_customer); end if;
+  if rec.user_id is not null or not rec.active or rec.anonymized_at is not null then return p_customer; end if;
   -- Refused once: that business and account never join by themselves again, nor that record by that number.
   if exists (select 1 from public.customer_links l where l.shop_id = shop and l.ended_reason = 'refused'
       and (l.user_id = p_user or (p_by = 'phone' and l.customer_id = rec.id and public.same_phone(l.typed_phone, rec.phone)))) then
