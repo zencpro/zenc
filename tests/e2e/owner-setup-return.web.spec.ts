@@ -59,10 +59,11 @@ test("details: opened from the checklist, Salvar returns to /setup", async ({ pa
   await page.goto("/setup");
 
   await page.getByTestId("setup-details-open").click();
-  await expect(page).toHaveURL(/\/shop\?from=setup/);
-  await page.getByTestId("shop-save").click();
+  await expect(page).toHaveURL(/\/shop-profile\?from=setup/);
+  await expect(page.getByTestId("profile-name")).toHaveValue(String(defaultShop.name));
+  await page.getByTestId("profile-save").click();
 
-  await expect.poll(() => calls.hours).toBeDefined();
+  await expect.poll(() => calls.contact).toBeDefined();
   await expect(page).toHaveURL(/\/setup/);
   await expect(page.getByTestId("setup-progress")).toBeVisible();
 });

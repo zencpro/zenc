@@ -117,6 +117,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/professional-recurrence-manual": fromType(professionalTypeHref, "/my-profile/recurrence"),
   "/schedule": "/manage",
   "/shop": "/manage",
+  "/shop-profile": "/manage",
   "/shop-link": "/manage",
   "/appearance": "/manage",
   "/owner-profile/account": "/settings",

@@ -67,7 +67,7 @@ export default function OwnerSetupScreen() {
 
             <SetupAgreementStep done={done("agreement")} onAccepted={() => void refetch()} />
             <SetupStepCard done={done("details")} hint={t("setup.details.hint")} stepKey="details" title={t("setup.details.title")}>
-              <Button label={done("details") ? t("setup.review") : t("setup.open")} onPress={go("/shop")} size="sm" testID="setup-details-open" variant="outline" />
+              <Button label={done("details") ? t("setup.review") : t("setup.open")} onPress={go("/shop-profile")} size="sm" testID="setup-details-open" variant="outline" />
             </SetupStepCard>
             <SetupStepCard done={done("hours")} hint={t("setup.hours.hint")} stepKey="hours" title={t("setup.hours.title")}>
               <Button label={done("hours") ? t("setup.review") : t("setup.open")} onPress={go("/shop")} size="sm" testID="setup-hours-open" variant="outline" />

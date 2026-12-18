@@ -3,6 +3,7 @@ import type { DeepStringRecord } from "./types";
 
 export const pt: DeepStringRecord<typeof en> = {
   examples: {
+    shopName: "Studio Lua",
     categoryName: "Cabelo",
     cep: "01310-100", city: "São Paulo", complement: "Sala 2", district: "Centro", number: "123", state: "SP", street: "Rua das Flores",
     bio: "Degradês e cortes clássicos desde 2015",
@@ -523,6 +524,10 @@ export const pt: DeepStringRecord<typeof en> = {
     stepShareOrMenu: "Toque no ícone de Compartilhar. Se ele não aparecer, toque primeiro no menu do navegador.",
   },
   shopLinkScreen: { copied: "Link copiado", copy: "Copiar link", download: "Baixar QR (PNG)", downloadFailed: "Não foi possível baixar o QR code.", failed: "Não foi possível compartilhar. Copie o link manualmente.", introOwner: "Mostre este QR code ou envie o link para seus clientes agendarem.", introProfessional: "Este é o link do estabelecimento. Compartilhe com seus clientes: eles agendam com qualquer profissional.", qrLabel: "QR code do estabelecimento", share: "Compartilhar", toAgenda: "Ir para a agenda", title: "Link e QR code", titleProfessional: "Link do estabelecimento" },
+  directory: {
+    categories: { barber: "Barbearia", salon: "Salão de beleza", nails: "Unhas", lashes: "Cílios e sobrancelhas", makeup: "Maquiagem", braids: "Tranças", aesthetics: "Estética", waxing: "Depilação", spa: "Spa e massagem" },
+    terms: { barber: "barbeiro, corte, barba", salon: "cabeleireiro, hair stylist, coloração, escova", nails: "manicure, pedicure, nail designer, alongamento", lashes: "lash designer, designer de sobrancelhas, extensão", makeup: "maquiador, make, noivas", braids: "trancista, box braids", aesthetics: "esteticista, limpeza de pele", waxing: "depiladora, cera, laser", spa: "massoterapeuta, relaxamento" },
+  },
   setup: {
     agreement: {
       accept: "Li e aceito",
@@ -535,8 +540,8 @@ export const pt: DeepStringRecord<typeof en> = {
       title: "Cores",
     },
     details: {
-      hint: "Nome, WhatsApp ou telefone e endereço com CEP.",
-      title: "Dados do estabelecimento",
+      hint: "Perfil: nome, WhatsApp ou telefone e endereço com CEP.",
+      title: "Perfil do estabelecimento",
     },
     finish: {
       error: "Não foi possível abrir a agenda. Confira as etapas e tente de novo.",
@@ -608,6 +613,7 @@ export const pt: DeepStringRecord<typeof en> = {
       saved: "Cores salvas.",
       title: "Aparência do app",
     },
+    shopProfile: { title: "Perfil do estabelecimento", cover: "Foto de capa", coverPick: "Escolher foto de capa", coverEmpty: "Sem foto", preview: "É assim que o cartão vai aparecer", logo: "Logo (opcional)", logoHint: "Guardamos para uso futuro. Os clientes ainda não veem o logo.", logoPick: "Escolher logo", name: "Nome do estabelecimento", nameRequired: "Informe o nome do estabelecimento.", description: "Descrição curta (opcional)", descriptionExample: "Ex.: Corte e barba com hora marcada.", categories: "Categorias", categoriesHint: "Escolha uma ou mais.", hubVisible: "Aparecer no hub", hubVisibleHint: "Desligado, o estabelecimento não aparece na página de estabelecimentos do Zenc.", save: "Salvar perfil", saved: "Perfil salvo.", saveError: "Não foi possível salvar o perfil.", photoError: "Não foi possível enviar a foto.", photoInvalid: "Essa imagem não pôde ser usada. Tente outra.", ready: "Perfil pronto para a página de estabelecimentos.", missing: "Em breve o Zenc terá uma página onde clientes encontram estabelecimentos. Para aparecer nela, falta: {{items}}.", complete: "Completar perfil", missingItems: { setup: "terminar a configuração", photo: "foto", category: "categoria" } },
     shop: {
       window: {
         chip_one: "{{count}} dia",
@@ -650,7 +656,7 @@ export const pt: DeepStringRecord<typeof en> = {
       save: "Salvar",
       saved: "Dados do estabelecimento salvos.",
       saveError: "Não foi possível salvar os dados do estabelecimento.",
-      title: "Dados do estabelecimento",
+      title: "Horários e agendamento",
       whatsapp: "WhatsApp",
     },
     profile: {
@@ -734,7 +740,8 @@ export const pt: DeepStringRecord<typeof en> = {
     manage: { linkQr: "Link e QR code", packages: "Pacotes", payouts: "Repasses", plans: "Planos de recorrência", recurring: "Clientes recorrentes", conflicts: "Conflitos de recorrência", title: "Gerenciar" },
     settings: {
       appearanceLink: "Aparência do app",
-      shopLink: "Dados e horários do estabelecimento",
+      shopLink: "Horários e agendamento",
+      profileLink: "Perfil do estabelecimento",
       ownerFallback: "Dono",
       title: "Configurações do dono",
     },

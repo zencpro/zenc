@@ -1,4 +1,4 @@
-import { countAppointmentsBeyondWindow, getShopBySlug, updateShopContact } from "../../src/features/shops/api";
+import { countAppointmentsBeyondWindow, getShopBySlug, updateShopBooking } from "../../src/features/shops/api";
 import { en } from "../../src/i18n/locales/en";
 import { es } from "../../src/i18n/locales/es";
 import { pt } from "../../src/i18n/locales/pt";
@@ -17,11 +17,9 @@ describe("shop booking window", () => {
     const eq = jest.fn().mockResolvedValue({ error: null });
     const update = jest.fn().mockReturnValue({ eq });
     const supabase = { from: () => ({ update }) };
-    const address = { cep: "", city: "", cityIbge: "", complement: "", district: "", number: "", state: "", street: "" };
-
-    await updateShopContact(supabase as never, "s1", { address, bookingWindowDays: 7, phone: "", whatsapp: "" });
+    await updateShopBooking(supabase as never, "s1", { bookingWindowDays: 7 });
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ booking_window_days: 7 }));
-    await updateShopContact(supabase as never, "s1", { address, phone: "", whatsapp: "" });
+    await updateShopBooking(supabase as never, "s1", { selfBooking: true });
     expect(update.mock.calls[1][0]).not.toHaveProperty("booking_window_days");
   });
 

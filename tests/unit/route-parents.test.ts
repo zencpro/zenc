@@ -16,6 +16,7 @@ describe("parentOf", () => {
     expect(parentOf("/recurrence-manual", { from: "type" })).toBe("/book-type");
     expect(parentOf("/professional-recurrence-manual")).toBe("/my-profile/recurrence");
     expect(parentOf("/professional-recurrence-manual", { from: "type", localDate: "2099-12-10" })).toBe("/professional-book-type?localDate=2099-12-10");
+    expect(parentOf("/shop-profile")).toBe("/manage");
     expect(parentOf("/me/account")).toBe("/profile");
     expect(parentOf("/me/security")).toBe("/profile");
     expect(parentOf("/my-profile/availability")).toBe("/my-profile");

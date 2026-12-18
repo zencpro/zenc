@@ -5,21 +5,29 @@ import { addressToColumns } from "./address";
 import type { ShopAddress, ShopAddressColumns } from "./address";
 import type { ShopPeriod } from "./hours";
 
-export type PublicShop = ShopAddressColumns & { bookingWindowDays: number; id: string; name: string; phone: string | null; ready: boolean; selfBooking: boolean; slug: string; whatsapp: string | null };
+export type ShopProfileFields = { categories: string[]; coverPath: string | null; coverThumbPath: string | null; description: string | null; hubVisible: boolean; logoPath: string | null };
+
+export type PublicShop = ShopAddressColumns & ShopProfileFields & { bookingWindowDays: number; id: string; name: string; phone: string | null; ready: boolean; selfBooking: boolean; slug: string; whatsapp: string | null };
 
 const PUBLIC_SHOP_COLUMNS =
-  "id, name, slug, phone, whatsapp, setup_completed_at, booking_window_days, self_booking_enabled, address_cep, address_street, address_number, address_complement, address_district, address_city, address_state, address_city_ibge";
+  "id, name, slug, phone, whatsapp, setup_completed_at, booking_window_days, self_booking_enabled, address_cep, address_street, address_number, address_complement, address_district, address_city, address_state, address_city_ibge, description, categories, cover_path, cover_thumb_path, logo_path, hub_visible";
 
 // How far ahead a business is open when it has not chosen (and while older rows or mocks carry no value).
 export const DEFAULT_BOOKING_WINDOW_DAYS = 30;
 
-// A row without the column (older mocks) counts as open: only an explicit null means "not open yet".
+// A row without the column (older mocks) counts as open and visible: only an explicit null means "not open yet".
 function toPublicShop(row: Record<string, unknown>): PublicShop {
-  const { booking_window_days: windowDays, self_booking_enabled: selfBooking, setup_completed_at: completedAt, ...rest } = row;
+  const { booking_window_days: windowDays, categories, cover_path: coverPath, cover_thumb_path: coverThumbPath, description, hub_visible: hubVisible, logo_path: logoPath, self_booking_enabled: selfBooking, setup_completed_at: completedAt, ...rest } = row;
 
   return {
-    ...(rest as Omit<PublicShop, "bookingWindowDays" | "ready" | "selfBooking">),
+    ...(rest as Omit<PublicShop, keyof ShopProfileFields | "bookingWindowDays" | "ready" | "selfBooking">),
     bookingWindowDays: Number(windowDays ?? DEFAULT_BOOKING_WINDOW_DAYS),
+    categories: (categories as string[] | undefined) ?? [],
+    coverPath: (coverPath as string | undefined) ?? null,
+    coverThumbPath: (coverThumbPath as string | undefined) ?? null,
+    description: (description as string | undefined) ?? null,
+    hubVisible: hubVisible !== false,
+    logoPath: (logoPath as string | undefined) ?? null,
     ready: completedAt !== null,
     selfBooking: selfBooking !== false,
   };
@@ -67,20 +75,35 @@ export async function saveShopHours(supabase: Pick<SupabaseClient, "rpc">, perio
   if (error) throw toDomainError(error);
 }
 
-export async function updateShopContact(
+// The public profile (the screen "Perfil do estabelecimento"). The slug is not here: it never changes.
+export async function updateShopProfile(
   supabase: Pick<SupabaseClient, "from">,
   shopId: string,
-  input: { address: ShopAddress; bookingWindowDays?: number; phone: string; selfBooking?: boolean; whatsapp: string },
+  input: { address: ShopAddress; categories: string[]; description: string; hubVisible: boolean; name: string; phone: string; whatsapp: string },
 ) {
   const clean = (value: string) => value.trim() || null;
   const { error } = await supabase
     .from("shops")
     .update({
       ...addressToColumns(input.address),
-      ...(input.bookingWindowDays === undefined ? {} : { booking_window_days: input.bookingWindowDays }),
+      categories: input.categories,
+      description: clean(input.description),
+      hub_visible: input.hubVisible,
+      name: input.name.trim(),
       phone: clean(input.phone),
-      ...(input.selfBooking === undefined ? {} : { self_booking_enabled: input.selfBooking }),
       whatsapp: clean(input.whatsapp),
+    })
+    .eq("id", shopId);
+  if (error) throw toDomainError(error);
+}
+
+// The booking settings (the screen "Horários e agendamento").
+export async function updateShopBooking(supabase: Pick<SupabaseClient, "from">, shopId: string, input: { bookingWindowDays?: number; selfBooking?: boolean }) {
+  const { error } = await supabase
+    .from("shops")
+    .update({
+      ...(input.bookingWindowDays === undefined ? {} : { booking_window_days: input.bookingWindowDays }),
+      ...(input.selfBooking === undefined ? {} : { self_booking_enabled: input.selfBooking }),
     })
     .eq("id", shopId);
   if (error) throw toDomainError(error);

@@ -6,8 +6,8 @@ const read = (file: string) => readFileSync(join(__dirname, "..", "..", file), "
 describe("owner shop screen", () => {
   const screen = read("app/(owner)/shop.tsx");
 
-  it("edits contact info, weekly hours and breaks and saves both", () => {
-    for (const needle of ["draftToPeriods", "saveShopHours", "updateShopContact", 't("owner.shop.addBreak")', 't("owner.shop.save")']) {
+  it("edits the weekly hours and breaks and saves them with the booking settings", () => {
+    for (const needle of ["draftToPeriods", "saveShopHours", "updateShopBooking", 't("owner.shop.addBreak")', 't("owner.shop.save")']) {
       expect(screen).toContain(needle);
     }
   });
