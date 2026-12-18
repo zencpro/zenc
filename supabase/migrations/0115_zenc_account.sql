@@ -32,7 +32,8 @@ as $$
 $$;
 
 revoke all on function public.normalize_br_phone(text), public.same_phone(text, text) from public, anon;
-grant execute on function public.normalize_br_phone(text), public.same_phone(text, text) to authenticated;
+-- service_role too: it writes profiles (staff invites), and the phone check calls the function as the writer.
+grant execute on function public.normalize_br_phone(text), public.same_phone(text, text) to authenticated, service_role;
 
 alter table public.profiles
   add column phone text,
@@ -434,7 +435,7 @@ begin
     next_phone := public.normalize_br_phone(typed);
     if next_phone is null then
       -- A number stored before this rule, sent back unchanged, does not stop the rest of the save.
-      if not exists (select 1 from public.customers c where c.user_id = actor and public.same_phone(c.phone, typed)) then
+      if regexp_replace(typed, '\D', '', 'g') = '' or not exists (select 1 from public.customers c where c.user_id = actor and c.phone is not null and public.same_phone(c.phone, typed)) then
         raise exception using errcode = 'P0017', message = 'PROFILE_INVALID';
       end if;
       next_phone := current_phone;

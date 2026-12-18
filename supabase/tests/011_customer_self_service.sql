@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(24);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data)
 values
@@ -36,7 +36,7 @@ select set_config('request.jwt.claim.sub', '70000000-0000-0000-0000-000000000002
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select is((select full_name from public.ensure_my_customer(current_setting('t11.shop')::uuid)), 'T11 Customer', 'ensure_my_customer creates the row from the profile name');
-select is((select phone from public.ensure_my_customer(current_setting('t11.shop')::uuid)), '+55 11 90000-1111', 'phone comes from signup metadata');
+select is((select phone from public.ensure_my_customer(current_setting('t11.shop')::uuid)), '11900001111', 'phone comes from signup metadata, stored as national digits');
 select is((select count(*)::int from public.customers where user_id = '70000000-0000-0000-0000-000000000002'), 1, 'ensure_my_customer is idempotent');
 select is((select count(*)::int from public.consents where user_id = '70000000-0000-0000-0000-000000000002'), 2, 'terms and privacy consents recorded once each');
 
@@ -46,7 +46,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '70000000-0000-0000-0000-000000000003', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select is((select count(*)::int from public.consents), 0, 'other users cannot read someone else''s consents');
-select throws_ok($$ select public.update_my_profile('Nobody', null) $$, 'P0007', null, 'update_my_profile needs an existing customer row');
+select lives_ok($$ select public.update_my_profile('Nobody', null) $$, 'update_my_profile needs no customer row');
 
 -- anon
 reset role;
@@ -79,8 +79,9 @@ select is(
   (select pg_get_function_result('public.update_my_profile(text, text, text)'::regprocedure)),
   'void', 'update_my_profile returns nothing (nobody used the arbitrary row it returned)'
 );
-select is((select count(*)::int from public.customers where user_id = '70000000-0000-0000-0000-000000000002' and full_name = 'T11 Renamed' and phone = '+55 11 91111-2222'), 2,
-  'a person who is a customer in two shops gets BOTH rows updated');
+select is((select count(*)::int from public.customers where id = '77000000-0000-0000-0000-000000000001' and full_name = 'T11 Customer' and phone is null), 1, 'untouched');
+select is((select count(*)::int from public.customers where user_id = '70000000-0000-0000-0000-000000000002' and full_name = 'T11 Renamed' and phone = '11911112222'), 1,
+  'the record the person created follows the account; one they never acted on (inserted by someone else) keeps what it has');
 select is((select full_name from public.profiles where user_id = '70000000-0000-0000-0000-000000000002'), 'T11 Renamed', 'update_my_profile updates the profile');
 select throws_ok($$ select public.update_my_profile('T11 Renamed', 'abc') $$, 'P0017', null, 'invalid phone rejected');
 select throws_ok($$ select public.update_my_profile('   ', null) $$, 'P0017', null, 'blank name rejected');

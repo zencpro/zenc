@@ -126,6 +126,16 @@ select is((select phone from public.profiles where user_id = pg_temp.u(7)), null
 select pg_temp.as_user(pg_temp.u(7));
 select is(pg_temp.run($$select public.update_my_profile('Dup', '81 96666-5555')$$), 'P0066', 'saving a taken phone says so');
 select is(pg_temp.run($$select public.update_my_profile('Dup', '+1 415 555 0100')$$), 'P0017', 'a new foreign number is refused');
+reset role;
+insert into public.customers (id, shop_id, user_id, full_name) values (pg_temp.id(3, 6), pg_temp.id(1, 1), pg_temp.u(7), 'Sem telefone');
+select pg_temp.as_user(pg_temp.u(7));
+select is(pg_temp.run($$select public.update_my_profile('Dup', 'abc')$$), 'P0017', 'text is not a phone, even with a record that has none');
+reset role;
+select set_config('role', 'service_role', true);
+select is(pg_temp.run(format($$update public.profiles set role = 'customer' where user_id = %L$$, pg_temp.u(7))), 'ok:1', 'the service role still writes profiles (the phone check runs for it)');
+reset role;
+delete from public.customers where id = pg_temp.id(3, 6);
+select pg_temp.as_user(pg_temp.u(7));
 select is(pg_temp.run($$select public.update_my_profile('Dup Lima', null)$$), 'ok:1', 'an account with no record saves its name');
 reset role;
 insert into public.customers (id, shop_id, user_id, full_name, phone) values (pg_temp.id(3, 5), pg_temp.id(1, 2), pg_temp.u(7), 'Dup', '14155550100');
