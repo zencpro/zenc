@@ -40,7 +40,7 @@ from (values
   (12, 3, 9, 'Nove arquivado', '81944440009', null, false, 1),
   (13, 1, 0, 'Cliente removido', null, null, false, 1),
   (14, 2, 6, 'Seis', null, null, true, 1),
-  -- account 5: its only valid number was typed by a shop the customer never acted at; the confirmed record of shop 1 must not receive it
+  -- account 5: its only valid number was typed by a shop the customer never acted at; neither the account nor the confirmed record of shop 1 takes it
   (15, 2, 5, 'Cinco na loja 2', '81955550005', null, true, 1)
 ) as t(r, s, a, nm, ph, em, act, d);
 

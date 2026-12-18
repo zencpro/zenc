@@ -62,21 +62,22 @@ set confirmed_at = clock_timestamp()
 where c.user_id is not null
   and exists (select 1 from public.appointments a where a.customer_id = c.id and (a.source = 'customer' or a.status = 'completed'));
 
--- Each account's phone: a confirmed record (newest first), else the signup phone, else another record.
+-- Each account's phone: a confirmed record (newest first), else the signup phone. Never an unconfirmed record: a shop typed that number, it may
+-- be wrong, it would take the unique slot, and a later confirmation would carry it to another shop. Without one the account stays without.
 create temporary table chosen_phone as
 with candidates as (
-  select c.user_id, public.normalize_br_phone(c.phone) as phone, case when c.confirmed_at is null then 3 else 1 end as rank, c.updated_at
-  from public.customers c where c.user_id is not null
+  select c.user_id, public.normalize_br_phone(c.phone) as phone, 1 as rank, c.updated_at
+  from public.customers c where c.user_id is not null and c.confirmed_at is not null
   union all
   select u.id, public.normalize_br_phone(u.raw_user_meta_data ->> 'phone'), 2, u.created_at from auth.users u
 ),
 chosen as (
-  select distinct on (user_id) user_id, phone, rank from candidates where phone is not null order by user_id, rank, updated_at desc
+  select distinct on (user_id) user_id, phone from candidates where phone is not null order by user_id, rank, updated_at desc
 ),
 shared as (
   select phone from chosen group by phone having count(*) > 1
 )
-select chosen.user_id, chosen.phone, chosen.rank, chosen.phone in (select phone from shared) as is_shared from chosen;
+select chosen.user_id, chosen.phone, chosen.phone in (select phone from shared) as is_shared from chosen;
 
 insert into public.customer_phone_history (user_id, field, old_value, reason)
 select user_id, 'phone', phone, 'shared_number' from chosen_phone where is_shared;
@@ -90,16 +91,15 @@ from public.customers c
 join public.profiles p on p.user_id = c.user_id
 cross join lateral (values
   ('full_name', c.full_name, nullif(btrim(p.full_name), '')),
-  ('phone', c.phone, case when exists (select 1 from chosen_phone ch where ch.user_id = c.user_id and ch.rank < 3) then p.phone end)
+  ('phone', c.phone, p.phone)
 ) as v(field, old_value, new_value)
 where c.confirmed_at is not null and v.old_value is not null and v.new_value is not null and v.old_value is distinct from v.new_value;
 
 update public.customers c
-set full_name = coalesce(nullif(btrim(p.full_name), ''), c.full_name), phone = coalesce(own.phone, c.phone), updated_at = clock_timestamp()
+set full_name = coalesce(nullif(btrim(p.full_name), ''), c.full_name), phone = coalesce(p.phone, c.phone), updated_at = clock_timestamp()
 from public.profiles p
-left join lateral (select p.phone from chosen_phone ch where ch.user_id = p.user_id and ch.rank < 3) own on true
 where p.user_id = c.user_id and c.confirmed_at is not null
-  and (coalesce(nullif(btrim(p.full_name), ''), c.full_name), coalesce(own.phone, c.phone)) is distinct from (c.full_name, c.phone);
+  and (coalesce(nullif(btrim(p.full_name), ''), c.full_name), coalesce(p.phone, c.phone)) is distinct from (c.full_name, c.phone);
 
 drop table chosen_phone;
 

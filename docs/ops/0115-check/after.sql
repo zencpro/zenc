@@ -14,4 +14,4 @@ select 'foreign and short stay on the record only', (select phone from public.pr
 select '+55 and missing 9 are normalised', (select string_agg(phone, ',' order by user_id) from public.profiles where user_id in (public.f(0, 7), public.f(0, 8))) = '81977770007,81988880008';
 select 'signup-only phone goes to the account, its unconfirmed record stays empty', (select phone from public.profiles where user_id = public.f(0, 6)) = '81966660006' and (select phone from public.customers where id = public.f(3, 14)) is null;
 select 'archived confirmed record too', (select phone from public.profiles where user_id = public.f(0, 9)) = '81944440009';
-select 'a number typed by one shop never reaches another through the migration', (select phone from public.profiles where user_id = public.f(0, 5)) = '81955550005' and (select phone from public.customers where id = public.f(3, 7)) = '9999';
+select 'a number only a shop typed goes to no account and to no other shop', (select phone from public.profiles where user_id = public.f(0, 5)) is null and (select phone from public.customers where id = public.f(3, 7)) = '9999';
