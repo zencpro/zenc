@@ -104,7 +104,7 @@ describe("owner customer form: a name that already exists", () => {
 
     expect(view.queryByTestId("customer-no-email")).toBeNull();
     await fireEvent.changeText(view.getByTestId("customer-name"), "Zeca");
-    expect(view.getByText("Sem email, o cliente não verá os agendamentos no app.")).toBeTruthy();
+    expect(view.getByText("Sem e-mail, o cliente só vê os agendamentos no app se a conta dele tiver o mesmo celular.")).toBeTruthy();
     await fireEvent.changeText(view.getByTestId("customer-email"), "z@x.com");
     expect(view.queryByTestId("customer-no-email")).toBeNull();
   });

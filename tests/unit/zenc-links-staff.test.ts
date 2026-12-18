@@ -32,3 +32,7 @@ it("words the marks for appointments and records", async () => {
   await waitFor(() => expect(view.getByTestId("out").props.children).toBe("Agendado pela conta Marina A.|Telefone não reconhecido pelo cliente|Conta Zenc: Marina A.|Contato não reconhecido pelo cliente|-"));
   expect(mockRpc).toHaveBeenCalledWith("staff_link_marks");
 });
+
+it("says a phone also lets the customer see the appointments, not only an e-mail", () => {
+  expect(i18n.t("owner.customers.noEmailHint")).toBe("Sem e-mail, o cliente só vê os agendamentos no app se a conta dele tiver o mesmo celular.");
+});

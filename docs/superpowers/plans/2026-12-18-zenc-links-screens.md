@@ -10,4 +10,4 @@
 - [x] 2. Customer: agenda and package buttons, contact, "Não reconheço" with confirmation, notice pop-up, inbox and push texts.
 - [x] 3. Staff: marks on agenda cards, appointment sheet, customer form and client detail; "Agendado pela conta".
 - [x] 4. Legal: privacy, terms and business text, version 2026-12-18, "O que mudou" on the gate (documents stay Portuguese only, as today).
-- [ ] 5. Rollback, dev database, gates, screenshots, push, report.
+- [x] 5. Rollback, dev database, gates, screenshots, push, report.

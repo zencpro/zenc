@@ -850,7 +850,7 @@ export const en = {
       updateError: "Unable to update professional.",
     },
     customers: {
-      noEmailHint: "Without an e-mail the customer will not see their appointments in the app.",
+      noEmailHint: "Without an e-mail, the customer only sees the appointments in the app if their account has the same phone number.",
       newTitle: "New customer",
       editTitle: "Edit customer",
       notFound: "Customer not found.",
