@@ -1083,6 +1083,134 @@ end;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.appointments_inbox_events()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  customer_user uuid;
+  professional_user uuid;
+  owner_user uuid;
+  staff_kind text;
+  customer_kind text;
+  push_event text;
+  suffix text := '';
+begin
+  -- The recurrence engine inserts up to 90 days at once; that must not flood professionals and owners.
+  if new.source = 'recurrence' then
+    return new;
+  end if;
+
+  select user_id into customer_user from public.customers where id = new.customer_id and shop_id = new.shop_id;
+  select user_id into professional_user from public.professionals where id = new.professional_id and shop_id = new.shop_id;
+
+  if tg_op = 'INSERT' then
+    staff_kind := case new.status
+      when 'scheduled' then 'appointment_awaiting_confirmation'
+      when 'confirmed' then 'appointment_booked'
+    end;
+    customer_kind := case new.status when 'confirmed' then 'appointment_confirmed' end;
+  elsif new.status = 'cancelled' and old.status <> 'cancelled' then
+    staff_kind := 'appointment_cancelled';
+    customer_kind := 'appointment_cancelled';
+  elsif new.status = 'confirmed' and old.status = 'scheduled' then
+    customer_kind := 'appointment_confirmed';
+  elsif new.starts_at is distinct from old.starts_at and new.status in ('scheduled', 'confirmed') then
+    staff_kind := 'appointment_rescheduled';
+    customer_kind := 'appointment_rescheduled';
+    suffix := ':' || new.starts_at::text;
+  end if;
+
+  -- Customer cancelled/rescheduled pushes already come from enqueue_appointment_notification, and an INSERT already
+  -- pushes "booked" to the customer; only the scheduled -> confirmed UPDATE is new.
+  if customer_kind is not null then
+    perform public.add_inbox_notification(
+      customer_user, customer_kind, new, suffix,
+      case when tg_op = 'UPDATE' and customer_kind = 'appointment_confirmed' then 'appointment.confirmed' end
+    );
+  end if;
+
+  if staff_kind is not null then
+    push_event := 'staff.' || replace(staff_kind, 'appointment_', '');
+    perform public.add_inbox_notification(professional_user, staff_kind, new, suffix, push_event);
+    for owner_user in select public.shop_partner_ids(new.shop_id) loop
+      if owner_user is distinct from professional_user then
+        perform public.add_inbox_notification(owner_user, staff_kind, new, suffix, push_event);
+      end if;
+    end loop;
+  end if;
+
+  return new;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.enqueue_appointment_notification()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  final_row public.appointments%rowtype;
+  recipient_id uuid;
+  v_event_key text;
+  v_event_type text;
+begin
+  select * into final_row
+  from public.appointments
+  where id = coalesce(new.id, old.id);
+
+  if not found then
+    return coalesce(new, old);
+  end if;
+
+  if tg_op = 'INSERT' and final_row.status in ('scheduled', 'confirmed') then
+    v_event_key := format('appointment:%s:booked', final_row.id);
+    v_event_type := 'appointment.booked';
+  elsif tg_op = 'UPDATE' and new.starts_at is distinct from old.starts_at
+    and final_row.status in ('scheduled', 'confirmed') then
+    v_event_key := format('appointment:%s:rescheduled:%s', final_row.id, final_row.updated_at);
+    v_event_type := 'appointment.rescheduled';
+  elsif tg_op = 'UPDATE' and old.status in ('scheduled', 'confirmed')
+    and new.status = 'cancelled' and final_row.status = 'cancelled' then
+    v_event_key := format('appointment:%s:cancelled', final_row.id);
+    v_event_type := 'appointment.cancelled';
+  else
+    return coalesce(new, old);
+  end if;
+
+  select user_id into recipient_id
+  from public.customers
+  where id = final_row.customer_id
+    and shop_id = final_row.shop_id;
+
+  if recipient_id is not null then
+    insert into public.notification_outbox (
+      event_key, event_type, recipient_user_id, appointment_id, payload
+    ) values (
+      v_event_key,
+      v_event_type,
+      recipient_id,
+      final_row.id,
+      jsonb_build_object(
+        'appointment_id', final_row.id,
+        'shop_id', final_row.shop_id,
+        'starts_at', final_row.starts_at,
+        'ends_at', final_row.ends_at,
+        'service_name', final_row.service_name_snapshot,
+        'status', final_row.status
+      )
+    ) on conflict (event_key) do nothing;
+  end if;
+
+  return coalesce(new, old);
+end;
+$function$
+;
+
 revoke all on function public.update_my_profile(text, text, text) from public, anon;
 grant execute on function public.update_my_profile(text, text, text) to authenticated;
 
@@ -1101,6 +1229,16 @@ drop function public.move_own_items(uuid,uuid,uuid);
 drop function public.drop_notices(uuid,uuid[],uuid[]);
 drop function public.refuse_item(uuid,uuid);
 drop function public.end_link_on_corrected_contact();
+drop function public.locked_for_account(appointments);
+drop function public.refusable_by_account(appointments);
+drop function public.staff_link_marks();
+
+delete from public.notifications where kind in ('appointment_booked_for_you', 'records_found');
+delete from public.notification_outbox where event_type = 'appointment.booked_for_you';
+alter table public.notifications drop constraint notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check check (kind in ('appointment_awaiting_confirmation', 'appointment_booked', 'appointment_confirmed', 'appointment_cancelled', 'appointment_rescheduled', 'recurrence_requested', 'recurrence_accepted', 'recurrence_rejected', 'recurrence_cancel_requested', 'recurrence_cancel_accepted', 'recurrence_cancel_declined', 'payout_due', 'payout_paid', 'package_activated', 'package_ended', 'team_invite_accepted', 'team_invite_declined'));
+alter table public.notification_outbox drop constraint notification_outbox_event_type_check;
+alter table public.notification_outbox add constraint notification_outbox_event_type_check CHECK ((event_type = ANY (ARRAY['appointment.booked'::text, 'appointment.cancelled'::text, 'appointment.rescheduled'::text, 'appointment.reminder'::text, 'recurrence.conflict'::text, 'appointment.confirmed'::text, 'staff.awaiting_confirmation'::text, 'staff.booked'::text, 'staff.cancelled'::text, 'staff.rescheduled'::text, 'recurrence.requested'::text, 'recurrence.accepted'::text, 'recurrence.rejected'::text, 'recurrence.cancel_requested'::text, 'recurrence.cancel_accepted'::text, 'recurrence.cancel_declined'::text, 'payout.due'::text, 'payout.paid'::text, 'appointment.reminder_email'::text, 'package.activated'::text, 'package.ended'::text, 'team.invite_email'::text, 'team.invite_accepted'::text, 'team.invite_declined'::text])));
 
 drop table public.customer_links;
 drop table public.phone_attempts;

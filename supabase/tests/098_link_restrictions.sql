@@ -89,7 +89,7 @@ select is((select public.get_customer_package(current_setting('t97.open')::uuid)
 select ok((select public.export_my_data()::text !~ 'Typed 1'), 'the export has no typed name');
 select ok((select public.export_my_data()::text !~ current_setting('t97.old')), 'nor the hidden history');
 reset role;
-select is((select string_agg(distinct params ->> 'customer_name', ',') from public.notifications where user_id = pg_temp.u(10)), null::text, 'no notice to the customer carries the typed name');
+select is((select string_agg(distinct params ->> 'customer_name', ',') from public.notifications where user_id = pg_temp.u(10)), 'Account 10 Surname', 'a notice to the customer carries its own name, never the typed one');
 select ok(not exists (select 1 from public.notification_outbox where recipient_user_id = pg_temp.u(10) and payload::text ~ 'Typed'), 'nor any push');
 
 -- What it cannot change, by call.

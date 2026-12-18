@@ -106,7 +106,11 @@ begin
       where p.role = 'customer' and p.phone = public.normalize_br_phone(rec.phone) and u.email_confirmed_at is not null;
     end if;
     if account is not null then
-      return public.link_record(p_customer, account, how);
+      p_customer := public.link_record(p_customer, account, how);
+      if exists (select 1 from public.customers c where c.id = p_customer and c.user_id = account) then
+        -- The notices of this very action say the business booked for the person, once.
+        perform set_config('zenc.linked', p_customer::text, true);
+      end if;
     end if;
   exception when others then
     raise warning 'customer link skipped: %', sqlerrm;
@@ -146,6 +150,16 @@ begin
       raise warning 'customer link skipped: %', sqlerrm;
     end;
   end loop;
+
+  -- "Encontramos agendamentos para você": once per sign-in or phone change, and only when there is something to see.
+  if joined > 0 and (exists (select 1 from public.appointments a join public.customers c on c.id = a.customer_id
+        where c.shop_id = shop and c.user_id = actor and not a.hidden_from_customer)
+      or exists (select 1 from public.customer_packages p join public.customers c on c.id = p.customer_id
+        where c.shop_id = shop and c.user_id = actor and not p.hidden_from_customer)) then
+    insert into public.notifications (user_id, kind, params, event_key)
+    values (actor, 'records_found', '{}'::jsonb, 'found:' || actor || ':' || txid_current())
+    on conflict (event_key) do nothing;
+  end if;
 
   return joined;
 end;
@@ -407,10 +421,13 @@ begin
   );
 
   -- The customer (when they have an account) is told the package is active; the seller is never notified of their own sale.
+  -- A sale that just joined the record was already announced by its booking.
+  if current_setting('zenc.linked', true) is distinct from target_customer_id::text then
   perform public.add_inbox_event(
     (select c.user_id from public.customers c where c.id = target_customer_id), pkg.shop_id, 'package_activated',
     jsonb_build_object('package_name', pkg.name, 'customer_package_id', sold_id), 'package:' || sold_id || ':activated', 'package.activated'
   );
+  end if;
 
   return query select * from public.customer_packages where id = sold_id;
 end;
@@ -430,6 +447,7 @@ declare
   price integer;
   created public.recurrence_series%rowtype;
   customer_user uuid;
+  first_appt public.appointments%rowtype;
 begin
   select * into bs from public.professional_services where id = target_professional_service_id and active;
   if bs.id is null or not exists (
@@ -456,9 +474,16 @@ begin
   perform public.materialize_shop_as_owner(bs.shop_id);
 
   select user_id into customer_user from public.customers where id = target_customer_id;
+  if current_setting('zenc.linked', true) = target_customer_id::text then
+    select * into first_appt from public.appointments a where a.recurrence_series_id = created.id order by a.starts_at limit 1;
+  end if;
+  if first_appt.id is not null then
+    perform public.add_inbox_notification(customer_user, 'appointment_booked_for_you', first_appt, '', 'appointment.booked_for_you');
+  else
   perform public.add_inbox_event(customer_user, bs.shop_id, 'recurrence_accepted',
     jsonb_build_object('service_name', (select name from public.services where id = bs.service_id), 'interval_weeks', target_interval_weeks),
     format('recman:%s', created.id), 'recurrence.accepted');
+  end if;
 
   return next created;
 end;
@@ -1062,6 +1087,13 @@ begin
   return jsonb_build_object(
     'id', cp.id, 'customer_id', cp.customer_id,
     'shop_id', cp.shop_id,
+    -- On a number-only join nothing confirmed, what the business sold is read, not used.
+    'locked', not staff and public.link_restricted(cp.customer_id) and cp.sold_by_user_id is distinct from auth.uid(),
+    'refusable', not staff and cp.sold_by_user_id is distinct from auth.uid()
+      and exists (select 1 from public.customer_links l where l.customer_id = cp.customer_id and l.user_id = auth.uid() and l.ended_at is null),
+    'shop_contact', (select jsonb_build_object('phone', s.phone, 'whatsapp', s.whatsapp, 'address_cep', s.address_cep, 'address_street', s.address_street,
+      'address_number', s.address_number, 'address_complement', s.address_complement, 'address_district', s.address_district, 'address_city', s.address_city,
+      'address_state', s.address_state, 'address_city_ibge', s.address_city_ibge) from public.shops s where s.id = cp.shop_id),
     'shop_timezone', (select s.timezone from public.shops s where s.id = cp.shop_id),
     'shop_name', (select s.name from public.shops s where s.id = cp.shop_id),
     'shop_slug', (select s.slug from public.shops s where s.id = cp.shop_id),
@@ -1104,7 +1136,11 @@ begin
     'starts_at', appt.starts_at,
     'customer_name', case when c.user_id = target_user and public.record_private(c.id) then public.account_name(target_user) else c.full_name end,
     'professional_name', b.name
-  ) || case when appt.price_on_request then jsonb_build_object('price_on_request', true) else '{}'::jsonb end
+  )
+  -- Somebody whose join nothing confirmed booked for themselves: the business keeps the name it typed, and is told who it is in part.
+  || case when c.user_id is distinct from target_user and public.record_private(c.id) and public.booked_by_account(appt.id)
+    then jsonb_build_object('booked_by_account', public.partial_name(c.user_id)) else '{}'::jsonb end
+  || case when appt.price_on_request then jsonb_build_object('price_on_request', true) else '{}'::jsonb end
   || case when appt.customer_package_item_id is null then '{}'::jsonb else coalesce((
     select jsonb_build_object('package_name', cp.name)
     from public.customer_package_items i join public.customer_packages cp on cp.id = i.customer_package_id
@@ -1503,3 +1539,193 @@ begin
 end;
 $function$
 ;
+
+CREATE OR REPLACE FUNCTION public.appointments_inbox_events()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  customer_user uuid;
+  professional_user uuid;
+  owner_user uuid;
+  staff_kind text;
+  customer_kind text;
+  push_event text;
+  suffix text := '';
+begin
+  -- The recurrence engine inserts up to 90 days at once; that must not flood professionals and owners.
+  if new.source = 'recurrence' then
+    return new;
+  end if;
+
+  select user_id into customer_user from public.customers where id = new.customer_id and shop_id = new.shop_id;
+  select user_id into professional_user from public.professionals where id = new.professional_id and shop_id = new.shop_id;
+
+  if tg_op = 'INSERT' then
+    staff_kind := case new.status
+      when 'scheduled' then 'appointment_awaiting_confirmation'
+      when 'confirmed' then 'appointment_booked'
+    end;
+    customer_kind := case new.status when 'confirmed' then 'appointment_confirmed' end;
+  elsif new.status = 'cancelled' and old.status <> 'cancelled' then
+    staff_kind := 'appointment_cancelled';
+    customer_kind := 'appointment_cancelled';
+  elsif new.status = 'confirmed' and old.status = 'scheduled' then
+    customer_kind := 'appointment_confirmed';
+  elsif new.starts_at is distinct from old.starts_at and new.status in ('scheduled', 'confirmed') then
+    staff_kind := 'appointment_rescheduled';
+    customer_kind := 'appointment_rescheduled';
+    suffix := ':' || new.starts_at::text;
+  end if;
+
+  -- The booking that joined the record to the account: "<business> booked a time for you", instead of the ordinary notices.
+  if tg_op = 'INSERT' and new.status in ('scheduled', 'confirmed') and current_setting('zenc.linked', true) = new.customer_id::text then
+    customer_kind := 'appointment_booked_for_you';
+  end if;
+
+  -- Customer cancelled/rescheduled pushes already come from enqueue_appointment_notification, and an INSERT already
+  -- pushes "booked" to the customer; only the scheduled -> confirmed UPDATE is new.
+  if customer_kind is not null then
+    perform public.add_inbox_notification(
+      customer_user, customer_kind, new, suffix,
+      case when customer_kind = 'appointment_booked_for_you' then 'appointment.booked_for_you'
+        when tg_op = 'UPDATE' and customer_kind = 'appointment_confirmed' then 'appointment.confirmed' end
+    );
+  end if;
+
+  if staff_kind is not null then
+    push_event := 'staff.' || replace(staff_kind, 'appointment_', '');
+    perform public.add_inbox_notification(professional_user, staff_kind, new, suffix, push_event);
+    for owner_user in select public.shop_partner_ids(new.shop_id) loop
+      if owner_user is distinct from professional_user then
+        perform public.add_inbox_notification(owner_user, staff_kind, new, suffix, push_event);
+      end if;
+    end loop;
+  end if;
+
+  return new;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.enqueue_appointment_notification()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  final_row public.appointments%rowtype;
+  recipient_id uuid;
+  v_event_key text;
+  v_event_type text;
+begin
+  select * into final_row
+  from public.appointments
+  where id = coalesce(new.id, old.id);
+
+  if not found then
+    return coalesce(new, old);
+  end if;
+
+  if tg_op = 'INSERT' and current_setting('zenc.linked', true) = final_row.customer_id::text then
+    -- Announced by the inbox event, once for every date of a plan.
+    return coalesce(new, old);
+  elsif tg_op = 'INSERT' and final_row.status in ('scheduled', 'confirmed') then
+    v_event_key := format('appointment:%s:booked', final_row.id);
+    v_event_type := 'appointment.booked';
+  elsif tg_op = 'UPDATE' and new.starts_at is distinct from old.starts_at
+    and final_row.status in ('scheduled', 'confirmed') then
+    v_event_key := format('appointment:%s:rescheduled:%s', final_row.id, final_row.updated_at);
+    v_event_type := 'appointment.rescheduled';
+  elsif tg_op = 'UPDATE' and old.status in ('scheduled', 'confirmed')
+    and new.status = 'cancelled' and final_row.status = 'cancelled' then
+    v_event_key := format('appointment:%s:cancelled', final_row.id);
+    v_event_type := 'appointment.cancelled';
+  else
+    return coalesce(new, old);
+  end if;
+
+  select user_id into recipient_id
+  from public.customers
+  where id = final_row.customer_id
+    and shop_id = final_row.shop_id;
+
+  if recipient_id is not null then
+    insert into public.notification_outbox (
+      event_key, event_type, recipient_user_id, appointment_id, payload
+    ) values (
+      v_event_key,
+      v_event_type,
+      recipient_id,
+      final_row.id,
+      jsonb_build_object(
+        'appointment_id', final_row.id,
+        'shop_id', final_row.shop_id,
+        'starts_at', final_row.starts_at,
+        'ends_at', final_row.ends_at,
+        'service_name', final_row.service_name_snapshot,
+        'status', final_row.status
+      )
+    ) on conflict (event_key) do nothing;
+  end if;
+
+  return coalesce(new, old);
+end;
+$function$
+;
+
+alter table public.notifications drop constraint notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check check (kind in ('appointment_awaiting_confirmation', 'appointment_booked', 'appointment_confirmed', 'appointment_cancelled', 'appointment_rescheduled', 'recurrence_requested', 'recurrence_accepted', 'recurrence_rejected', 'recurrence_cancel_requested', 'recurrence_cancel_accepted', 'recurrence_cancel_declined', 'payout_due', 'payout_paid', 'package_activated', 'package_ended', 'team_invite_accepted', 'team_invite_declined', 'appointment_booked_for_you', 'records_found'));
+
+alter table public.notification_outbox drop constraint notification_outbox_event_type_check;
+alter table public.notification_outbox add constraint notification_outbox_event_type_check CHECK ((event_type = ANY (ARRAY['appointment.booked'::text, 'appointment.booked_for_you'::text, 'appointment.cancelled'::text, 'appointment.rescheduled'::text, 'appointment.reminder'::text, 'recurrence.conflict'::text, 'appointment.confirmed'::text, 'staff.awaiting_confirmation'::text, 'staff.booked'::text, 'staff.cancelled'::text, 'staff.rescheduled'::text, 'recurrence.requested'::text, 'recurrence.accepted'::text, 'recurrence.rejected'::text, 'recurrence.cancel_requested'::text, 'recurrence.cancel_accepted'::text, 'recurrence.cancel_declined'::text, 'payout.due'::text, 'payout.paid'::text, 'appointment.reminder_email'::text, 'package.activated'::text, 'package.ended'::text, 'team.invite_email'::text, 'team.invite_accepted'::text, 'team.invite_declined'::text])));
+
+-- Asked by the app for each of the customer's own appointments (PostgREST computed fields): what the screens must not offer.
+create function public.locked_for_account(a public.appointments) returns boolean
+language sql stable security definer set search_path to '' as $$
+  select public.is_my_record(a.customer_id, a.shop_id) and public.link_restricted(a.customer_id) and not public.booked_by_account(a.id);
+$$;
+create function public.refusable_by_account(a public.appointments) returns boolean
+language sql stable security definer set search_path to '' as $$
+  select public.is_my_record(a.customer_id, a.shop_id) and not a.hidden_from_customer and not public.booked_by_account(a.id)
+    and exists (select 1 from public.customer_links l where l.customer_id = a.customer_id and l.user_id = auth.uid() and l.ended_at is null)
+    and not exists (select 1 from public.customer_package_items i join public.customer_packages p on p.id = i.customer_package_id
+      where i.id = a.customer_package_item_id and p.sold_by_user_id = auth.uid());
+$$;
+
+-- What the business is told about links: the partial name while unconfirmed, and what the account did not recognise. The owner sees the
+-- business, a professional their own appointments and clients.
+create function public.staff_link_marks() returns table (customer_id uuid, appointment_id uuid, account_name text, refused_by text)
+language sql stable security definer set search_path to '' as $$
+  with mine as (
+    select s.id as shop_id, true as owner from public.shops s where public.is_shop_owner(s.id)
+    union all
+    select p.shop_id, false from public.professionals p where p.user_id = auth.uid() and p.active and not public.is_shop_owner(p.shop_id)
+  ),
+  linked as (
+    select l.customer_id, l.ended_at, l.ended_reason, l.matched_by, c.user_id, l.confirmed_at, m.owner
+    from public.customer_links l
+    join public.customers c on c.id = l.customer_id
+    join mine m on m.shop_id = c.shop_id
+  )
+  select distinct k.customer_id, null::uuid,
+    case when k.ended_at is null and k.confirmed_at is null and public.record_private(k.customer_id) then public.partial_name(k.user_id) end,
+    case when k.ended_reason = 'refused' then k.matched_by end
+  from linked k
+  where (k.owner or public.is_my_client(k.customer_id))
+    and ((k.ended_at is null and public.record_private(k.customer_id)) or k.ended_reason = 'refused')
+  union all
+  select a.customer_id, a.id,
+    case when public.record_private(a.customer_id) and public.booked_by_account(a.id) then public.partial_name(c.user_id) end,
+    case when a.refused_at is not null then coalesce((select l.matched_by from public.customer_links l where l.customer_id = a.customer_id and l.ended_reason = 'refused' limit 1), 'phone') end
+  from public.appointments a
+  join public.customers c on c.id = a.customer_id
+  join mine m on m.shop_id = a.shop_id
+  where (m.owner or public.is_own_professional(a.professional_id))
+    and (a.refused_at is not null or (a.customer_id in (select k.customer_id from linked k where k.ended_at is null) and public.record_private(a.customer_id) and public.booked_by_account(a.id)));
+$$;
+revoke all on function public.locked_for_account(public.appointments), public.refusable_by_account(public.appointments), public.staff_link_marks() from public, anon;
+grant execute on function public.locked_for_account(public.appointments), public.refusable_by_account(public.appointments), public.staff_link_marks() to authenticated;
