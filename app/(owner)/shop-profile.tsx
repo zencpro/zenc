@@ -138,7 +138,7 @@ export default function OwnerShopProfileScreen() {
                 <Text className="text-base font-sans-semibold text-ink">{t("owner.shopProfile.cover")}</Text>
                 <Text className="text-sm font-sans text-neutral-600">{t("owner.shopProfile.preview")}</Text>
                 <View className="overflow-hidden rounded-[20px] border border-neutral-200 bg-surface" testID="profile-card-preview">
-                  <View className="aspect-video w-full items-center justify-center bg-neutral-100">
+                  <View className="aspect-video w-full items-center justify-center bg-neutral-100" testID="profile-cover-box">
                     {cover ? <Image source={{ uri: cover }} style={{ height: "100%", width: "100%" }} testID="profile-cover" /> : <Text className="text-sm font-sans text-neutral-600">{t("owner.shopProfile.coverEmpty")}</Text>}
                   </View>
                   <View className="gap-1 p-4">
@@ -180,6 +180,8 @@ export default function OwnerShopProfileScreen() {
                       accessibilityLabel={t(`directory.categories.${key}`)}
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked }}
+                      // react-native-web drops accessibilityState.checked: the browser needs the ARIA attribute.
+                      aria-checked={checked}
                       className={`min-h-[44px] gap-0.5 rounded-xl border p-3 ${checked ? "border-accent bg-accent/10" : "border-neutral-200 bg-surface"}`}
                       key={key}
                       onPress={() => toggleCategory(key)}
