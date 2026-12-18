@@ -5,19 +5,22 @@ type LocalDateTime = {
   localTime: string;
 };
 
-const formatter = new Intl.DateTimeFormat("en-US", {
-  day: "2-digit",
-  hour: "2-digit",
-  hourCycle: "h23",
-  minute: "2-digit",
-  month: "2-digit",
-  timeZone: shopTimeZone,
-  year: "numeric",
-});
+const formatters = new Map<string, Intl.DateTimeFormat>();
 
-function formatParts(instant: Date): LocalDateTime {
+function formatterFor(timeZone: string) {
+  let formatter = formatters.get(timeZone);
+
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", { day: "2-digit", hour: "2-digit", hourCycle: "h23", minute: "2-digit", month: "2-digit", timeZone, year: "numeric" });
+    formatters.set(timeZone, formatter);
+  }
+
+  return formatter;
+}
+
+function formatParts(instant: Date, timeZone = shopTimeZone): LocalDateTime {
   const parts = Object.fromEntries(
-    formatter
+    formatterFor(timeZone)
       .formatToParts(instant)
       .filter((part) => part.type !== "literal")
       .map((part) => [part.type, part.value]),
@@ -52,8 +55,9 @@ function parseLocalDateTime(localDate: string, localTime: string) {
   return target;
 }
 
-export function formatInstantInShopTime(instant: Date) {
-  return formatParts(instant);
+// `timeZone`: the business's own, for an item of another business in a customer's lists.
+export function formatInstantInShopTime(instant: Date, timeZone?: string) {
+  return formatParts(instant, timeZone);
 }
 
 export function localDateTimeToInstant(localDate: string, localTime: string) {

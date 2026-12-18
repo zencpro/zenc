@@ -60,15 +60,32 @@ export function rescheduleAppointment(
 
 export const HISTORY_PAGE_SIZE = 20;
 
+// The business and the professional come in the same query: no lookup per item, whatever the number of businesses.
+const CUSTOMER_COLUMNS = `${appointmentColumns}, professionals(name), shops(id, name, slug, phone, whatsapp, self_booking_enabled, timezone, address_cep, address_street, address_number, address_complement, address_district, address_city, address_state, address_city_ibge)`;
+
+type CustomerAppointmentRow = AppointmentRow & { professionals?: { name: string } | null; shops?: (Record<string, unknown> & { self_booking_enabled?: boolean }) | null };
+
+function toCustomerAppointment({ professionals, shops, ...row }: CustomerAppointmentRow): Appointment {
+  const { self_booking_enabled: selfBooking, ...business } = shops ?? {};
+
+  return {
+    ...toAppointment(row),
+    ...(shops ? { business: { ...business, selfBooking: selfBooking !== false } as Appointment["business"] } : {}),
+    ...(professionals ? { professionalName: professionals.name } : {}),
+  };
+}
+
+// `shopId` null: every business of the signed-in customer (row security returns only their own).
 export async function listMyAppointments(
   supabase: Pick<LifecycleSupabaseClient, "from">,
-  shopId: string,
+  shopId: string | null,
   history = false,
   now = new Date(),
   range?: { from: number; to: number },
 ): Promise<Appointment[]> {
   const nowIso = now.toISOString();
-  const query = supabase.from("appointments").select(appointmentColumns).eq("shop_id", shopId);
+  const all = supabase.from("appointments").select(CUSTOMER_COLUMNS);
+  const query = shopId ? all.eq("shop_id", shopId) : all;
   // Finished appointments nobody closed (still scheduled/confirmed) belong to history, not "upcoming".
   const ordered = (history
     ? query.or(`status.in.(cancelled,completed,no_show),and(status.in.(scheduled,confirmed),ends_at.lt.${nowIso})`)
@@ -80,5 +97,5 @@ export async function listMyAppointments(
     throw toDomainError(error);
   }
 
-  return (data ?? []).map((row) => toAppointment(row as AppointmentRow));
+  return ((data ?? []) as unknown as CustomerAppointmentRow[]).map(toCustomerAppointment);
 }

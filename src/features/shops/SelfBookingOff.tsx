@@ -14,9 +14,11 @@ export function useSelfBookingOff() {
   return useCurrentShop().shop?.selfBooking === false;
 }
 
-export function SelfBookingOffNotice() {
+// `business`: the item's own, when it is not the business of the address.
+export function SelfBookingOffNotice({ business }: { business?: { phone: string | null; whatsapp: string | null } }) {
   const { t } = useTranslation();
-  const { shop } = useCurrentShop();
+  const current = useCurrentShop().shop;
+  const shop = business ?? current;
 
   return (
     <View className="gap-3 rounded-[20px] border border-neutral-200 bg-surface p-4" testID="self-booking-off">

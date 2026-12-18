@@ -1,5 +1,4 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -18,8 +17,8 @@ import { saveCalendarFile } from "../../../src/features/appointments/save-calend
 import { cancelAppointment, HISTORY_PAGE_SIZE, isLifecycleWindowOpen, listMyAppointments } from "../../../src/features/appointments/lifecycle";
 import type { Appointment } from "../../../src/features/appointments/types";
 import { useAppointmentCards } from "../../../src/features/appointments/use-appointment-cards";
-import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
-import { useShopInfo } from "../../../src/features/shops/use-shop-info";
+import { SelfBookingOffNotice } from "../../../src/features/shops/SelfBookingOff";
+import { useOpenOnBusiness } from "../../../src/features/shops/open-on-business";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
 import { buildCalendarStripDays } from "../../../src/lib/dates/calendar-strip-days";
@@ -28,11 +27,11 @@ import { useRefresh } from "../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 import { Screen } from "../../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
-import { useCurrentShop } from "../../../src/features/shops/CurrentShopProvider";
 import { formatShopAddress } from "../../../src/features/shops/address";
 
 export default function AgendaScreen() {
-  const router = useRouter();
+  // Rescheduling and booking again follow the rules of the item's business: they open on its address.
+  const openOn = useOpenOnBusiness();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const language = useLanguage();
@@ -44,20 +43,16 @@ export default function AgendaScreen() {
   const [feedback, setFeedback] = useState<{ message: string; variant: "success" | "error" } | null>(null);
   const [pickedDate, setPickedDate] = useState<string | null>(null);
 
-  const shopId = useCurrentShop().shop?.id ?? "";
-  const upcoming = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyAppointments(supabase, shopId), queryKey: ["my-appointments", shopId, "upcoming"] });
+  const upcoming = useQuery({ queryFn: () => listMyAppointments(supabase, null), queryKey: ["my-appointments", "all", "upcoming"] });
   const history = useInfiniteQuery({
     getNextPageParam: (last: Appointment[], all: Appointment[][]) => (last.length === HISTORY_PAGE_SIZE ? all.length * HISTORY_PAGE_SIZE : undefined),
     initialPageParam: 0,
-    enabled: Boolean(shopId),
-    queryFn: ({ pageParam }) => listMyAppointments(supabase, shopId, true, new Date(), { from: pageParam, to: pageParam + HISTORY_PAGE_SIZE - 1 }),
-    queryKey: ["my-appointments", shopId, "history"],
+    queryFn: ({ pageParam }) => listMyAppointments(supabase, null, true, new Date(), { from: pageParam, to: pageParam + HISTORY_PAGE_SIZE - 1 }),
+    queryKey: ["my-appointments", "all", "history"],
   });
   const historyItems = useMemo(() => history.data?.pages.flat() ?? [], [history.data]);
-  const { shop } = useShopInfo();
-  const bookingOff = useSelfBookingOff();
   const refresh = useRefresh([upcoming.refetch, history.refetch]);
-  const toCardProps = useAppointmentCards([...(upcoming.data ?? []), ...historyItems]);
+  const toCardProps = useAppointmentCards();
 
   const grouped = useMemo(() => groupByLocalDate(upcoming.data ?? []), [upcoming.data]);
   const days = useMemo(
@@ -87,7 +82,7 @@ export default function AgendaScreen() {
           description: card.professionalName,
           endsAt: appointment.endsAt,
           id: appointment.id,
-          location: shop ? formatShopAddress(shop) || null : null,
+          location: appointment.business ? formatShopAddress(appointment.business) || null : null,
           startsAt: appointment.startsAt,
           summary: `${card.serviceName} — ${card.shopName}`,
         }),
@@ -99,6 +94,8 @@ export default function AgendaScreen() {
 
   const renderAppointment = (appointment: Appointment, withActions: boolean) => {
     const open = isLifecycleWindowOpen(appointment.startsAt, now);
+    const business = appointment.business;
+    const bookingOff = business?.selfBooking === false;
 
     return (
       <View className="gap-2" key={appointment.id}>
@@ -119,7 +116,7 @@ export default function AgendaScreen() {
             ) : bookingOff ? null : (
               <Button
                 label={t("appointments.bookAgain")}
-                onPress={() => router.push(
+                onPress={() => openOn(business?.slug,
                   `/book/date?shopId=${encodeURIComponent(appointment.shopId)}&professionalId=${encodeURIComponent(appointment.professionalId)}&professionalServiceId=${encodeURIComponent(appointment.professionalServiceId)}`,
                 )}
                 testID={`appointment-rebook-${appointment.id}`}
@@ -130,10 +127,10 @@ export default function AgendaScreen() {
               {!open ? (
                 <View className="gap-2">
                   <Text className="text-sm font-sans text-neutral-600">{t("appointments.locked")}</Text>
-                  {!bookingOff && (shop?.phone || shop?.whatsapp) ? (
+                  {!bookingOff && (business?.phone || business?.whatsapp) ? (
                     <Text className="text-sm font-sans text-neutral-600">{t("shop.contactToChange")}</Text>
                   ) : null}
-                  {!bookingOff && shop ? <ShopContactButtons phone={shop.phone} whatsapp={shop.whatsapp} /> : null}
+                  {!bookingOff && business ? <ShopContactButtons phone={business.phone} whatsapp={business.whatsapp} /> : null}
                 </View>
               ) : null}
               {confirmingId === appointment.id ? (
@@ -149,11 +146,11 @@ export default function AgendaScreen() {
                 </>
               ) : (
                 <>
-                  {bookingOff ? <SelfBookingOffNotice /> : (
+                  {bookingOff ? <SelfBookingOffNotice business={business} /> : (
                   <Button
                     disabled={!open}
                     label={t("appointments.reschedule")}
-                    onPress={() => router.push(
+                    onPress={() => openOn(business?.slug,
                       `/reschedule?appointmentId=${encodeURIComponent(appointment.id)}&professionalId=${encodeURIComponent(appointment.professionalId)}&professionalServiceId=${encodeURIComponent(appointment.professionalServiceId)}`,
                     )}
                     testID={`appointment-reschedule-${appointment.id}`}
