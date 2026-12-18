@@ -1,7 +1,7 @@
 import { defaultShop, expect, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
-import { appointmentRow, isHistoryQuery, json, mockCustomerRest, signInAsCustomer } from "./customer-helpers";
+import { appointmentRow, businessRow, isHistoryQuery, json, mockCustomerRest, signInAsCustomer } from "./customer-helpers";
 
 const ownerId = "66666666-6666-4666-8666-666666666666";
 const message = "The business makes the bookings";
@@ -60,16 +60,18 @@ test.describe("with self-booking off", () => {
   test("the customer cannot book or reschedule, and can still cancel", async ({ page }) => {
     let cancelled = false;
 
+    const offBusiness = businessRow({ self_booking_enabled: false, whatsapp: "11999998888" });
+
     await signInAsCustomer(page);
     await mockCustomerRest(page, async (route, url) => {
       if (url.pathname.endsWith("/appointments")) {
-        await json(route, cancelled || isHistoryQuery(url) ? [] : [appointmentRow()]);
+        await json(route, cancelled || isHistoryQuery(url) ? [] : [appointmentRow({ shops: offBusiness })]);
 
         return true;
       }
       if (url.pathname.endsWith("/rpc/cancel_appointment")) {
         cancelled = true;
-        await json(route, [appointmentRow({ status: "cancelled" })]);
+        await json(route, [appointmentRow({ shops: offBusiness, status: "cancelled" })]);
 
         return true;
       }

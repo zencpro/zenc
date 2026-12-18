@@ -15,6 +15,7 @@ import { Button } from "../../../src/components/ui/Button";
 import { listMyAppointments } from "../../../src/features/appointments/lifecycle";
 import { useAppointmentCards } from "../../../src/features/appointments/use-appointment-cards";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
+import { PhoneTakenNotice } from "../../../src/features/account/PhoneTakenNotice";
 import { HomePackageCard } from "../../../src/features/packages/customer/HomePackageCard";
 import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
 import { useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
@@ -41,8 +42,9 @@ export default function CustomerHomeScreen() {
   }, [booked]);
   const shopId = useCurrentShop().shop?.id ?? "";
   const customers = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyCustomers(supabase, shopId), queryKey: ["my-customers", shopId] });
-  const upcoming = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyAppointments(supabase, shopId), queryKey: ["my-appointments", shopId, "upcoming"] });
-  const toCardProps = useAppointmentCards(upcoming.data ?? []);
+  // The next appointment of any business; the card below the button is the business of this address.
+  const upcoming = useQuery({ queryFn: () => listMyAppointments(supabase, null), queryKey: ["my-appointments", "all", "upcoming"] });
+  const toCardProps = useAppointmentCards();
   const packages = useMyPackages();
   const currentPackages = (packages.data ?? []).filter(isCurrentPackage);
   const next = upcoming.data?.[0];
@@ -61,6 +63,7 @@ export default function CustomerHomeScreen() {
           <ScreenTopBar title={firstName ? t("home.greeting", { name: firstName }) : t("home.welcome")} />
           <View className="w-full max-w-[420px] gap-3">
             <InviteCard />
+            <PhoneTakenNotice />
             <Text className="text-sm font-sans-medium text-neutral-600">{t("home.nextAppointment")}</Text>
             {upcoming.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {upcoming.error ? <ErrorRetry message={t("home.loadError")} onRetry={() => void upcoming.refetch()} testID="home-retry" /> : null}

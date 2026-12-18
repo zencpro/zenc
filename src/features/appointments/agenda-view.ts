@@ -9,7 +9,7 @@ export function groupByLocalDate<T extends Appointment>(appointments: T[]) {
   const sorted = [...appointments].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
   for (const appointment of sorted) {
-    const { localDate } = formatInstantInShopTime(new Date(appointment.startsAt));
+    const { localDate } = formatInstantInShopTime(new Date(appointment.startsAt), appointment.business?.timezone);
     grouped.set(localDate, [...(grouped.get(localDate) ?? []), appointment]);
   }
 
@@ -17,7 +17,7 @@ export function groupByLocalDate<T extends Appointment>(appointments: T[]) {
 }
 
 export function formatAppointmentLabels(appointment: Appointment, language: Language = "en") {
-  const { localDate, localTime } = formatInstantInShopTime(new Date(appointment.startsAt));
+  const { localDate, localTime } = formatInstantInShopTime(new Date(appointment.startsAt), appointment.business?.timezone);
 
   return {
     dateLabel: formatDateLabel(localDate, language),

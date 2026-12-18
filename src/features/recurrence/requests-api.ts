@@ -26,6 +26,10 @@ export type RecurrenceRequest = {
   seriesEndedAt: string | null;
   seriesId: string | null;
   serviceName: string;
+  // The business, when the server names it.
+  shopId?: string;
+  shopName?: string;
+  shopSlug?: string;
   startDate: string;
   startTime: string;
   status: "accepted" | "cancelled" | "pending" | "rejected";
@@ -84,7 +88,7 @@ export async function cancelMyRecurrenceRequest(supabase: Client, id: string) {
   await call(supabase, "cancel_my_recurrence_request", { target_request_id: id });
 }
 
-export async function listMyRecurrenceRequests(supabase: Client, shopId: string): Promise<RecurrenceRequest[]> {
+export async function listMyRecurrenceRequests(supabase: Client, shopId: string | null): Promise<RecurrenceRequest[]> {
   const rows = await call(supabase, "list_my_recurrence_requests", { p_shop_id: shopId });
 
   return rows.map((row) => ({
@@ -97,6 +101,7 @@ export async function listMyRecurrenceRequests(supabase: Client, shopId: string)
     seriesEndedAt: (row.series_ended_at as string | null) ?? null,
     seriesId: (row.series_id as string | null) ?? null,
     serviceName: String(row.service_name),
+    ...(row.shop_name ? { shopId: String(row.shop_id), shopName: String(row.shop_name), shopSlug: String(row.shop_slug) } : {}),
     startDate: String(row.local_start_date),
     startTime: time(row.local_start_time),
     status: row.status as RecurrenceRequest["status"],

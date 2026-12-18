@@ -62,7 +62,7 @@ export function PackageDetail({ busy = false, detail, onBookItem, onBookNext, on
       <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.packages.appointments")}</Text>
       {detail.appointments.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("owner.packages.noAppointments")}</Text> : null}
       {detail.appointments.map((appointment) => {
-        const when = formatInstantInShopTime(new Date(appointment.startsAt));
+        const when = formatInstantInShopTime(new Date(appointment.startsAt), detail.shopTimezone);
 
         return (
           <View className="gap-1 rounded-2xl border border-neutral-200 bg-surface px-4 py-3" key={appointment.id} testID={`package-appointment-${appointment.id}`}>

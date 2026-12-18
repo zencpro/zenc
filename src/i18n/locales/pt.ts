@@ -208,8 +208,6 @@ export const pt: DeepStringRecord<typeof en> = {
     chooseTime: "Escolha um horário disponível antes de agendar.",
     confirm: "Confirmar agendamento",
     continue: "Continuar",
-    customerError: "Não foi possível carregar seu cadastro de cliente.",
-    customerMissing: "Não encontramos um cadastro de cliente ativo para sua conta.",
     continueToCheckout: "Ir para o checkout",
     stepOf: "Passo {{current}} de {{total}} · {{name}}",
     categoryTitle: "Escolha uma categoria",
@@ -498,7 +496,7 @@ export const pt: DeepStringRecord<typeof en> = {
     yourData: "Seus dados",
   },
   shop: { bookedByBusiness: "Os agendamentos são feitos pelo estabelecimento", call: "Ligar", contactToChange: "Para alterar este agendamento, fale com o estabelecimento.", whatsapp: "WhatsApp" },
-  layout: { bootstrapError: "Não foi possível configurar sua conta." },
+  zencAccount: { phoneTaken: "Esse celular já está em outra conta, por isso não foi salvo nesta. Informe outro número em Meus dados.", phoneTakenAction: "Abrir Meus dados" },
   webPush: {
     deniedBody: "Permita as notificações deste site nas configurações do navegador e recarregue a página.",
     error: "Não foi possível ativar as notificações. Tente de novo.",

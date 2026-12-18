@@ -37,7 +37,7 @@ function RescheduleScreen() {
   const shopId = useCurrentShop().shop?.id ?? "";
   const upcoming = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyAppointments(supabase, shopId), queryKey: ["my-appointments", shopId, "upcoming"] });
   const current = upcoming.data?.find((appointment) => appointment.id === appointmentId);
-  const toCardProps = useAppointmentCards(current ? [current] : []);
+  const toCardProps = useAppointmentCards();
   const cardProps = current ? toCardProps(current) : null;
   const currentSlot = current ? formatInstantInShopTime(new Date(current.startsAt)) : null;
 

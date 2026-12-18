@@ -10,6 +10,8 @@ export type Profile = {
   nickname?: string | null;
   // The account's phone (digits). Shops get it only on their confirmed records.
   phone?: string | null;
+  // The phone given at signup belongs to another account, so this one has none yet.
+  phoneTaken?: boolean;
   role: AppRole;
   userId: string;
 };

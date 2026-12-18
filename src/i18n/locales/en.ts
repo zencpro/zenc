@@ -209,8 +209,6 @@ export const en = {
     chooseTime: "Choose an available time before booking.",
     confirm: "Confirm booking",
     continue: "Continue",
-    customerError: "Unable to load your customer profile.",
-    customerMissing: "We couldn't find an active customer profile for your account.",
     continueToCheckout: "Continue to checkout",
     stepOf: "Step {{current}} of {{total}} · {{name}}",
     categoryTitle: "Choose a category",
@@ -499,7 +497,7 @@ export const en = {
     yourData: "Your data",
   },
   shop: { bookedByBusiness: "The business makes the bookings", call: "Call", contactToChange: "To change this appointment, contact the shop.", whatsapp: "WhatsApp" },
-  layout: { bootstrapError: "Unable to set up your account." },
+  zencAccount: { phoneTaken: "That phone number is already on another account, so it was not saved on this one. Add another number in My details.", phoneTakenAction: "Open My details" },
   webPush: {
     deniedBody: "Allow notifications for this site in your browser settings, then reload the page.",
     error: "Could not turn on notifications. Try again.",

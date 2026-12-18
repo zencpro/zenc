@@ -20,7 +20,7 @@ jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentSho
 jest.mock("../../src/features/shops/use-shop-info", () => ({ useShopInfo: () => ({ hours: [], shop: mockShop }) }));
 jest.mock("../../src/features/appointments/lifecycle", () => ({
   cancelAppointment: jest.fn(), HISTORY_PAGE_SIZE: 20, isLifecycleWindowOpen: () => true,
-  listMyAppointments: jest.fn(async (_supabase, _shop, past) => (past ? [] : [{ id: "a1", professionalId: "p", professionalServiceId: "ps", shopId: "shop1", startsAt: "2099-01-05T13:00:00Z", status: "scheduled" }])),
+  listMyAppointments: jest.fn(async (_supabase, _shop, past) => (past ? [] : [{ business: { phone: mockShop.phone, selfBooking: mockShop.selfBooking, slug: "studio", whatsapp: mockShop.whatsapp }, id: "a1", professionalId: "p", professionalServiceId: "ps", shopId: "shop1", startsAt: "2099-01-05T13:00:00Z", status: "scheduled" }])),
 }));
 jest.mock("../../src/features/appointments/use-appointment-cards", () => ({
   useAppointmentCards: () => () => ({ professionalName: "Ana", serviceName: "Corte", shopName: "Studio", startsAt: "2099-01-05T13:00:00Z", status: "scheduled" }),

@@ -63,12 +63,12 @@ describe("hooks", () => {
 
   beforeEach(() => mockRpc.mockReset());
 
-  it("useMyPackages lists the signed-in customer's packages in the current shop", async () => {
+  it("useMyPackages lists the signed-in customer's packages of every business", async () => {
     mockRpc.mockResolvedValue({ data: [], error: null });
     const { result } = await renderHook(() => useMyPackages(), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockRpc).toHaveBeenCalledWith("list_customer_packages", { p_customer_id: null, p_shop_id: "shop1", p_status: null });
+    expect(mockRpc).toHaveBeenCalledWith("list_customer_packages", { p_customer_id: null, p_shop_id: null, p_status: null });
   });
 
   it("useActivePackages lists the shop's catalogue", async () => {

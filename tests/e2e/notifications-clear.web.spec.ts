@@ -55,7 +55,7 @@ test("the X at the top right asks for confirmation and clears every notification
 
   await page.getByTestId("notifications-clear").click();
   await page.getByTestId("confirm-dialog-confirm").click();
-  await expect.poll(() => deletes).toEqual([{ p_shop_id: "11111111-1111-4111-8111-111111111111", target_ids: null }]);
+  await expect.poll(() => deletes).toEqual([{ p_shop_id: null, target_ids: null }]);
   await expect(page.getByText("No notifications yet")).toBeVisible();
   await expect(page.getByTestId("notifications-clear")).toHaveCount(0);
 });

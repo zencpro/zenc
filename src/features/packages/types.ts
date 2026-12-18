@@ -31,6 +31,9 @@ export type SoldPackage = {
   paidAt: string | null;
   priceCents: number;
   remainingTotal: number;
+  // The business, present where a customer's packages of several businesses are read.
+  shopName?: string;
+  shopSlug?: string;
   status: PackageStatus;
   totalUnits: number;
 };
@@ -46,4 +49,4 @@ export type PackageAppointment = {
   status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show";
 };
 
-export type SoldPackageDetail = SoldPackage & { appointments: PackageAppointment[]; validityDays: number | null };
+export type SoldPackageDetail = SoldPackage & { appointments: PackageAppointment[]; shopTimezone?: string; validityDays: number | null };

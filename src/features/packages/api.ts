@@ -43,6 +43,7 @@ const toSold = (row: Row): SoldPackage => ({
   paidAt: (row.paid_at as string | null) ?? null,
   priceCents: Number(row.price_cents),
   remainingTotal: Number(row.remaining_total ?? 0),
+  ...(row.shop_name ? { shopName: String(row.shop_name), shopSlug: String(row.shop_slug) } : {}),
   status: row.status as PackageStatus,
   totalUnits: Number(row.total_units ?? 0),
 });
@@ -96,7 +97,7 @@ export async function setPackageActive(supabase: Client, packageId: string, acti
   await call(supabase, "set_package_active", { target_active: active, target_package_id: packageId });
 }
 
-export async function listCustomerPackages(supabase: Client, input: { customerId?: string; shopId: string; status?: PackageStatus }): Promise<SoldPackage[]> {
+export async function listCustomerPackages(supabase: Client, input: { customerId?: string; shopId: string | null; status?: PackageStatus }): Promise<SoldPackage[]> {
   return rows(await call(supabase, "list_customer_packages", { p_customer_id: input.customerId ?? null, p_shop_id: input.shopId, p_status: input.status ?? null })).map(toSold);
 }
 
@@ -109,6 +110,7 @@ export async function getCustomerPackage(supabase: Client, id: string): Promise<
   return {
     ...sold,
     appointments,
+    ...(row.shop_timezone ? { shopTimezone: String(row.shop_timezone) } : {}),
     noShowCount: appointments.filter((appointment) => appointment.status === "no_show").length,
     remainingTotal: sold.items.reduce((sum, item) => sum + item.remaining, 0),
     totalUnits: sold.items.reduce((sum, item) => sum + item.quantity, 0),

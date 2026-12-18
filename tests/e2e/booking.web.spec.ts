@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 
 import {
-  appointmentRow, professionalId, professionalServiceId, customerId, customerUserId, json, mockCustomerRest, shopId, signInAsCustomer,
+  appointmentRow, professionalId, professionalServiceId, customerId, customerRow, customerUserId, json, mockCustomerRest, shopId, signInAsCustomer,
 } from "./customer-helpers";
 
 const slot = { ends_at: "2099-08-17T12:30:00Z", local_date: "2099-08-17", local_time: "09:00:00", starts_at: "2099-08-17T12:00:00Z" };
@@ -188,60 +188,23 @@ async function openReview(page: import("@playwright/test").Page) {
   await page.getByTestId("book-time-continue").click();
 }
 
-test("review explains the disabled confirm button when the customer lookup fails, and retry recovers", async ({ page }) => {
-  let failLookup = true;
+test("the business gets the customer's record only when the booking is confirmed", async ({ page }) => {
+  let ensured = 0;
+  let booked = 0;
   await signInAsCustomer(page);
-  await bookingRest(page, () => undefined, 200, async (route, url) => {
-    if (failLookup && url.pathname.endsWith("/customers")) {
-      await json(route, { message: "boom" }, 500);
-      return true;
-    }
-  });
-
-  await openReview(page);
-
-  // React Query retries a failing query before surfacing the error.
-  const message = page.getByText("Unable to load your customer profile.");
-  await expect(message).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("button", { name: "Confirm booking" })).toBeDisabled();
-  expect(await message.evaluate((el) => getComputedStyle(el).fontSize)).toBe("14px");
-
-  failLookup = false;
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(message).not.toBeVisible();
-  await expect(page.getByRole("button", { name: "Confirm booking" })).toBeEnabled();
-});
-
-test("review explains the disabled confirm button when no active customer is found", async ({ page }) => {
-  await signInAsCustomer(page);
-  await bookingRest(page, () => undefined, 200, async (route, url) => {
-    if (url.pathname.endsWith("/customers")) {
-      await json(route, []);
-      return true;
-    }
-  });
-
-  await openReview(page);
-
-  await expect(page.getByText("We couldn't find an active customer profile for your account.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Confirm booking" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Try again" })).not.toBeVisible();
-});
-
-test("a new account is bootstrapped with ensure_my_customer before booking", async ({ page }) => {
-  let ensureCalls = 0;
-  await signInAsCustomer(page);
-  await mockCustomerRest(page, async (route, url) => {
+  await bookingRest(page, () => void (booked += 1), 200, async (route, url) => {
     if (url.pathname.endsWith("/rpc/ensure_my_customer")) {
-      ensureCalls += 1;
-      await json(route, { active: true, archived_at: null, email: "customer@example.com", full_name: "Browser Customer", id: customerId, phone: null, shop_id: shopId, user_id: customerUserId });
+      ensured += 1;
+      await json(route, customerRow());
       return true;
     }
   });
 
-  await page.goto("/book");
-  await expect(page.getByRole("button", { name: "Browser Professional" })).toBeVisible();
-  expect(ensureCalls).toBe(1);
+  await openReview(page);
+  expect(ensured).toBe(0);
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+  await expect.poll(() => booked).toBe(1);
+  expect(ensured).toBe(1);
 });
 
 test("an owner is redirected away from the customer booking flow", async ({ page }) => {

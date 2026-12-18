@@ -36,7 +36,29 @@ export type AppointmentRow = {
   updated_at: string;
 };
 
+// The business of an appointment in the customer's lists, which span businesses.
+export type AppointmentBusiness = {
+  address_cep: string | null;
+  address_city: string | null;
+  address_city_ibge: string | null;
+  address_complement: string | null;
+  address_district: string | null;
+  address_number: string | null;
+  address_state: string | null;
+  address_street: string | null;
+  id: string;
+  name: string;
+  phone: string | null;
+  selfBooking: boolean;
+  slug: string;
+  timezone: string;
+  whatsapp: string | null;
+};
+
 export type Appointment = {
+  // Present only in the customer's lists.
+  business?: AppointmentBusiness;
+  professionalName?: string | null;
   // Set for an appointment that belongs to a sold package.
   customerPackageItemId: string | null;
   professionalBufferMinutesSnapshot: number;
