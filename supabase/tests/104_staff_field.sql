@@ -161,5 +161,15 @@ select pg_temp.as_user(pg_temp.u(1));
 select is((select has_account from public.owner_find_or_create_customer(pg_temp.id(1, 1), 'Rui', 't104-15@example.com', null)), true, 'within it, as before');
 select is(pg_temp.lookups(), 1, 'and counted');
 
+-- Old entries go, whichever business asks next: lookups after 30 days, shown names after one.
+reset role;
+insert into public.zenc_lookups (shop_id, actor, term_hash, found, at) values (pg_temp.id(1, 2), pg_temp.u(2), '\x01', false, now() - interval '31 days');
+update public.zenc_shown set shown_at = shown_at - interval '2 days';
+select pg_temp.as_user(pg_temp.u(1));
+select pg_temp.look('81912398765');
+reset role;
+select is((select count(*)::int from public.zenc_lookups where at < now() - interval '30 days'), 0, 'another business''s old lookups are gone too');
+select is((select count(*)::int from public.zenc_shown where shown_at < now() - interval '1 day'), 0, 'and old shown names');
+
 select * from finish();
 rollback;

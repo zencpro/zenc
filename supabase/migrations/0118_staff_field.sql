@@ -189,7 +189,9 @@ language plpgsql security definer set search_path to '' as $$
 declare asked bytea := public.contact_hash(p_contact);
 begin
   perform pg_advisory_xact_lock(hashtextextended('zenc:' || p_shop, 0));
-  delete from public.zenc_lookups where shop_id = p_shop and at < clock_timestamp() - interval '30 days';
+  -- Old rows of every business go: a shown name only counts for an hour.
+  delete from public.zenc_lookups where at < clock_timestamp() - interval '30 days';
+  delete from public.zenc_shown where shown_at < clock_timestamp() - interval '1 day';
   if exists (select 1 from public.zenc_lookups l where l.shop_id = p_shop and l.actor = auth.uid() and l.term_hash = asked and l.found = p_found and l.at > clock_timestamp() - interval '1 hour') then
     return true;
   end if;
