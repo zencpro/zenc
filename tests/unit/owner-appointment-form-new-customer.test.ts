@@ -5,6 +5,8 @@ import React from "react";
 const blurCallbacks: Array<() => void> = [];
 let mockCustomers = [{ active: true, email: null, fullName: "Ana Customer", id: "c1" }];
 
+// The customer step's own search (features/customers/staff-api); its states are tested in staff-customer-field.
+jest.mock("../../src/features/customers/staff-api", () => ({ lookupContact: async () => ({ status: "none" }), previewRecord: async () => ({ accountName: null, limited: false }), searchShopCustomers: async () => mockCustomers.map((customer) => ({ email: customer.email, fullName: customer.fullName, hasAccount: true, id: customer.id, phone: null })) }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => {
   const react = jest.requireActual("react");

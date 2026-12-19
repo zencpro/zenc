@@ -7,6 +7,8 @@ import { hardwareBack } from "./hardware-back";
 
 const mockBackToParent = jest.fn();
 
+// The customer step's own search (features/customers/staff-api); its states are tested in staff-customer-field.
+jest.mock("../../src/features/customers/staff-api", () => ({ lookupContact: async () => ({ status: "none" }), previewRecord: async () => ({ accountName: null, limited: false }), searchShopCustomers: async () => [{ email: null, fullName: "Ana Customer", hasAccount: true, id: "c1", phone: null }] }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({
@@ -62,14 +64,14 @@ describe("Android's hardware Back in the stepped flows", () => {
 
   it("the manual plan flow pops one step and only the first step lets it through", async () => {
     const onExit = jest.fn();
-    const view = await render(wrap(React.createElement(ManualRecurrenceFlow, { createCustomer: jest.fn(), customers: [{ id: "c1", name: "Ana Customer" }], onCreated: jest.fn(), onExit, professionals: [{ avatarUrl: null, id: "p1", name: "Bruno" }], today: "2099-12-01" })));
+    const view = await render(wrap(React.createElement(ManualRecurrenceFlow, { createCustomer: jest.fn(), shopId: "shop1", onCreated: jest.fn(), onExit, professionals: [{ avatarUrl: null, id: "p1", name: "Bruno" }], today: "2099-12-01" })));
 
     expect(back.press()).toBe(false);
-    await fireEvent.press(view.getByText("Ana Customer"));
+    await fireEvent.press(await view.findByText("Ana Customer"));
     await waitFor(() => expect(view.getByText(/Monthly cut/)).toBeTruthy());
 
     await act(async () => { expect(back.press()).toBe(true); });
-    expect(view.getByText("Ana Customer")).toBeTruthy();
+    expect(await view.findByText("Ana Customer")).toBeTruthy();
     expect(back.press()).toBe(false);
     expect(onExit).not.toHaveBeenCalled();
   });
@@ -77,12 +79,12 @@ describe("Android's hardware Back in the stepped flows", () => {
   describe("the package sale", () => {
     const packages = [{ active: true, description: null, id: "p1", items: [{ priceCents: 5000, quantity: 1, serviceId: "s1", serviceName: "Haircut" }], name: "Noiva", normalCents: 5000, priceCents: 4000, validityDays: null }];
     const choices = [{ durationMinutes: 30, professionalId: "p1", professionalName: "Bruno", professionalServiceId: "ps1", serviceId: "s1", serviceName: "Haircut" }];
-    const flow = (extra: Record<string, unknown> = {}) => wrap(React.createElement(PackageSellFlow, { createCustomer: jest.fn(), choices, customers: [{ email: null, fullName: "Ana Customer", id: "c1" }], detailPath: "/package-detail", loading: false, packages, ...extra }));
+    const flow = (extra: Record<string, unknown> = {}) => wrap(React.createElement(PackageSellFlow, { createCustomer: jest.fn(), choices, shopId: "shop1", detailPath: "/package-detail", loading: false, packages, ...extra }));
 
     it("walks back through its steps and phases: booking steps, package, customer, then lets the press through", async () => {
       const view = await render(flow());
 
-      await fireEvent.press(view.getByText("Ana Customer"));
+      await fireEvent.press(await view.findByText("Ana Customer"));
       await fireEvent.press(view.getByText(/Noiva/));
       await fireEvent.press(view.getByText("Haircut"));
       expect(view.getByTestId("option-ps1")).toBeTruthy();
@@ -92,7 +94,7 @@ describe("Android's hardware Back in the stepped flows", () => {
       await act(async () => { expect(back.press()).toBe(true); });
       expect(view.getByTestId("sell-package-list")).toBeTruthy();
       await act(async () => { expect(back.press()).toBe(true); });
-      expect(view.getByTestId("sell-customer-list")).toBeTruthy();
+      expect(await view.findByTestId("sell-customer-list")).toBeTruthy();
       expect(back.press()).toBe(false);
     });
 

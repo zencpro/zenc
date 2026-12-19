@@ -3,12 +3,14 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 import ProfessionalPackageSellScreen from "../../app/(professional)/professional-package-sell";
-import { searchMyCustomers } from "../../src/features/appointments/professional-booking";
 import i18n from "../../src/i18n";
 
 const mockNavigate = jest.fn();
 let mockParams: Record<string, string> = {};
 
+// The customer step's own search (features/customers/staff-api); its states are tested in staff-customer-field.
+const mockSearch = jest.fn();
+jest.mock("../../src/features/customers/staff-api", () => ({ lookupContact: async () => ({ status: "none" }), previewRecord: async () => ({ accountName: null, limited: false }), searchShopCustomers: (...args: unknown[]) => mockSearch(...args) }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({
@@ -20,7 +22,7 @@ jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn()
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
 jest.mock("../../src/features/shops/my-shop", () => ({ useMyShop: () => ({ data: { shopId: "shop1" }, error: null, isLoading: false }) }));
 jest.mock("../../src/features/clients/api", () => ({ getMyClient: jest.fn().mockResolvedValue({ customer: { fullName: "Bia Client" } }) }));
-jest.mock("../../src/features/appointments/professional-booking", () => ({ searchMyCustomers: jest.fn() }));
+jest.mock("../../src/features/appointments/professional-booking", () => ({ professionalFindOrCreateCustomer: jest.fn() }));
 jest.mock("../../src/features/packages/api", () => ({ listActivePackages: jest.fn().mockResolvedValue([{ active: true, description: null, id: "p1", items: [{ priceCents: 5000, quantity: 1, serviceId: "sA", serviceName: "Corte" }], name: "Noiva", normalCents: 5000, priceCents: 4000, validityDays: null }]), sellPackage: jest.fn() }));
 jest.mock("../../src/features/packages/use-my-booking-choices", () => ({ useMyBookingChoices: () => ({ choices: [{ durationMinutes: 60, professionalId: "b1", professionalName: "Ana", professionalServiceId: "ps1", serviceId: "sA", serviceName: "Corte" }], error: null, isLoading: false }) }));
 
@@ -35,16 +37,16 @@ describe("the professional's package sale", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
-    jest.mocked(searchMyCustomers).mockResolvedValue([{ email: null, fullName: "Ana Souza", hasAccount: false, id: "c1", phone: null }]);
+    mockSearch.mockResolvedValue([{ email: null, fullName: "Ana Souza", hasAccount: true, id: "c1", phone: null }]);
   });
 
-  it("from the type step it starts at the customer, found by the server-side search", async () => {
+  it("from the type step it starts at the customer, found by the search", async () => {
     mockParams = { from: "type" };
     const view = await renderScreen();
 
     await waitFor(() => expect(view.getByText("Ana Souza")).toBeTruthy());
     await fireEvent.changeText(view.getByTestId("sell-customer-search"), "ana");
-    await waitFor(() => expect(searchMyCustomers).toHaveBeenCalledWith({}, "ana"));
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith({}, null, "ana"));
   });
 
   it("from a client it keeps skipping the customer step", async () => {

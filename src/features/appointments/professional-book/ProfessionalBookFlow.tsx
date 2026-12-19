@@ -36,7 +36,7 @@ import { AgreedPriceFields } from "../AgreedPriceFields";
 import { confirmationCovers, parseAgreedPrice } from "../agreed-price";
 import { CustomerPicker } from "../../customers/CustomerPicker";
 import type { PickedCustomer } from "../../customers/CustomerPicker";
-import { bookAsProfessional, professionalFindOrCreateCustomer, searchMyCustomers } from "../professional-booking";
+import { bookAsProfessional, professionalFindOrCreateCustomer } from "../professional-booking";
 import { bookSteps } from "./flow";
 import type { BookStep } from "./flow";
 
@@ -63,7 +63,6 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const [trail, setTrail] = useState<BookStep[]>([steps[0]]);
   const step = trail[trail.length - 1];
   const today = formatInstantInShopTime(new Date()).localDate;
-  const [term, setTerm] = useState("");
   const [addingCustomer, setAddingCustomer] = useState(false);
   const [customer, setCustomer] = useState<PickedCustomer | null>(presets.customerId ? { id: presets.customerId, name: "" } : null);
   const [professionalServiceId, setProfessionalServiceId] = useState<string | null>(null);
@@ -83,7 +82,6 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
   const services = useQuery({ queryFn: () => listMyProfessionalServices(supabase), queryKey: ["my-professional-services"] });
   const categories = useServiceCategories(professional.data?.shopId);
-  const customers = useQuery({ queryFn: () => searchMyCustomers(supabase, term), queryKey: ["professional-customers", term] });
   const client = useQuery({ enabled: presets.customerId !== null, queryFn: () => getMyClient(supabase, presets.customerId ?? ""), queryKey: ["my-client", presets.customerId] });
   // At a tapped slot only the services that end before the next appointment are offered.
   const assigned = (services.data ?? []).filter((service) => service.active);
@@ -217,13 +215,11 @@ function BookSteps({ onDone }: { onDone: () => void }) {
 
                   return { id: created.id, name: created.fullName };
                 }}
-                customers={(customers.data ?? []).map((candidate) => ({ id: candidate.id, name: candidate.fullName }))}
                 findByName={(name) => findCustomersByName(supabase, name)}
                 onAddingChange={setAddingCustomer}
                 onPick={(picked) => { setCustomer(picked); setCategoryId(null); go("service"); }}
-                onSearch={setTerm}
-                search={term}
                 selectedId={customer?.id}
+                shopId={null}
                 testIDs={{ add: "professional-book-new-customer", back: "professional-book-new-customer-back", form: "professional-book", list: "professional-book-customers", search: "professional-book-search" }}
               />
             ) : null}

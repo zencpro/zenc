@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
 
-import { professionalFindOrCreateCustomer, searchMyCustomers } from "../../src/features/appointments/professional-booking";
+import { professionalFindOrCreateCustomer } from "../../src/features/appointments/professional-booking";
 import { parsePresets, presetParams } from "../../src/features/booking-type/presets";
 import { findCustomersByName } from "../../src/features/customers/api";
 import { getMyProfessionalProfile } from "../../src/features/professionals/api";
@@ -19,9 +18,7 @@ export default function ProfessionalRecurrenceManualScreen() {
   const { generation, restart } = useFreshOnFocus();
   const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
-  const [term, setTerm] = useState("");
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
-  const customers = useQuery({ queryFn: () => searchMyCustomers(supabase, term), queryKey: ["professional-customers", term] });
 
   return (
     <ManualRecurrenceFlow
@@ -30,11 +27,8 @@ export default function ProfessionalRecurrenceManualScreen() {
       createCustomer={async (input) => {
         const created = await professionalFindOrCreateCustomer(supabase, input);
 
-        void queryClient.invalidateQueries({ queryKey: ["professional-customers"] });
-
         return { id: created.id, name: created.fullName };
       }}
-      customers={(customers.data ?? []).map((customer) => ({ id: customer.id, name: customer.fullName }))}
       findCustomersByName={(name) => findCustomersByName(supabase, name)}
       onCreated={() => {
         restart();
@@ -42,7 +36,7 @@ export default function ProfessionalRecurrenceManualScreen() {
       }}
       // A flat hidden route like the owner's (never inside the Perfil stack): from "O que agendar?" the first step goes back to it, with the free slot it came with.
       onExit={() => (from === "type" ? router.navigate({ params: presetParams({ ...parsePresets(params), customerId: null }), pathname: "/professional-book-type" } as never) : router.navigate("/my-profile/recurrence"))}
-      onSearch={setTerm}
+      shopId={null}
       today={formatInstantInShopTime(new Date()).localDate}
     />
   );

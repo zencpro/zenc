@@ -24,6 +24,7 @@ import { listOwnerProfessionals } from "../../src/features/professionals/api";
 import type { OwnerProfessional } from "../../src/features/professionals/types";
 import { findCustomersByName, listOwnerCustomers, ownerFindOrCreateCustomer } from "../../src/features/customers/api";
 import { CustomerPicker } from "../../src/features/customers/CustomerPicker";
+import type { PickedCustomer } from "../../src/features/customers/CustomerPicker";
 import type { NewCustomer } from "../../src/features/customers/NewCustomerForm";
 import { listOwnerProfessionalServices, listOwnerServices } from "../../src/features/services/api";
 import { CategoryCards } from "../../src/features/services/CategoryCards";
@@ -62,7 +63,6 @@ export default function OwnerAppointmentFormScreen() {
   const [notes, setNotes] = useState("");
   const [agreedPrice, setAgreedPrice] = useState("");
   const [agreedDuration, setAgreedDuration] = useState("");
-  const [search, setSearch] = useState("");
   const [addingCustomer, setAddingCustomer] = useState(false);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [selectedProfessionalServiceId, setSelectedProfessionalServiceId] = useState<string | null>(null);
@@ -73,6 +73,8 @@ export default function OwnerAppointmentFormScreen() {
   const [needsConfirmation, setNeedsConfirmation] = useState<string[] | null>(null);
   const override = confirmedAt !== null && confirmedAt === selectedStartsAt;
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  // The customer field keeps what was typed while mounted: a new key forgets it with the rest of the form.
+  const [visit, setVisit] = useState(0);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
 
   // The owner Tabs navigator keeps this screen mounted when the user leaves it, so the form must forget itself: every open starts at
@@ -81,10 +83,10 @@ export default function OwnerAppointmentFormScreen() {
     useCallback(
       () => () => {
         setTrail(["customer"]);
+        setVisit((current) => current + 1);
         setFeedback(null);
         setLocalDate(formatInstantInShopTime(new Date()).localDate);
         setNotes("");
-        setSearch("");
         setAddingCustomer(false);
         setCategoryId(null);
         setSelectedServiceId(null);
@@ -165,9 +167,9 @@ export default function OwnerAppointmentFormScreen() {
     setSelectedStartsAt(null);
   };
 
-  const term = search.trim().toLowerCase();
-  const customers = (catalog.data?.customers ?? []).filter((customer) => !term || customer.fullName.toLowerCase().includes(term) || (customer.email ?? "").toLowerCase().includes(term));
-  const customer = catalog.data?.customers.find((candidate) => candidate.id === selectedCustomerId) ?? null;
+  // A customer just saved or found may not be in the catalogue yet: the pick itself names them meanwhile.
+  const [pickedCustomer, setPickedCustomer] = useState<PickedCustomer | null>(null);
+  const customer = catalog.data?.customers.find((candidate) => candidate.id === selectedCustomerId) ?? (pickedCustomer?.id === selectedCustomerId && pickedCustomer ? { fullName: pickedCustomer.name, id: pickedCustomer.id, phone: null } : null);
   const choice = choices.find((candidate) => candidate.professionalService.id === selectedProfessionalServiceId) ?? null;
   const onRequest = choice?.service?.priceOnRequest ?? false;
   const estimate = choice?.professionalService.durationOverrideMinutes ?? choice?.service?.durationMinutes ?? 30;
@@ -258,15 +260,14 @@ export default function OwnerAppointmentFormScreen() {
 
             {step === "customer" ? (
               <CustomerPicker
+                key={visit}
                 adding={addingCustomer}
                 create={createCustomer}
-                customers={customers.map((candidate) => ({ id: candidate.id, name: candidate.fullName }))}
                 findByName={(name) => findCustomersByName(supabase, name)}
                 onAddingChange={setAddingCustomer}
-                onPick={(picked) => chooseCustomer(picked.id)}
-                onSearch={setSearch}
-                search={search}
+                onPick={(picked) => { setPickedCustomer(picked); chooseCustomer(picked.id); }}
                 selectedId={selectedCustomerId}
+                shopId={shopId ?? undefined}
                 testIDs={{ add: "owner-new-customer", back: "owner-new-customer-back", form: "owner-new-customer", list: "owner-customer-list", search: "owner-customer-search" }}
               />
             ) : null}
