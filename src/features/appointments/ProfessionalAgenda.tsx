@@ -187,6 +187,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
         busy={busy}
         customerName={appointment.customerName}
                   note={marks.appointment(appointment.id)}
+                  warning={marks.appointmentWarning(appointment.id)?.text}
         key={appointment.id}
         onComplete={() => setStatus.mutate({
           ask: shouldAskPackagePaid(appointment, profile?.role === "owner" ? "owner" : "professional") && appointment.customerPackageId ? { id: appointment.customerPackageId, name: appointment.packageName ?? "" } : undefined,
@@ -269,6 +270,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
             appointment={openAppointment && openStart ? {
               customerName: openAppointment.customerName,
                 linkMark: marks.appointment(openAppointment.id),
+                linkWarning: marks.appointmentWarning(openAppointment.id)?.text,
               customerPhone: openAppointment.customerPhone,
               dateLabel: formatDateNumeric(openStart.localDate, language),
               id: openAppointment.id,

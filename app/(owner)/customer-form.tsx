@@ -9,6 +9,7 @@ import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { WarningMark } from "../../src/components/domain/WarningMark";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
@@ -89,6 +90,8 @@ function CustomerForm() {
   // A confirmed customer's name, e-mail and phone are their account's: the server refuses a change, so the fields only show them.
   const owned = Boolean(customer?.confirmedAt);
   const marks = useLinkMarks();
+  // The record being edited: its fields are name (0), e-mail (1), phone (2).
+  const warning = id ? marks.recordWarning(id) : null;
   const [matches, setMatches] = useState<CustomerNameMatch[]>([]);
   // A ref, not state: two taps in the same frame must not ask (or create) twice.
   const checking = useRef(false);
@@ -126,6 +129,7 @@ function CustomerForm() {
               <Card>
                 <View className="gap-3">
                   {customer?.avatarPath ? <View className="items-center"><Avatar name={customer.fullName} size={72} testID="customer-photo" uri={avatarUrl(supabase, customer.avatarPath)} /></View> : null}
+                  {warning ? <WarningMark action={warning.hint} onAction={() => field(warning.by === "email" ? 1 : 2).inputRef?.current?.focus()} testID="link-warning" text={warning.text} /> : null}
                   {marks.record(id) ? <Text className="text-sm font-sans text-neutral-700" testID="link-mark">{marks.record(id)}</Text> : null}
                   {owned ? <Text className="text-sm font-sans text-neutral-700" testID="customer-account-owned">{t("errors.codes.ACCOUNT_OWNED")}</Text> : null}
                   {id ? null : (
