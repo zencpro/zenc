@@ -169,3 +169,302 @@ end;
 $$;
 revoke all on function public.name_words(text), public.names_share(text, text), public.contact_hash(text), public.was_shown(uuid, uuid), public.undo_mismatched_joins() from public, anon, authenticated;
 select public.undo_mismatched_joins();
+
+-- Every Zenc answer a business gets: who asked, a keyed hash of what, and whether there was an account.
+create table public.zenc_lookups (
+  id bigint generated always as identity primary key,
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  actor uuid not null references auth.users(id) on delete cascade,
+  term_hash bytea not null,
+  found boolean not null,
+  at timestamptz not null default clock_timestamp()
+);
+create index zenc_lookups_shop_idx on public.zenc_lookups (shop_id, at);
+alter table public.zenc_lookups enable row level security;
+revoke all on table public.zenc_lookups from public, anon, authenticated;
+
+-- 30 an hour and 100 a day for a business, all its staff together. The same question by the same person within an hour is not a new one.
+create function public.count_lookup(p_shop uuid, p_contact text, p_found boolean) returns boolean
+language plpgsql security definer set search_path to '' as $$
+declare asked bytea := public.contact_hash(p_contact);
+begin
+  perform pg_advisory_xact_lock(hashtextextended('zenc:' || p_shop, 0));
+  delete from public.zenc_lookups where shop_id = p_shop and at < clock_timestamp() - interval '30 days';
+  if exists (select 1 from public.zenc_lookups l where l.shop_id = p_shop and l.actor = auth.uid() and l.term_hash = asked and l.found = p_found and l.at > clock_timestamp() - interval '1 hour') then
+    return true;
+  end if;
+  if (select count(*) from public.zenc_lookups l where l.shop_id = p_shop and l.at > clock_timestamp() - interval '1 hour') >= 30
+    or (select count(*) from public.zenc_lookups l where l.shop_id = p_shop and l.at > clock_timestamp() - interval '1 day') >= 100 then
+    return false;
+  end if;
+  insert into public.zenc_lookups (shop_id, actor, term_hash, found) values (p_shop, auth.uid(), asked, p_found);
+
+  return true;
+end;
+$$;
+
+-- The business the caller works in (`p_shop` for an owner; a professional has one) and, for a professional, who they are there.
+create function public.staff_scope(p_shop uuid, out shop uuid, out professional uuid)
+language plpgsql stable security definer set search_path to '' as $$
+begin
+  if p_shop is not null and public.is_shop_owner(p_shop) then
+    shop := p_shop;
+
+    return;
+  end if;
+  select p.shop_id, p.id into shop, professional from public.professionals p
+  where p.user_id = auth.uid() and p.active and (p_shop is null or p.shop_id = p_shop);
+  if shop is null then
+    raise exception using errcode = 'P0008', message = 'BOOKING_FORBIDDEN';
+  end if;
+end;
+$$;
+
+-- The customer step's own list: the recent ones, or those matching part of a name, number or e-mail, with today's visibility.
+create function public.search_shop_customers(p_shop uuid default null, p_term text default null)
+returns table (id uuid, full_name text, email text, phone text, has_account boolean)
+language plpgsql stable security definer set search_path to '' as $$
+declare
+  me record;
+  needle text := lower(extensions.unaccent(btrim(coalesce(p_term, ''))));
+  digits text := case when coalesce(p_term, '') ~ '[[:alpha:]@]' then '' else regexp_replace(coalesce(p_term, ''), '\D', '', 'g') end;
+  whole text := public.normalize_br_phone(digits);
+begin
+  select * into me from public.staff_scope(p_shop);
+
+  return query
+  select c.id, c.full_name, c.email, c.phone, c.user_id is not null
+  from public.customers c
+  left join lateral (select max(a.starts_at) as last_at from public.appointments a
+    where a.customer_id = c.id and (me.professional is null or a.professional_id = me.professional)) seen on true
+  where c.shop_id = me.shop and c.active and c.anonymized_at is null
+    and (me.professional is null or seen.last_at is not null or c.created_by_professional_id = me.professional)
+    and (needle = ''
+      or position(needle in lower(extensions.unaccent(c.full_name))) > 0
+      or position(needle in lower(coalesce(c.email, ''))) > 0
+      or (length(digits) >= 3 and (position(digits in coalesce(c.phone, '')) > 0 or (whole is not null and public.normalize_br_phone(c.phone) = whole))))
+  order by coalesce(seen.last_at, c.created_at) desc, c.full_name
+  limit 20;
+end;
+$$;
+
+-- A whole phone or e-mail: the account under it, confirmed e-mail only (nothing else could join it).
+create function public.account_by_contact(p_phone text, p_email text) returns uuid
+language sql stable security definer set search_path to '' as $$
+  select p.user_id from public.profiles p join auth.users u on u.id = p.user_id and u.email_confirmed_at is not null
+  where p.role = 'customer' and (lower(u.email) = p_email or (p_email is null and p.phone = p_phone))
+  limit 1;
+$$;
+
+create function public.show_name(p_customer uuid, p_account uuid) returns void
+language sql security definer set search_path to '' as $$
+  insert into public.zenc_shown (shop_id, actor, customer_id, account_id, contact_hash)
+  select c.shop_id, auth.uid(), c.id, p_account, public.contact_hash(c.phone) from public.customers c where c.id = p_customer;
+$$;
+
+-- The whole phone or e-mail typed by staff: the business's own customer with it, else whether an account has it (partial name only).
+create function public.lookup_contact(p_shop uuid, p_term text) returns jsonb
+language plpgsql security definer set search_path to '' as $$
+declare
+  me record;
+  mail text := case when lower(btrim(coalesce(p_term, ''))) ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then lower(btrim(p_term)) end;
+  number text := case when coalesce(p_term, '') !~ '[[:alpha:]@]' then public.normalize_br_phone(p_term) end;
+  rec public.customers%rowtype;
+  account uuid;
+  mine public.customers%rowtype;
+begin
+  select * into me from public.staff_scope(p_shop);
+  if mail is null and number is null then
+    return jsonb_build_object('status', 'invalid');
+  end if;
+
+  select * into rec from public.customers c
+  where c.shop_id = me.shop and c.active and c.anonymized_at is null
+    and (lower(c.email) = mail or public.normalize_br_phone(c.phone) = number)
+  order by (c.user_id is not null) desc, c.updated_at desc limit 1;
+  if rec.user_id is not null then
+    return jsonb_build_object('status', 'record', 'record', jsonb_build_object('id', rec.id, 'name', rec.full_name, 'has_account', true),
+      'account_name', case when public.record_private(rec.id) then public.partial_name(rec.user_id) end);
+  end if;
+
+  account := public.account_by_contact(number, mail);
+  if not public.count_lookup(me.shop, coalesce(mail, number), account is not null) then
+    return jsonb_build_object('status', 'limited') || case when rec.id is null then '{}'::jsonb
+      else jsonb_build_object('record', jsonb_build_object('id', rec.id, 'name', rec.full_name, 'has_account', false)) end;
+  end if;
+  if account is not null then
+    -- Served by a colleague, under another number: the business's own record.
+    select * into mine from public.customers c where c.shop_id = me.shop and c.user_id = account and c.active;
+    if mine.id is not null then
+      return jsonb_build_object('status', 'record', 'record', jsonb_build_object('id', mine.id, 'name', mine.full_name, 'has_account', true),
+        'account_name', case when public.record_private(mine.id) then public.partial_name(account) end);
+    end if;
+  end if;
+  if rec.id is not null then
+    if account is not null then perform public.show_name(rec.id, account); end if;
+
+    return jsonb_build_object('status', 'record', 'record', jsonb_build_object('id', rec.id, 'name', rec.full_name, 'has_account', false),
+      'account_name', case when account is not null then public.partial_name(account) end);
+  end if;
+  if account is null then
+    return jsonb_build_object('status', 'none');
+  end if;
+
+  return jsonb_build_object('status', 'account', 'account_name', public.partial_name(account));
+end;
+$$;
+
+-- "Samuel N. · já tem conta", picked: the business's record under the partial name and what staff typed. Only after that name was shown.
+create function public.pick_zenc_match(p_shop uuid, p_term text) returns jsonb
+language plpgsql security definer set search_path to '' as $$
+declare
+  me record;
+  mail text := case when position('@' in coalesce(p_term, '')) > 0 then lower(btrim(p_term)) end;
+  number text := case when coalesce(p_term, '') !~ '[[:alpha:]@]' then public.normalize_br_phone(p_term) end;
+  account uuid;
+  rec public.customers%rowtype;
+begin
+  select * into me from public.staff_scope(p_shop);
+  if not exists (select 1 from public.zenc_lookups l where l.shop_id = me.shop and l.actor = auth.uid() and l.found
+      and l.term_hash = public.contact_hash(coalesce(mail, number)) and l.at > clock_timestamp() - interval '1 hour') then
+    raise exception using errcode = 'P0070', message = 'LOOKUP_REQUIRED';
+  end if;
+  account := public.account_by_contact(number, mail);
+  if account is null then
+    raise exception using errcode = 'P0070', message = 'LOOKUP_REQUIRED';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('link:' || me.shop || ':' || account, 0));
+  select * into rec from public.customers c
+  where c.shop_id = me.shop and c.active and c.anonymized_at is null and (c.user_id = account or lower(c.email) = mail or public.normalize_br_phone(c.phone) = number)
+  order by (c.user_id = account) desc nulls last, c.updated_at desc limit 1;
+  if rec.id is null then
+    insert into public.customers (shop_id, full_name, email, phone, created_by_professional_id)
+    values (me.shop, public.partial_name(account), mail, number, me.professional) returning * into rec;
+  end if;
+  if rec.user_id is null then
+    perform public.show_name(rec.id, account);
+  end if;
+
+  return jsonb_build_object('id', rec.id, 'name', rec.full_name);
+end;
+$$;
+
+-- A record staff picked from the list: whose account its number or e-mail is, before booking it. Counts like any lookup.
+create function public.preview_record(p_customer uuid) returns jsonb
+language plpgsql security definer set search_path to '' as $$
+declare
+  me record;
+  rec public.customers%rowtype;
+  account uuid;
+  number text;
+begin
+  select * into rec from public.customers where id = p_customer;
+  select * into me from public.staff_scope(rec.shop_id);
+  if rec.id is null or not rec.active then
+    raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
+  end if;
+  if rec.user_id is not null then
+    return jsonb_build_object('account_name', case when public.record_private(rec.id) then public.partial_name(rec.user_id) end);
+  end if;
+  number := public.normalize_br_phone(rec.phone);
+  if number is null and rec.email is null then
+    return '{}'::jsonb;
+  end if;
+  account := public.account_by_contact(null, lower(rec.email));
+  if account is null and number is not null then
+    account := public.account_by_contact(number, null);
+  end if;
+  if not public.count_lookup(me.shop, coalesce(number, lower(rec.email)), account is not null) then
+    return jsonb_build_object('limited', true);
+  end if;
+  if account is null then
+    return '{}'::jsonb;
+  end if;
+  perform public.show_name(rec.id, account);
+
+  return jsonb_build_object('account_name', public.partial_name(account));
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION public.find_or_create_customer_internal(target_shop uuid, target_name text, target_email text, target_phone text, by_professional uuid)
+ RETURNS TABLE(id uuid, full_name text, has_account boolean)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  clean_name text := nullif(btrim(target_name), '');
+  clean_email text := lower(nullif(btrim(target_email), ''));
+  clean_phone text := coalesce(public.normalize_br_phone(target_phone), nullif(regexp_replace(coalesce(target_phone, ''), '\D', '', 'g'), ''));
+  account_id uuid;
+  found_row public.customers;
+begin
+  if clean_name is null then
+    raise exception using errcode = 'P0024', message = 'CUSTOMER_NAME_REQUIRED';
+  end if;
+  if clean_email is not null and clean_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception using errcode = 'P0025', message = 'CUSTOMER_EMAIL_INVALID';
+  end if;
+
+  if clean_email is not null then
+    select * into found_row from public.customers c where c.shop_id = target_shop and lower(c.email) = clean_email;
+    if found then
+      if not found_row.active then
+        raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
+      end if;
+      return query select found_row.id, found_row.full_name, found_row.user_id is not null;
+      return;
+    end if;
+
+    select u.id into account_id
+    from auth.users u
+    join public.profiles p on p.user_id = u.id and p.role = 'customer'
+    where lower(u.email) = clean_email and u.email_confirmed_at is not null;
+
+    -- "Has an account" is an answer about Zenc: it counts in the lookup limit, and past it nothing is said or joined.
+    if not public.count_lookup(target_shop, clean_email, account_id is not null) then
+      account_id := null;
+    end if;
+
+    if account_id is not null then
+      select * into found_row from public.customers c where c.shop_id = target_shop and c.user_id = account_id;
+      if found then
+        if not found_row.active then
+          raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
+        end if;
+        return query select found_row.id, found_row.full_name, found_row.user_id is not null;
+        return;
+      end if;
+    end if;
+  end if;
+
+  begin
+    insert into public.customers (shop_id, user_id, full_name, email, phone, created_by_professional_id)
+    values (target_shop, null, clean_name, clean_email, clean_phone, by_professional)
+    returning * into found_row;
+  exception when unique_violation then
+    -- A concurrent request created the same email first.
+    select * into found_row from public.customers c where c.shop_id = target_shop and lower(c.email) = clean_email;
+    if not found then
+      raise;
+    end if;
+  end;
+
+  -- An account's e-mail joins at once, through the same function as every join.
+  if account_id is not null and found_row.user_id is null then
+    begin
+      perform public.link_record(found_row.id, account_id, 'email');
+      select * into found_row from public.customers c where c.id = found_row.id;
+    exception when others then
+      raise warning 'customer link skipped: %', sqlerrm;
+    end;
+  end if;
+
+  return query select found_row.id, found_row.full_name, found_row.user_id is not null;
+end;
+$function$;
+
+revoke all on function public.count_lookup(uuid, text, boolean), public.staff_scope(uuid), public.account_by_contact(text, text), public.show_name(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.search_shop_customers(uuid, text), public.lookup_contact(uuid, text), public.pick_zenc_match(uuid, text), public.preview_record(uuid) from public, anon;
+grant execute on function public.search_shop_customers(uuid, text), public.lookup_contact(uuid, text), public.pick_zenc_match(uuid, text), public.preview_record(uuid) to authenticated;
