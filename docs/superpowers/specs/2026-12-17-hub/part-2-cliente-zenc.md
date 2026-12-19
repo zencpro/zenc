@@ -106,6 +106,12 @@ When a record joins an account: the account's phone wins; if the account has non
 - **Preview for records without account.** Picking one (from the recent list, a partial name, or "Novo cliente") whose phone or e-mail matches an account shows that account's partial name ("Conta Zenc: Marina A.") before the booking. It answers the same question as a lookup, so it **counts in the same limit**; otherwise typing numbers into new records would get names without any limit.
 - Rate limit, in a table of lookups (shop, staff user, hash of the term, found, time): 30 an hour and 100 a day per shop. On reaching it the field says "Limite de buscas na Zenc atingido. Cadastre o cliente manualmente.", "Novo cliente" keeps working, and no preview is shown. Bookings still link.
 
+**Changes by the user (2026-12-19), from testing:**
+- **Phone first.** The field invites the number; staff do not type a name to find someone. On a full number or e-mail: the shop's own customer with it, else the partial name with "já tem conta", else "Novo cliente" with the number filled in. The same in Gerenciar > Clientes > Novo.
+- **A record made by picking a Zenc match** holds the partial name and the typed number; its join counts as checked.
+- **Name guard.** A number-only join that nobody checked (staff booking on an old record, sign-in, phone change) happens only when the typed name and the account's name share a name. Otherwise nothing happens: no question, no notice. Confirmed e-mail and checked joins ignore names.
+- **Release:** 2b-1/2b-2 (PR #158) go to production only together with 2b-3, or after it.
+
 ## Linking a record to an account
 
 **Where it happens: in the database**, so it does not depend on the screen or on how staff picked the record.
