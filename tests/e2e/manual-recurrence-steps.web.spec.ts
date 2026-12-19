@@ -50,7 +50,12 @@ async function mockStaffRest(page: Page, role: Role, calls: { created: unknown[]
         { active: true, archived_at: null, email: null, full_name: "Dani Costa", id: "c2", phone: null, shop_id: shopId, user_id: null },
       ]);
     }
-    if (path.endsWith("/rpc/professional_search_customers")) return json(route, [{ email: null, full_name: "Walk In", has_account: false, id: "c-walk", phone: "11999990000" }]);
+    // The customer step: the owner names their business, a professional does not.
+    if (path.endsWith("/rpc/search_shop_customers")) {
+      const rows = (route.request().postDataJSON() as { p_shop: string | null }).p_shop === null ? [["c-walk", "Walk In"]] : [["c1", "Ana Souza"], ["c2", "Dani Costa"]];
+
+      return json(route, rows.map(([id, name]) => ({ email: null, full_name: name, has_account: false, id, phone: null })));
+    }
     if (path.endsWith("/rpc/get_my_professional_profile")) {
       return json(route, [{ avatar_url: null, bio: null, chair_rental_amount_cents: null, chair_rental_frequency: null, commission_percent: "40.00", compensation_type: "commission", id: professionalId, name: "Browser Professional", shop_id: shopId }]);
     }

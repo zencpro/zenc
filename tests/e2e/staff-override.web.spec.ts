@@ -32,6 +32,8 @@ async function mockOwnerRest(page: Page, calls: Record<string, unknown>, bookFai
     if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
     if (path.endsWith("/rpc/list_owner_professionals")) return json(route, [{ active: true, archived_at: null, id: "b1", name: "Bruno Professional", shop_id: shop, user_id: null }]);
     if (path.endsWith("/customers")) return json(route, customers);
+    // The customer step searches on the server.
+    if (path.endsWith("/rpc/search_shop_customers")) return json(route, customers.map((c) => ({ email: c.email, full_name: c.full_name, has_account: false, id: c.id, phone: c.phone })));
     if (path.endsWith("/rpc/find_customers_by_name")) return json(route, options.matches ?? []);
     if (path.endsWith("/rpc/owner_find_or_create_customer")) {
       calls.create = route.request().postDataJSON();
