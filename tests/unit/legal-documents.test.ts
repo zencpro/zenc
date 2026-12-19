@@ -108,6 +108,8 @@ describe("the text for records joining accounts", () => {
     "primeiro nome e a inicial do sobrenome",
     "Não reconheço",
     "Use sempre o seu próprio telefone",
+    "ao menos um nome em comum",
+    "A equipe de um estabelecimento pode informar o seu telefone ou e-mail completo",
   ])("the privacy policy says: %s", (phrase) => {
     expect(text("privacy")).toContain(phrase);
   });
