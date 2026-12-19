@@ -12,11 +12,12 @@ $$;
 create function pg_temp.run(sql text) returns text language plpgsql as $$
 declare n integer;
 begin execute sql; get diagnostics n = row_count; return 'ok:' || n; exception when others then return sqlstate; end $$;
+-- The nickname is a name of the account, so the records typed "Typed N" pass the name guard (tested in 103).
 create function pg_temp.signup(n integer, phone text default null, confirmed boolean default true) returns void language sql as $$
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, last_sign_in_at, created_at, updated_at, raw_user_meta_data,
     confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
   values ('00000000-0000-0000-0000-000000000000', pg_temp.u(n), 'authenticated', 'authenticated', 't97-' || n || '@example.com', 'x', case when confirmed then now() end, now(), now(), now(),
-    jsonb_strip_nulls(jsonb_build_object('phone', phone, 'full_name', 'Account ' || n || ' Surname')), '', '', '', '', '', '', '', '')
+    jsonb_strip_nulls(jsonb_build_object('phone', phone, 'full_name', 'Account ' || n || ' Surname', 'nickname', 'Typed')), '', '', '', '', '', '', '', '')
 $$;
 -- A record only the shop knows.
 create function pg_temp.walkin(shop integer, n integer, phone text default null, email text default null) returns uuid language sql as $$

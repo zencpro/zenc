@@ -30,13 +30,14 @@ insert into name_case values
   ('Zeca', 'José Carlos', false),
   ('Jo', 'Joana Prado', false),
   ('Lu', 'Luciana Prado', false),
+  ('Gabi', 'Gabriela Santos', false),
   -- Doubtful joins the rule does make: a shared surname, and one name that starts another.
   ('José Silva', 'Marina Silva', true),
   ('Mari', 'Mario Souza', true),
   ('Maria', 'Mariana Costa', true),
   ('Ana', 'Anabela Reis', true),
   ('Rafa', 'Rafaela Dias', true),
-  ('Gabi Jorge', 'Gabriela Santos', true);
+  ('Rafinha', 'Rafaela Dias', false);
 
 select is(public.names_share(typed, account), shares, coalesce(nullif(typed, ''), '(empty)') || ' / ' || account) from name_case;
 
@@ -89,6 +90,23 @@ select public.update_my_profile('Samuel Neres', '81911103010');
 select is((select count(*)::int from public.appointments), 0, 'nor on a phone change');
 reset role;
 select is((select count(*)::int from public.customer_links where user_id = pg_temp.u(10)), 0, 'nothing is written');
+
+-- Joins 0117 had already made between such names are undone, without blocking.
+reset role;
+select pg_temp.signup(20, 'Samuel Neres', '81911103020'), pg_temp.signup(21, 'Marina Alves', '81911103021');
+select pg_temp.walkin(20, 'Mario', '81911103020'), pg_temp.walkin(21, 'Marina', '81911103021');
+insert into public.appointments (shop_id, professional_id, customer_id, professional_service_id, service_id, starts_at, ends_at, occupied_until, status, source, service_name_snapshot, service_duration_minutes_snapshot, service_price_cents_snapshot, professional_buffer_minutes_snapshot)
+select pg_temp.id(1, 1), pg_temp.id(2, 1), pg_temp.id(3, n), pg_temp.id(5, 1), pg_temp.id(4, 1), now() + n * interval '1 day', now() + n * interval '1 day' + interval '30 minutes', now() + n * interval '1 day' + interval '30 minutes', 'scheduled', 'owner', 'Cut', 30, 1000, 0 from generate_series(20, 21) n;
+update public.customers set user_id = pg_temp.u(20) where id = pg_temp.id(3, 20);
+update public.customers set user_id = pg_temp.u(21) where id = pg_temp.id(3, 21);
+insert into public.customer_links (shop_id, customer_id, user_id, matched_by, typed_name, typed_phone)
+select pg_temp.id(1, 1), pg_temp.id(3, n), pg_temp.u(n), 'phone', c.full_name, c.phone from generate_series(20, 21) n join public.customers c on c.id = pg_temp.id(3, n);
+select is(public.undo_mismatched_joins(), 1, 'only the one between different names');
+select is(pg_temp.owner_of(pg_temp.id(3, 20)), null, 'it is the shop''s record again');
+select is((select ended_reason from public.customer_links where customer_id = pg_temp.id(3, 20)), 'name_mismatch', 'written down');
+select is(pg_temp.owner_of(pg_temp.id(3, 21)), pg_temp.u(21), 'the other stays');
+select pg_temp.as_user(pg_temp.u(20));
+select is((select count(*)::int from public.appointments), 0, 'the account no longer sees it');
 
 select * from finish();
 rollback;
