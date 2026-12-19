@@ -6,13 +6,20 @@ import { Button } from "../../components/ui/Button";
 import { Input, useFieldChain } from "../../components/ui/Input";
 import { PhoneInput } from "../../components/ui/MaskedInputs";
 import type { CustomerNameMatch } from "./api";
+import { ContactLookupResult } from "./ContactLookupResult";
 import { DuplicateCustomerDialog } from "./DuplicateCustomerDialog";
+import { useContactLookup } from "./use-contact-lookup";
 
 export type NewCustomer = { email: string; name: string; phone: string };
 
 // "Novo cliente" typed right inside a booking (only the name is required), with the warning about a second customer of the same name.
-export function NewCustomerForm({ busy = false, findByName, onCreate, onUse, testIDPrefix }: {
+export function NewCustomerForm({ busy = false, findByName, initial, onCreate, onUse, onUseContact, shopId, testIDPrefix }: {
   busy?: boolean;
+  // What was typed in the search.
+  initial?: NewCustomer;
+  // "Use this one" on what the typed number or e-mail found, and the business whose customers are looked up (see CustomerPicker).
+  onUseContact?: (customer: { id: string; name: string }) => void;
+  shopId?: string | null;
   // Customers of the shop with the same name: asked before creating one without an e-mail.
   findByName?: (name: string) => Promise<CustomerNameMatch[]>;
   onCreate: (customer: NewCustomer) => void;
@@ -21,9 +28,11 @@ export function NewCustomerForm({ busy = false, findByName, onCreate, onUse, tes
 }) {
   const { t } = useTranslation();
   const field = useFieldChain(3);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [phone, setPhone] = useState(initial?.phone ?? "");
+  // The number (else the e-mail) is looked up before a name is asked: nobody registers a second person over an account unseen.
+  const { contact, lookup } = useContactLookup(onUseContact ? shopId : undefined, phone || email);
   const [matches, setMatches] = useState<CustomerNameMatch[]>([]);
   // A ref, not state: two taps in the same frame must not ask twice (and create twice).
   const checking = useRef(false);
@@ -52,9 +61,10 @@ export function NewCustomerForm({ busy = false, findByName, onCreate, onUse, tes
     <>
       <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("professionalBook.newCustomer")}</Text>
       <View className="gap-3">
-        <Input {...field(0)} label={t("professional.agenda.bookCustomerName")} onChangeText={setName} placeholder={t("examples.fullName")} testID={`${testIDPrefix}-name`} value={name} />
-        <Input {...field(1)} autoCapitalize="none" keyboardType="email-address" label={t("professional.agenda.bookEmail")} onChangeText={setEmail} placeholder={t("examples.email")} testID={`${testIDPrefix}-email`} value={email} />
-        <PhoneInput {...field(2)} label={t("professional.agenda.bookPhone")} onChangeValue={setPhone} testID={`${testIDPrefix}-phone`} value={phone} />
+        <PhoneInput {...field(0)} label={t("professional.agenda.bookPhone")} onChangeValue={setPhone} testID={`${testIDPrefix}-phone`} value={phone} />
+        <ContactLookupResult contact={contact} lookup={lookup} onPick={(customer) => onUseContact?.(customer)} shopId={shopId} />
+        <Input {...field(1)} label={t("professional.agenda.bookCustomerName")} onChangeText={setName} placeholder={t("examples.fullName")} testID={`${testIDPrefix}-name`} value={name} />
+        <Input {...field(2)} autoCapitalize="none" keyboardType="email-address" label={t("professional.agenda.bookEmail")} onChangeText={setEmail} placeholder={t("examples.email")} testID={`${testIDPrefix}-email`} value={email} />
         {name.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDPrefix}-no-email`}>{t("professional.agenda.bookNoEmailHint")}</Text> : null}
         <Button disabled={busy || name.trim() === ""} label={t("book.continue")} onPress={() => void next()} testID={`${testIDPrefix}-customer-continue`} />
       </View>

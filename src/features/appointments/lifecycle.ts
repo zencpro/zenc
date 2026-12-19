@@ -61,15 +61,17 @@ export function rescheduleAppointment(
 export const HISTORY_PAGE_SIZE = 20;
 
 // The business and the professional come in the same query: no lookup per item, whatever the number of businesses.
-const CUSTOMER_COLUMNS = `${appointmentColumns}, professionals(name), shops(id, name, slug, phone, whatsapp, self_booking_enabled, timezone, address_cep, address_street, address_number, address_complement, address_district, address_city, address_state, address_city_ibge)`;
+const CUSTOMER_COLUMNS = `${appointmentColumns}, professionals(name), shops(id, name, slug, phone, whatsapp, self_booking_enabled, timezone, address_cep, address_street, address_number, address_complement, address_district, address_city, address_state, address_city_ibge), locked_for_account, refusable_by_account`;
 
-type CustomerAppointmentRow = AppointmentRow & { professionals?: { name: string } | null; shops?: (Record<string, unknown> & { self_booking_enabled?: boolean }) | null };
+type CustomerAppointmentRow = AppointmentRow & { locked_for_account?: boolean; refusable_by_account?: boolean; professionals?: { name: string } | null; shops?: (Record<string, unknown> & { self_booking_enabled?: boolean }) | null };
 
-function toCustomerAppointment({ professionals, shops, ...row }: CustomerAppointmentRow): Appointment {
+function toCustomerAppointment({ locked_for_account: locked, professionals, refusable_by_account: refusable, shops, ...row }: CustomerAppointmentRow): Appointment {
   const { self_booking_enabled: selfBooking, ...business } = shops ?? {};
 
   return {
     ...toAppointment(row),
+    ...(locked ? { locked: true } : {}),
+    ...(refusable ? { refusable: true } : {}),
     ...(shops ? { business: { ...business, selfBooking: selfBooking !== false } as Appointment["business"] } : {}),
     ...(professionals ? { professionalName: professionals.name } : {}),
   };

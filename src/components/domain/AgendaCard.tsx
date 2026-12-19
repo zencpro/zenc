@@ -6,6 +6,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { StatusBadge } from "./StatusBadge";
 import type { AppointmentStatus } from "./StatusBadge";
+import { WarningMark } from "./WarningMark";
 
 export type AgendaCardProps = {
   actions: QuickActions;
@@ -14,6 +15,10 @@ export type AgendaCardProps = {
   appointmentId: string;
   busy: boolean;
   customerName: string;
+  // "Agendado pela conta …" or "Telefone não reconhecido …".
+  note?: string | null;
+  // "Telefone não reconhecido pelo cliente": stands out, unlike the note.
+  warning?: string | null;
   onComplete: () => void;
   onConfirm: () => void;
   onNoShow: () => void;
@@ -27,7 +32,7 @@ export type AgendaCardProps = {
 };
 
 // Only what the day needs at a glance; tapping the top part opens the details pop-up.
-export function AgendaCard({ actions, awaitingPrice = false, appointmentId, busy, customerName, onComplete, onConfirm, onNoShow, onOpen, packageName, status, subtitle, testPrefix, timeLabel }: AgendaCardProps) {
+export function AgendaCard({ actions, awaitingPrice = false, appointmentId, busy, customerName, note, onComplete, onConfirm, onNoShow, onOpen, packageName, status, subtitle, testPrefix, timeLabel, warning }: AgendaCardProps) {
   const { t } = useTranslation();
   const hasActions = actions.confirm || actions.complete || actions.noShow;
 
@@ -40,6 +45,8 @@ export function AgendaCard({ actions, awaitingPrice = false, appointmentId, busy
             <StatusBadge status={status} />
           </View>
           <Text className="text-base font-sans-medium text-ink">{customerName}</Text>
+          {note ? <Text className="text-sm font-sans text-neutral-700" testID={`${testPrefix}-link-mark-${appointmentId}`}>{note}</Text> : null}
+          {warning ? <WarningMark testID={`${testPrefix}-refused-${appointmentId}`} text={warning} /> : null}
           {subtitle ? <Text className="text-sm font-sans text-neutral-600">{subtitle}</Text> : null}
           {awaitingPrice ? (
             <View className="flex-row self-start rounded-full bg-warning-400/30 px-3 py-1" testID={`${testPrefix}-price-tag-${appointmentId}`}>

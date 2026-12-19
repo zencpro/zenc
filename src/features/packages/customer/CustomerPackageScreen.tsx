@@ -9,6 +9,8 @@ import { SkeletonBlock } from "../../../components/domain/SkeletonLoader";
 import { Screen } from "../../../components/ui/Screen";
 import { RefreshableScrollView } from "../../../components/ui/RefreshableScrollView";
 import { errorMessage } from "../../../i18n/errors";
+import { RefuseItem } from "../../account/RefuseItem";
+import { BusinessContact } from "../../shops/BusinessContact";
 import { useCurrentShop } from "../../shops/CurrentShopProvider";
 import { useOpenOnBusiness } from "../../shops/open-on-business";
 import { SelfBookingOffNotice, useSelfBookingOff } from "../../shops/SelfBookingOff";
@@ -43,7 +45,9 @@ export function CustomerPackageScreen() {
             {detail.error ? <EmptyState title={errorMessage(detail.error, t, t("owner.packages.notFound"))} /> : null}
             {bookingOff && detail.data?.status === "active" ? <SelfBookingOffNotice /> : null}
             {detail.data?.shopName ? <Text className="text-base font-sans-semibold text-ink">{detail.data.shopName}</Text> : null}
-            {detail.data ? <PackageDetail detail={detail.data} onBookItem={bookingOff ? undefined : (item) => openOn(business, `/me/package-book?id=${detail.data.id}&serviceId=${item.serviceId}`)} role="customer" /> : null}
+            {detail.data?.locked && detail.data.status === "active" && detail.data.shopContact ? <BusinessContact contact={detail.data.shopContact} /> : null}
+            {detail.data ? <PackageDetail detail={detail.data} onBookItem={bookingOff || detail.data.locked ? undefined : (item) => openOn(business, `/me/package-book?id=${detail.data.id}&serviceId=${item.serviceId}`)} role="customer" /> : null}
+            {detail.data?.refusable ? <RefuseItem onDone={back} packageId={detail.data.id} /> : null}
           </View>
         </View>
       </RefreshableScrollView>

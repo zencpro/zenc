@@ -22,6 +22,8 @@ Part of [the Zenc hub spec](../2026-12-17-hub-design.md).
 - A phone-only match shows only what is ahead or still active; the older history stays with the shop. An e-mail match shows everything.
 - Lookup is exact only, shows a partial name, is limited to 30 an hour and 100 a day per shop with a visible message, the phone is unique, and support can release a number.
 
+Decided by the user later (2026-12-18): **the automatic phone join applies to every account**, existing ones included, with a confirmed e-mail; the migration itself joins nothing. Refused phone attempts count towards the change limit. A phone-only record does not merge into a record of the account that has no completed visit the account booked (it would lift the restrictions).
+
 ## What the code does today
 
 | Fact | Where |
@@ -83,6 +85,7 @@ When a record joins an account: the account's phone wins; if the account has non
 - The app calls it right before the first action that needs a row: confirming a booking, requesting a package or a plan.
 - `list_active_packages` no longer requires a row (any signed-in account).
 - `handle_new_auth_user` copies the signup phone to the profile when it is valid and free.
+- A taken phone is refused on the signup form itself (decision E): `signup_phone_available`, called once on submit and only with a phone; 20 checks an hour per address and 100 in all, counted per clock hour with a keyed hash of the address, kept 7 days (`signup_phone_checks`, readable by `service_role` to see abuse). The trigger and the unique index still settle two signups at once.
 
 ## The customer's screens, Zenc-wide
 
@@ -102,6 +105,13 @@ When a record joins an account: the account's phone wins; if the account has non
   - Otherwise it returns only the partial name. Picking it registers a record holding the partial name and the term the staff typed; the booking links it. Never `user_id`, the other contact or the photo.
 - **Preview for records without account.** Picking one (from the recent list, a partial name, or "Novo cliente") whose phone or e-mail matches an account shows that account's partial name ("Conta Zenc: Marina A.") before the booking. It answers the same question as a lookup, so it **counts in the same limit**; otherwise typing numbers into new records would get names without any limit.
 - Rate limit, in a table of lookups (shop, staff user, hash of the term, found, time): 30 an hour and 100 a day per shop. On reaching it the field says "Limite de buscas na Zenc atingido. Cadastre o cliente manualmente.", "Novo cliente" keeps working, and no preview is shown. Bookings still link.
+
+**Changes by the user (2026-12-19), from testing:**
+- **Phone first.** The field invites the number; staff do not type a name to find someone. On a full number or e-mail: the shop's own customer with it, else the partial name with "já tem conta", else "Novo cliente" with the number filled in. The same in Gerenciar > Clientes > Novo.
+- **A record made by picking a Zenc match** holds the partial name and the typed number; its join counts as checked.
+- **Name guard.** A number-only join that nobody checked (staff booking on an old record, sign-in, phone change) happens only when the typed name and the account's name share a name. Otherwise nothing happens: no question, no notice. Confirmed e-mail and checked joins ignore names.
+- **Release:** 2b-1/2b-2 (PR #158) go to production only together with 2b-3, or after it.
+- **One acceptance:** the legal version 2026-12-18 covers #158 and 2b-3 (released together). A daily job (`purge_contact_logs`) keeps the periods the policy states: lookups 30 days, shown names 1 day, signup counts 7.
 
 ## Linking a record to an account
 
@@ -176,6 +186,8 @@ A phone-only join is direct. Someone who signs up with another person's number, 
 
 **What still remains after the proof rule:**
 
+- Staff learn that a number has an account by making a real booking on a record that carries it (the record then shows an account). Accepted (user, 2026-12-18); the lookup limit of 2b-3 does not cover this path.
+
 - The wrong account sees where and when the person will be, including what the shop books for them later, and keeps seeing it until the shop corrects the number or support acts.
 - It can book in its own name on that record (the shop sees "Agendado pela conta ..." with the partial name) and becomes confirmed if it attends and the visit is closed. That takes going to the shop.
 - It also becomes confirmed if staff mark as completed a booking it made and did not attend, instead of "não compareceu".
@@ -187,7 +199,7 @@ The change limit does not cover a **new** account, whose first number is free: t
 
 The message says "Este número já está em outra conta. Se ele é seu, fale com a Zenc" (contato@); support releases it with a service-role function that logs the release. No automatic takeover, no SMS yet.
 
-Changing the phone now reveals bookings, so it is limited to **once a day and 3 times in 30 days**, counted in a log of changes; support can lift it. The first phone ever set on an account is not counted. Clearing the number and setting another counts, or the limit could be walked around.
+Changing the phone now reveals bookings, so accepted changes are limited to **once a day and 3 times in 30 days**, counted in a log; support can lift it. The first phone ever set on an account is not counted. Clearing the number and setting another counts, or the limit could be walked around. A number another account holds is refused and **3 refusals a day** are allowed per account (user's decision, 2026-12-18); a refusal at signup does not count.
 
 ## Other functions and documents
 
@@ -208,7 +220,10 @@ Three (approved 2026-12-18):
 
 - **2a-i, the account** (`0115_zenc_account.sql`): normalisation, `profiles.phone`, the confirmed mark and the sync (protection N lives here: without it, linking by e-mail would show a shop the account's data), data migration with history, the complete merge, e-mail claim at sign-in, signup phone, profile save without a record, account screen, read-only name and phone in the owner's form for confirmed customers. Screens stay per business.
 - **2a-ii, Zenc-wide screens** (`0116`): no record on visit; agenda, plans, packages, notifications and profile across businesses with the name on each item; actions on the item's address; packages listable without a record.
-- **2b, staff field and linking** (`0117_customer_links.sql`): shop search, Zenc lookup, preview and limit, `customer_links`, phone joins, the restrictions, `hidden_from_customer`, "Não reconheço", the phone change limit, "Agendado pela conta", notices, **the customer photo (`customers.avatar_path`)**, privacy text.
+- **2b, in three (approved 2026-12-18):**
+  - **2b-1, the links in the database** (`0117_customer_links.sql`): `customer_links`, joins at booking, sale, plan, sign-in and phone change, decisions K, M, N, O, "Não reconheço", merge, deletion, export. Not released without 2b-2.
+  - **2b-2, the customer and the notices:** "Falar com a loja", "Não reconheço", the two notices, "Agendado pela conta" and the staff mark, privacy policy and terms.
+  - **2b-3, the staff field** (`0118`): shop search, Zenc lookup, preview and limit (the "has an account" answer of registering an e-mail counts in it), customer photo.
 
 **Confirmed, for records that already had an account** when 2a-i ships: a booking with source `customer`, or a completed visit. The others keep exactly the name and phone they had. The data migration copies the account's name and phone to confirmed records only, and every replaced value goes to `customer_phone_history` (which holds names too).
 

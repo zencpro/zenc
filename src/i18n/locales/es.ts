@@ -119,6 +119,7 @@ export const es: DeepStringRecord<typeof en> = {
       title: "Crear cuenta",
     },
     validation: {
+      phoneTaken: "Este teléfono ya está en otra cuenta. Usa otro o déjalo en blanco. Si es tuyo, habla con Zenc.",
       passwordMismatch: "Las contraseñas no coinciden.",
       acceptTerms: "Acepta los términos y la política de privacidad para continuar.",
       email: "Introduce un correo válido.",
@@ -126,7 +127,7 @@ export const es: DeepStringRecord<typeof en> = {
       fullNameTooLong: "Usa hasta 100 caracteres.",
       password: "Usa al menos 8 caracteres.",
       nickname: "Usa hasta 30 caracteres.",
-      phone: "Introduce un teléfono válido.",
+      phone: "Indica código de área + número",
     },
   },
   home: {
@@ -410,6 +411,8 @@ export const es: DeepStringRecord<typeof en> = {
     remaining_other: "faltan {{count}} servicios",
   },
   notifications: {
+    appointment_booked_for_you: { body: "{{serviceName}} · {{date}}", title: "{{business}} reservó una cita para ti" },
+    records_found: { body: "Añadimos a tu cuenta citas que establecimientos ya habían registrado para ti.", title: "Encontramos citas para ti" },
     appointment_awaiting_price: { body: "{{serviceName}}, {{customerName}}, {{date}}. Acuerda el valor por WhatsApp y confirma.", title: "Nueva cita a convenir" },
     appointment_awaiting_confirmation: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Pendiente de confirmación" },
     appointment_booked: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Nueva cita" },
@@ -496,6 +499,8 @@ export const es: DeepStringRecord<typeof en> = {
     yourData: "Tus datos",
   },
   shop: { bookedByBusiness: "Las reservas las hace el negocio", call: "Llamar", contactToChange: "Para cambiar esta cita, contacta al establecimiento.", whatsapp: "WhatsApp" },
+  links: { checkContact: "Comprueba el correo con el cliente", checkPhone: "Comprueba el número con el cliente", nameWithAccount: "{{name}} (reservado por la cuenta {{account}})", accountBooked: "Reservado por la cuenta {{name}}", accountRecord: "Cuenta Zenc: {{name}}", refusedContact: "Contacto no reconocido por el cliente", refusedPhone: "Teléfono no reconocido por el cliente", lockedBody: "Reservado por el establecimiento. Para cambiarlo, habla con ellos.", notNow: "Ahora no", refuse: "No lo reconozco", refuseAppointmentBody: "Esta cita sale de tu cuenta. Si nunca reservaste por tu cuenta en ese establecimiento, sale todo lo que registró para ti. No recibe aviso; el registro sigue con él, marcado como no reconocido.", refuseError: "No se pudo completar. Inténtalo de nuevo.", refusePackageBody: "Este paquete sale de tu cuenta. Si nunca reservaste por tu cuenta en ese establecimiento, sale todo lo que registró para ti. No recibe aviso; el registro sigue con él.", refuseTitle: "¿No reconoces esto?", seeAgenda: "Ver agenda", talkToThem: "Habla con el establecimiento." },
+  staffField: { hasAccount: "ya tiene cuenta", label: "Teléfono del cliente", limit: "Límite de búsquedas en Zenc alcanzado. Registra al cliente manualmente.", limitPicked: "No se puede comprobar ahora si este número tiene cuenta Zenc.", limitTitle: "Límite de búsquedas en Zenc alcanzado", none: "Ningún cliente con este número.", pickError: "No se pudo elegir. Inténtalo de nuevo.", placeholder: "(81) 99999-9999, nombre o correo", previewBody: "La cita aparecerá en la cuenta de esta persona. Comprueba que es quien atiendes." },
   zencAccount: { phoneTaken: "Ese celular ya está en otra cuenta, por eso no se guardó en esta. Indica otro número en Mis datos.", phoneTakenAction: "Abrir Mis datos" },
   webPush: {
     deniedBody: "Permite las notificaciones de este sitio en la configuración del navegador y recarga la página.",
@@ -586,7 +591,7 @@ export const es: DeepStringRecord<typeof en> = {
     staffLogin: "Soy del equipo, entrar",
     staffLoginHint: "Equipo: ingresa abajo.",
   },
-  legal: { gate: { accept: "He leído y acepto", body: "Para continuar, lea y acepte las versiones actuales de los documentos a continuación.", error: "No se pudo registrar la aceptación. Inténtelo de nuevo.", title: "Actualizamos nuestros términos" }, link: { business: "Contrato del establecimiento", privacy: "Política de privacidad", terms: "Términos de uso" }, ptOnlyNote: "Este documento está en portugués, el idioma oficial del servicio. Escríbanos si necesita ayuda para entenderlo.", version: "Versión {{version}}" },
+  legal: { gate: { changes: "Qué cambió: las citas que un establecimiento registró con tu correo o teléfono pueden pasar a tu cuenta; quien escriba tu teléfono o correo completo ve que tienes cuenta, con el nombre y la inicial del apellido; lo demás solo cuando se confirme el vínculo; puedes decir \"No lo reconozco\"; usa siempre tu propio teléfono.", accept: "He leído y acepto", body: "Para continuar, lea y acepte las versiones actuales de los documentos a continuación.", error: "No se pudo registrar la aceptación. Inténtelo de nuevo.", title: "Actualizamos nuestros términos" }, link: { business: "Contrato del establecimiento", privacy: "Política de privacidad", terms: "Términos de uso" }, ptOnlyNote: "Este documento está en portugués, el idioma oficial del servicio. Escríbanos si necesita ayuda para entenderlo.", version: "Versión {{version}}" },
   owner: {
     appearance: {
       otherColor: "Otro color",
@@ -846,7 +851,7 @@ export const es: DeepStringRecord<typeof en> = {
       updateError: "No se pudo actualizar el profesional.",
     },
     customers: {
-      noEmailHint: "Sin correo, el cliente no verá sus citas en la app.",
+      noEmailHint: "Sin correo, el cliente solo ve sus citas en la app si su cuenta tiene el mismo celular.",
       newTitle: "Nuevo cliente",
       editTitle: "Editar cliente",
       notFound: "Cliente no encontrado.",
@@ -1380,6 +1385,8 @@ export const es: DeepStringRecord<typeof en> = {
       OWNER_STATUS_REQUEST_FAILED: "No se pudo actualizar el estado de la cita.",
       PHONE_TAKEN: "Este número ya está en otra cuenta. Si es tuyo, escribe a Zenc (contato@zencpro.com.br).",
       ACCOUNT_OWNED: "El cliente cambia estos datos en su cuenta Zenc.",
+      LINK_UNCONFIRMED: "El establecimiento reservó esto. Para cambiarlo, habla con el establecimiento.",
+      PHONE_CHANGE_LIMIT: "Límite alcanzado: hasta 3 números rechazados al día y 1 cambio al día (3 en 30 días). Inténtalo más tarde o habla con Zenc (contato@zencpro.com.br).",
       PROFILE_INVALID: "Introduce tu nombre y un teléfono válido.",
       RECURRENCE_INVALID: "Elige una regla de recurrencia válida dentro de 90 días.",
       RECURRENCE_PRICE_INVALID: "Ingresa un precio de recurrencia válido.",

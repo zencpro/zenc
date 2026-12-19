@@ -17,6 +17,18 @@ describe("normalizeLocale", () => {
 });
 
 describe("buildMessage", () => {
+  it("says the business booked a time, under the business's name", () => {
+    expect(withShopName(buildMessage("appointment.booked_for_you", "pt", { service_name: "Corte", starts_at: "2026-08-17T12:00:00Z" }), "Loja")).toEqual({ body: expect.stringContaining("Agendou um horário para você: Corte em "), title: "Loja" });
+  });
+
+  it.each([
+    ["pt", "Maria (agendado pela conta Marina A.)"],
+    ["en", "Maria (booked by the account Marina A.)"],
+    ["es", "Maria (reservado por la cuenta Marina A.)"],
+  ])("names the account next to the record's name (%s)", (locale, name) => {
+    expect(buildMessage("staff.booked", locale, { booked_by_account: "Marina A.", customer_name: "Maria", service_name: "Corte", starts_at: "2026-08-17T12:00:00Z" }).body).toContain(name);
+  });
+
   it.each([
     ["appointment.booked", "en", "Appointment booked"],
     ["appointment.booked", "pt", "Agendamento confirmado"],

@@ -74,6 +74,41 @@ describe("the account is the source on the customer's own screens", () => {
     await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("update_my_profile", { p_full_name: "Marina Alves", p_nickname: null, p_phone: "81999991234" }));
   });
 
+  it("says on the field that a number is not one, and saves nothing", async () => {
+    const view = await show(AccountScreen);
+
+    await waitFor(() => expect(view.getByTestId("profile-name").props.value).toBe("Marina Alves"));
+    await fireEvent.changeText(view.getByTestId("profile-phone"), "81000000");
+    await fireEvent.press(view.getByTestId("profile-save"));
+    expect(view.getByText("Informe DDD + número")).toBeTruthy();
+    expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
+    await fireEvent.changeText(view.getByTestId("profile-phone"), "8133334444");
+    expect(view.queryByText("Informe DDD + número")).toBeNull();
+  });
+
+  it("keeps what is being typed when the shop's record arrives later", async () => {
+    let arrive: (rows: never[]) => void = () => undefined;
+    jest.mocked(listMyCustomers).mockReturnValue(new Promise((resolve) => { arrive = resolve as never; }));
+    const view = await show(AccountScreen);
+
+    await waitFor(() => expect(view.getByTestId("profile-name").props.value).toBe("Marina Alves"));
+    await fireEvent.changeText(view.getByTestId("profile-name"), "Marina Souza");
+    await fireEvent.changeText(view.getByTestId("profile-phone"), "81000000");
+    await act(async () => { arrive([record] as never[]); await new Promise((resolve) => setTimeout(resolve, 20)); });
+
+    expect(view.getByTestId("profile-name").props.value).toBe("Marina Souza");
+    expect(view.getByTestId("profile-phone").props.value).not.toBe("(81) 99999-1234");
+  });
+
+  it("still saves a number stored before the rule, sent back unchanged", async () => {
+    mockProfile = { ...mockProfile, phone: "14155550100" };
+    const view = await show(AccountScreen);
+
+    await waitFor(() => expect(view.getByTestId("profile-name").props.value).toBe("Marina Alves"));
+    await fireEvent.press(view.getByTestId("profile-save"));
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("update_my_profile", expect.objectContaining({ p_phone: "14155550100" })));
+  });
+
   it("names the person by the account in the profile menu", async () => {
     const view = await show(CustomerProfileScreen);
 
@@ -88,6 +123,14 @@ describe("the account is the source on the customer's own screens", () => {
     expect(toDomainError({ code: "P0067" }).code).toBe("ACCOUNT_OWNED");
     expect(i18n.t("errors.codes.PHONE_TAKEN")).toBe("Este número já está em outra conta. Se ele é seu, fale com a Zenc (contato@zencpro.com.br).");
     expect(i18n.t("errors.codes.ACCOUNT_OWNED")).toBe("O cliente altera esses dados na conta Zenc.");
+  });
+
+  it.each([
+    ["P0068", "LINK_UNCONFIRMED", "Isto foi marcado pelo estabelecimento. Para mudar, fale com o estabelecimento."],
+    ["P0069", "PHONE_CHANGE_LIMIT", "Limite atingido: até 3 números recusados por dia e 1 troca por dia (3 em 30 dias). Tente mais tarde ou fale com a Zenc (contato@zencpro.com.br)."],
+  ])("explains %s", (sql, code, text) => {
+    expect(toDomainError({ code: sql }).code).toBe(code);
+    expect(i18n.t(`errors.codes.${code}` as never)).toBe(text);
   });
 
   it("claims the walk-in history once when the customer area opens", async () => {

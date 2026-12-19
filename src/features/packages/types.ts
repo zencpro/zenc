@@ -1,3 +1,4 @@
+import type { BusinessContactInfo } from "../shops/BusinessContact";
 export type PackageService = { priceCents: number; quantity: number; serviceId: string; serviceName: string };
 
 // A catalogue package: what the business offers.
@@ -49,4 +50,4 @@ export type PackageAppointment = {
   status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show";
 };
 
-export type SoldPackageDetail = SoldPackage & { appointments: PackageAppointment[]; shopTimezone?: string; validityDays: number | null };
+export type SoldPackageDetail = SoldPackage & { appointments: PackageAppointment[]; locked?: boolean; refusable?: boolean; shopContact?: BusinessContactInfo; shopTimezone?: string; validityDays: number | null };

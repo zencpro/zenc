@@ -3,7 +3,7 @@ import type { LegalDocument } from "../types";
 export const businessDocument: LegalDocument = {
   kind: "business",
   title: "Contrato do Estabelecimento",
-  version: "2026-11-26",
+  version: "2026-12-18",
   sections: [
     {
       id: "objeto",
@@ -25,6 +25,8 @@ export const businessDocument: LegalDocument = {
       paragraphs: [
         "Manter dados, horários, serviços e preços corretos; honrar os agendamentos confirmados; usar a plataforma de forma lícita; manter a confidencialidade das contas de sua equipe.",
         "O Estabelecimento deve fornecer aos seus clientes o seu próprio aviso de privacidade sobre os registros de atendimento que controla, e responde pelas observações que seus profissionais registram sobre clientes.",
+        "Cadastre clientes apenas com os dados que eles informaram. Um cadastro com telefone ou e-mail pode ser ligado à conta Zenc da pessoa, que passa a ver o que o Estabelecimento registrou para ela. Confira o contato antes de agendar e corrija o cadastro se ele estiver errado.",
+        "Use a consulta por telefone ou e-mail apenas para atender a própria pessoa, nunca para descobrir quem tem conta. Escolha a conta encontrada somente depois de conferir o nome com ela.",
       ],
     },
     {
@@ -32,6 +34,7 @@ export const businessDocument: LegalDocument = {
       title: "4. Papéis no tratamento de dados pessoais",
       paragraphs: [
         "Quanto aos registros de atendimento dos clientes do Estabelecimento (agendamentos, observações, histórico), o Estabelecimento é CONTROLADOR e a Zenc é OPERADORA (art. 39 da LGPD). Quanto à conta Zenc dos clientes, aos registros de acesso e aos dados de erro, a Zenc é controladora, nos termos da Política de Privacidade.",
+        "Enquanto a ligação entre um cadastro e uma conta Zenc não é confirmada, o Estabelecimento vê os dados que ele mesmo digitou e, da conta, somente o primeiro nome com a inicial do sobrenome. Depois de confirmada, o nome e o telefone vêm da conta do cliente e só ele os altera. O cliente pode recusar um item, que fica marcado como não reconhecido.",
       ],
     },
     {

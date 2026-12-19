@@ -77,7 +77,7 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 select lives_ok($$ select public.update_my_profile('T11 Renamed', '+55 11 91111-2222') $$, 'update_my_profile runs');
 select is(
   (select pg_get_function_result('public.update_my_profile(text, text, text)'::regprocedure)),
-  'void', 'update_my_profile returns nothing (nobody used the arbitrary row it returned)'
+  'json', 'update_my_profile answers only errors it must not raise (null on success)'
 );
 select is((select count(*)::int from public.customers where id = '77000000-0000-0000-0000-000000000001' and full_name = 'T11 Customer' and phone is null), 1, 'untouched');
 select is((select count(*)::int from public.customers where user_id = '70000000-0000-0000-0000-000000000002' and full_name = 'T11 Renamed' and phone = '11911112222'), 1,

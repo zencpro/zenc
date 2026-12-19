@@ -22,6 +22,7 @@ export default function AcceptTermsScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{t("legal.gate.title")}</Text>
             <Text className="text-base font-sans text-neutral-700">{t("legal.gate.body")}</Text>
+            {pending.includes("privacy") ? <Text className="text-sm font-sans text-neutral-700" testID="gate-changes">{t("legal.gate.changes")}</Text> : null}
             <LegalLinks kinds={pending} testIDPrefix="gate-link" />
             <Button disabled={accept.isPending || pending.length === 0} label={t("legal.gate.accept")} onPress={() => accept.mutate(pending)} size="lg" testID="gate-accept" />
             <SignOutButton />

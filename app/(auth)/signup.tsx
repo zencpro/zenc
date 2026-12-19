@@ -12,7 +12,7 @@ import { Button } from "../../src/components/ui/Button";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { PhoneInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
-import { signUpCustomer } from "../../src/features/auth/api";
+import { signUpCustomer, signupPhoneAvailable } from "../../src/features/auth/api";
 import { parseSignupInput } from "../../src/features/auth/validation";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
 import { errorMessage } from "../../src/i18n/errors";
@@ -46,6 +46,10 @@ export default function SignupScreen() {
     setServerError(null);
     setIsSubmitting(true);
     try {
+      if (parsed.value.phone && !(await signupPhoneAvailable(supabase, parsed.value.phone))) {
+        setErrors({ phone: "auth.validation.phoneTaken" });
+        return;
+      }
       const { needsEmailConfirmation } = await signUpCustomer(supabase, parsed.value, Linking.createURL("/"));
       setConfirmationSent(needsEmailConfirmation);
     } catch (caught) {
@@ -81,7 +85,7 @@ export default function SignupScreen() {
             <Input {...field(0)} autoCapitalize="words" autoComplete="name" error={fieldError("fullName")} label={t("common.fullName")} onChangeText={set("fullName")} placeholder={t("examples.fullName")} testID="signup-name" value={form.fullName} />
             <Input {...field(1)} autoCapitalize="words" error={fieldError("nickname")} label={t("common.nicknameOptional")} onChangeText={set("nickname")} placeholder={t("examples.nickname")} testID="signup-nickname" value={form.nickname} />
             <Input {...field(2)} autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" error={fieldError("email")} label={t("common.email")} onChangeText={set("email")} placeholder={t("examples.email")} testID="signup-email" value={form.email} />
-            <PhoneInput {...field(3)} error={fieldError("phone")} label={t("common.phoneOptional")} onChangeValue={set("phone")} testID="signup-phone" value={form.phone} />
+            <PhoneInput {...field(3)} error={fieldError("phone")} label={t("common.phoneOptional")} onChangeValue={(value) => { set("phone")(value); setErrors((current) => ({ ...current, phone: undefined })); }} testID="signup-phone" value={form.phone} />
             <Input {...field(4)} autoComplete="new-password" error={fieldError("password")} label={t("common.password")} onChangeText={set("password")} secureTextEntry testID="signup-password" textContentType="newPassword" value={form.password} />
             <Input {...field(5)} autoComplete="new-password" error={fieldError("confirmPassword")} label={t("auth.signup.confirmPassword")} onChangeText={set("confirmPassword")} secureTextEntry onSubmitEditing={() => !isSubmitting && void submit()} returnKeyType="go" testID="signup-confirm-password" textContentType="newPassword" value={form.confirmPassword} />
             <Pressable
@@ -103,7 +107,7 @@ export default function SignupScreen() {
               <Button label={t("legal.link.terms")} onPress={() => router.push("/termos")} size="sm" testID="signup-read-terms" variant="ghost" />
             </View>
             <Toast message={serverError ?? ""} onDismiss={() => setServerError(null)} variant="error" visible={serverError !== null} />
-            <Button disabled={isSubmitting} label={t("auth.signup.submit")} onPress={submit} size="lg" />
+            <Button disabled={isSubmitting} label={t("auth.signup.submit")} onPress={submit} size="lg" testID="signup-submit" />
             <Button label={t("auth.signup.haveAccount")} onPress={() => router.replace("/login")} variant="ghost" />
           </View>
         </View>

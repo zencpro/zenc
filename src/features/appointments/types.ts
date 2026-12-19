@@ -58,6 +58,9 @@ export type AppointmentBusiness = {
 export type Appointment = {
   // Present only in the customer's lists.
   business?: AppointmentBusiness;
+  // Booked by the business on a join nothing confirmed: no changes from here. `refusable`: "Não reconheço" applies.
+  locked?: boolean;
+  refusable?: boolean;
   professionalName?: string | null;
   // Set for an appointment that belongs to a sold package.
   customerPackageItemId: string | null;

@@ -151,6 +151,7 @@ for (const clock of CLOCKS) {
         if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
         if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
         if (path.endsWith("/rpc/list_owner_professionals")) return json(route, [{ active: true, archived_at: null, id: "b1", name: "Bruno Professional", shop_id: shop, user_id: null }]);
+        if (path.endsWith("/rpc/search_shop_customers")) return json(route, [{ email: "ana@x.com", full_name: "Ana Customer", has_account: false, id: "c1", phone: null }, { email: null, full_name: "Caio Customer", has_account: false, id: "c2", phone: "11999990000" }]);
         if (path.endsWith("/customers")) {
           return json(route, [
             { active: true, archived_at: null, email: "ana@x.com", full_name: "Ana Customer", id: "c1", phone: null, shop_id: shop, user_id: null },

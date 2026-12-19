@@ -120,6 +120,7 @@ export const en = {
       title: "Create account",
     },
     validation: {
+      phoneTaken: "This phone number is already on another account. Use another or leave it empty. If it is yours, contact Zenc.",
       passwordMismatch: "Passwords do not match.",
       acceptTerms: "Accept the terms and privacy policy to continue.",
       email: "Enter a valid email.",
@@ -127,7 +128,7 @@ export const en = {
       fullNameTooLong: "Use up to 100 characters.",
       password: "Use at least 8 characters.",
       nickname: "Use up to 30 characters.",
-      phone: "Enter a valid phone number.",
+      phone: "Enter area code + number",
     },
   },
   home: {
@@ -411,6 +412,8 @@ export const en = {
     remaining_other: "{{count}} services left",
   },
   notifications: {
+    appointment_booked_for_you: { body: "{{serviceName}} · {{date}}", title: "{{business}} booked a time for you" },
+    records_found: { body: "We added to your account appointments that businesses had already recorded for you.", title: "We found appointments for you" },
     appointment_awaiting_price: { body: "{{serviceName}}, {{customerName}}, {{date}}. Agree the price on WhatsApp and confirm.", title: "New appointment, price on request" },
     appointment_awaiting_confirmation: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "Awaiting confirmation" },
     appointment_booked: { body: "{{customerName}} · {{serviceName}} · {{date}}", title: "New appointment" },
@@ -497,6 +500,8 @@ export const en = {
     yourData: "Your data",
   },
   shop: { bookedByBusiness: "The business makes the bookings", call: "Call", contactToChange: "To change this appointment, contact the shop.", whatsapp: "WhatsApp" },
+  links: { checkContact: "Check the e-mail with the customer", checkPhone: "Check the number with the customer", nameWithAccount: "{{name}} (booked by the account {{account}})", accountBooked: "Booked by the account {{name}}", accountRecord: "Zenc account: {{name}}", refusedContact: "Contact not recognised by the customer", refusedPhone: "Phone not recognised by the customer", lockedBody: "Booked by the business. To change it, talk to them.", notNow: "Not now", refuse: "I don't recognise this", refuseAppointmentBody: "This appointment leaves your account. If you never booked at this business yourself, everything it recorded for you leaves too. It is not notified; the record stays with it, marked as not recognised.", refuseError: "Could not finish. Try again.", refusePackageBody: "This package leaves your account. If you never booked at this business yourself, everything it recorded for you leaves too. It is not notified; the record stays with it.", refuseTitle: "Don't recognise this?", seeAgenda: "See agenda", talkToThem: "Talk to the business." },
+  staffField: { hasAccount: "has an account", label: "Customer's phone", limit: "Zenc search limit reached. Register the customer by hand.", limitPicked: "We cannot check right now whether this number has a Zenc account.", limitTitle: "Zenc search limit reached", none: "No customer with this number.", pickError: "Could not pick them. Try again.", placeholder: "(81) 99999-9999, name or e-mail", previewBody: "The appointment will show on this person's account. Check it is who you are serving." },
   zencAccount: { phoneTaken: "That phone number is already on another account, so it was not saved on this one. Add another number in My details.", phoneTakenAction: "Open My details" },
   webPush: {
     deniedBody: "Allow notifications for this site in your browser settings, then reload the page.",
@@ -587,7 +592,7 @@ export const en = {
     staffLogin: "I'm staff, sign in",
     staffLoginHint: "Staff: sign in below.",
   },
-  legal: { gate: { accept: "I have read and accept", body: "To continue, read and accept the current versions of the documents below.", error: "Could not record your acceptance. Please try again.", title: "We updated our terms" }, link: { business: "Business agreement", privacy: "Privacy policy", terms: "Terms of use" }, ptOnlyNote: "This document is in Portuguese, the official language of the service. Ask us if you need help understanding it.", version: "Version {{version}}" },
+  legal: { gate: { changes: "What changed: appointments a business recorded with your e-mail or phone may join your account; a business that types your full phone or e-mail sees that you have an account, with your first name and last initial; the rest only once the link is confirmed; you can say \"I don't recognise this\"; always use your own phone.", accept: "I have read and accept", body: "To continue, read and accept the current versions of the documents below.", error: "Could not record your acceptance. Please try again.", title: "We updated our terms" }, link: { business: "Business agreement", privacy: "Privacy policy", terms: "Terms of use" }, ptOnlyNote: "This document is in Portuguese, the official language of the service. Ask us if you need help understanding it.", version: "Version {{version}}" },
   owner: {
     appearance: {
       otherColor: "Other colour",
@@ -847,7 +852,7 @@ export const en = {
       updateError: "Unable to update professional.",
     },
     customers: {
-      noEmailHint: "Without an e-mail the customer will not see their appointments in the app.",
+      noEmailHint: "Without an e-mail, the customer only sees the appointments in the app if their account has the same phone number.",
       newTitle: "New customer",
       editTitle: "Edit customer",
       notFound: "Customer not found.",
@@ -1381,6 +1386,8 @@ export const en = {
       OWNER_STATUS_REQUEST_FAILED: "Unable to update the appointment status.",
       PHONE_TAKEN: "This number is already on another account. If it is yours, contact Zenc (contato@zencpro.com.br).",
       ACCOUNT_OWNED: "The customer changes this on their Zenc account.",
+      LINK_UNCONFIRMED: "The business booked this. To change it, talk to the business.",
+      PHONE_CHANGE_LIMIT: "Limit reached: up to 3 refused numbers a day and 1 change a day (3 in 30 days). Try again later or contact Zenc (contato@zencpro.com.br).",
       PROFILE_INVALID: "Enter your name and a valid phone number.",
       RECURRENCE_INVALID: "Choose a valid recurrence rule and 90-day window.",
       RECURRENCE_PRICE_INVALID: "Enter a valid recurrence price.",
