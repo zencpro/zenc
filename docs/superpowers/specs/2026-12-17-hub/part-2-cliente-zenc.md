@@ -111,6 +111,7 @@ When a record joins an account: the account's phone wins; if the account has non
 - **A record made by picking a Zenc match** holds the partial name and the typed number; its join counts as checked.
 - **Name guard.** A number-only join that nobody checked (staff booking on an old record, sign-in, phone change) happens only when the typed name and the account's name share a name. Otherwise nothing happens: no question, no notice. Confirmed e-mail and checked joins ignore names.
 - **Release:** 2b-1/2b-2 (PR #158) go to production only together with 2b-3, or after it.
+- **One acceptance:** the legal version 2026-12-18 covers #158 and 2b-3 (released together). A daily job (`purge_contact_logs`) keeps the periods the policy states: lookups 30 days, shown names 1 day, signup counts 7.
 
 ## Linking a record to an account
 

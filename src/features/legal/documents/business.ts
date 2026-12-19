@@ -26,6 +26,7 @@ export const businessDocument: LegalDocument = {
         "Manter dados, horários, serviços e preços corretos; honrar os agendamentos confirmados; usar a plataforma de forma lícita; manter a confidencialidade das contas de sua equipe.",
         "O Estabelecimento deve fornecer aos seus clientes o seu próprio aviso de privacidade sobre os registros de atendimento que controla, e responde pelas observações que seus profissionais registram sobre clientes.",
         "Cadastre clientes apenas com os dados que eles informaram. Um cadastro com telefone ou e-mail pode ser ligado à conta Zenc da pessoa, que passa a ver o que o Estabelecimento registrou para ela. Confira o contato antes de agendar e corrija o cadastro se ele estiver errado.",
+        "Use a consulta por telefone ou e-mail apenas para atender a própria pessoa, nunca para descobrir quem tem conta. Escolha a conta encontrada somente depois de conferir o nome com ela.",
       ],
     },
     {

@@ -591,7 +591,7 @@ export const pt: DeepStringRecord<typeof en> = {
     staffLogin: "Sou da equipe, entrar",
     staffLoginHint: "Equipe: entre abaixo.",
   },
-  legal: { gate: { changes: "O que mudou: horários que um estabelecimento registrou com o seu e-mail ou telefone passam para a sua conta; o estabelecimento vê pouco sobre você até a ligação ser confirmada; você pode dizer \"Não reconheço\"; use sempre o seu próprio telefone.", accept: "Li e aceito", body: "Para continuar, leia e aceite as versões atuais dos documentos abaixo.", error: "Não foi possível registrar o aceite. Tente novamente.", title: "Atualizamos nossos termos" }, link: { business: "Contrato do Estabelecimento", privacy: "Política de Privacidade", terms: "Termos de Uso" }, ptOnlyNote: "Este documento está em português.", version: "Versão {{version}}" },
+  legal: { gate: { changes: "O que mudou: horários que um estabelecimento registrou com o seu e-mail ou telefone podem passar para a sua conta; quem digitar o seu telefone ou e-mail completo vê que você tem conta, com o primeiro nome e a inicial do sobrenome; o restante só depois que a ligação é confirmada; você pode dizer \"Não reconheço\"; use sempre o seu próprio telefone.", accept: "Li e aceito", body: "Para continuar, leia e aceite as versões atuais dos documentos abaixo.", error: "Não foi possível registrar o aceite. Tente novamente.", title: "Atualizamos nossos termos" }, link: { business: "Contrato do Estabelecimento", privacy: "Política de Privacidade", terms: "Termos de Uso" }, ptOnlyNote: "Este documento está em português.", version: "Versão {{version}}" },
   owner: {
     appearance: {
       otherColor: "Outra cor",

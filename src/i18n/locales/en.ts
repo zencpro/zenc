@@ -592,7 +592,7 @@ export const en = {
     staffLogin: "I'm staff, sign in",
     staffLoginHint: "Staff: sign in below.",
   },
-  legal: { gate: { changes: "What changed: appointments a business recorded with your e-mail or phone join your account; the business sees little about you until that is confirmed; you can say \"I don't recognise this\"; always use your own phone.", accept: "I have read and accept", body: "To continue, read and accept the current versions of the documents below.", error: "Could not record your acceptance. Please try again.", title: "We updated our terms" }, link: { business: "Business agreement", privacy: "Privacy policy", terms: "Terms of use" }, ptOnlyNote: "This document is in Portuguese, the official language of the service. Ask us if you need help understanding it.", version: "Version {{version}}" },
+  legal: { gate: { changes: "What changed: appointments a business recorded with your e-mail or phone may join your account; a business that types your full phone or e-mail sees that you have an account, with your first name and last initial; the rest only once the link is confirmed; you can say \"I don't recognise this\"; always use your own phone.", accept: "I have read and accept", body: "To continue, read and accept the current versions of the documents below.", error: "Could not record your acceptance. Please try again.", title: "We updated our terms" }, link: { business: "Business agreement", privacy: "Privacy policy", terms: "Terms of use" }, ptOnlyNote: "This document is in Portuguese, the official language of the service. Ask us if you need help understanding it.", version: "Version {{version}}" },
   owner: {
     appearance: {
       otherColor: "Other colour",

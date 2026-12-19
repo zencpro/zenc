@@ -171,5 +171,14 @@ reset role;
 select is((select count(*)::int from public.zenc_lookups where at < now() - interval '30 days'), 0, 'another business''s old lookups are gone too');
 select is((select count(*)::int from public.zenc_shown where shown_at < now() - interval '1 day'), 0, 'and old shown names');
 
+-- And by themselves once a day, with nobody asking: the periods the privacy policy states.
+insert into public.zenc_lookups (shop_id, actor, term_hash, found, at) values (pg_temp.id(1, 2), pg_temp.u(2), '\x02', false, now() - interval '31 days');
+insert into public.signup_phone_checks (window_start, source, checks) values (date_trunc('hour', now() - interval '8 days'), '\x02', 1);
+select public.purge_contact_logs();
+select is((select count(*)::int from public.zenc_lookups where at < now() - interval '30 days'), 0, 'lookups past 30 days');
+select is((select count(*)::int from public.signup_phone_checks where window_start < now() - interval '7 days'), 0, 'signup counts past 7 days');
+select pg_temp.as_user(pg_temp.u(1));
+select is(pg_temp.run('select public.purge_contact_logs()'), '42501', 'nobody calls it by hand');
+
 select * from finish();
 rollback;

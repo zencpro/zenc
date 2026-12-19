@@ -109,7 +109,12 @@ describe("the text for records joining accounts", () => {
     "Não reconheço",
     "Use sempre o seu próprio telefone",
     "ao menos um nome em comum",
-    "A equipe de um estabelecimento pode informar o seu telefone ou e-mail completo",
+    "Qualquer estabelecimento que digite o seu telefone ou e-mail completo",
+    "e nada mais",
+    "até 30 dessas consultas por hora e 100 por dia",
+    "um código derivado do telefone ou e-mail consultado",
+    "A sua foto só aparece para o estabelecimento depois que a ligação é confirmada",
+    "em que ninguém da equipe conferiu o seu nome",
   ])("the privacy policy says: %s", (phrase) => {
     expect(text("privacy")).toContain(phrase);
   });
@@ -117,5 +122,7 @@ describe("the text for records joining accounts", () => {
   it("tells the customer and the business their part", () => {
     expect(text("terms")).toContain("telefone de outra pessoa");
     expect(text("business")).toContain("ligado à conta Zenc");
+    expect(text("business")).toContain("nunca para descobrir quem tem conta");
+    expect(text("business")).toContain("somente depois de conferir o nome com ela");
   });
 });

@@ -652,3 +652,19 @@ drop trigger profiles_sync_customers on public.profiles;
 create trigger profiles_sync_customers after update of full_name, phone, avatar_path on public.profiles for each row execute function public.sync_account_to_customers();
 
 update public.customers c set avatar_path = p.avatar_path from public.profiles p where p.user_id = c.user_id and c.confirmed_at is not null;
+
+-- The periods the privacy policy states hold even when nobody asks anything: lookups 30 days, shown names 1 day, signup counts 7.
+create function public.purge_contact_logs() returns void
+language sql security definer set search_path to '' as $$
+  delete from public.zenc_lookups where at < clock_timestamp() - interval '30 days';
+  delete from public.zenc_shown where shown_at < clock_timestamp() - interval '1 day';
+  delete from public.signup_phone_checks where window_start < clock_timestamp() - interval '7 days';
+$$;
+revoke all on function public.purge_contact_logs() from public, anon, authenticated;
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    execute $sql$select cron.schedule('zenc-purge-contact-logs', '17 3 * * *', 'select public.purge_contact_logs();')$sql$;
+  end if;
+end;
+$$;

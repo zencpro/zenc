@@ -340,6 +340,8 @@ drop function public.show_name(uuid, uuid);
 drop function public.lookup_contact(uuid, text);
 drop function public.pick_zenc_match(uuid, text);
 drop function public.preview_record(uuid);
+do $$ begin if exists (select 1 from pg_extension where extname = 'pg_cron') then perform cron.unschedule('zenc-purge-contact-logs'); end if; end $$;
+drop function public.purge_contact_logs();
 drop table public.zenc_shown;
 drop table public.zenc_lookups;
 alter table public.customers drop column avatar_path;
