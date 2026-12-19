@@ -22,6 +22,6 @@
 - [x] 1. Name guard and checked joins (`103_name_guard.sql`).
 - [x] 2. Search, lookup, preview, pick, limits, e-mail answer, concurrency (`104_staff_field.sql`).
 - [x] 3. `CustomerPicker` owns the search and the lookup, phone first; every flow uses it; "Novo cliente" prefilled; the name dialog before a booking.
-- [ ] 4. Gerenciar > Clientes > Novo (owner) and "Novo cliente" on the professional's clients screen; late data never overwrites typing.
+- [x] 4. Gerenciar > Clientes > Novo (owner) and "Novo cliente" on the professional's clients screen; late data never overwrites typing.
 - [ ] 5. Customer photo on the two detail screens (`105_customer_photo.sql`).
 - [ ] 6. Spec, rollback, dev database, gates, screenshots, push, report.

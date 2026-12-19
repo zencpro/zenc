@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,10 @@ import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
 import { formatDateLabel } from "../../../src/lib/i18n/format";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 import { useRefreshAll } from "../../../src/lib/use-refresh";
+import { professionalFindOrCreateCustomer } from "../../../src/features/appointments/professional-booking";
+import { findCustomersByName } from "../../../src/features/customers/api";
+import { NewCustomerForm } from "../../../src/features/customers/NewCustomerForm";
+import type { NewCustomer } from "../../../src/features/customers/NewCustomerForm";
 
 const CLIENTS_PAGE_SIZE = 50;
 
@@ -31,6 +35,19 @@ export default function ClientsScreen() {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [onlyLapsed, setOnlyLapsed] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const queryClient = useQueryClient();
+  const open = (customer: { id: string }) => {
+    setAdding(false);
+    router.push(`/clients/${customer.id}`);
+  };
+  const create = useMutation({
+    mutationFn: (input: NewCustomer) => professionalFindOrCreateCustomer(supabase, input),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["my-clients"] });
+      open(created);
+    },
+  });
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), 300);
@@ -54,6 +71,15 @@ export default function ClientsScreen() {
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("professional.clients.title")}</Text>
           <View className="w-full max-w-[420px] gap-3">
+            {adding ? (
+              <>
+                <NewCustomerForm busy={create.isPending} findByName={(name) => findCustomersByName(supabase, name)} onCreate={(input) => create.mutate(input)} onUse={open} onUseContact={open} shopId={null} testIDPrefix="client-new" />
+                {create.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(create.error, t, t("owner.appointmentForm.newCustomerError"))}</Text> : null}
+                <Button label={t("common.cancel")} onPress={() => { create.reset(); setAdding(false); }} testID="client-new-back" variant="ghost" />
+              </>
+            ) : (
+              <Button label={t("owner.appointmentForm.newCustomer")} onPress={() => setAdding(true)} testID="client-new" variant="outline" />
+            )}
             <SearchInput label={t("professional.clients.searchLabel")} onChangeText={setSearch} placeholder={t("examples.search")} testID="client-search" value={search} />
             <View className="flex-row gap-2">
               <Button label={t("professional.clients.filterAll")} onPress={() => setOnlyLapsed(false)} size="sm" testID="clients-filter-all" variant={onlyLapsed ? "outline" : "dark"} />
