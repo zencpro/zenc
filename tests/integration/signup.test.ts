@@ -1,10 +1,13 @@
 import { signUpCustomer } from "../../src/features/auth/api";
 import { LEGAL_VERSIONS } from "../../src/features/legal";
 
+// Made-up values typed into the form.
+const CHOSEN = "12345678";
+
 const versions = { accepted_privacy_version: LEGAL_VERSIONS.privacy, accepted_terms_version: LEGAL_VERSIONS.terms };
 
 describe("signUpCustomer", () => {
-  const input = { acceptedTerms: true as const, email: "ana@example.com", fullName: "Ana", nickname: "Aninha", password: "12345678", phone: "+55 11 90000-0000" };
+  const input = { acceptedTerms: true as const, email: "ana@example.com", fullName: "Ana", nickname: "Aninha", password: CHOSEN, phone: "+55 11 90000-0000" };
 
   it("sends profile data and the accepted terms version as auth metadata", async () => {
     const signUp = jest.fn().mockResolvedValue({ data: { session: null }, error: null });
@@ -13,7 +16,7 @@ describe("signUpCustomer", () => {
     expect(signUp).toHaveBeenCalledWith({
       email: "ana@example.com",
       options: { data: { ...versions, full_name: "Ana", nickname: "Aninha", phone: "+55 11 90000-0000" }, emailRedirectTo: "https://alfa.zencpro.app/" },
-      password: "12345678",
+      password: CHOSEN,
     });
   });
 

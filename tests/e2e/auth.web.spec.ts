@@ -3,6 +3,10 @@ import { expect, test } from "./fixtures";
 
 import { customerRow, customerUserId, json, mockCustomerRest, signInAsCustomer } from "./customer-helpers";
 
+// Made-up values typed into the form.
+const CHOSEN = "correct-password";
+const OTHER = "brand-new-1";
+
 test("a customer can sign in and land on the home tab", async ({ page }) => {
   let signInPayload: Record<string, unknown> | null = null;
 
@@ -29,12 +33,12 @@ test("a customer can sign in and land on the home tab", async ({ page }) => {
 
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill("customer@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("correct-password");
+  await page.getByLabel("Password", { exact: true }).fill(CHOSEN);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page.getByRole("heading", { name: "Hi, Browser" })).toBeVisible();
   await expect(page.getByTestId("tab-book")).toBeVisible();
-  expect(signInPayload).toMatchObject({ email: "customer@example.test", password: "correct-password" });
+  expect(signInPayload).toMatchObject({ email: "customer@example.test", password: CHOSEN });
 });
 
 test("an owner can sign in and lands on the agenda with the owner tabs", async ({ page }) => {
@@ -57,14 +61,14 @@ test("an owner can sign in and lands on the agenda with the owner tabs", async (
 
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill("owner@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("correct-password");
+  await page.getByLabel("Password", { exact: true }).fill(CHOSEN);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL(/\/agenda/);
   await expect(page.getByTestId("tab-manage")).toBeVisible();
   await expect(page.getByTestId("tab-revenue")).toBeVisible();
   await expect(page.getByRole("link", { name: "Book an appointment" })).not.toBeVisible();
-  expect(signInPayload).toMatchObject({ email: "owner@example.test", password: "correct-password" });
+  expect(signInPayload).toMatchObject({ email: "owner@example.test", password: CHOSEN });
 });
 
 test("a visitor can request a password reset", async ({ page }) => {
@@ -107,8 +111,8 @@ test("a visitor can create an account and is asked to confirm their email", asyn
   await page.getByTestId("signup-email").fill("Ana@Example.test");
   await page.getByTestId("signup-nickname").fill("Aninha");
   await page.getByTestId("signup-phone").fill("11900000000");
-  await page.getByTestId("signup-password").fill("correct-password");
-  await page.getByTestId("signup-confirm-password").fill("correct-password");
+  await page.getByTestId("signup-password").fill(CHOSEN);
+  await page.getByTestId("signup-confirm-password").fill(CHOSEN);
   await page.getByRole("checkbox", { name: "I accept the terms and privacy policy" }).click();
   await page.getByRole("button", { name: "Create account" }).click();
 
@@ -117,7 +121,7 @@ test("a visitor can create an account and is asked to confirm their email", asyn
   expect(signUpPayload).toMatchObject({
     data: { accepted_privacy_version: LEGAL_VERSIONS.privacy, accepted_terms_version: LEGAL_VERSIONS.terms, full_name: "Ana Silva", nickname: "Aninha", phone: "11900000000" },
     email: "ana@example.test",
-    password: "correct-password",
+    password: CHOSEN,
   });
 });
 
@@ -131,7 +135,7 @@ test("signup requires accepting the terms and sends nothing otherwise", async ({
   await page.goto("/signup");
   await page.getByLabel("Full name").fill("Ana Silva");
   await page.getByLabel("Email", { exact: true }).fill("ana@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("correct-password");
+  await page.getByLabel("Password", { exact: true }).fill(CHOSEN);
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page.getByText("Accept the terms and privacy policy to continue.")).toBeVisible();
@@ -179,15 +183,15 @@ test("the recovery link opens the new-password screen, saves it and returns to l
 
   await page.goto(`/reset-password${recoveryHash()}`);
   await expect(page.getByRole("heading", { name: "New password" })).toBeVisible();
-  await page.getByTestId("reset-new").fill("brand-new-1");
+  await page.getByTestId("reset-new").fill(OTHER);
   await page.getByTestId("reset-confirm").fill("different-1");
   await expect(page.getByTestId("reset-submit")).toBeDisabled();
-  await page.getByTestId("reset-confirm").fill("brand-new-1");
+  await page.getByTestId("reset-confirm").fill(OTHER);
   await page.getByTestId("reset-submit").click();
 
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByText("Password reset. Sign in with your new password.")).toBeVisible();
-  expect(updated).toMatchObject({ password: "brand-new-1" });
+  expect(updated).toMatchObject({ password: OTHER });
   expect(loggedOutGlobally).toBe(true);
 });
 
@@ -203,8 +207,8 @@ test("an invite link opens 'Create your password', saves it and stays signed in 
 
   await page.goto(`/reset-password${recoveryHash("invite")}`);
   await expect(page.getByRole("heading", { name: "Create your password" })).toBeVisible();
-  await page.getByTestId("reset-new").fill("brand-new-1");
-  await page.getByTestId("reset-confirm").fill("brand-new-1");
+  await page.getByTestId("reset-new").fill(OTHER);
+  await page.getByTestId("reset-confirm").fill(OTHER);
   await page.getByTestId("reset-submit").click();
 
   await expect(page).not.toHaveURL(/\/(login|reset-password)/);

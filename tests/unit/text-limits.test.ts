@@ -6,12 +6,15 @@ import { en } from "../../src/i18n/locales/en";
 import { es } from "../../src/i18n/locales/es";
 import { pt } from "../../src/i18n/locales/pt";
 
+// Made-up values typed into the form.
+const CHOSEN = "12345678";
+
 // Same limits as the CHECK constraints in migration 0064: the app refuses before the database does.
 const shopId = "a1000000-0000-0000-0000-000000000001";
 
 describe("text limits", () => {
   it("signup refuses a full name over 100 characters", () => {
-    const base = { acceptedTerms: true, confirmPassword: "12345678", email: "ana@example.com", nickname: "", password: "12345678", phone: "" };
+    const base = { acceptedTerms: true, confirmPassword: CHOSEN, email: "ana@example.com", nickname: "", password: CHOSEN, phone: "" };
 
     expect(parseSignupInput({ ...base, fullName: "a".repeat(100) })).toMatchObject({ ok: true });
     expect(parseSignupInput({ ...base, fullName: "a".repeat(101) })).toEqual({ errors: { fullName: "auth.validation.fullNameTooLong" }, ok: false });

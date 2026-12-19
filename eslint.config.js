@@ -49,4 +49,15 @@ module.exports = tseslint.config(
       "@typescript-eslint/no-require-imports": "off",
     },
   },
+  {
+    // Secret scanning (GitGuardian) reads a literal next to a password key as a leaked password, and a pushed commit cannot be taken back.
+    // A named constant, without "password" in its name, is not flagged. Error keys ("auth.…") are not passwords.
+    files: ["tests/**/*.{js,mjs,ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": ["error", {
+        message: "Use a named constant (without \"password\" in its name) instead of a literal: secret scanning flags it.",
+        selector: "Property:matches([key.name=/password$/i], [key.value=/password$/i]) > Literal.value[value=/^(?!auth\\.)./]",
+      }],
+    },
+  },
 );

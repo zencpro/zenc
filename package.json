@@ -69,6 +69,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "prepare": "git config core.hooksPath .githooks || true",
     "test": "jest",
     "test:db": "npx supabase test db",
     "test:e2e:runner": "node --test scripts/run-e2e-web.test.mjs scripts/assert-hosted-auth.test.mjs scripts/create-shop.test.mjs scripts/backup.test.mjs scripts/mark-noindex.test.mjs scripts/set-email-logo.test.mjs",

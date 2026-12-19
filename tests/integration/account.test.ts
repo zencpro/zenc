@@ -9,6 +9,10 @@ import {
   uploadMyAvatar,
 } from "../../src/features/account/api";
 
+// Made-up values typed into the form.
+const CHOSEN = "old-pass-1";
+const OTHER = "new-pass-1";
+
 const customerRow = {
   active: true, archived_at: null, email: "ana@example.com", full_name: "Ana",
   id: "customer-1", phone: null, shop_id: "shop-1", user_id: "user-1",
@@ -122,17 +126,17 @@ describe("account api", () => {
     const verifier = { auth: { signInWithPassword: jest.fn().mockResolvedValue({ error: null }), signOut: jest.fn().mockResolvedValue({ error: null }) } };
     const updateUser = jest.fn().mockResolvedValue({ error: null });
 
-    await expect(changePassword({ auth: { updateUser } } as never, verifier as never, "a@b.co", "old-pass-1", "new-pass-1"))
+    await expect(changePassword({ auth: { updateUser } } as never, verifier as never, "a@b.co", CHOSEN, OTHER))
       .resolves.toBe("ok");
-    expect(verifier.auth.signInWithPassword).toHaveBeenCalledWith({ email: "a@b.co", password: "old-pass-1" });
-    expect(updateUser).toHaveBeenCalledWith({ password: "new-pass-1" });
+    expect(verifier.auth.signInWithPassword).toHaveBeenCalledWith({ email: "a@b.co", password: CHOSEN });
+    expect(updateUser).toHaveBeenCalledWith({ password: OTHER });
   });
 
   it("changePassword reports a wrong current password without updating", async () => {
     const verifier = { auth: { signInWithPassword: jest.fn().mockResolvedValue({ error: { code: "invalid_credentials" } }), signOut: jest.fn() } };
     const updateUser = jest.fn();
 
-    await expect(changePassword({ auth: { updateUser } } as never, verifier as never, "a@b.co", "bad", "new-pass-1"))
+    await expect(changePassword({ auth: { updateUser } } as never, verifier as never, "a@b.co", "bad", OTHER))
       .resolves.toBe("wrong-password");
     expect(updateUser).not.toHaveBeenCalled();
   });
@@ -140,7 +144,7 @@ describe("account api", () => {
   it("changePassword surfaces other failures", async () => {
     const verifier = { auth: { signInWithPassword: jest.fn().mockResolvedValue({ error: { code: "over_request_rate_limit" } }), signOut: jest.fn() } };
 
-    await expect(changePassword({ auth: { updateUser: jest.fn() } } as never, verifier as never, "a@b.co", "x", "new-pass-1"))
+    await expect(changePassword({ auth: { updateUser: jest.fn() } } as never, verifier as never, "a@b.co", "x", OTHER))
       .rejects.toMatchObject({ code: "ACCOUNT_REQUEST_FAILED" });
   });
 
