@@ -16,7 +16,7 @@ jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId:
 jest.mock("../../src/features/customers/api", () => ({ createCustomer: jest.fn(), findCustomersByName: jest.fn().mockResolvedValue([]), listOwnerCustomers: jest.fn(), updateCustomer: jest.fn() }));
 jest.mock("../../src/features/clients/api", () => ({ CLIENTS_PAGE_SIZE: 50, listMyClients: jest.fn().mockResolvedValue([]) }));
 
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "owner", userId: "o1" }, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "owner", userId: "o1" }, supabase: { rpc: (...args: unknown[]) => mockRpc(...args), storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://x/${path}` } }) }) } } }) }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 
 import ClientsScreen from "../../app/(professional)/clients/index";
@@ -201,6 +201,14 @@ describe("Gerenciar > Clientes > Novo", () => {
     await waitFor(() => expect(view.getByTestId("customer-phone").props.value).toBe("(81) 91111-0000"));
     await later();
     expect(calls("lookup_contact")).toHaveLength(0);
+  });
+
+  it("shows the photo of a confirmed customer's account", async () => {
+    mockParams = { id: "c1" };
+    jest.mocked(listOwnerCustomers).mockResolvedValue([{ ...stored, avatarPath: "u1/avatar-1.jpg", confirmedAt: "2026-12-01T00:00:00Z", userId: "u1" }]);
+    const view = await form();
+
+    await waitFor(() => expect(view.getByTestId("customer-photo")).toBeTruthy());
   });
 
   it("never overwrites what is being typed when the list is read again", async () => {

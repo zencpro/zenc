@@ -468,3 +468,185 @@ $function$;
 revoke all on function public.count_lookup(uuid, text, boolean), public.staff_scope(uuid), public.account_by_contact(text, text), public.show_name(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.search_shop_customers(uuid, text), public.lookup_contact(uuid, text), public.pick_zenc_match(uuid, text), public.preview_record(uuid) from public, anon;
 grant execute on function public.search_shop_customers(uuid, text), public.lookup_contact(uuid, text), public.pick_zenc_match(uuid, text), public.preview_record(uuid) to authenticated;
+
+-- The customer's photo, on confirmed records only: copied and followed like the name and phone.
+alter table public.customers add column avatar_path text;
+
+CREATE OR REPLACE FUNCTION public.copy_account_to_confirmed_customer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  account public.profiles%rowtype;
+  offered text := public.normalize_br_phone(new.phone);
+begin
+  if new.user_id is null then
+    new.confirmed_at := null;
+    new.avatar_path := null;
+
+    return new;
+  end if;
+  if new.confirmed_at is null then
+    new.avatar_path := null;
+
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and old.confirmed_at is not null then
+    return new;
+  end if;
+
+  select * into account from public.profiles where user_id = new.user_id;
+  if account.phone is null and offered is not null then
+    begin
+      update public.profiles set phone = offered where user_id = new.user_id;
+      account.phone := offered;
+    exception when unique_violation then
+      null;  -- another account holds the number
+    end;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    insert into public.customer_phone_history (customer_id, user_id, field, old_value, reason)
+    select new.id, new.user_id, v.field, v.old_value, 'confirmed'
+    from (values ('full_name', old.full_name, nullif(btrim(account.full_name), '')), ('phone', old.phone, account.phone)) as v(field, old_value, new_value)
+    where v.old_value is not null and v.new_value is not null and v.old_value is distinct from v.new_value;
+  end if;
+  new.full_name := coalesce(nullif(btrim(account.full_name), ''), new.full_name);
+  new.phone := coalesce(account.phone, new.phone);
+  new.avatar_path := account.avatar_path;
+
+  return new;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.guard_customer_account_fields()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+begin
+  if current_user <> 'authenticated' then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.confirmed_at := null;
+    new.avatar_path := null;
+
+    return new;
+  end if;
+
+  new.confirmed_at := old.confirmed_at;
+  new.avatar_path := old.avatar_path;
+  if old.user_id is null or old.confirmed_at is null then
+    return new;
+  end if;
+  -- The form sends every field on each save: the same value written another way is not a change, and the stored one stays.
+  if lower(btrim(new.full_name)) <> lower(btrim(old.full_name))
+    or lower(coalesce(btrim(new.email), '')) <> lower(coalesce(old.email, ''))
+    or not public.same_phone(new.phone, old.phone) then
+    raise exception using errcode = 'P0067', message = 'ACCOUNT_OWNED';
+  end if;
+  new.full_name := old.full_name;
+  new.email := old.email;
+  new.phone := old.phone;
+
+  return new;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.sync_account_to_customers()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+begin
+  -- A record can hold its own number or name (from before it was confirmed, or typed by its shop): what is replaced is kept.
+  insert into public.customer_phone_history (customer_id, user_id, field, old_value, reason)
+  select c.id, c.user_id, v.field, v.old_value, 'sync'
+  from public.customers c
+  cross join lateral (values ('phone', c.phone, new.phone, new.phone is distinct from old.phone), ('full_name', c.full_name, btrim(new.full_name), new.full_name is distinct from old.full_name and nullif(btrim(new.full_name), '') is not null)) as v(field, old_value, new_value, changed)
+  where c.user_id = new.user_id and c.confirmed_at is not null and v.changed and v.old_value is not null and v.old_value is distinct from v.new_value;
+
+  if new.phone is distinct from old.phone then
+    update public.customers set phone = new.phone, updated_at = clock_timestamp()
+    where user_id = new.user_id and confirmed_at is not null and phone is distinct from new.phone;
+  end if;
+  if new.full_name is distinct from old.full_name and nullif(btrim(new.full_name), '') is not null then
+    update public.customers set full_name = btrim(new.full_name), updated_at = clock_timestamp()
+    where user_id = new.user_id and confirmed_at is not null and full_name is distinct from btrim(new.full_name);
+  end if;
+
+  if new.avatar_path is distinct from old.avatar_path then
+    update public.customers set avatar_path = new.avatar_path
+    where user_id = new.user_id and confirmed_at is not null and avatar_path is distinct from new.avatar_path;
+  end if;
+
+  return null;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_my_customer(target_customer_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  me public.professionals%rowtype;
+  cust public.customers%rowtype;
+begin
+  select * into me from public.professionals where user_id = auth.uid() and active;
+  if not found then
+    raise exception using errcode = 'P0019', message = 'PROFESSIONAL_NOT_LINKED';
+  end if;
+  if not public.is_my_client(target_customer_id) then
+    raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
+  end if;
+
+  select * into cust from public.customers where id = target_customer_id;
+
+  return jsonb_build_object(
+    'customer', jsonb_build_object(
+      'id', cust.id, 'full_name', cust.full_name, 'phone', cust.phone, 'email', cust.email, 'has_account', cust.user_id is not null, 'avatar_path', cust.avatar_path
+    ),
+    'stats', (
+      select jsonb_build_object(
+        'visits', count(*) filter (where a.status = 'completed'),
+        'cancelled', count(*) filter (where a.status = 'cancelled'),
+        'no_show', count(*) filter (where a.status = 'no_show'),
+        'last_visit_at', max(a.starts_at) filter (where a.status = 'completed'),
+        'next_visit_at', min(a.starts_at) filter (where a.status in ('scheduled', 'confirmed') and a.starts_at > now()),
+        'favorite_service', (
+          select f.service_name_snapshot
+          from public.appointments f
+          where f.professional_id = me.id and f.customer_id = cust.id and f.status = 'completed'
+          group by f.service_name_snapshot
+          order by count(*) desc, f.service_name_snapshot
+          limit 1
+        )
+      )
+      from public.appointments a
+      where a.professional_id = me.id and a.customer_id = cust.id
+    ),
+    'note', (select n.note from public.professional_customer_notes n where n.professional_id = me.id and n.customer_id = cust.id),
+    'history', coalesce((
+      select jsonb_agg(to_jsonb(h) order by h.starts_at desc)
+      from (
+        select a.id, a.starts_at, a.service_name_snapshot as service_name, a.status
+        from public.appointments a
+        where a.professional_id = me.id and a.customer_id = cust.id
+        order by a.starts_at desc
+        limit 20
+      ) h
+    ), '[]'::jsonb)
+  );
+end;
+$function$;
+
+drop trigger profiles_sync_customers on public.profiles;
+create trigger profiles_sync_customers after update of full_name, phone, avatar_path on public.profiles for each row execute function public.sync_account_to_customers();
+
+update public.customers c set avatar_path = p.avatar_path from public.profiles p where p.user_id = c.user_id and c.confirmed_at is not null;

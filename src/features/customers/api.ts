@@ -15,6 +15,7 @@ function throwIfError(error: Error | null) {
 export function toCustomer(row: CustomerRow): Customer {
   return {
     active: row.active,
+    ...(row.avatar_path ? { avatarPath: row.avatar_path } : {}),
     archivedAt: row.archived_at,
     ...(row.confirmed_at === undefined ? {} : { confirmedAt: row.confirmed_at }),
     email: row.email ?? null,
@@ -27,7 +28,7 @@ export function toCustomer(row: CustomerRow): Customer {
 }
 
 export const customerColumns =
-  "id, shop_id, user_id, full_name, email, phone, active, archived_at, confirmed_at";
+  "id, shop_id, user_id, full_name, email, phone, active, archived_at, confirmed_at, avatar_path";
 
 export async function listOwnerCustomers(
   supabase: CustomerSupabaseClient,

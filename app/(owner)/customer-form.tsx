@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -15,6 +16,7 @@ import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { useLinkMarks } from "../../src/features/customers/use-link-marks";
 import { PhoneInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
+import { avatarUrl } from "../../src/features/account/avatar";
 import { phoneDigits } from "../../src/features/account/phone";
 import { createCustomer, findCustomersByName, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
 import type { CustomerNameMatch } from "../../src/features/customers/api";
@@ -123,6 +125,7 @@ function CustomerForm() {
             {!id || customer ? (
               <Card>
                 <View className="gap-3">
+                  {customer?.avatarPath ? <View className="items-center"><Avatar name={customer.fullName} size={72} testID="customer-photo" uri={avatarUrl(supabase, customer.avatarPath)} /></View> : null}
                   {marks.record(id) ? <Text className="text-sm font-sans text-neutral-700" testID="link-mark">{marks.record(id)}</Text> : null}
                   {owned ? <Text className="text-sm font-sans text-neutral-700" testID="customer-account-owned">{t("errors.codes.ACCOUNT_OWNED")}</Text> : null}
                   {id ? null : (
