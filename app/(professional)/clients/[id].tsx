@@ -19,6 +19,7 @@ import { Input } from "../../../src/components/ui/Input";
 import { Screen } from "../../../src/components/ui/Screen";
 import { getMyClient, setMyClientNote } from "../../../src/features/clients/api";
 import { useLinkMarks } from "../../../src/features/customers/use-link-marks";
+import { avatarUrl } from "../../../src/features/account/avatar";
 import { telUrl, whatsappUrl } from "../../../src/features/clients/format";
 import { ClientPackages } from "../../../src/features/packages/ClientPackages";
 import { errorMessage } from "../../../src/i18n/errors";
@@ -27,6 +28,7 @@ import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
 import { formatDateLabel } from "../../../src/lib/i18n/format";
 import { useBack } from "../../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
+import { WarningMark } from "../../../src/components/domain/WarningMark";
 
 function Line({ children, label }: { children: ReactNode; label: string }) {
   return (
@@ -75,7 +77,8 @@ export default function ClientDetailScreen() {
             {data ? (
               <>
                 <View className="items-center gap-3">
-                  <Avatar name={data.customer.fullName} size={72} />
+                  <Avatar name={data.customer.fullName} size={72} testID="customer-photo" uri={avatarUrl(supabase, data.customer.avatarPath)} />
+                  {marks.recordWarning(id) ? <WarningMark action={marks.recordWarning(id)?.hint} testID="link-warning" text={marks.recordWarning(id)?.text ?? ""} /> : null}
                   {marks.record(id) ? <Text className="text-center text-sm font-sans text-neutral-700" testID="link-mark">{marks.record(id)}</Text> : null}
                   {data.customer.hasAccount ? null : <Text className="text-xs font-sans text-neutral-500">{t("professional.clients.noAccount")}</Text>}
                 </View>

@@ -183,6 +183,7 @@ export default function OwnerAgendaScreen() {
                   busy={busy}
                   customerName={appointment.customerName}
                   note={marks.appointment(appointment.id)}
+                  warning={marks.appointmentWarning(appointment.id)?.text}
                   key={appointment.id}
                   onComplete={() => update.mutate(completeInput(appointment))}
                   onConfirm={() => (awaitingPrice(appointment) ? agreement.open(pricing(appointment), true) : update.mutate({ id: appointment.id, status: "confirmed" }))}
@@ -213,6 +214,7 @@ export default function OwnerAgendaScreen() {
                 professionalName: openAppointment.professionalName,
                 customerName: openAppointment.customerName,
                 linkMark: marks.appointment(openAppointment.id),
+                linkWarning: marks.appointmentWarning(openAppointment.id)?.text,
                 customerPhone: openAppointment.customerPhone,
                 dateLabel: formatDateNumeric(openStart.localDate, language),
                 id: openAppointment.id,

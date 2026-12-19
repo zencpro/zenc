@@ -9,6 +9,8 @@ import { sellPackage } from "../../src/features/packages/api";
 const mockFocus: Array<() => void> = [];
 const mockReplace = jest.fn();
 
+// The customer step's own search (features/customers/staff-api); its states are tested in staff-customer-field.
+jest.mock("../../src/features/customers/staff-api", () => ({ lookupContact: async () => ({ status: "none" }), previewRecord: async () => ({ accountName: null, limited: false }), searchShopCustomers: async () => [{ email: null, fullName: "Ana Souza", hasAccount: true, id: "c1", phone: null }] }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void) => {
@@ -32,7 +34,6 @@ jest.mock("../../src/features/packages/BookingSteps", () => ({
   },
 }));
 
-const customers = [{ email: null, fullName: "Ana Souza", id: "c1" }];
 const packages = [{ active: true, description: null, id: "p1", items: [{ priceCents: 5000, quantity: 1, serviceId: "sA", serviceName: "Corte" }, { priceCents: 5000, quantity: 1, serviceId: "sB", serviceName: "Coloração" }], name: "Noiva", normalCents: 5000, priceCents: 4000, validityDays: null }];
 const choices = [
   { durationMinutes: 30, professionalId: "b1", professionalName: "Ana", professionalServiceId: "ps1", serviceId: "sA", serviceName: "Corte" },
@@ -42,7 +43,7 @@ const choices = [
 async function renderFlow(extra: Record<string, unknown> = {}) {
   const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
 
-  return render(React.createElement(QueryClientProvider, { client }, React.createElement(PackageSellFlow, { createCustomer: jest.fn(), choices, customers, detailPath: "/package-detail", loading: false, packages, ...extra })));
+  return render(React.createElement(QueryClientProvider, { client }, React.createElement(PackageSellFlow, { createCustomer: jest.fn(), choices, shopId: "shop1", detailPath: "/package-detail", loading: false, packages, ...extra })));
 }
 
 describe("PackageSellFlow starts fresh", () => {
@@ -53,7 +54,7 @@ describe("PackageSellFlow starts fresh", () => {
     jest.mocked(sellPackage).mockResolvedValue({ id: "cp9" } as never);
     const view = await renderFlow();
 
-    await fireEvent.press(view.getByText("Ana Souza"));
+    await fireEvent.press(await view.findByText("Ana Souza"));
     await fireEvent.press(view.getByText(/Noiva/));
     await fireEvent.press(view.getByTestId("stub-confirm"));
 
@@ -65,7 +66,7 @@ describe("PackageSellFlow starts fresh", () => {
   it("restarts when the screen is focused again", async () => {
     const view = await renderFlow();
 
-    await fireEvent.press(view.getByText("Ana Souza"));
+    await fireEvent.press(await view.findByText("Ana Souza"));
     expect(view.getByTestId("sell-package-list")).toBeTruthy();
     await act(async () => { mockFocus.forEach((callback) => callback()); });
 
@@ -81,7 +82,7 @@ describe("PackageSellFlow into a free slot", () => {
   it("books the first item at the slot, offering only the services that fit before the next appointment", async () => {
     const view = await renderFlow({ preset: { startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:45:00Z" } });
 
-    await fireEvent.press(view.getByText("Ana Souza"));
+    await fireEvent.press(await view.findByText("Ana Souza"));
     await fireEvent.press(view.getByText(/Noiva/));
 
     expect(view.getByTestId("stub-info")).toHaveTextContent("2099-12-10T13:00:00Z|ps1");
@@ -91,7 +92,7 @@ describe("PackageSellFlow into a free slot", () => {
     const onChooseAnotherTime = jest.fn();
     const view = await renderFlow({ onChooseAnotherTime, preset: { startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:10:00Z" } });
 
-    await fireEvent.press(view.getByText("Ana Souza"));
+    await fireEvent.press(await view.findByText("Ana Souza"));
     await fireEvent.press(view.getByText(/Noiva/));
 
     expect(view.getByText("Nenhum serviço deste pacote cabe neste horário.")).toBeTruthy();
@@ -103,19 +104,10 @@ describe("PackageSellFlow into a free slot", () => {
   it("without a slot it books as before (no preset reaches the steps)", async () => {
     const view = await renderFlow();
 
-    await fireEvent.press(view.getByText("Ana Souza"));
+    await fireEvent.press(await view.findByText("Ana Souza"));
     await fireEvent.press(view.getByText(/Noiva/));
 
     expect(view.getByTestId("stub-info")).toHaveTextContent("none|ps1,ps2");
-  });
-
-  it("with server-side search, typing asks the screen to search and the list is not filtered again here", async () => {
-    const onSearch = jest.fn();
-    const view = await renderFlow({ customers: [{ email: null, fullName: "Zeca (found by phone)", id: "c7" }], onSearch });
-
-    await fireEvent.changeText(view.getByTestId("sell-customer-search"), "9999");
-    expect(onSearch).toHaveBeenCalledWith("9999");
-    expect(view.getByText("Zeca (found by phone)")).toBeTruthy();
   });
 });
 

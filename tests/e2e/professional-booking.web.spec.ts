@@ -68,7 +68,7 @@ test("a professional books a name-only customer from a free slot on the agenda",
   await mockProfessionalRest(page, async (route, url) => {
     const name = url.pathname.split("/rpc/")[1];
     if (name === "get_available_slots") return json(route, [slotRow]).then(() => true);
-    if (name === "professional_search_customers") return json(route, []).then(() => true);
+    if (name === "search_shop_customers") return json(route, []).then(() => true);
     if (name === "professional_find_or_create_customer") {
       bodies[name] = route.request().postDataJSON();
       return json(route, [{ full_name: "Walk In", has_account: false, id: "c-new" }]).then(() => true);
@@ -111,7 +111,7 @@ test("Back from the first step of the booking returns to the type step, and from
     if (name === "get_available_slots") {
       return json(route, [{ ends_at: slotStart.toISOString(), local_date: "2026-10-01", local_time: "09:30:00", starts_at: slotStart.toISOString() }]).then(() => true);
     }
-    if (name === "professional_search_customers") return json(route, []).then(() => true);
+    if (name === "search_shop_customers") return json(route, []).then(() => true);
   });
 
   await page.goto("/my-agenda");
@@ -133,7 +133,7 @@ test("a slot conflict shows the error and opens the date step to choose another 
     if (name === "get_available_slots") {
       return json(route, [{ ends_at: slotStart.toISOString(), local_date: "2026-10-01", local_time: "09:30:00", starts_at: slotStart.toISOString() }]).then(() => true);
     }
-    if (name === "professional_search_customers") return json(route, []).then(() => true);
+    if (name === "search_shop_customers") return json(route, []).then(() => true);
     if (name === "professional_find_or_create_customer") return json(route, [{ full_name: "Walk In", has_account: false, id: "c-new" }]).then(() => true);
     if (name === "book_appointment") return json(route, { code: "P0001", message: "SLOT_UNAVAILABLE" }, 400).then(() => true);
   });

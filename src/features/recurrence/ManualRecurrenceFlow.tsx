@@ -40,7 +40,6 @@ import { createRecurrenceForCustomer } from "./requests-api";
 type Props = {
   // Owner: the active professionals; professional: just themself. With more than one, the flow has a Professional step.
   professionals: { avatarUrl: string | null; id: string; name: string }[];
-  customers: { id: string; name: string }[];
   // Saves a customer typed in "Novo cliente" (the owner's or the professional's), and the form looks them up by name first.
   createCustomer: (input: NewCustomer) => Promise<PickedCustomer>;
   findCustomersByName?: (name: string) => Promise<CustomerNameMatch[]>;
@@ -48,9 +47,9 @@ type Props = {
   onCreated: () => void;
   // Back on the first step.
   onExit: () => void;
-  // Server-side customer search (the professional's customers); the owner's list is filtered locally.
-  onSearch?: (term: string) => void;
   today: string;
+  // The owner's business (undefined while it loads); null for a professional.
+  shopId: string | null | undefined;
 };
 
 type Step = "professional" | "customer" | "plan" | "review" | "time" | "weekday";
@@ -58,7 +57,7 @@ const WEEKDAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "s
 
 // Staff create a recurring plan for a customer (no account needed) with the same steps as every booking:
 // customer › plan › [professional] › weekday › time › review › create. Plans and prices come from the professionals' plans.
-export function ManualRecurrenceFlow({ professionals, customers, createCustomer, findCustomersByName, onCreated, onExit, onSearch, today }: Props) {
+export function ManualRecurrenceFlow({ professionals, createCustomer, findCustomersByName, onCreated, onExit, shopId, today }: Props) {
   const { t } = useTranslation();
   const language = useLanguage();
   const queryClient = useQueryClient();
@@ -67,7 +66,6 @@ export function ManualRecurrenceFlow({ professionals, customers, createCustomer,
   const flow: string[] = ["customer", "plan", ...(withProfessionalStep ? ["professional"] : []), "weekday", "time", "review", "send"];
   const [trail, setTrail] = useState<Step[]>(["customer"]);
   const step = trail[trail.length - 1];
-  const [search, setSearch] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
   // A customer just saved is not in the list yet: keep the pick itself.
   const [picked, setPicked] = useState<PickedCustomer | null>(null);
@@ -98,9 +96,7 @@ export function ManualRecurrenceFlow({ professionals, customers, createCustomer,
   // Staff can start a plan on any weekday (a closed one is confirmed with the first time), so only the dates are needed here.
   const { dates } = useWeekdaySlots({ professionalId: professional?.professionalId ?? "", professionalServiceId: professional?.professionalServiceId ?? "", enabled: false, today });
   const chosen = startsAt ? formatInstantInShopTime(new Date(startsAt)) : null;
-  const customer = customers.find((candidate) => candidate.id === customerId) ?? (picked?.id === customerId ? picked : null);
-  const term = search.trim().toLowerCase();
-  const shownCustomers = customers.filter((candidate) => !term || candidate.name.toLowerCase().includes(term));
+  const customer = picked?.id === customerId ? picked : null;
   const weekdayName = weekday ? t(`owner.schedule.weekdays.${WEEKDAY_KEYS[weekday - 1]}`) : "";
 
   const choosePlan = (candidate: PlanOffer) => {
@@ -160,13 +156,11 @@ export function ManualRecurrenceFlow({ professionals, customers, createCustomer,
               <CustomerPicker
                 adding={addingCustomer}
                 create={createCustomer}
-                customers={shownCustomers}
                 findByName={findCustomersByName}
                 onAddingChange={setAddingCustomer}
                 onPick={(next) => { setPicked(next); setCustomerId(next.id); go("plan"); }}
-                onSearch={(next) => { setSearch(next); onSearch?.(next); }}
-                search={search}
                 selectedId={customerId}
+                shopId={shopId}
                 testIDs={{ add: "manual-new-customer", back: "manual-new-customer-back", form: "manual-new-customer", list: "manual-customer-list", search: "manual-customer-search" }}
               />
             ) : null}

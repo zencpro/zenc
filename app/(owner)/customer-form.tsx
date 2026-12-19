@@ -5,9 +5,11 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { WarningMark } from "../../src/components/domain/WarningMark";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
@@ -15,10 +17,13 @@ import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { useLinkMarks } from "../../src/features/customers/use-link-marks";
 import { PhoneInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
+import { avatarUrl } from "../../src/features/account/avatar";
 import { phoneDigits } from "../../src/features/account/phone";
 import { createCustomer, findCustomersByName, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
 import type { CustomerNameMatch } from "../../src/features/customers/api";
 import { DuplicateCustomerDialog } from "../../src/features/customers/DuplicateCustomerDialog";
+import { ContactLookupResult } from "../../src/features/customers/ContactLookupResult";
+import { useContactLookup } from "../../src/features/customers/use-contact-lookup";
 import { canSubmitCustomerForm } from "../../src/features/customers/validation";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
@@ -55,8 +60,12 @@ function CustomerForm() {
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  // Filled once per customer: the list read again (another device, coming back to the app) never overwrites what is being typed.
+  const filled = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!customer) return;
+    if (!customer || filled.current === customer.id) return;
+    filled.current = customer.id;
     setFullName(customer.fullName);
     setEmail(customer.email ?? "");
     setPhone(phoneDigits(customer.phone ?? ""));
@@ -76,9 +85,13 @@ function CustomerForm() {
   });
 
   const loading = shop.isLoading || customers.isLoading;
+  // A new customer starts by the number (else the e-mail): whose it is is shown before anybody is registered over it.
+  const { contact, lookup } = useContactLookup(id ? undefined : shopId ?? undefined, phone || email);
   // A confirmed customer's name, e-mail and phone are their account's: the server refuses a change, so the fields only show them.
   const owned = Boolean(customer?.confirmedAt);
   const marks = useLinkMarks();
+  // The record being edited: its fields are name (0), e-mail (1), phone (2).
+  const warning = id ? marks.recordWarning(id) : null;
   const [matches, setMatches] = useState<CustomerNameMatch[]>([]);
   // A ref, not state: two taps in the same frame must not ask (or create) twice.
   const checking = useRef(false);
@@ -115,11 +128,19 @@ function CustomerForm() {
             {!id || customer ? (
               <Card>
                 <View className="gap-3">
+                  {customer?.avatarPath ? <View className="items-center"><Avatar name={customer.fullName} size={72} testID="customer-photo" uri={avatarUrl(supabase, customer.avatarPath)} /></View> : null}
+                  {warning ? <WarningMark action={warning.hint} onAction={() => field(warning.by === "email" ? 1 : 2).inputRef?.current?.focus()} testID="link-warning" text={warning.text} /> : null}
                   {marks.record(id) ? <Text className="text-sm font-sans text-neutral-700" testID="link-mark">{marks.record(id)}</Text> : null}
                   {owned ? <Text className="text-sm font-sans text-neutral-700" testID="customer-account-owned">{t("errors.codes.ACCOUNT_OWNED")}</Text> : null}
-                  <Input {...field(0)} editable={!owned} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
-                  <Input {...field(1)} autoCapitalize="none" autoComplete="email" editable={!owned} keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
-                  <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
+                  {id ? null : (
+                    <>
+                      <PhoneInput {...field(0)} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
+                      <ContactLookupResult contact={contact} lookup={lookup} onPick={(found) => router.setParams({ id: found.id })} shopId={shopId ?? undefined} />
+                    </>
+                  )}
+                  <Input {...field(id ? 0 : 1)} editable={!owned} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
+                  <Input {...field(id ? 1 : 2)} autoCapitalize="none" autoComplete="email" editable={!owned} keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
+                  {id ? <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} /> : null}
                   {owned ? null : (
                     <>
                   {fullName.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID="customer-no-email">{t("owner.customers.noEmailHint")}</Text> : null}

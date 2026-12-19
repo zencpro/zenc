@@ -11,7 +11,7 @@ export type MyClient = {
 };
 
 export type ClientDetail = {
-  customer: { email: string | null; fullName: string; hasAccount: boolean; id: string; phone: string | null };
+  customer: { avatarPath?: string; email: string | null; fullName: string; hasAccount: boolean; id: string; phone: string | null };
   history: Array<{ id: string; serviceName: string; startsAt: string; status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" }>;
   note: string | null;
   stats: { cancelled: number; favoriteService: string | null; lastVisitAt: string | null; nextVisitAt: string | null; noShow: number; visits: number };
@@ -58,14 +58,14 @@ export async function getMyClient(supabase: Rpc, customerId: string): Promise<Cl
   if (error) throw toError(error);
 
   const d = data as {
-    customer: { email: string | null; full_name: string; has_account: boolean; id: string; phone: string | null };
+    customer: { avatar_path?: string | null; email: string | null; full_name: string; has_account: boolean; id: string; phone: string | null };
     history: Array<{ id: string; service_name: string; starts_at: string; status: ClientDetail["history"][number]["status"] }>;
     note: string | null;
     stats: { cancelled: number; favorite_service: string | null; last_visit_at: string | null; next_visit_at: string | null; no_show: number; visits: number };
   };
 
   return {
-    customer: { email: d.customer.email, fullName: d.customer.full_name, hasAccount: d.customer.has_account, id: d.customer.id, phone: d.customer.phone },
+    customer: { ...(d.customer.avatar_path ? { avatarPath: d.customer.avatar_path } : {}), email: d.customer.email, fullName: d.customer.full_name, hasAccount: d.customer.has_account, id: d.customer.id, phone: d.customer.phone },
     history: d.history.map((h) => ({ id: h.id, serviceName: h.service_name, startsAt: h.starts_at, status: h.status })),
     note: d.note,
     stats: {

@@ -34,7 +34,7 @@ async function mockProfessionalRest(page: Page, handler?: RestHandler) {
     if (path.endsWith("/rpc/list_my_professional_services")) return json(route, [{ active: true, professional_service_id: "bs1", duration_minutes: 30, price_cents: 4000, service_id: "s1", service_name: "Browser Cut" }]);
     if (path.endsWith("/rpc/list_my_professional_agenda")) return json(route, []);
     if (path.endsWith("/rpc/list_active_packages")) return json(route, []);
-    if (path.endsWith("/rpc/professional_search_customers")) return json(route, [{ email: null, full_name: "Ana Souza", has_account: false, id: "c1", phone: null }]);
+    if (path.endsWith("/rpc/search_shop_customers")) return json(route, [{ email: null, full_name: "Ana Souza", has_account: false, id: "c1", phone: null }]);
     if (path.endsWith("/rpc/list_unavailable_dates")) return json(route, []);
     if (path.endsWith("/schedule_overrides") && route.request().method() === "GET") return json(route, []);
     await route.abort();

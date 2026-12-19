@@ -5,8 +5,11 @@ import { useSupabaseSession } from "../../providers/AppProviders";
 
 type Row = { account_name: string | null; appointment_id: string | null; customer_id: string; refused_by: "email" | "phone" | null };
 
-// What the business is told about links: who booked, in part, while nothing confirmed the join, and what the customer did not recognise.
-// One query for the whole screen; a failure only leaves the marks out.
+// What the customer did not recognise: a problem to act on, with what to do about it.
+export type LinkWarning = { by: "email" | "phone"; hint: string; text: string };
+
+// What the business is told about links: who booked, in part, while nothing confirmed the join (information), and what the customer did not
+// recognise (a warning). One query for the whole screen; a failure only leaves the marks out.
 export function useLinkMarks() {
   const { t } = useTranslation();
   const { profile, supabase } = useSupabaseSession();
@@ -20,18 +23,26 @@ export function useLinkMarks() {
     },
     queryKey: ["staff-link-marks", profile?.userId],
   });
-  const words = (rows: Row[], account: "links.accountBooked" | "links.accountRecord") => {
-    const parts = rows.flatMap((row) => [
-      ...(row.account_name ? [t(account, { name: row.account_name })] : []),
-      ...(row.refused_by ? [t(row.refused_by === "email" ? "links.refusedContact" : "links.refusedPhone")] : []),
-    ]);
-
-    return parts.length ? [...new Set(parts)].join(" · ") : null;
-  };
   const rows = Array.isArray(query.data) ? query.data : [];
+  const ofAppointment = (id: string | null | undefined) => (id ? rows.filter((row) => row.appointment_id === id) : []);
+  const ofRecord = (id: string | null | undefined) => rows.filter((row) => !row.appointment_id && row.customer_id === id);
+  const account = (matching: Row[], key: "links.accountBooked" | "links.accountRecord") => {
+    const name = matching.find((row) => row.account_name)?.account_name;
+
+    return name ? t(key, { name }) : null;
+  };
+  const warning = (matching: Row[]): LinkWarning | null => {
+    const by = matching.find((row) => row.refused_by)?.refused_by;
+
+    if (!by) return null;
+
+    return { by, hint: t(by === "email" ? "links.checkContact" : "links.checkPhone"), text: t(by === "email" ? "links.refusedContact" : "links.refusedPhone") };
+  };
 
   return {
-    appointment: (id: string | null | undefined) => words(rows.filter((row) => row.appointment_id === id && id), "links.accountBooked"),
-    record: (id: string | null | undefined) => words(rows.filter((row) => !row.appointment_id && row.customer_id === id), "links.accountRecord"),
+    appointment: (id: string | null | undefined) => account(ofAppointment(id), "links.accountBooked"),
+    appointmentWarning: (id: string | null | undefined) => warning(ofAppointment(id)),
+    record: (id: string | null | undefined) => account(ofRecord(id), "links.accountRecord"),
+    recordWarning: (id: string | null | undefined) => warning(ofRecord(id)),
   };
 }

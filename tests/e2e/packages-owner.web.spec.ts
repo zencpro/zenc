@@ -99,6 +99,7 @@ export async function mockOwnerPackages(page: Page, calls: Partial<Calls> = {}) 
       return json(route, [soldRow(state.paidAt, "ended")]);
     }
     if (path.endsWith("/rpc/list_owner_professionals")) return json(route, [{ active: true, archived_at: null, id: "b1", name: "Bruno Professional", shop_id: shop, user_id: null }]);
+    if (path.endsWith("/rpc/search_shop_customers")) return json(route, [{ email: "ana@x.com", full_name: "Ana Customer", has_account: false, id: "c1", phone: null }]);
     if (path.endsWith("/customers")) return json(route, [{ active: true, archived_at: null, email: "ana@x.com", full_name: "Ana Customer", id: "c1", phone: null, shop_id: shop, user_id: null }]);
     if (path.endsWith("/services") && method === "GET") return json(route, services);
     if (path.endsWith("/professional_services") && method === "GET") {

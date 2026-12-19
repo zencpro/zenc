@@ -45,7 +45,6 @@ type PackageSellFlowProps = {
   choices: BookingChoice[];
   // Saves a customer typed in "Novo cliente" (the owner's or the professional's); the form looks them up by name first.
   createCustomer: (input: NewCustomer) => Promise<PickedCustomer>;
-  customers: SellCustomer[];
   detailPath: string;
   error?: unknown;
   findCustomersByName?: (name: string) => Promise<CustomerNameMatch[]>;
@@ -54,13 +53,13 @@ type PackageSellFlowProps = {
   // The professional chose a free slot beforehand: the first item is booked at `startsAt`, and only a service that ends before `until` (the next
   // appointment, null if none) can be the first item. `onChooseAnotherTime` is offered when none does.
   onChooseAnotherTime?: () => void;
-  // Server-side customer search (a professional's customers): the list passed in is already the result, so it is not filtered again here.
-  onSearch?: (term: string) => void;
   packages: Package[];
+  // The owner's business (undefined while it loads); null for a professional.
+  shopId: string | null | undefined;
   preset?: { startsAt: string; until: string | null };
 };
 
-function SellSteps({ choices, createCustomer, customers, detailPath, findCustomersByName, error, fixedCustomer, loading, onChooseAnotherTime, onDone, onSearch, packages, preset }: PackageSellFlowProps & { onDone: () => void }) {
+function SellSteps({ choices, createCustomer, detailPath, findCustomersByName, error, fixedCustomer, loading, onChooseAnotherTime, onDone, packages, preset, shopId }: PackageSellFlowProps & { onDone: () => void }) {
   const { t } = useTranslation();
   const back = useBack();
   const router = useRouter();
@@ -68,16 +67,13 @@ function SellSteps({ choices, createCustomer, customers, detailPath, findCustome
   const { supabase } = useSupabaseSession();
   const [chosenPhase, setPhase] = useState<Phase | null>(null);
   const phase = chosenPhase ?? (fixedCustomer ? "package" : "customer");
-  const [search, setSearch] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
   // A customer just saved is not in the list yet: keep the pick itself.
   const [picked, setPicked] = useState<PickedCustomer | null>(null);
   const [addingCustomer, setAddingCustomer] = useState(false);
   const [packageId, setPackageId] = useState<string | null>(null);
-  const customer = fixedCustomer ?? customers.find((candidate) => candidate.id === customerId) ?? (picked?.id === customerId ? { fullName: picked.name, id: picked.id } : null);
+  const customer = fixedCustomer ?? (picked?.id === customerId ? { fullName: picked.name, id: picked.id } : null);
   const chosen = packages.find((pkg) => pkg.id === packageId) ?? null;
-  const term = search.trim().toLowerCase();
-  const visibleCustomers = onSearch ? customers : customers.filter((candidate) => !term || candidate.fullName.toLowerCase().includes(term) || (candidate.email ?? "").toLowerCase().includes(term));
   const firstChoices = useMemo(
     () => (chosen ? choices.filter((choice) => chosen.items.some((item) => item.serviceId === choice.serviceId) && (!preset || choice.durationMinutes === undefined || fitsBefore(preset.startsAt, preset.until, choice.durationMinutes))) : []),
     [choices, chosen, preset],
@@ -117,13 +113,11 @@ function SellSteps({ choices, createCustomer, customers, detailPath, findCustome
               <CustomerPicker
                   adding={addingCustomer}
                   create={createCustomer}
-                  customers={visibleCustomers.map((candidate) => ({ id: candidate.id, name: candidate.fullName }))}
                   findByName={findCustomersByName}
                   onAddingChange={setAddingCustomer}
                   onPick={(next) => { setPicked(next); setCustomerId(next.id); setPhase("package"); }}
-                  onSearch={(value) => { setSearch(value); onSearch?.(value); }}
-                  search={search}
                   selectedId={customerId}
+                  shopId={shopId}
                   testIDs={{ add: "sell-new-customer", back: "sell-new-customer-back", form: "sell-new-customer", list: "sell-customer-list", search: "sell-customer-search" }}
               />
             ) : null}

@@ -5,6 +5,11 @@ export const AVATAR_MIN_BYTES = 1024;
 
 const EXTENSIONS: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
+// The public address of a stored photo, or null without one.
+export function avatarUrl(supabase: { storage: { from: (bucket: string) => { getPublicUrl: (path: string) => { data: { publicUrl: string } } } } }, path: string | null | undefined) {
+  return path ? supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl : null;
+}
+
 export function avatarInitial(name?: string | null) {
   return (name?.trim()[0] ?? "?").toUpperCase();
 }

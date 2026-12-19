@@ -39,3 +39,10 @@ docker exec supabase_db_zenc psql -U postgres -d "$db" -qc "delete from public.s
 for i in $(seq 30); do echo "set request.headers = '{\"x-forwarded-for\":\"10.5.5.5\"}'; set role anon; select public.signup_phone_available('81922220002');" | run > s$i.out & done; wait
 check "twenty answered, ten let through unchecked" "select coalesce(sum(checks), 0) = 20 and coalesce(sum(limited), 0) = 10 from public.signup_phone_checks"
 rm -f a.out b.out r*.out s*.out
+# 7. (with 0118) Forty different numbers looked up at the same moment: thirty are answered.
+if [ "$(docker exec supabase_db_zenc psql -U postgres -d "$db" -Atc "select to_regprocedure('public.lookup_contact(uuid, text)') is not null")" = t ]; then
+  for i in $(seq 40); do { as 1; echo "select public.lookup_contact(t117.id(1, 1), '819177700$(printf %02d $i)') ->> 'status'; commit;"; } | run > z$i.out & done; wait
+  check "thirty answered, ten refused" "select count(*) = 30 from public.zenc_lookups where shop_id = t117.id(1, 1)"
+  [ "$(grep -l limited z*.out | wc -l)" = 10 ] && echo "t  ten are told the limit" || echo "f  ten are told the limit"
+  rm -f z*.out
+fi
