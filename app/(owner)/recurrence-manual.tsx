@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { listOwnerProfessionals } from "../../src/features/professionals/api";
@@ -16,7 +16,6 @@ export default function OwnerRecurrenceManualScreen() {
   const { from } = useLocalSearchParams<{ from?: string }>();
   // Hidden tab: the flow starts over each time the screen is focused again and after a plan is created.
   const { generation, restart } = useFreshOnFocus();
-  const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;

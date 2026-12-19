@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { findCustomersByName, ownerFindOrCreateCustomer } from "../../src/features/customers/api";
 import { listPackages } from "../../src/features/packages/api";
@@ -10,7 +10,6 @@ import { useSupabaseSession } from "../../src/providers/AppProviders";
 export default function OwnerPackageSellScreen() {
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
-  const queryClient = useQueryClient();
   const shopId = shop.data ?? null;
   const catalogue = useQuery({ enabled: shopId !== null, queryFn: () => listPackages(supabase, shopId ?? ""), queryKey: ["owner-packages", shopId] });
   const { choices, error: choicesError, isLoading: choicesLoading } = useOwnerBookingChoices();

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { professionalFindOrCreateCustomer } from "../../src/features/appointments/professional-booking";
@@ -16,7 +16,6 @@ export default function ProfessionalRecurrenceManualScreen() {
   const params = useLocalSearchParams();
   const { from } = params as { from?: string };
   const { generation, restart } = useFreshOnFocus();
-  const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
 

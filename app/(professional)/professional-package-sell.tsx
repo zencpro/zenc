@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { professionalFindOrCreateCustomer } from "../../src/features/appointments/professional-booking";
@@ -16,7 +16,6 @@ import { useSupabaseSession } from "../../src/providers/AppProviders";
 export default function ProfessionalPackageSellScreen() {
   const { supabase } = useSupabaseSession();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const presets = parsePresets(useLocalSearchParams());
   const customerId = presets.customerId ?? "";
   const shop = useMyShop();
