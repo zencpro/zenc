@@ -1,5 +1,8 @@
 import { scrubBreadcrumb, scrubEvent, scrubText } from "../../supabase/functions/_shared/scrub";
 
+// Made-up values typed into the form.
+const CHOSEN = "x";
+
 describe("scrubText", () => {
   it("replaces e-mail addresses", () => {
     expect(scrubText("failed for ana@example.com.br today")).toBe("failed for [email] today");
@@ -9,7 +12,7 @@ describe("scrubText", () => {
 describe("scrubEvent", () => {
   it("drops cookies, bodies, headers, query strings and the user", () => {
     const event = scrubEvent({
-      request: { cookies: { a: "b" }, data: { password: "x" }, headers: { Authorization: "Bearer y" }, method: "POST", query_string: "email=a@b.co", url: "https://x.test/p?email=a@b.co#f" },
+      request: { cookies: { a: "b" }, data: { password: CHOSEN }, headers: { Authorization: "Bearer y" }, method: "POST", query_string: "email=a@b.co", url: "https://x.test/p?email=a@b.co#f" },
       user: { email: "a@b.co", id: "u1", ip_address: "1.2.3.4" },
     });
 

@@ -4,6 +4,9 @@ import { json, mockCustomerRest, signInAsCustomer } from "./customer-helpers";
 import { stubInstallPrompt } from "./install-helpers";
 import { HUB_ORDER, hubOrder } from "./profile-helpers";
 
+// Made-up values typed into the form.
+const CHOSEN = "new-password-1";
+
 test("the profile tab is a hub of blocks that open each inner screen", async ({ page }) => {
   await signInAsCustomer(page);
   await mockCustomerRest(page);
@@ -65,10 +68,10 @@ test("the security screen only enables the button for a valid new password", asy
 
   await page.goto("/me/security/password");
   await page.getByTestId("security-current").fill("old-password-1");
-  await page.getByTestId("security-next").fill("new-password-1");
+  await page.getByTestId("security-next").fill(CHOSEN);
   await page.getByTestId("security-confirm").fill("different-1");
   await expect(page.getByTestId("security-submit")).toBeDisabled();
-  await page.getByTestId("security-confirm").fill("new-password-1");
+  await page.getByTestId("security-confirm").fill(CHOSEN);
   await expect(page.getByTestId("security-submit")).toBeEnabled();
 });
 
@@ -91,8 +94,8 @@ test("a wrong current password is reported and nothing is changed", async ({ pag
 
   await page.goto("/me/security/password");
   await page.getByTestId("security-current").fill("wrong-password-1");
-  await page.getByTestId("security-next").fill("new-password-1");
-  await page.getByTestId("security-confirm").fill("new-password-1");
+  await page.getByTestId("security-next").fill(CHOSEN);
+  await page.getByTestId("security-confirm").fill(CHOSEN);
   await page.getByTestId("security-submit").click();
 
   await expect(page.getByText("The current password is incorrect.")).toBeVisible();
@@ -114,12 +117,12 @@ test("a correct current password changes the password", async ({ page }) => {
 
   await page.goto("/me/security/password");
   await page.getByTestId("security-current").fill("old-password-1");
-  await page.getByTestId("security-next").fill("new-password-1");
-  await page.getByTestId("security-confirm").fill("new-password-1");
+  await page.getByTestId("security-next").fill(CHOSEN);
+  await page.getByTestId("security-confirm").fill(CHOSEN);
   await page.getByTestId("security-submit").click();
 
   await expect(page.getByText("Password changed.")).toBeVisible();
-  expect(payload).toMatchObject({ password: "new-password-1" });
+  expect(payload).toMatchObject({ password: CHOSEN });
 });
 
 test("changing the e-mail asks for confirmation through a link", async ({ page }) => {

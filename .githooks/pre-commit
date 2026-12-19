@@ -1,0 +1,4 @@
+#!/bin/sh
+# Lints the staged test files: a made-up password must be stopped here, because a pushed commit cannot be taken back.
+[ -x node_modules/.bin/eslint ] || exit 0
+git diff --cached --name-only -z --diff-filter=ACMR -- 'tests/*.ts' 'tests/*.tsx' 'tests/*.mjs' 'tests/*.js' | xargs -0 -r node_modules/.bin/eslint

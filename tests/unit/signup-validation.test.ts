@@ -1,6 +1,11 @@
 import { parseSignupInput } from "../../src/features/auth/validation";
 
-const valid = { acceptedTerms: true, email: "Ana@Example.com ", fullName: " Ana Silva ", confirmPassword: "12345678", password: "12345678", phone: "", nickname: "" };
+// Made-up values typed into the form.
+const CHOSEN = "12345678";
+const OTHER = "different-1";
+const THIRD = "short";
+
+const valid = { acceptedTerms: true, email: "Ana@Example.com ", fullName: " Ana Silva ", confirmPassword: CHOSEN, password: CHOSEN, phone: "", nickname: "" };
 
 function errorsOf(result: ReturnType<typeof parseSignupInput>) {
   return (result as { errors: Record<string, string> }).errors;
@@ -10,7 +15,7 @@ describe("parseSignupInput", () => {
   it("normalizes a valid input (trim, lowercase email, empty phone -> null)", () => {
     expect(parseSignupInput(valid)).toEqual({
       ok: true,
-      value: { acceptedTerms: true, email: "ana@example.com", fullName: "Ana Silva", nickname: null, password: "12345678", phone: null },
+      value: { acceptedTerms: true, email: "ana@example.com", fullName: "Ana Silva", nickname: null, password: CHOSEN, phone: null },
     });
   });
 
@@ -24,7 +29,7 @@ describe("parseSignupInput", () => {
   });
 
   it("rejects a confirmation that differs from the password", () => {
-    const result = parseSignupInput({ ...valid, confirmPassword: "different-1" });
+    const result = parseSignupInput({ ...valid, confirmPassword: OTHER });
 
     expect(result).toEqual({ errors: { confirmPassword: "auth.validation.passwordMismatch" }, ok: false });
   });
@@ -39,7 +44,7 @@ describe("parseSignupInput", () => {
   it.each([
     ["fullName", { fullName: "A" }, "auth.validation.fullName"],
     ["email", { email: "not-an-email" }, "auth.validation.email"],
-    ["password", { confirmPassword: "short", password: "short" }, "auth.validation.password"],
+    ["password", { confirmPassword: THIRD, password: THIRD }, "auth.validation.password"],
     ["phone", { phone: "abc" }, "auth.validation.phone"],
   ])("rejects a bad %s with a translation key", (field, patch, key) => {
     const result = parseSignupInput({ ...valid, ...patch });
