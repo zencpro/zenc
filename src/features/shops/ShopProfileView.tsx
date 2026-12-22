@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
+import type { ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Image, Linking, Text, View } from "react-native";
+import { Image, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
 import { ProfessionalCard } from "../../components/domain/ProfessionalCard";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
@@ -12,14 +14,18 @@ import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Button } from "../../components/ui/Button";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { Screen } from "../../components/ui/Screen";
+import { isValidUuid } from "../booking/pending-booking";
 import { telUrl, whatsappUrl } from "../clients/format";
 import { SHOP_CATEGORIES } from "../directory/categories";
 import { listPublicProfessionals } from "../professionals/api";
 import { listPublicServices } from "../services/api";
 import { listShopServiceOfferings, summarizeServicePrice } from "../services/service-offerings";
+import { WORDMARK_TEXT } from "../../lib/design/brand";
 import { useBack } from "../../lib/navigation/use-back";
 import { useRefresh } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
+import { shopBaseDomain } from "./host";
+import { hubUrl } from "./hub-url";
 import { SelfBookingOffNotice } from "./SelfBookingOff";
 import { shopPhotoUrl } from "./shop-photos";
 import { useShopInfo } from "./use-shop-info";
@@ -27,10 +33,39 @@ import { useShopInfo } from "./use-shop-info";
 export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const params = useLocalSearchParams<{ service?: string | string[] }>();
   const back = useBack();
   const { supabase } = useSupabaseSession();
   const { hours, shop } = useShopInfo();
   const shopId = shop?.id ?? "";
+  const rawService = Array.isArray(params.service) ? params.service[0] : params.service;
+  const highlightServiceId = isValidUuid(rawService) ? rawService : undefined;
+  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const contentY = useRef(0);
+  const servicesSectionY = useRef<number | null>(null);
+  const serviceRowY = useRef<Record<string, number>>({});
+  const scrolledToId = useRef<string | null>(null);
+
+  const tryScrollToService = () => {
+    if (!highlightServiceId || scrolledToId.current === highlightServiceId) return;
+    const sectionY = servicesSectionY.current;
+    const rowY = serviceRowY.current[highlightServiceId];
+    if (sectionY === null || rowY === undefined || !scrollRef.current) return;
+    scrolledToId.current = highlightServiceId;
+    scrollRef.current.scrollTo({ animated: true, y: Math.max(0, contentY.current + sectionY + rowY - 16) });
+  };
+
+  useEffect(() => {
+    if (highlightServiceId) tryScrollToService();
+  });
+
+  const openHub = () => {
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      window.location.assign(hubUrl(shopBaseDomain(), window.location));
+    } else {
+      router.replace("/");
+    }
+  };
 
   const services = useQuery({
     enabled: Boolean(shopId),
@@ -70,7 +105,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} refreshing={refresh.refreshing}>
+      <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} ref={scrollRef} refreshing={refresh.refreshing}>
         <View className="items-center gap-4 p-5">
           {mode === "business" ? (
             <View className="w-full max-w-[420px]">
@@ -78,6 +113,20 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
             </View>
           ) : (
             <ScreenTopBar
+              left={
+                <Pressable
+                  accessibilityLabel={t("common.appName")}
+                  accessibilityRole="link"
+                  className="min-h-[44px] justify-center pr-2"
+                  hitSlop={8}
+                  onPress={openHub}
+                  testID="back-to-hub"
+                >
+                  <Text className="text-lg font-display-bold text-ink" style={{ letterSpacing: 1 }}>
+                    {WORDMARK_TEXT}
+                  </Text>
+                </Pressable>
+              }
               right={
                 <Button
                   label={t("visitor.signIn")}
@@ -91,7 +140,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
             />
           )}
 
-          <View className="w-full max-w-[420px] gap-4">
+          <View className="w-full max-w-[420px] gap-4" onLayout={(event) => { contentY.current = event.nativeEvent.layout.y; tryScrollToService(); }}>
             {coverUrl ? (
               <View className="aspect-video w-full overflow-hidden rounded-[20px] bg-neutral-100">
                 <Image resizeMode="cover" source={{ uri: coverUrl }} style={{ height: "100%", width: "100%" }} testID="shop-profile-cover" />
@@ -119,7 +168,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
             <ShopInfoCard hideContact={!canBook && Boolean(wa)} hours={hours} shop={shop} title={t("visitor.addressAndHours")} />
 
             {(services.data?.length ?? 0) > 0 ? (
-              <View className="gap-2">
+              <View className="gap-2" onLayout={(event) => { servicesSectionY.current = event.nativeEvent.layout.y; tryScrollToService(); }}>
                 <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("visitor.services")}</Text>
                 {(services.data ?? []).map((service) => {
                   const summary = summarizeServicePrice(
@@ -132,19 +181,27 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
                       : undefined;
 
                   return (
-                    <ServiceCard
-                      durationMinutes={service.durationMinutes}
+                    <View
                       key={service.id}
-                      name={service.name}
-                      onPress={
-                        canBook
-                          ? () => router.push(`/book/professional?shopId=${encodeURIComponent(shop.id)}&serviceId=${encodeURIComponent(service.id)}` as never)
-                          : undefined
-                      }
-                      priceCents={summary.priceCents}
-                      priceLabel={priceLabel}
-                      testID={`visitor-service-${service.id}`}
-                    />
+                      onLayout={(event) => {
+                        serviceRowY.current[service.id] = event.nativeEvent.layout.y;
+                        if (service.id === highlightServiceId) tryScrollToService();
+                      }}
+                    >
+                      <ServiceCard
+                        durationMinutes={service.durationMinutes}
+                        name={service.name}
+                        onPress={
+                          canBook
+                            ? () => router.push(`/book/professional?shopId=${encodeURIComponent(shop.id)}&serviceId=${encodeURIComponent(service.id)}` as never)
+                            : undefined
+                        }
+                        priceCents={summary.priceCents}
+                        priceLabel={priceLabel}
+                        selected={Boolean(highlightServiceId && service.id === highlightServiceId)}
+                        testID={`visitor-service-${service.id}`}
+                      />
+                    </View>
                   );
                 })}
               </View>

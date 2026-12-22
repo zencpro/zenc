@@ -47,8 +47,15 @@ describe("ShopGate", () => {
     expect(view.queryByText("navigator")).toBeNull();
   });
 
-  it("shows the open-your-link page to a customer on the bare domain", async () => {
+  it("lets a customer on the bare domain open the hub", async () => {
     setup({ slug: null, status: "no-slug" }, { profile: { role: "customer" }, session: { user: { id: "u" } } });
+    const view = await render(React.createElement(ShopGate, null, child()));
+
+    expect(view.getByText("navigator")).toBeTruthy();
+  });
+
+  it("shows the open-your-link page to staff without a redirect on the bare domain", async () => {
+    setup({ slug: null, status: "no-slug" }, { profile: { role: "owner" }, session: { user: { id: "u" } } }, { data: null, isPending: false });
     const view = await render(React.createElement(ShopGate, null, child()));
 
     expect(view.getByText("Open the link your business sent you")).toBeTruthy();
