@@ -18,6 +18,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { resolveAuthRedirect } from "../src/features/auth/session";
+import { clearPendingBooking, readPendingBookingHref } from "../src/features/booking/pending-booking";
 import { useSetupPending } from "../src/features/setup/use-setup-pending";
 import { usePendingLegal } from "../src/features/legal/use-pending-legal";
 import { clearInviteEntry, hasInviteEntry } from "../src/features/team/invite-entry";
@@ -59,6 +60,7 @@ export function RootNavigator() {
       resolveAuthRedirect({
         inviteEntry: hasInviteEntry(),
         ownerSetupPending: setupPending,
+        pendingBookingHref: profile?.role === "customer" ? readPendingBookingHref() : null,
         pendingLegal,
         profileRole: profile?.role ?? null,
         segments,
@@ -66,6 +68,11 @@ export function RootNavigator() {
       }),
     [pendingLegal, profile?.role, segments, session, setupPending],
   );
+
+  // Staff accounts ignore and clear any stored customer booking choice.
+  useEffect(() => {
+    if (profile && profile.role !== "customer") clearPendingBooking();
+  }, [profile]);
 
   // Back on the invite screen: the intention is spent.
   useEffect(() => {
@@ -75,7 +82,7 @@ export function RootNavigator() {
   useEffect(() => {
     // While the consents are loading `pending` is empty: redirecting then would bounce a blocked user off /accept-terms.
     if (!isLoading && !legal.isLoading && redirect) {
-      router.replace(redirect);
+      router.replace(redirect as never);
     }
   }, [isLoading, legal.isLoading, redirect, router]);
 

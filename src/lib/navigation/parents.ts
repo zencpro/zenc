@@ -20,6 +20,7 @@ const bookingIds = (params: RouteParams) => ({
   categoryId: text(params.categoryId),
   professionalId: text(params.professionalId),
   professionalServiceId: text(params.professionalServiceId),
+  serviceId: text(params.serviceId),
   localDate: text(params.localDate),
   shopId: text(params.shopId),
 });

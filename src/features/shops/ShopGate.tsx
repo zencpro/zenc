@@ -69,7 +69,7 @@ export function ShopGate({ children }: PropsWithChildren) {
     return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator /></View>;
   }
   if (route.kind === "not-found") return <Message body={t("shopGate.notFoundBody")} title={t("shopGate.notFoundTitle")} />;
-  if (route.kind === "error") return <Message action={{ label: t("common.tryAgain"), onPress: retry }} body={t("shopGate.errorBody")} title={t("shopGate.notFoundTitle")} />;
+  if (route.kind === "error") return <Message action={{ label: t("common.tryAgain"), onPress: retry }} body={t("shopGate.errorBody")} title={t("shopGate.errorTitle")} />;
   if (route.kind === "bare") {
     return <Message action={{ label: t("common.signOut"), onPress: () => void signOut(supabase) }} body={t("shopGate.bareBody")} title={t("shopGate.bareTitle")} />;
   }

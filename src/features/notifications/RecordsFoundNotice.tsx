@@ -12,7 +12,11 @@ export function RecordsFoundNotice() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
-  const items = useQuery({ queryFn: () => listNotifications(supabase, null), queryKey: ["notifications", profile?.userId, null] });
+  const items = useQuery({
+    enabled: profile?.role === "customer",
+    queryFn: () => listNotifications(supabase, null),
+    queryKey: ["notifications", profile?.userId, null],
+  });
   const notice = items.data?.find((item) => item.kind === "records_found" && !item.readAt);
   const read = useMutation({
     mutationFn: (id: string) => markRead(supabase, [id]),

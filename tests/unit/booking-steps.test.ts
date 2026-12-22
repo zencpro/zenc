@@ -1,4 +1,4 @@
-import { BOOKING_STEPS, stepHref, stepNumber } from "../../src/features/booking/steps";
+import { BOOKING_STEPS, bookingStepsFor, stepHref, stepNumber } from "../../src/features/booking/steps";
 
 it("numbers the steps, with one fewer when there is no Category step", () => {
   expect(BOOKING_STEPS).toHaveLength(7);
@@ -34,4 +34,26 @@ it("returns null when a needed choice is missing or the step has no screen", () 
   expect(stepHref("date", { professionalId: "b1", shopId: "s1" })).toBeNull();
   expect(stepHref("review", { professionalId: "b1", professionalServiceId: "bs1", localDate: "2026-11-02", shopId: "s1" })).toBeNull();
   expect(stepHref("confirm", { shopId: "s1" })).toBeNull();
+});
+
+describe("service-first booking (serviceId)", () => {
+  const ids = { serviceId: "svc1", professionalId: "p1", professionalServiceId: "ps1", localDate: "2026-11-02", shopId: "s1" };
+
+  it("drops category and service so StepIndicator shows 5 steps", () => {
+    const steps = bookingStepsFor(ids, true, "date");
+    expect(steps).toEqual(["professional", "date", "time", "review", "confirm"]);
+    expect(steps).toHaveLength(5);
+    expect(stepNumber("date", steps)).toBe(2);
+    expect(stepNumber("review", steps)).toBe(4);
+  });
+
+  it("keeps serviceId on professional, date and time hrefs", () => {
+    expect(stepHref("professional", ids)).toBe("/book/professional?shopId=s1&serviceId=svc1");
+    expect(stepHref("date", ids)).toBe("/book/date?shopId=s1&professionalId=p1&professionalServiceId=ps1&serviceId=svc1");
+    expect(stepHref("time", ids)).toBe("/book/time?shopId=s1&professionalId=p1&professionalServiceId=ps1&serviceId=svc1&localDate=2026-11-02");
+  });
+
+  it("routes stepHref('service', ids) back to professional when serviceId is set", () => {
+    expect(stepHref("service", ids)).toBe("/book/professional?shopId=s1&serviceId=svc1");
+  });
 });

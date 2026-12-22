@@ -7,6 +7,8 @@ type ResolveAuthRedirectInput = {
   inviteEntry?: boolean;
   // An owner whose business is not open yet is kept on the setup checklist instead of the panel.
   ownerSetupPending?: boolean;
+  // A customer returning from login with a pending booking choice goes straight back to review.
+  pendingBookingHref?: string | null;
   // A legal document the user has not accepted in its current version: the app is blocked behind /accept-terms.
   pendingLegal?: boolean;
   profileRole: AppRole | null;
@@ -16,6 +18,18 @@ type ResolveAuthRedirectInput = {
 
 // Readable without a session (and by anyone signed in): the legal documents and the password-reset landing.
 const PUBLIC_SEGMENTS = new Set(["legal", "privacidade", "termos", "contrato", "reset-password"]);
+
+// Customer routes a signed-out visitor may browse freely (tabs, business profile, booking flow).
+const VISITOR_CUSTOMER_ROUTES = new Set(["home", "appointments", "profile", "business", "book"]);
+
+function isVisitorAllowed(segments: string[]): boolean {
+  if (segments.length === 0 || (segments.length === 1 && segments[0] === "index")) return true;
+  if (segments[0] === "invite") return true;
+  if (segments[0] !== "(customer)") return false;
+  if (segments[1] === "(tabs)") return Boolean(segments[2] && VISITOR_CUSTOMER_ROUTES.has(segments[2]));
+
+  return segments[1] === "business";
+}
 
 // The four panel tabs: while the setup is pending they lead to /setup. The screens the checklist steps open stay reachable.
 const OWNER_PANEL_ROOTS = new Set(["agenda", "revenue", "manage", "settings"]);
@@ -37,6 +51,7 @@ const GROUP_ROLE: Record<string, AppRole> = {
 export function resolveAuthRedirect({
   inviteEntry = false,
   ownerSetupPending = false,
+  pendingBookingHref = null,
   pendingLegal = false,
   profileRole,
   segments,
@@ -48,11 +63,8 @@ export function resolveAuthRedirect({
 
   const group = getTopLevelGroup(segments);
 
-  // The invite screen says "sign in" itself.
-  if (!session && segments[0] === "invite") return null;
-
   if (!session) {
-    return group === "(auth)" ? null : LOGIN_ROUTE;
+    return group === "(auth)" || isVisitorAllowed(segments) ? null : LOGIN_ROUTE;
   }
 
   if (segments[0] === "accept-terms") {
@@ -64,7 +76,10 @@ export function resolveAuthRedirect({
   }
 
   if (group === "(auth)") {
-    return inviteEntry ? "/invite" : HOME_ROUTE;
+    if (inviteEntry) return "/invite";
+    if (profileRole === "customer" && pendingBookingHref) return pendingBookingHref;
+
+    return HOME_ROUTE;
   }
 
   if (profileRole === "owner" && group === "(owner)") {

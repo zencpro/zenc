@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
-import { BOOKING_STEPS, stepHref, stepNumber } from "../../features/booking/steps";
+import { bookingStepsFor, stepHref, stepNumber } from "../../features/booking/steps";
 import type { BookingIds, BookingStep } from "../../features/booking/steps";
 import { useHasCategoryStep } from "../../features/booking/use-has-category-step";
 import { StepBar } from "./StepBar";
@@ -10,7 +10,7 @@ export function StepIndicator({ current, ids }: { current: BookingStep; ids: Boo
   const { t } = useTranslation();
   const router = useRouter();
   const hasCategories = useHasCategoryStep(ids.shopId, ids.professionalId);
-  const steps = BOOKING_STEPS.filter((step) => step !== "category" || hasCategories || current === "category");
+  const steps = bookingStepsFor(ids, hasCategories, current);
 
   return (
     <StepBar
