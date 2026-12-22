@@ -4,7 +4,7 @@ import type { LegalDocument } from "../types";
 export const privacyDocument: LegalDocument = {
   kind: "privacy",
   title: "Política de Privacidade",
-  version: "2026-12-18",
+  version: "2026-12-22",
   sections: [
     {
       id: "quem-somos",
@@ -59,8 +59,9 @@ export const privacyDocument: LegalDocument = {
       id: "vinculo",
       title: "5.1. Quando o cadastro feito por um estabelecimento é ligado à sua conta",
       paragraphs: [
-        "Um estabelecimento pode cadastrar você e marcar horários antes de você ter uma conta, ou sem você usar o aplicativo. Ligamos esse cadastro à sua conta em dois casos: quando o e-mail dele é o seu e-mail confirmado, ou quando o telefone dele é o telefone da sua conta e o seu e-mail está confirmado. Pelo telefone, sem que alguém do estabelecimento tenha visto o seu nome antes, só ligamos se o nome que o estabelecimento digitou tiver ao menos um nome em comum com o da sua conta. Isso acontece quando o estabelecimento agenda, vende um pacote ou cria um plano para você, quando você entra no aplicativo e quando você troca o telefone. Você é avisado.",
+        "Um estabelecimento pode cadastrar você e marcar horários antes de você ter uma conta, ou sem você usar o aplicativo. Ligamos esse cadastro à sua conta em dois casos: quando o e-mail dele é o seu e-mail confirmado, ou quando o telefone dele é o telefone da sua conta e o seu e-mail está confirmado. Pelo telefone, sem que alguém do estabelecimento tenha visto o seu nome antes, só ligamos se o primeiro nome que o estabelecimento digitou for o primeiro nome ou o apelido da sua conta; um sobrenome igual não basta. Isso acontece quando o estabelecimento agenda, vende um pacote ou cria um plano para você, quando você entra no aplicativo e quando você troca o telefone. Você é avisado.",
         "Qualquer estabelecimento que digite o seu telefone ou e-mail completo fica sabendo que existe uma conta Zenc e vê o primeiro nome e a inicial do sobrenome, e nada mais. Se a equipe escolher a sua conta nessa consulta, o cadastro fica com esse primeiro nome e a inicial e com o contato que ela digitou.",
+        "Em cada estabelecimento, um número de telefone pertence a um único cliente. Se o número é o da sua conta Zenc, o estabelecimento só pode usá-lo escolhendo a sua conta; quem divide o telefone com você, como um filho, é cadastrado sem telefone. Antes de cadastrar um número, a equipe do estabelecimento precisa buscá-lo: se for o da sua conta, ela vê o primeiro nome e a inicial do sobrenome, como em qualquer consulta, dentro do mesmo limite.",
         "Essas consultas são limitadas e registradas: cada estabelecimento pode fazer até 30 dessas consultas por hora e 100 por dia. Guardamos quem consultou, quando, se havia uma conta e um código derivado do telefone ou e-mail consultado (não o telefone nem o e-mail), por até 30 dias. Quando o seu nome parcial é mostrado para um cadastro, guardamos a quem por até 1 dia.",
         "A sua foto só aparece para o estabelecimento depois que a ligação é confirmada.",
         "O que você vê: se a ligação foi pelo e-mail, todo o histórico. Se foi só pelo telefone, o que ainda vai acontecer e o que está em aberto; o histórico anterior fica só com o estabelecimento.",

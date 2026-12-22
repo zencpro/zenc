@@ -5,6 +5,7 @@
 #   scratch-db.sh up       apply the worktree's migrations that zenc_scratch does not have yet
 #   scratch-db.sh test <file.sql>...   run pgTAP files on zenc_scratch
 #   scratch-db.sh sql "<query>"        run one query on zenc_scratch (to look at the catalog or data while debugging)
+#   scratch-db.sh file <path.sql>      run a whole SQL file on zenc_scratch, stopping at the first error (rollbacks, prechecks)
 # The dump of the dev database is taken once per day and kept in the system temp folder; `fresh` takes it again.
 set -eu
 db=supabase_db_zenc
@@ -23,5 +24,6 @@ case "${1:-}" in
   up) npx supabase migration up --db-url "$url" ;;
   test) shift; npx supabase test db --db-url "$url" "$@" ;;
   sql) shift; docker exec "$db" psql -U postgres -d zenc_scratch -v ON_ERROR_STOP=1 -c "$1" ;;
-  *) sed -n 2,8p "$0"; exit 2 ;;
+  file) shift; docker exec -i "$db" psql -U postgres -d zenc_scratch -v ON_ERROR_STOP=1 < "$1" ;;
+  *) sed -n 2,9p "$0"; exit 2 ;;
 esac
