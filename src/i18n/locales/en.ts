@@ -596,6 +596,19 @@ export const en = {
     staffLogin: "I'm staff, sign in",
     staffLoginHint: "Staff: sign in below.",
   },
+  visitor: {
+    addressAndHours: "Address and hours",
+    bookOnWhatsapp: "Book on WhatsApp",
+    priceFrom: "from {{price}}",
+    seeBusiness: "View business page",
+    services: "Services",
+    signIn: "Sign in",
+    signInAgendaBody: "Sign in to view and manage your appointments.",
+    signInAgendaTitle: "Sign in to see your schedule",
+    signInProfileBody: "Sign in to view your account, plans and packages.",
+    signInProfileTitle: "Sign in to see your profile",
+    team: "Team",
+  },
   legal: { gate: { changes: "What changed: appointments a business recorded with your e-mail or phone may join your account; a business that types your full phone or e-mail sees that you have an account, with your first name and last initial; the rest only once the link is confirmed; you can say \"I don't recognise this\"; always use your own phone; each phone number belongs to a single customer in each business, and a matching surname alone no longer joins a record to your account by phone.", accept: "I have read and accept", body: "To continue, read and accept the current versions of the documents below.", error: "Could not record your acceptance. Please try again.", title: "We updated our terms" }, link: { business: "Business agreement", privacy: "Privacy policy", terms: "Terms of use" }, ptOnlyNote: "This document is in Portuguese, the official language of the service. Ask us if you need help understanding it.", version: "Version {{version}}" },
   owner: {
     appearance: {

@@ -595,6 +595,19 @@ export const es: DeepStringRecord<typeof en> = {
     staffLogin: "Soy del equipo, entrar",
     staffLoginHint: "Equipo: ingresa abajo.",
   },
+  visitor: {
+    addressAndHours: "Dirección y horarios",
+    bookOnWhatsapp: "Reserva por WhatsApp",
+    priceFrom: "desde {{price}}",
+    seeBusiness: "Ver página del negocio",
+    services: "Servicios",
+    signIn: "Entrar",
+    signInAgendaBody: "Inicia sesión para ver y gestionar tus citas.",
+    signInAgendaTitle: "Inicia sesión para ver tu agenda",
+    signInProfileBody: "Inicia sesión para ver tus datos, planes y paquetes.",
+    signInProfileTitle: "Inicia sesión para ver tu perfil",
+    team: "Equipo",
+  },
   legal: { gate: { changes: "Qué cambió: las citas que un establecimiento registró con tu correo o teléfono pueden pasar a tu cuenta; quien escriba tu teléfono o correo completo ve que tienes cuenta, con el nombre y la inicial del apellido; lo demás solo cuando se confirme el vínculo; puedes decir \"No lo reconozco\"; usa siempre tu propio teléfono; cada teléfono pertenece a un único cliente en cada establecimiento, y un apellido igual ya no basta para vincular un registro a tu cuenta por el teléfono.", accept: "He leído y acepto", body: "Para continuar, lea y acepte las versiones actuales de los documentos a continuación.", error: "No se pudo registrar la aceptación. Inténtelo de nuevo.", title: "Actualizamos nuestros términos" }, link: { business: "Contrato del establecimiento", privacy: "Política de privacidad", terms: "Términos de uso" }, ptOnlyNote: "Este documento está en portugués, el idioma oficial del servicio. Escríbanos si necesita ayuda para entenderlo.", version: "Versión {{version}}" },
   owner: {
     appearance: {

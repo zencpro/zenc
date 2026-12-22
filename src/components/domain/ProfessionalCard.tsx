@@ -26,15 +26,9 @@ export function ProfessionalCard({
   testID,
 }: ProfessionalCardProps) {
   const colors = useColors();
-  return (
-    <Pressable
-      accessibilityLabel={name}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      className={`flex-row items-center gap-3 rounded-[20px] border p-4 bg-surface ${selected ? "border-[1.5px] border-primary-400 bg-primary-50" : "border-neutral-200"}`}
-      onPress={onPress}
-      testID={testID}
-    >
+  const cardClass = `flex-row items-center gap-3 rounded-[20px] border p-4 bg-surface ${selected ? "border-[1.5px] border-primary-400 bg-primary-50" : "border-neutral-200"}`;
+  const content = (
+    <>
       <Avatar name={name} size={56} uri={avatarUrl} />
       <View className="flex-1 gap-0.5">
         <View className="flex-row items-center justify-between">
@@ -59,6 +53,27 @@ export function ProfessionalCard({
           </View>
         ) : null}
       </View>
+    </>
+  );
+
+  if (!onPress) {
+    return (
+      <View className={cardClass} testID={testID}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      accessibilityLabel={name}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      className={cardClass}
+      onPress={onPress}
+      testID={testID}
+    >
+      {content}
     </Pressable>
   );
 }

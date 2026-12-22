@@ -38,4 +38,11 @@ describe("ShopInfoCard", () => {
 
     expect(view.toJSON()).toBeNull();
   });
+
+  it("renders a custom title when provided", async () => {
+    const view = await render(React.createElement(ShopInfoCard, { hours, shop, title: "Address and hours" }));
+
+    expect(view.getByText("Address and hours")).toBeTruthy();
+    expect(view.queryByText("Shop")).toBeNull();
+  });
 });

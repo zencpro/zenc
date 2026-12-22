@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 
 test("the default palette is amber and a CSS variable on <html> repaints the sign-in button", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/login");
   const submit = page.getByRole("button", { name: "Sign in" });
 
   await expect(submit).toBeVisible();

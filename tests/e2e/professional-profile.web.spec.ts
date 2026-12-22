@@ -187,7 +187,8 @@ test("the professional signs out from Settings", async ({ page }) => {
   await page.getByTestId("profile-signout").click();
 
   await loggedOut;
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page).toHaveURL(/\/home/);
+  await expect(page.getByTestId("visitor-sign-in")).toBeVisible();
 });
 
 test("the professional hub lists the shared blocks in the common order", async ({ page }) => {

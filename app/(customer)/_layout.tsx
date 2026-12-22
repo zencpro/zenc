@@ -38,6 +38,7 @@ export default function CustomerLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="business" />
       <Stack.Screen name="reschedule" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="me/account" />

@@ -15,6 +15,8 @@ export function NotificationBell() {
   const { profile } = useSupabaseSession();
   const unread = useUnreadCount().data ?? 0;
 
+  if (!profile) return null;
+
   return (
     <Pressable
       accessibilityLabel={t("notifications.bellLabel")}

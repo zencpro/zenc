@@ -50,6 +50,11 @@ describe("visitor browsing without login", () => {
   it.each([
     [[]],
     [["index"]],
+  ])("sends signed-out visitors on %j to /home", (segments) => {
+    expect(resolveAuthRedirect({ profileRole: null, segments, session: null })).toBe("/home");
+  });
+
+  it.each([
     [["(customer)", "(tabs)", "home"]],
     [["(customer)", "(tabs)", "appointments"]],
     [["(customer)", "(tabs)", "profile"]],
@@ -91,6 +96,15 @@ describe("pending booking return after login", () => {
 
   it("prefers /invite over the stored review", () => {
     expect(resolveAuthRedirect({ inviteEntry: true, pendingBookingHref: reviewHref, profileRole: "customer", segments: ["(auth)", "login"], session: sessionStub })).toBe("/invite");
+  });
+
+  it("goes back to the stored review right after login, before the profile has loaded", () => {
+    expect(resolveAuthRedirect({ pendingBookingHref: reviewHref, profileRole: null, segments: ["(auth)", "login"], session: sessionStub })).toBe(reviewHref);
+  });
+
+  it("goes back to the stored review after accepting the new terms", () => {
+    expect(resolveAuthRedirect({ pendingBookingHref: reviewHref, profileRole: "customer", segments: ["accept-terms"], session: sessionStub })).toBe(reviewHref);
+    expect(resolveAuthRedirect({ profileRole: "customer", segments: ["accept-terms"], session: sessionStub })).toBe("/");
   });
 
   it("ignores the stored review for staff accounts", () => {

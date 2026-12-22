@@ -60,7 +60,8 @@ export function RootNavigator() {
       resolveAuthRedirect({
         inviteEntry: hasInviteEntry(),
         ownerSetupPending: setupPending,
-        pendingBookingHref: profile?.role === "customer" ? readPendingBookingHref() : null,
+        // Read before the profile loads too: right after login it is not there yet. Staff accounts clear it (below).
+        pendingBookingHref: !profile || profile.role === "customer" ? readPendingBookingHref() : null,
         pendingLegal,
         profileRole: profile?.role ?? null,
         segments,

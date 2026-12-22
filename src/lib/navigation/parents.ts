@@ -47,6 +47,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/signup": "/login",
 
   // customer
+  "/business": "/home",
   "/book/professional": "/home",
   "/book/category": (params) => stepHref("professional", bookingIds(params)),
   "/book/service": (params) => stepHref(text(params.categoryId) ? "category" : "professional", bookingIds(params)),

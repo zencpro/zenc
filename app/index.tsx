@@ -7,6 +7,7 @@ import { Toast } from "../src/components/domain/Toast";
 import { Button } from "../src/components/ui/Button";
 import { Screen } from "../src/components/ui/Screen";
 import { signOut } from "../src/features/auth/api";
+import { readPendingBookingHref } from "../src/features/booking/pending-booking";
 import { errorMessage } from "../src/i18n/errors";
 import { useSupabaseSession } from "../src/providers/AppProviders";
 
@@ -15,7 +16,8 @@ export default function HomeScreen() {
   const { profile, supabase } = useSupabaseSession();
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  if (profile?.role === "customer") return <Redirect href="/home" />;
+  // Right after login the navigator starts here: a stored booking choice wins over Início (this runs before the root layout's redirect).
+  if (profile?.role === "customer") return <Redirect href={(readPendingBookingHref() ?? "/home") as never} />;
   if (profile?.role === "professional") return <Redirect href="/my-agenda" />;
   if (profile?.role === "owner") return <Redirect href="/agenda" />;
 

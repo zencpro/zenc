@@ -45,4 +45,10 @@ describe("ProfessionalCard", () => {
 
     expect(view.queryByText("4.9")).toBeNull();
   });
+
+  it("is not a button when onPress is omitted", async () => {
+    const view = await render(React.createElement(ProfessionalCard, { name: "Ana" }));
+
+    expect(view.queryByRole("button")).toBeNull();
+  });
 });

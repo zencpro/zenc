@@ -21,6 +21,7 @@ import { HomePackageCard } from "../../../src/features/packages/customer/HomePac
 import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
 import { useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
 import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
+import { ShopProfileView } from "../../../src/features/shops/ShopProfileView";
 import { InviteCard } from "../../../src/features/team/InviteCard";
 import { useShopInfo } from "../../../src/features/shops/use-shop-info";
 import { listMyCustomers } from "../../../src/features/customers/api";
@@ -31,6 +32,14 @@ import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScr
 import { useCurrentShop } from "../../../src/features/shops/CurrentShopProvider";
 
 export default function CustomerHomeScreen() {
+  const { session } = useSupabaseSession();
+
+  if (!session) return <ShopProfileView mode="visitor" />;
+
+  return <SignedInCustomerHome />;
+}
+
+function SignedInCustomerHome() {
   const router = useRouter();
   const { t } = useTranslation();
   const { booked } = useLocalSearchParams<{ booked?: string }>();
@@ -74,6 +83,7 @@ export default function CustomerHomeScreen() {
             {currentPackages.map((sold) => <HomePackageCard key={sold.id} onPress={() => router.push(`/me/package?id=${sold.id}` as never)} sold={sold} />)}
             {bookingOff ? <SelfBookingOffNotice /> : <Button label={t("home.bookCta")} onPress={() => router.push("/book")} size="lg" />}
             {shop ? <ShopInfoCard hideContact={bookingOff} hours={hours} shop={shop} /> : null}
+            {shop ? <Button label={t("visitor.seeBusiness")} onPress={() => router.push("/business" as never)} size="sm" testID="home-see-business" variant="ghost" /> : null}
           </View>
           <Toast message={t("home.bookingScheduled")} onDismiss={() => setConfirmed(false)} variant="success" visible={confirmed} />
         </View>

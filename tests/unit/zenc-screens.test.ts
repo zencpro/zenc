@@ -24,7 +24,7 @@ const mockSupabase = { from: () => builder(), rpc: (...args: unknown[]) => mockR
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearchParams: () => ({}), useRouter: () => ({ push: mockPush, replace: jest.fn() }) }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, supabase: mockSupabase }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, session: { user: { id: "u1" } }, supabase: mockSupabase }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop1", name: "Loja 1", selfBooking: true, slug: "loja-1" }, slug: "loja-1" }), useOptionalCurrentShop: () => null }));
 jest.mock("../../src/features/shops/use-shop-info", () => ({ useShopInfo: () => ({ hours: [], shop: { id: "shop1", name: "Loja 1", slug: "loja-1" } }) }));
 jest.mock("../../src/features/shops/open-on-business", () => ({ useOpenOnBusiness: () => (slug: string, path: string) => mockOpen(slug, path) }));

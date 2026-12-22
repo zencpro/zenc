@@ -23,7 +23,6 @@ const PUBLIC_SEGMENTS = new Set(["legal", "privacidade", "termos", "contrato", "
 const VISITOR_CUSTOMER_ROUTES = new Set(["home", "appointments", "profile", "business", "book"]);
 
 function isVisitorAllowed(segments: string[]): boolean {
-  if (segments.length === 0 || (segments.length === 1 && segments[0] === "index")) return true;
   if (segments[0] === "invite") return true;
   if (segments[0] !== "(customer)") return false;
   if (segments[1] === "(tabs)") return Boolean(segments[2] && VISITOR_CUSTOMER_ROUTES.has(segments[2]));
@@ -36,6 +35,7 @@ const OWNER_PANEL_ROOTS = new Set(["agenda", "revenue", "manage", "settings"]);
 
 export const LOGIN_ROUTE = "/login";
 export const HOME_ROUTE = "/";
+export const VISITOR_HOME_ROUTE = "/home";
 export const PROFESSIONAL_HOME_ROUTE = "/my-agenda";
 
 function getTopLevelGroup(segments: string[]) {
@@ -64,11 +64,18 @@ export function resolveAuthRedirect({
   const group = getTopLevelGroup(segments);
 
   if (!session) {
+    // "/" renders app/index.tsx's signed-in fallback; signed-out visitors go straight to the customer Início.
+    if (segments.length === 0 || (segments.length === 1 && segments[0] === "index")) return VISITOR_HOME_ROUTE;
+
     return group === "(auth)" || isVisitorAllowed(segments) ? null : LOGIN_ROUTE;
   }
 
+  // A stored review counts as soon as someone signs in, before the profile has loaded (staff never get one: see app/_layout).
+  const isStaff = profileRole === "owner" || profileRole === "professional";
+  const pendingReview = !isStaff && pendingBookingHref ? pendingBookingHref : null;
+
   if (segments[0] === "accept-terms") {
-    return pendingLegal ? null : HOME_ROUTE;
+    return pendingLegal ? null : pendingReview ?? HOME_ROUTE;
   }
 
   if (pendingLegal) {
@@ -77,7 +84,7 @@ export function resolveAuthRedirect({
 
   if (group === "(auth)") {
     if (inviteEntry) return "/invite";
-    if (profileRole === "customer" && pendingBookingHref) return pendingBookingHref;
+    if (pendingReview) return pendingReview;
 
     return HOME_ROUTE;
   }
