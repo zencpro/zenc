@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { StepError } from "../../components/domain/StepError";
 import { Button } from "../../components/ui/Button";
 import { errorMessage } from "../../i18n/errors";
 import { useSupabaseSession } from "../../providers/AppProviders";
@@ -38,7 +39,7 @@ export function ContactLookupResult({ contact, explain = false, lookup, onPick, 
 
   return (
     <View className="gap-2" testID="lookup-result">
-      {explain && (lookup.status === "account" || lookup.status === "record") ? <Text className="text-sm font-sans text-neutral-700" testID="lookup-taken">{t("staffField.numberTaken")}</Text> : null}
+      <StepError message={explain && (lookup.status === "account" || lookup.status === "record") ? t("staffField.numberTaken") : null} testID="lookup-taken" />
       {lookup.status === "limited" ? <Text className="text-sm font-sans text-neutral-700">{t("staffField.limit")}</Text> : null}
       {lookup.status === "none" ? <Text className="text-sm font-sans text-neutral-700">{t("staffField.none")}</Text> : null}
       {lookup.status === "account" ? (

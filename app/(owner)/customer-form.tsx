@@ -9,6 +9,7 @@ import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { StepError } from "../../src/components/domain/StepError";
 import { WarningMark } from "../../src/components/domain/WarningMark";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
@@ -174,7 +175,7 @@ function CustomerForm() {
                   {id ? (
                     <>
                       <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={(value) => { setPhone(value); setEditRefusal(null); }} testID="customer-phone" value={phone} />
-                      {editRefusal ? <Text className="text-sm font-sans text-neutral-700" testID="customer-phone-refused">{t(editRefusal === "taken" ? "staffField.numberTaken" : "staffField.limit")}</Text> : null}
+                      <StepError message={editRefusal ? t(editRefusal === "taken" ? "staffField.numberTaken" : "staffField.limit") : null} testID="customer-phone-refused" />
                     </>
                   ) : null}
                   {owned ? null : (
