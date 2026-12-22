@@ -105,8 +105,11 @@ select is(pg_temp.rec(1), 'Marina A. Alves|81977776666|yes', 'and keeps the stor
 select is(pg_temp.run(format($$update public.customers set phone = '81911112222' where id = %L$$, pg_temp.id(3, 1))), 'P0067', 'another phone is refused');
 select is(pg_temp.run(format($$update public.customers set full_name = 'Outra' where id = %L$$, pg_temp.id(3, 1))), 'P0067', 'another name too');
 select is(pg_temp.run(format($$update public.customers set active = false, archived_at = now() where id = %L$$, pg_temp.id(3, 1))), 'ok:1', 'archiving still works');
-select is(pg_temp.run(format($$update public.customers set full_name = 'Balcao Silva', phone = '81900001111' where id = %L$$, pg_temp.id(3, 3))), 'ok:1', 'a record without account is edited freely');
+select is(pg_temp.run(format($$update public.customers set full_name = 'Balcao Silva', phone = '81900001111' where id = %L$$, pg_temp.id(3, 3))), 'P0070', 'changing a record phone without prior lookup is refused');
+select public.lookup_contact(pg_temp.id(1, 1), '81900001111');
+select is(pg_temp.run(format($$update public.customers set full_name = 'Balcao Silva', phone = '81900001111' where id = %L$$, pg_temp.id(3, 3))), 'ok:1', 'a record without account is edited freely after lookup');
 reset role;
+select set_config('request.jwt.claim.sub', '', true);
 update public.customers set active = true, archived_at = null where id = pg_temp.id(3, 1);
 
 -- A number the account takes over from one shop's record replaces another shop's: what that shop had is kept.

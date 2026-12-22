@@ -11,7 +11,7 @@ A phone number identifies one person, like a CPF or an e-mail. Within a business
 1. **One number, one active record per business.** "Number" means the `normalize_br_phone` value. Deactivated (`active = false`) and anonymised records do not hold a number.
 2. **A Zenc account's number can only be used by picking that account.** Staff cannot create a record with a number that another active record of the business holds, or that belongs to a Zenc account. They also cannot change a record's phone to such a number. They pick the existing record or account instead, which the phone-first field already offers. A family member who shares the phone is registered without one.
 3. **The database enforces it**, on direct table writes and in the RPCs alike. Each refusal has its own error code and a pt/es/en message that says whose the number is: the business's own record by its name, or a Zenc account by its partial name only (as `lookup_contact` shows it).
-4. **A refusal that reveals an account is a lookup.** It counts in the same 30/h and 100/day per-business limit. Past the limit, every new number that would need checking is refused with one neutral message, whether or not an account holds it. Only then does the refusal reveal nothing.
+4. **The trigger never counts a lookup itself; it requires a prior lookup.** Writing a valid Brazilian number that does not belong to an active record of the business requires a `zenc_lookups` row for `(shop_id, auth.uid(), contact_hash(N))` from the last hour (created by `lookup_contact`). Without one, the trigger refuses with `P0070 LOOKUP_REQUIRED` and no detail, whether or not an account holds the number. Past the 30/h and 100/day per-business limit, `lookup_contact` returns `limited` without writing a row, so saving is refused with `P0070` while the app shows the limit message from the lookup. Only after a counted lookup exists does a Zenc account's number return `P0072` with the partial name.
 5. **First-name guard.** A join that nobody checked (old records at a staff booking, sign-in, phone change) needs the first name of the typed name to match the account's first name or a word of its nickname: the same word, or a prefix of 3 letters or more. Generic words stay ignored. Existing joins that fail this test are undone, as `undo_mismatched_joins` did in 0118, unless they are confirmed or were checked by staff.
 6. **Precheck, never repair.** The migration counts businesses with duplicate active numbers. If any remain, it stops with counts only, and it does not merge or edit anything itself. Production has one such pair today, which ops resolves by hand before the deploy.
 7. **Legal texts** say the rule in plain Portuguese (sentences below). The terms of use do not change, and the meaning of the privacy policy for the customer does not change materially (see "Legal texts").
@@ -43,7 +43,7 @@ A phone number identifies one person, like a CPF or an e-mail. Within a business
 | The new-customer forms look the number up only when creating, never on edit | `customer-form.tsx:89,135-140` (edit phone field `:143`); `src/features/customers/NewCustomerForm.tsx:35,64-65` |
 | Create errors are shown with `errorMessage` | `CustomerPicker.tsx:51,69`; `clients/index.tsx:77`; `customer-form.tsx:80`; `customers.tsx:47` |
 | `errorMessage` translates a code and passes no parameters; `DomainError` has no payload (the only subclass with one is `BookingConfirmationError`) | `src/i18n/errors.ts:9-21`; `src/lib/errors/domain-errors.ts:75-95` |
-| `P0070` (`LOOKUP_REQUIRED`) is the last code used; `P0071`-`P0073` are free | `grep` of migrations and `src` |
+| `P0070` (`LOOKUP_REQUIRED`) is the last code used; `P0071`-`P0072` are free | `grep` of migrations and `src` |
 | Legal versions are per document, `2026-12-18` for all three; the gate asks again when a version is newer | `privacy.ts:7`, `business.ts:6`, `terms.ts:6`; `src/features/legal/pending.ts:16-18` |
 | Privacy 5.1 states the old guard ("ao menos um nome em comum") | `privacy.ts:62` |
 | The gate's "what changed" line | `src/i18n/locales/pt.ts:594` (`legal.gate.changes`) |
@@ -77,13 +77,14 @@ It runs when the row ends up active and not anonymised, `N := normalize_br_phone
 Steps:
 1. Take `pg_advisory_xact_lock(hashtextextended('phone:' || shop_id || ':' || N, 0))`. A later statement in the function then sees a concurrent winner.
 2. **Own business:** another active, non-anonymised record of the same business holds `N` → `P0071 CUSTOMER_PHONE_IN_USE`, `DETAIL` = that record's `full_name`. This is the same disclosure `lookup_contact` already makes to any staff member who types the number.
-3. **Zenc account.** Skip this step on a reactivation (nothing new is typed and nothing new is learnt), when the row's `user_id` is the account that holds `N` (sync, copy, merge), when the caller is not staff of the business (`is_shop_owner` / `is_shop_professional` false: service role, system jobs), and when `current_setting('zenc.pick', true) = N`. Otherwise:
-   - `account := account_by_contact(N, null)`.
-   - `allowed := count_lookup(shop_id, N, account is not null)`. Every new number written by staff is a lookup. A number the same person already looked up in the last hour with the phone-first field costs nothing more, because `count_lookup` deduplicates.
-   - `not allowed` → `P0073 PHONE_CHECK_LIMITED`, no detail. This happens **whether or not an account holds the number**, so the refusal reveals nothing. The record can still be saved without a phone.
-   - `allowed and account is not null` → `P0072 PHONE_ZENC_ACCOUNT`, `DETAIL` = `partial_name(account)`.
+3. **Zenc account.** Skip this step on a reactivation (nothing new is typed and nothing new is learnt), when the caller is not staff of the business (`is_shop_owner` / `is_shop_professional` false: service role, system jobs), when `current_setting('zenc.pick', true) = N`, and on a trusted same-account write (non-direct write, or update keeping `new.user_id = old.user_id`, where `new.user_id = account`). Otherwise:
+   - The trigger never calls `count_lookup` (raising an exception in PostgreSQL would roll back the lookup row).
+   - Check that a `zenc_lookups` row exists for `(new.shop_id, auth.uid(), public.contact_hash(N))` with `at > clock_timestamp() - interval '1 hour'`.
+   - If none exists → `P0070 LOOKUP_REQUIRED`, no detail, **whether or not an account holds the number**. Past the limit, `lookup_contact` returns `limited` without writing a row, so saves are refused with `P0070`.
+   - If one exists and `account := account_by_contact(N, null)` is not null → `P0072 PHONE_ZENC_ACCOUNT`, `DETAIL` = `partial_name(account)`.
+   - Otherwise allow.
 
-`zenc.pick` is a transaction-local setting. Only `pick_zenc_match` and `find_or_create_customer_internal` set it (below). PostgREST clients cannot call `set_config` (it lives in `pg_catalog`, which is not exposed), and each request is its own transaction.
+`zenc.pick` is a transaction-local setting. Only `pick_zenc_match` and `find_or_create_customer_internal` set it (below). `guard_customer_account_fields` (invoker, runs first) sets `zenc.direct_write` so the security-definer trigger can tell direct `authenticated` writes apart from RPC/service writes. PostgREST clients cannot call `set_config` (it lives in `pg_catalog`, which is not exposed), and each request is its own transaction.
 
 The trigger is `security definer` (it reads other rows and accounts) and revoked from `public, anon, authenticated`.
 
@@ -120,27 +121,29 @@ Rows of `106_names_share.sql` / `103_name_guard.sql` that flip to false: `'José
 
 | Code | Name | Detail |
 | --- | --- | --- |
+| `P0070` | `LOOKUP_REQUIRED` | none (no recent `zenc_lookups` row, including past the limit) |
 | `P0071` | `CUSTOMER_PHONE_IN_USE` | the business's record name |
 | `P0072` | `PHONE_ZENC_ACCOUNT` | partial name ("Marina A.") |
-| `P0073` | `PHONE_CHECK_LIMITED` | none |
 | `23505` on `customers_shop_phone_key` (a direct write that lost a race) | mapped to `CUSTOMER_PHONE_IN_USE` without a name | none |
+
+`P0073 PHONE_CHECK_LIMITED` is not used.
 
 ### App
 
-- `domain-errors.ts`: add the three codes. A `PhoneOwnerError extends DomainError` carries `name` from `details`, like `BookingConfirmationError`. A `23505` whose message names `customers_shop_phone_key` maps to `CUSTOMER_PHONE_IN_USE` with `name: null`. `P0070` gets mapped too while we are here (`LOOKUP_REQUIRED` → "Busque o número de novo.").
+- `domain-errors.ts`: add `LOOKUP_REQUIRED` (`P0070`), `CUSTOMER_PHONE_IN_USE` (`P0071`), and `PHONE_ZENC_ACCOUNT` (`P0072`). A `PhoneOwnerError extends DomainError` carries `ownerName` from `details`, like `BookingConfirmationError`. A `23505` whose message names `customers_shop_phone_key` maps to `CUSTOMER_PHONE_IN_USE` with `ownerName: null`. (`P0073 PHONE_CHECK_LIMITED` is no longer raised.)
 - `errors.ts`: `errorMessage` passes `{ name }` to `t` when the error carries one. With no name it uses the `..._unnamed` key.
 - **Messages** (`errors.codes`):
 
 | Key | pt | es | en |
 | --- | --- | --- | --- |
+| `LOOKUP_REQUIRED` | Busque o número antes de salvar. | Busca el número antes de guardar. | Search the number before saving. |
 | `CUSTOMER_PHONE_IN_USE` | Este número já é de {{name}}, cliente deste estabelecimento. Use esse cadastro ou cadastre sem telefone. | Este número ya es de {{name}}, cliente de este negocio. Usa ese registro o regístralo sin teléfono. | This number already belongs to {{name}}, a customer of this business. Use that record or register without a phone. |
 | `CUSTOMER_PHONE_IN_USE_unnamed` | Este número já é de outro cliente deste estabelecimento. Use esse cadastro ou cadastre sem telefone. | Este número ya es de otro cliente de este negocio. Usa ese registro o regístralo sin teléfono. | This number already belongs to another customer of this business. Use that record or register without a phone. |
 | `PHONE_ZENC_ACCOUNT` | Este número é da conta Zenc de {{name}}. Para usá-lo, escolha essa conta ao buscar o número, ou cadastre sem telefone. | Este número es de la cuenta Zenc de {{name}}. Para usarlo, elige esa cuenta al buscar el número, o regístralo sin teléfono. | This number belongs to {{name}}'s Zenc account. To use it, pick that account when you search the number, or register without a phone. |
-| `PHONE_CHECK_LIMITED` | Limite de buscas na Zenc atingido: não dá para conferir este número agora. Cadastre sem telefone ou tente mais tarde. | Se alcanzó el límite de búsquedas en Zenc: no se puede comprobar este número ahora. Regístralo sin teléfono o inténtalo más tarde. | Zenc lookup limit reached: this number cannot be checked now. Register without a phone or try later. |
 
 - `staffField.sharedPhone` (pt): "Quem divide o telefone com outra pessoa é cadastrado sem telefone." It is shown under the refusal messages above in the new-customer forms.
-- **New-customer forms** (`NewCustomerForm`, the new branch of `customer-form.tsx`): while the lookup for the typed number answers `record` or `account`, the create button is disabled and the `ContactLookupResult` stays the way forward. `none`, `invalid` and `limited` leave it enabled; the server decides.
-- **Edit** (`customer-form.tsx`, phone at `:143`): no lookup is added (it would spend the limit on every keystroke). The server refusal shows in the existing toast with the name.
+- **New-customer forms** (`NewCustomerForm`, the new branch of `customer-form.tsx`): while the lookup for the typed number answers `record` or `account`, the create button is disabled and the `ContactLookupResult` stays the way forward. `none`, `invalid` and `limited` leave it enabled; the server decides (and refuses unlooked-up or past-limit numbers with `P0070`).
+- **Edit** (`customer-form.tsx`, phone at `:143`): before saving a changed valid Brazilian phone, call `lookup_contact` (not on every keystroke, only on submit). If it answers `record`/`account`/`limited`, show that result and do not save; otherwise proceed to `updateCustomer`. Any server refusal (`P0070`/`P0071`/`P0072`) shows in the existing toast.
 - **Reactivate** (`customers.tsx:45-49`): `P0071` shows in the existing error toast.
 - Professional client screens: the professional creates clients only through `NewCustomerForm` (`clients/index.tsx:76-77`) and edits no phone, so nothing else changes there.
 
@@ -183,10 +186,12 @@ Rows of `106_names_share.sql` / `103_name_guard.sql` that flip to false: `'José
 **pgTAP**
 - New `supabase/tests/107_one_phone.sql`:
   - formats collide; landline collides; foreign numbers do not; inactive and anonymised do not count;
-  - insert, edit and reactivation refused with `P0071` and the name in the detail;
-  - owner direct insert and both `*_find_or_create_customer` RPCs refused;
-  - `P0072` with the partial name and one lookup row; no extra row after a prior `lookup_contact`;
-  - past the limit, `P0073` both with and without an account (same code, same empty detail);
+  - insert, edit and reactivation refused with `P0071` and the name in the detail (no lookup required);
+  - owner direct insert and both `*_find_or_create_customer` RPCs refused (`P0070` without prior lookup, `P0071` on own duplicate, `P0072` after lookup on account phone);
+  - save without prior `lookup_contact` returns `P0070` with empty detail both with and without an account, and writes no `zenc_lookups` row;
+  - after `lookup_contact`, an account number returns `P0072` with the partial name, a non-account number is allowed, and the trigger writes no extra `zenc_lookups` row;
+  - past the limit, `lookup_contact` returns `limited` without writing a row, so saving both with and without an account returns `P0070` with empty detail;
+  - forged `user_id` on direct insert still returns `P0070` without lookup and `P0072` after lookup;
   - `pick_zenc_match` and find-or-create with the same account's e-mail allowed;
   - a non-staff/service write skips the Zenc check;
   - the profile phone change with a conflicting record succeeds, keeps the old phone, writes a `phone_conflict` row, and writes no `refused` attempt;
@@ -197,9 +202,9 @@ Rows of `106_names_share.sql` / `103_name_guard.sql` that flip to false: `'José
 - Change `106_names_share.sql` and `103_name_guard.sql` to the new function, flipping the three rows listed in Design §5.
 
 **Jest**
-- `tests/unit/staff-customer-field.test.ts`: create disabled on `record`/`account` and enabled on `none`/`limited`; the three messages render with the name.
-- `tests/unit/owner-customer-form-duplicate.test.ts`: the edit refusal toast.
-- A `toDomainError` case for `P0071`-`P0073` and the named `23505`.
+- `tests/unit/staff-customer-field.test.ts`: create disabled on `record`/`account` and enabled on `none`/`limited`; refusal messages render with the name.
+- `tests/unit/owner-customer-form-duplicate.test.ts`: edit calls `lookup_contact` before saving a changed phone and shows the refusal toast.
+- A `toDomainError` case for `P0070`-`P0072` and the named `23505`.
 - The i18n key parity across pt/es/en.
 
 **Playwright**

@@ -47,6 +47,7 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select is((select full_name from public.professional_find_or_create_customer('  Ana Souza ')), 'Ana Souza', 'name-only customer is created with a trimmed name');
 select is((select has_account from public.professional_find_or_create_customer('Caio Lima')), false, 'a name-only customer has no account');
+select public.lookup_contact(null, '(11) 99999-0000');
 select is(
   (select id from public.professional_find_or_create_customer('Bia', 'Bia@Example.com', '(11) 99999-0000')),
   (select id from public.professional_find_or_create_customer('Someone else', 'bia@example.com')),
