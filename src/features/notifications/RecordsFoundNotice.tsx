@@ -7,7 +7,7 @@ import { useSupabaseSession } from "../../providers/AppProviders";
 import { listNotifications, markRead } from "./inbox-api";
 
 // "Encontramos agendamentos para você", once: the database writes the notice when records join at sign-in or on a new number.
-export function RecordsFoundNotice() {
+export function RecordsFoundNotice({ target = "/appointments" }: { target?: string } = {}) {
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -35,7 +35,7 @@ export function RecordsFoundNotice() {
       onCancel={() => notice && read.mutate(notice.id)}
       onConfirm={() => {
         if (notice) read.mutate(notice.id);
-        router.push("/appointments");
+        router.push(target as never);
       }}
       title={t("notifications.records_found.title")}
       visible={Boolean(notice) && !read.isPending && !read.isSuccess}

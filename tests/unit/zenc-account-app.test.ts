@@ -17,13 +17,13 @@ jest.mock("expo-router", () => {
 
   Stack.Screen = () => null;
 
-  return { Stack, useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }) };
+  return { Stack, useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }), useSegments: () => [] };
 });
 jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock("expo-image-manipulator", () => ({ manipulateAsync: jest.fn(), SaveFormat: { JPEG: "jpeg" } }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn(), useHardwareBack: () => undefined }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, session: mockSession, supabase: mockSupabase }) }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop, status: "ready" }) }));
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: mockProfile }) }));
 jest.mock("../../src/features/notifications/use-push-registration", () => ({ usePushRegistration: () => undefined }));
 jest.mock("../../src/features/install/InstallPrompt", () => ({ InstallPrompt: () => null }));

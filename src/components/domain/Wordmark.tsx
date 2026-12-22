@@ -14,7 +14,7 @@ export function Wordmark({ scheme, size = 44 }: WordmarkProps) {
 
   return (
     <View accessibilityLabel={t("common.appName")} accessibilityRole="image" className="flex-row items-end self-center" testID="wordmark">
-      <Text className="font-display-bold text-ink" style={{ fontSize: size, letterSpacing: size * 0.06, lineHeight: size * 1.1 }}>{WORDMARK_TEXT}</Text>
+      <Text className={`font-display-bold ${scheme === "dark" ? "text-white" : "text-ink"}`} style={{ fontSize: size, letterSpacing: size * 0.06, lineHeight: size * 1.1 }}>{WORDMARK_TEXT}</Text>
       <View style={{ backgroundColor: color, borderRadius: dot, height: dot, marginBottom: size * 0.14, marginLeft: size * 0.05, width: dot }} testID="wordmark-dot" />
     </View>
   );
