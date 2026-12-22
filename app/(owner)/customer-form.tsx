@@ -24,7 +24,6 @@ import type { CustomerNameMatch } from "../../src/features/customers/api";
 import { DuplicateCustomerDialog } from "../../src/features/customers/DuplicateCustomerDialog";
 import { ContactLookupResult } from "../../src/features/customers/ContactLookupResult";
 import { lookupContact } from "../../src/features/customers/staff-api";
-import type { ContactLookup } from "../../src/features/customers/staff-api";
 import { useContactLookup } from "../../src/features/customers/use-contact-lookup";
 import { canSubmitCustomerForm } from "../../src/features/customers/validation";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
@@ -61,7 +60,8 @@ function CustomerForm() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [editLookup, setEditLookup] = useState<{ contact: string; lookup: ContactLookup } | null>(null);
+  // Editing: why the new number cannot be saved. Never whose it is: that does not help while editing someone else.
+  const [editRefusal, setEditRefusal] = useState<"taken" | "limited" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Filled once per customer: the list read again (another device, coming back to the app) never overwrites what is being typed.
@@ -73,7 +73,7 @@ function CustomerForm() {
     setFullName(customer.fullName);
     setEmail(customer.email ?? "");
     setPhone(phoneDigits(customer.phone ?? ""));
-    setEditLookup(null);
+    setEditRefusal(null);
   }, [customer]);
 
   const save = useMutation({
@@ -82,7 +82,7 @@ function CustomerForm() {
 
       return id ? updateCustomer(supabase, id, payload) : createCustomer(supabase, { ...payload, shopId: shopId ?? "" });
     },
-    onError: (caught) => setError(errorMessage(caught, t, t("owner.customers.saveError"))),
+    onError: (caught) => (id && isPhoneRefusal(caught) ? setEditRefusal("taken") : setError(errorMessage(caught, t, t("owner.customers.saveError")))),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
       back();
@@ -117,10 +117,10 @@ function CustomerForm() {
           const result = await lookupContact(supabase, shopId, nextNorm);
 
           if (result.status === "record" || result.status === "account" || result.status === "limited") {
-            setEditLookup({ contact: nextNorm, lookup: result });
+            setEditRefusal(result.status === "limited" ? "limited" : "taken");
             return;
           }
-          setEditLookup(null);
+          setEditRefusal(null);
         } catch (caught) {
           setError(errorMessage(caught, t, t("owner.customers.saveError")));
           return;
@@ -173,8 +173,8 @@ function CustomerForm() {
                   <Input {...field(id ? 1 : 2)} autoCapitalize="none" autoComplete="email" editable={!owned} keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
                   {id ? (
                     <>
-                      <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={(value) => { setPhone(value); setEditLookup(null); }} testID="customer-phone" value={phone} />
-                      {editLookup ? <ContactLookupResult contact={editLookup.contact} explain lookup={editLookup.lookup} onPick={(found) => router.setParams({ id: found.id })} shopId={shopId ?? undefined} /> : null}
+                      <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={(value) => { setPhone(value); setEditRefusal(null); }} testID="customer-phone" value={phone} />
+                      {editRefusal ? <Text className="text-sm font-sans text-neutral-700" testID="customer-phone-refused">{t(editRefusal === "taken" ? "staffField.numberTaken" : "staffField.limit")}</Text> : null}
                     </>
                   ) : null}
                   {owned ? null : (

@@ -323,8 +323,11 @@ describe("Gerenciar > Clientes > Novo", () => {
     await waitFor(() => expect(view.getByTestId("customer-phone").props.value).toBe("(81) 91111-0000"));
     await fireEvent.changeText(view.getByTestId("customer-phone"), "81999991234");
     await fireEvent.press(view.getByTestId("customer-save"));
-    await waitFor(() => expect(view.getByText("Samuel N. · já tem conta")).toBeTruthy());
-    expect(view.getByText(TAKEN)).toBeTruthy();
+    await waitFor(() => expect(view.getByText(TAKEN)).toBeTruthy());
+    // Whose it is does not help while editing someone else: no name, nothing to pick.
+    expect(view.queryByText(/Samuel N\./)).toBeNull();
+    expect(view.queryByTestId("lookup-account")).toBeNull();
+    expect(updateCustomer).not.toHaveBeenCalled();
   });
 
   it("looks up a changed phone on edit submit and refuses to save on account, record, or limited", async () => {
@@ -338,14 +341,15 @@ describe("Gerenciar > Clientes > Novo", () => {
     expect(calls("lookup_contact")).toHaveLength(0);
 
     await fireEvent.press(view.getByTestId("customer-save"));
-    await waitFor(() => expect(view.getByText("Samuel N. · já tem conta")).toBeTruthy());
+    await waitFor(() => expect(view.getByText(TAKEN)).toBeTruthy());
     expect(calls("lookup_contact")).toEqual([["lookup_contact", { p_shop: "shop1", p_term: "81999991234" }]]);
     expect(updateCustomer).not.toHaveBeenCalled();
 
     mockLookup = { account_name: null, record: { has_account: false, id: "c2", name: "Ana Lima" }, status: "record" };
     await fireEvent.changeText(view.getByTestId("customer-phone"), "81999991235");
     await fireEvent.press(view.getByTestId("customer-save"));
-    await waitFor(() => expect(view.getByTestId("lookup-record")).toBeTruthy());
+    await waitFor(() => expect(view.getByText(TAKEN)).toBeTruthy());
+    expect(view.queryByText(/Ana Lima/)).toBeNull();
     expect(updateCustomer).not.toHaveBeenCalled();
 
     mockLookup = { status: "limited" };
