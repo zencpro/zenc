@@ -166,7 +166,7 @@ function CustomerForm() {
                   {id ? null : (
                     <>
                       <PhoneInput {...field(0)} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
-                      <ContactLookupResult contact={contact} lookup={lookup} onPick={(found) => router.setParams({ id: found.id })} shopId={shopId ?? undefined} />
+                      <ContactLookupResult contact={contact} explain lookup={lookup} onPick={(found) => router.setParams({ id: found.id })} shopId={shopId ?? undefined} />
                     </>
                   )}
                   <Input {...field(id ? 0 : 1)} editable={!owned} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
@@ -174,7 +174,7 @@ function CustomerForm() {
                   {id ? (
                     <>
                       <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={(value) => { setPhone(value); setEditLookup(null); }} testID="customer-phone" value={phone} />
-                      {editLookup ? <ContactLookupResult contact={editLookup.contact} lookup={editLookup.lookup} onPick={(found) => router.setParams({ id: found.id })} shopId={shopId ?? undefined} /> : null}
+                      {editLookup ? <ContactLookupResult contact={editLookup.contact} explain lookup={editLookup.lookup} onPick={(found) => router.setParams({ id: found.id })} shopId={shopId ?? undefined} /> : null}
                     </>
                   ) : null}
                   {owned ? null : (

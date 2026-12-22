@@ -42,6 +42,7 @@ function Harness() {
 const show = () => render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } }) }, React.createElement(Harness)));
 const calls = (name: string) => mockRpc.mock.calls.filter(([called]) => called === name);
 const type = async (view: Awaited<ReturnType<typeof show>>, value: string) => fireEvent.changeText(view.getByTestId("search"), value);
+const TAKEN = "Este número já pertence a outro cliente. Informe outro número ou salve sem telefone.";
 const later = async () => act(() => new Promise((resolve) => setTimeout(resolve, 900)));
 
 beforeAll(async () => i18n.changeLanguage("pt"));
@@ -160,6 +161,15 @@ describe("the one customer field", () => {
     await fireEvent.press(view.getByText("Ana Lima"));
     expect(mockPick).toHaveBeenCalledWith({ id: "c2", name: "Ana Lima" });
     expect(calls("preview_record")).toHaveLength(1);
+  });
+
+  it("does not say a number is taken in the booking search, where finding the customer is the point", async () => {
+    mockLookup = { account_name: "Samuel N.", status: "account" };
+    const view = await show();
+
+    await type(view, "81999991234");
+    await waitFor(() => expect(view.getByText("Samuel N. · já tem conta")).toBeTruthy(), { timeout: 3000 });
+    expect(view.queryByText(TAKEN)).toBeNull();
   });
 
   it("disables continue in Novo cliente while lookup answers record or account, and leaves it enabled for none or limited", async () => {
@@ -295,6 +305,26 @@ describe("Gerenciar > Clientes > Novo", () => {
     await fireEvent.changeText(view.getByTestId("customer-name"), "Filho");
     await fireEvent.press(view.getByTestId("customer-save"));
     await waitFor(() => expect(view.getByTestId("customer-shared-phone")).toBeTruthy());
+  });
+
+  it("says why a number cannot be used when creating", async () => {
+    mockLookup = { account_name: null, record: { has_account: false, id: "c2", name: "Ana Lima" }, status: "record" };
+    const view = await form();
+
+    await fireEvent.changeText(view.getByTestId("customer-phone"), "81922220000");
+    await waitFor(() => expect(view.getByText(TAKEN)).toBeTruthy(), { timeout: 3000 });
+  });
+
+  it("says why a number cannot be used when editing", async () => {
+    mockParams = { id: "c1" };
+    mockLookup = { account_name: "Samuel N.", status: "account" };
+    const view = await form();
+
+    await waitFor(() => expect(view.getByTestId("customer-phone").props.value).toBe("(81) 91111-0000"));
+    await fireEvent.changeText(view.getByTestId("customer-phone"), "81999991234");
+    await fireEvent.press(view.getByTestId("customer-save"));
+    await waitFor(() => expect(view.getByText("Samuel N. · já tem conta")).toBeTruthy());
+    expect(view.getByText(TAKEN)).toBeTruthy();
   });
 
   it("looks up a changed phone on edit submit and refuses to save on account, record, or limited", async () => {
