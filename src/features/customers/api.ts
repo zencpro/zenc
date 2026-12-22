@@ -12,6 +12,12 @@ function throwIfError(error: Error | null) {
   }
 }
 
+function throwDomainIfError(error: { code?: string; details?: string | null; message?: string } | null) {
+  if (error) {
+    throw toDomainError(error);
+  }
+}
+
 export function toCustomer(row: CustomerRow): Customer {
   return {
     active: row.active,
@@ -72,7 +78,7 @@ export async function createCustomer(
     })
     .select(customerColumns)
     .maybeSingle();
-  throwIfError(error);
+  throwDomainIfError(error);
 
   if (!data) {
     throw new Error("Customer insert returned no row.");
@@ -100,7 +106,7 @@ export async function updateCustomer(
     .eq("id", customerId)
     .select(customerColumns)
     .maybeSingle();
-  throwIfError(error);
+  throwDomainIfError(error);
 
   if (!data) {
     throw new Error("Customer update returned no row.");
@@ -123,7 +129,7 @@ export async function setCustomerActive(
     .eq("id", customerId)
     .select(customerColumns)
     .maybeSingle();
-  throwIfError(error);
+  throwDomainIfError(error);
 
   if (!data) {
     throw new Error("Customer status update returned no row.");

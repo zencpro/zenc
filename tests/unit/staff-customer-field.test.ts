@@ -21,10 +21,11 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 
 import ClientsScreen from "../../app/(professional)/clients/index";
 import OwnerCustomerFormScreen from "../../app/(owner)/customer-form";
-import { createCustomer, listOwnerCustomers } from "../../src/features/customers/api";
+import { createCustomer, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
 import { CustomerPicker } from "../../src/features/customers/CustomerPicker";
 import { fullContact } from "../../src/features/customers/contact";
 import i18n from "../../src/i18n";
+import { PhoneOwnerError } from "../../src/lib/errors/domain-errors";
 
 const walkIn = { email: null, full_name: "Mario", has_account: false, id: "c1", phone: "81911110000" };
 const linked = { email: null, full_name: "Ana Lima", has_account: true, id: "c2", phone: "81922220000" };
@@ -160,6 +161,50 @@ describe("the one customer field", () => {
     expect(mockPick).toHaveBeenCalledWith({ id: "c2", name: "Ana Lima" });
     expect(calls("preview_record")).toHaveLength(1);
   });
+
+  it("disables continue in Novo cliente while lookup answers record or account, and leaves it enabled for none or limited", async () => {
+    mockList = [];
+    mockLookup = { account_name: "Samuel N.", status: "account" };
+    const view = await show();
+
+    await fireEvent.press(view.getByTestId("new"));
+    await fireEvent.changeText(view.getByTestId("form-name"), "Outra");
+    await fireEvent.changeText(view.getByTestId("form-phone"), "81999991234");
+    await waitFor(() => expect(view.getByText("Samuel N. · já tem conta")).toBeTruthy(), { timeout: 3000 });
+    expect(view.getByTestId("form-customer-continue").props.accessibilityState?.disabled).toBe(true);
+
+    mockLookup = { account_name: null, record: { has_account: false, id: "c1", name: "Mario" }, status: "record" };
+    await fireEvent.changeText(view.getByTestId("form-phone"), "81999991235");
+    await waitFor(() => expect(view.getByTestId("lookup-record")).toBeTruthy(), { timeout: 3000 });
+    expect(view.getByTestId("form-customer-continue").props.accessibilityState?.disabled).toBe(true);
+
+    mockLookup = { status: "limited" };
+    await fireEvent.changeText(view.getByTestId("form-phone"), "81999991236");
+    await waitFor(() => expect(view.getByText("Limite de buscas na Zenc atingido. Cadastre o cliente manualmente.")).toBeTruthy(), { timeout: 3000 });
+    expect(view.getByTestId("form-customer-continue").props.accessibilityState?.disabled).toBeFalsy();
+
+    mockLookup = { status: "none" };
+    await fireEvent.changeText(view.getByTestId("form-phone"), "81999991237");
+    await waitFor(() => expect(view.getByText("Nenhum cliente com este número.")).toBeTruthy(), { timeout: 3000 });
+    expect(view.getByTestId("form-customer-continue").props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  it("shows sharedPhone guidance under a phone refusal error", async () => {
+    mockList = [];
+    mockLookup = { status: "none" };
+    mockCreate.mockRejectedValueOnce(new PhoneOwnerError("PHONE_ZENC_ACCOUNT", "Marina A.", "acc"));
+    const view = await show();
+
+    await fireEvent.press(view.getByTestId("new"));
+    await fireEvent.changeText(view.getByTestId("form-name"), "Filha");
+    await fireEvent.press(view.getByTestId("form-customer-continue"));
+    await waitFor(() =>
+      expect(
+        view.getByText("A conta Zenc de Marina A. já usa este número. Para usá-lo, escolha essa conta ao buscar o número, ou cadastre sem telefone."),
+      ).toBeTruthy(),
+    );
+    expect(view.getByTestId("form-shared-phone")).toBeTruthy();
+  });
 });
 
 describe("Gerenciar > Clientes > Novo", () => {
@@ -223,6 +268,61 @@ describe("Gerenciar > Clientes > Novo", () => {
     await later();
     expect(listOwnerCustomers).toHaveBeenCalledTimes(2);
     expect(view.getByTestId("customer-name").props.value).toBe("Mario Souza");
+  });
+
+  it("disables save when the typed number matches an account or record, and enables it for limited or none", async () => {
+    mockLookup = { account_name: "Samuel N.", status: "account" };
+    const view = await form();
+
+    await waitFor(() => expect(view.getByTestId("customer-name")).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId("customer-name"), "Outra");
+    await fireEvent.changeText(view.getByTestId("customer-phone"), "81999991234");
+    await waitFor(() => expect(view.getByText("Samuel N. · já tem conta")).toBeTruthy(), { timeout: 3000 });
+    expect(view.getByTestId("customer-save").props.accessibilityState?.disabled).toBe(true);
+
+    mockLookup = { status: "limited" };
+    await fireEvent.changeText(view.getByTestId("customer-phone"), "81999991235");
+    await waitFor(() => expect(view.getByText("Limite de buscas na Zenc atingido. Cadastre o cliente manualmente.")).toBeTruthy(), { timeout: 3000 });
+    expect(view.getByTestId("customer-save").props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  it("shows sharedPhone guidance when create is refused for a phone conflict", async () => {
+    mockLookup = { status: "none" };
+    jest.mocked(createCustomer).mockRejectedValueOnce(new PhoneOwnerError("CUSTOMER_PHONE_IN_USE", "Mario", "dup"));
+    const view = await form();
+
+    await waitFor(() => expect(view.getByTestId("customer-name")).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId("customer-name"), "Filho");
+    await fireEvent.press(view.getByTestId("customer-save"));
+    await waitFor(() => expect(view.getByTestId("customer-shared-phone")).toBeTruthy());
+  });
+
+  it("looks up a changed phone on edit submit and refuses to save on account, record, or limited", async () => {
+    mockParams = { id: "c1" };
+    mockLookup = { account_name: "Samuel N.", status: "account" };
+    const view = await form();
+
+    await waitFor(() => expect(view.getByTestId("customer-phone").props.value).toBe("(81) 91111-0000"));
+    await fireEvent.changeText(view.getByTestId("customer-phone"), "81999991234");
+    await later();
+    expect(calls("lookup_contact")).toHaveLength(0);
+
+    await fireEvent.press(view.getByTestId("customer-save"));
+    await waitFor(() => expect(view.getByText("Samuel N. · já tem conta")).toBeTruthy());
+    expect(calls("lookup_contact")).toEqual([["lookup_contact", { p_shop: "shop1", p_term: "81999991234" }]]);
+    expect(updateCustomer).not.toHaveBeenCalled();
+
+    mockLookup = { account_name: null, record: { has_account: false, id: "c2", name: "Ana Lima" }, status: "record" };
+    await fireEvent.changeText(view.getByTestId("customer-phone"), "81999991235");
+    await fireEvent.press(view.getByTestId("customer-save"));
+    await waitFor(() => expect(view.getByTestId("lookup-record")).toBeTruthy());
+    expect(updateCustomer).not.toHaveBeenCalled();
+
+    mockLookup = { status: "limited" };
+    await fireEvent.changeText(view.getByTestId("customer-phone"), "81999991236");
+    await fireEvent.press(view.getByTestId("customer-save"));
+    await waitFor(() => expect(view.getByText("Limite de buscas na Zenc atingido. Cadastre o cliente manualmente.")).toBeTruthy());
+    expect(updateCustomer).not.toHaveBeenCalled();
   });
 });
 
