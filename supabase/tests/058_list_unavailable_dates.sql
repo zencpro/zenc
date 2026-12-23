@@ -105,9 +105,9 @@ select lives_ok(
 
 reset role;
 set local role anon;
-select throws_ok(
+select lives_ok(
   format($$ select * from public.list_unavailable_dates('a8200000-0000-0000-0000-000000000001', %L::date, %L::date) $$, current_setting('t58.monday'), current_setting('t58.monday')),
-  '42501', null, 'anonymous callers are refused'
+  'anonymous callers may execute list_unavailable_dates (clamping and shop gates tested in 109)'
 );
 reset role;
 

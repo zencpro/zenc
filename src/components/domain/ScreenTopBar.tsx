@@ -1,16 +1,16 @@
+import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import { NotificationBell } from "./NotificationBell";
 
-// Top strip + title. Left and centre of the strip are reserved (a future function on the left, the app name in the
-// centre); the bell stays at the right. The title sits below the strip.
-export function ScreenTopBar({ title }: { title: string }) {
+// Top strip + title. Left and centre of the strip are reserved; the bell stays at the right unless `right` replaces it.
+export function ScreenTopBar({ right, title }: { right?: ReactNode; title: string }) {
   return (
     <View className="w-full max-w-[420px]">
       <View className="h-11 flex-row items-center justify-between">
         <View className="w-11" />
         <View className="flex-1" />
-        <NotificationBell />
+        {right ?? <NotificationBell />}
       </View>
       <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{title}</Text>
     </View>

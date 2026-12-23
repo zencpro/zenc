@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
@@ -10,6 +10,7 @@ import { SkeletonBlock } from "../../../../src/components/domain/SkeletonLoader"
 import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
 import { TimeSlotPicker } from "../../../../src/components/domain/TimeSlotPicker";
 import type { TimeSlot } from "../../../../src/components/domain/TimeSlotPicker";
+import { Toast } from "../../../../src/components/domain/Toast";
 import { Button } from "../../../../src/components/ui/Button";
 import { Screen } from "../../../../src/components/ui/Screen";
 import { allSlotsPassed } from "../../../../src/features/availability/api";
@@ -27,11 +28,13 @@ function param(value: string | string[] | undefined) {
 }
 
 export default function BookTimeScreen() {
-  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string; localDate?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string; serviceId?: string; localDate?: string; slotLost?: string }>();
   const categoryId = param(params.categoryId);
+  const serviceId = param(params.serviceId);
   const professionalId = param(params.professionalId);
   const professionalServiceId = param(params.professionalServiceId);
   const localDate = param(params.localDate);
+  const slotLost = param(params.slotLost);
   const shopId = useBookingShopId();
   const router = useRouter();
   const back = useBack();
@@ -39,6 +42,11 @@ export default function BookTimeScreen() {
   const language = useLanguage();
   const { supabase } = useSupabaseSession();
   const [startsAt, setStartsAt] = useState<string | null>(null);
+  const [showSlotLost, setShowSlotLost] = useState(false);
+
+  useEffect(() => {
+    if (slotLost === "1") setShowSlotLost(true);
+  }, [slotLost]);
   const availability = useQuery({
     ...getAvailableSlotsQueryOptions(supabase, { professionalId, professionalServiceId, localDate }),
     enabled: Boolean(professionalId && professionalServiceId && localDate),
@@ -63,7 +71,7 @@ export default function BookTimeScreen() {
 
   const next = () =>
     router.push(
-      `/book/review?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professionalId)}&professionalServiceId=${encodeURIComponent(professionalServiceId)}&localDate=${encodeURIComponent(localDate)}&startsAt=${encodeURIComponent(startsAt ?? "")}${categoryId ? `&categoryId=${encodeURIComponent(categoryId)}` : ""}`,
+      `/book/review?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professionalId)}&professionalServiceId=${encodeURIComponent(professionalServiceId)}&localDate=${encodeURIComponent(localDate)}&startsAt=${encodeURIComponent(startsAt ?? "")}${categoryId ? `&categoryId=${encodeURIComponent(categoryId)}` : ""}${serviceId ? `&serviceId=${encodeURIComponent(serviceId)}` : ""}`,
     );
 
   return (
@@ -73,7 +81,7 @@ export default function BookTimeScreen() {
           <View className="w-full max-w-[420px]">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.timeTitle")} />
           </View>
-          <StepIndicator current="time" ids={{ categoryId, professionalId, professionalServiceId, localDate, shopId }} />
+          <StepIndicator current="time" ids={{ categoryId, professionalId, professionalServiceId, serviceId, localDate, shopId }} />
           <Text className="w-full max-w-[420px] text-base font-sans text-neutral-600">{localDate ? formatDateNumeric(localDate, language) : ""}</Text>
           <View className="w-full max-w-[420px] gap-2">
             {availability.isLoading ? (
@@ -86,6 +94,7 @@ export default function BookTimeScreen() {
             {!availability.isLoading && !availability.error && slots.length === 0 ? (todayPassed ? <EmptyState subtitle={t("staffOverride.todayPassedHint")} title={t("staffOverride.todayPassed")} /> : <EmptyState title={t("book.noTimes")} />) : null}
             {slots.length > 0 ? <TimeSlotPicker onSelectSlot={selectSlot} slots={slots} /> : null}
           </View>
+          <Toast message={t("book.slotLost")} onDismiss={() => setShowSlotLost(false)} variant="error" visible={showSlotLost} />
           <View className="w-full max-w-[420px]">
             <Button disabled={!selectedStillFree} label={t("book.continueToCheckout")} onPress={next} testID="book-time-continue" />
           </View>

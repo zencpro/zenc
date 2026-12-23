@@ -8,12 +8,24 @@ import { Avatar } from "../../../src/components/domain/Avatar";
 import { MenuBlock } from "../../../src/components/domain/MenuBlock";
 import { Screen } from "../../../src/components/ui/Screen";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
+import { SignInPrompt } from "../../../src/features/auth/SignInPrompt";
 import { listMyCustomers } from "../../../src/features/customers/api";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 import { useCurrentShop } from "../../../src/features/shops/CurrentShopProvider";
 import { InstallPrompt } from "../../../src/features/install/InstallPrompt";
 
 export default function CustomerProfileScreen() {
+  const { t } = useTranslation();
+  const { session } = useSupabaseSession();
+
+  if (!session) {
+    return <SignInPrompt body={t("visitor.signInProfileBody")} testID="profile-sign-in" title={t("visitor.signInProfileTitle")} />;
+  }
+
+  return <SignedInCustomerProfileScreen />;
+}
+
+function SignedInCustomerProfileScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { session, supabase } = useSupabaseSession();

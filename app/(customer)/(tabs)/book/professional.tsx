@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
@@ -8,14 +8,18 @@ import { EmptyState } from "../../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../../../src/components/domain/SkeletonLoader";
 import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
+import { stepHref } from "../../../../src/features/booking/steps";
+import { useBookingShopId } from "../../../../src/features/booking/use-booking-shop-id";
 import { listPublicProfessionals } from "../../../../src/features/professionals/api";
+import { listShopServiceOfferings } from "../../../../src/features/services/service-offerings";
 import { useRefresh } from "../../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../../src/providers/AppProviders";
 import { Screen } from "../../../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../../../src/components/ui/RefreshableScrollView";
-import { useBookingShopId } from "../../../../src/features/booking/use-booking-shop-id";
 
 export default function BookProfessionalScreen() {
+  const params = useLocalSearchParams<{ serviceId?: string }>();
+  const serviceId = typeof params.serviceId === "string" ? params.serviceId : "";
   const shopId = useBookingShopId();
   const router = useRouter();
   const { t } = useTranslation();
@@ -25,8 +29,21 @@ export default function BookProfessionalScreen() {
     queryFn: () => listPublicProfessionals(supabase, shopId),
     queryKey: ["public-professionals", shopId],
   });
+  const offerings = useQuery({
+    enabled: Boolean(shopId && serviceId),
+    queryFn: () => listShopServiceOfferings(supabase, shopId),
+    queryKey: ["public-service-offerings", shopId],
+  });
 
-  const refresh = useRefresh([professionals.refetch]);
+  const offeringsForService = serviceId ? (offerings.data ?? []).filter((offering) => offering.serviceId === serviceId) : [];
+  const offeringByPro = new Map(offeringsForService.map((offering) => [offering.professionalId, offering]));
+  const allProfessionals = professionals.data ?? [];
+  const matching = serviceId ? allProfessionals.filter((professional) => offeringByPro.has(professional.id)) : allProfessionals;
+  const noMatch = Boolean(serviceId && !professionals.isLoading && !offerings.isLoading && !offerings.error && matching.length === 0 && allProfessionals.length > 0);
+  const displayed = noMatch ? allProfessionals : matching;
+  const isLoading = professionals.isLoading || (Boolean(serviceId) && offerings.isLoading);
+
+  const refresh = useRefresh([professionals.refetch, ...(serviceId ? [offerings.refetch] : [])]);
 
   return (
     <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
@@ -35,9 +52,9 @@ export default function BookProfessionalScreen() {
         <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">
           {t("book.professionalTitle")}
         </Text>
-        <StepIndicator current="professional" ids={{ shopId }} />
+        <StepIndicator current="professional" ids={{ shopId, ...(serviceId && !noMatch ? { serviceId } : {}) }} />
         <View className="w-full max-w-[420px] gap-3">
-          {professionals.isLoading ? (
+          {isLoading ? (
             <>
               <SkeletonBlock height={72} width={320} />
               <SkeletonBlock height={72} width={320} />
@@ -46,17 +63,38 @@ export default function BookProfessionalScreen() {
           {professionals.error ? (
             <ErrorRetry message={t("book.professionalsError")} onRetry={() => void professionals.refetch()} testID="professionals-retry" />
           ) : null}
-          {!professionals.isLoading && !professionals.error && professionals.data?.length === 0 ? (
+          {!isLoading && !professionals.error && displayed.length === 0 ? (
             <EmptyState title={t("book.noProfessionals")} />
           ) : null}
-          {professionals.data?.map((professional) => (
+          {noMatch ? (
+            <Text className="text-sm font-sans text-neutral-600" testID="service-no-match-notice">
+              {t("book.serviceNoMatch")}
+            </Text>
+          ) : null}
+          {!isLoading && displayed.map((professional) => (
             <ProfessionalCard
               key={professional.id}
               avatarUrl={professional.avatarUrl}
               name={professional.name}
-              onPress={() => router.push(
-                `/book/category?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professional.id)}`,
-              )}
+              onPress={() => {
+                if (serviceId && !noMatch) {
+                  const offering = offeringByPro.get(professional.id);
+                  if (offering) {
+                    router.push(
+                      stepHref("date", {
+                        professionalId: professional.id,
+                        professionalServiceId: offering.professionalServiceId,
+                        serviceId,
+                        shopId,
+                      }) as never,
+                    );
+                    return;
+                  }
+                }
+                router.push(
+                  `/book/category?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professional.id)}`,
+                );
+              }}
               testID={`professional-card-${professional.id}`}
             />
           ))}
