@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { StepError } from "../../components/domain/StepError";
 import { Button } from "../../components/ui/Button";
 import { errorMessage } from "../../i18n/errors";
 import { useSupabaseSession } from "../../providers/AppProviders";
@@ -12,11 +13,13 @@ import type { ContactLookup } from "./staff-api";
 const CUSTOMER_LISTS = ["my-clients", "owner-appointment-form", "owner-customers", "owner-customers-for-sale", "owner-manual-customers", "professional-customers", "staff-customers"];
 
 // What a whole phone or e-mail found: the business's own customer (and whose number it is), or an account by its partial name.
-export function ContactLookupResult({ contact, lookup, onPick, shopId }: {
+// `explain`: on a form that would save the number, say why it cannot be used (in a search, finding the customer is the point).
+export function ContactLookupResult({ contact, explain = false, lookup, onPick, shopId }: {
   contact: string | null;
   lookup: ContactLookup | undefined;
   onPick: (customer: { id: string; name: string }) => void;
   shopId: string | null | undefined;
+  explain?: boolean;
 }) {
   const { t } = useTranslation();
   const { supabase } = useSupabaseSession();
@@ -36,6 +39,7 @@ export function ContactLookupResult({ contact, lookup, onPick, shopId }: {
 
   return (
     <View className="gap-2" testID="lookup-result">
+      <StepError message={explain && (lookup.status === "account" || lookup.status === "record") ? t("staffField.numberTaken") : null} testID="lookup-taken" />
       {lookup.status === "limited" ? <Text className="text-sm font-sans text-neutral-700">{t("staffField.limit")}</Text> : null}
       {lookup.status === "none" ? <Text className="text-sm font-sans text-neutral-700">{t("staffField.none")}</Text> : null}
       {lookup.status === "account" ? (
