@@ -9,7 +9,7 @@ describe("resolveShopRoute", () => {
     ["visitor, unknown shop", { ...base, status: "not-found" }, { kind: "not-found" }],
     ["visitor, lookup failed", { ...base, status: "error" }, { kind: "error" }],
     ["visitor on the bare domain", { ...base, currentSlug: null, status: "no-slug" }, { kind: "app" }],
-    ["customer on the bare domain", { ...base, currentSlug: null, role: "customer", signedIn: true, status: "no-slug" }, { kind: "bare" }],
+    ["customer on the bare domain", { ...base, currentSlug: null, role: "customer", signedIn: true, status: "no-slug" }, { kind: "app" }],
     ["customer on a shop", { ...base, role: "customer", signedIn: true }, { kind: "app" }],
     ["owner, own shop still loading", { ...base, mySlug: undefined, role: "owner", signedIn: true }, { kind: "wait" }],
     ["owner on own shop", { ...base, mySlug: "alfa", role: "owner", signedIn: true }, { kind: "app" }],

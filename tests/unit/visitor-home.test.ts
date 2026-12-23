@@ -5,6 +5,8 @@ import { Linking } from "react-native";
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockParams: Record<string, string | string[]> = {};
 let mockShop = {
   address_cep: null, address_city: "Recife", address_city_ibge: null, address_complement: null,
   address_district: "Boa Viagem", address_number: "10", address_state: "PE", address_street: "Rua A",
@@ -13,10 +15,11 @@ let mockShop = {
   phone: "8130000000" as string | null, ready: true, selfBooking: true, slug: "alfa", whatsapp: "81999990000" as string | null,
 };
 const mockHours = [{ end: "18:00", start: "09:00", weekday: 1 }];
-const mockServices = [
+const defaultServices = [
   { active: true, archivedAt: null, description: null, durationMinutes: 30, id: "svc-1", isStandard: false, name: "Cut", priceCents: 4000, priceOnRequest: false, shopId: "shop-1" },
   { active: true, archivedAt: null, description: null, durationMinutes: 60, id: "svc-2", isStandard: false, name: "Treatment", priceCents: null, priceOnRequest: true, shopId: "shop-1" },
 ];
+let mockServices = defaultServices;
 const mockOfferings = [
   { durationMinutes: 30, priceCents: 4000, priceOnRequest: false, professionalId: "p1", professionalServiceId: "ps-1", serviceId: "svc-1", serviceName: "Cut" },
   { durationMinutes: 30, priceCents: 5500, priceOnRequest: false, professionalId: "p2", professionalServiceId: "ps-2", serviceId: "svc-1", serviceName: "Cut" },
@@ -28,7 +31,7 @@ const mockPros = [
 const mockListMyAppointments = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({
@@ -56,7 +59,10 @@ describe("visitor home (signed out)", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
   beforeEach(() => {
     mockPush.mockReset();
+    mockReplace.mockReset();
     mockListMyAppointments.mockReset();
+    mockParams = {};
+    mockServices = defaultServices;
     mockShop = { ...mockShop, categories: ["barber"], coverPath: "s1/cover.jpg", description: "Cortes clássicos", phone: "8130000000", selfBooking: true, whatsapp: "81999990000" };
   });
 
@@ -116,5 +122,33 @@ describe("visitor home (signed out)", () => {
     expect(view.getByTestId("self-booking-off")).toBeTruthy();
     expect(view.queryByTestId("visitor-whatsapp-cta")).toBeNull();
     expect(view.queryByTestId("visitor-call-cta")).toBeNull();
+  });
+
+  it("shows the Zenc back-to-hub link and highlights the service from a valid UUID ?service=<id>", async () => {
+    const serviceId = "11111111-1111-4111-8111-111111111111";
+    mockServices = [{ ...defaultServices[0], id: serviceId }, defaultServices[1]];
+    mockParams = { service: serviceId };
+    const view = await show();
+
+    await waitFor(() => expect(view.getByTestId(`visitor-service-${serviceId}`)).toBeTruthy());
+    expect(view.getByTestId("back-to-hub")).toBeTruthy();
+    expect(view.getByTestId(`visitor-service-${serviceId}`).props.accessibilityState?.selected).toBe(true);
+    expect(view.getByTestId("visitor-service-svc-2").props.accessibilityState?.selected).toBe(false);
+
+    await fireEvent.press(view.getByTestId("back-to-hub"));
+    expect(mockReplace).toHaveBeenCalledWith("/");
+  });
+
+  it.each([
+    ["non-UUID matching an id", "svc-1"],
+    ["external URL", "https://evil.example/steal"],
+    ["path traversal", "../admin"],
+  ])("ignores invalid ?service= parameter (%s)", async (_label, value) => {
+    mockParams = { service: value };
+    const view = await show();
+
+    await waitFor(() => expect(view.getByTestId("visitor-service-svc-1")).toBeTruthy());
+    expect(view.getByTestId("visitor-service-svc-1").props.accessibilityState?.selected).toBe(false);
+    expect(view.getByTestId("visitor-service-svc-2").props.accessibilityState?.selected).toBe(false);
   });
 });

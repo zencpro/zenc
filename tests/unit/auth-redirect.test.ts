@@ -55,6 +55,13 @@ describe("visitor browsing without login", () => {
   });
 
   it.each([
+    [[]],
+    [["index"]],
+  ])("keeps bare-domain %j public when signed out (renders hub)", (segments) => {
+    expect(resolveAuthRedirect({ hasShop: false, profileRole: null, segments, session: null })).toBeNull();
+  });
+
+  it.each([
     [["(customer)", "(tabs)", "home"]],
     [["(customer)", "(tabs)", "appointments"]],
     [["(customer)", "(tabs)", "profile"]],

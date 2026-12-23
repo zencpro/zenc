@@ -86,6 +86,7 @@ const dispatchRows = createDispatcher({
   sendEmail,
   sendExpo,
   sendWeb,
+  shopUrl: (slug, path) => buildShopUrl(Deno.env.get("SHOP_URL_TEMPLATE") ?? DEFAULT_SHOP_URL_TEMPLATE, slug, path),
 });
 
 async function dispatch(request: Request) {

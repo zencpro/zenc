@@ -140,6 +140,36 @@ describe("dispatcher: web", () => {
 
     expect(calls.filter((call) => /^(expo|web):/.test(call))).toEqual(["expo:T1", "web:https://push.example/a"]);
   });
+
+  it("sends a hub web subscription the shop's own address when shop_slug is present", async () => {
+    const sendWeb = jest.fn(async () => ({ status: 201 }));
+    const { dispatch } = deps({
+      sendWeb,
+      shopUrl: (slug, path) => `https://${slug}.zencpro.app${path}`,
+    });
+
+    await dispatch([web("hub", "https://zencpro.app", { shop_slug: "shop-a" })]);
+
+    expect(sendWeb).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ url: "https://shop-a.zencpro.app/appointments" }),
+    );
+  });
+
+  it("falls back to web_origin when shop_slug is null", async () => {
+    const sendWeb = jest.fn(async () => ({ status: 201 }));
+    const { dispatch } = deps({
+      sendWeb,
+      shopUrl: (slug, path) => `https://${slug}.zencpro.app${path}`,
+    });
+
+    await dispatch([web("hub", "https://zencpro.app", { shop_slug: null })]);
+
+    expect(sendWeb).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ url: "https://zencpro.app/appointments" }),
+    );
+  });
 });
 
 describe("dispatcher: several tokens for one notification", () => {

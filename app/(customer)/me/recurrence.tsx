@@ -213,7 +213,7 @@ export default function CustomerRecurrenceScreen() {
 
             {step === "list" ? (
               <>
-                {bookingOff ? <SelfBookingOffNotice /> : !currentPlan ? <Button label={t("recurrence.request")} onPress={() => startFlow(false)} testID="recurrence-request" /> : null}
+                {shopId ? (bookingOff ? <SelfBookingOffNotice /> : !currentPlan ? <Button label={t("recurrence.request")} onPress={() => startFlow(false)} testID="recurrence-request" /> : null) : null}
                 {requests.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
                 {requests.data && requests.data.length === 0 ? <EmptyState title={t("recurrence.empty")} /> : null}
                 {currentPlans.map((request) => requestCard(request, false))}

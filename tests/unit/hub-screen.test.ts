@@ -1,0 +1,139 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import React from "react";
+
+const mockPush = jest.fn();
+let mockSession: { user: { id: string } } | null = null;
+let mockProfile: { role: string } | null = null;
+const mockListHubShops = jest.fn();
+const mockListMyRecentShops = jest.fn();
+const mockFrom = jest.fn();
+
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({
+    profile: mockProfile,
+    session: mockSession,
+    supabase: {
+      from: mockFrom,
+      rpc: jest.fn(),
+      storage: { from: () => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: `https://cdn.test/${p}` } }) }) },
+    },
+  }),
+}));
+jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: { avatarUrl: null, fullName: "Sofia" } }) }));
+const mockRecordsNotice = jest.fn<React.ReactElement | null, [{ target?: string }]>(() => null);
+jest.mock("../../src/features/notifications/RecordsFoundNotice", () => ({
+  RecordsFoundNotice: (props: { target?: string }) => mockRecordsNotice(props),
+}));
+jest.mock("../../src/features/hub/api", () => {
+  const actual = jest.requireActual("../../src/features/hub/api");
+  return {
+    ...actual,
+    listHubShops: (...args: unknown[]) => mockListHubShops(...args),
+    listMyRecentShops: (...args: unknown[]) => mockListMyRecentShops(...args),
+  };
+});
+
+import { View } from "react-native";
+import { HubScreen } from "../../src/features/hub/HubScreen";
+import i18n from "../../src/i18n";
+
+const SHOPS = [
+  {
+    categories: ["salon"],
+    city: "Jaboatão",
+    district: "Candeias",
+    id: "s1",
+    name: "Espaço Marina",
+    services: [{ from: false, id: "sv1", name: "Progressiva", priceCents: 15000, priceOnRequest: false }],
+    slug: "espaco-marina",
+    state: "PE",
+    thumbPath: "s1/t.jpg",
+  },
+  {
+    categories: ["nails"],
+    city: "Recife",
+    district: "Boa Viagem",
+    id: "s2",
+    name: "Studio Lua",
+    services: [{ from: false, id: "sv2", name: "Manicure", priceCents: 4000, priceOnRequest: false }],
+    slug: "studio-lua",
+    state: "PE",
+    thumbPath: "s2/t.jpg",
+  },
+];
+
+const show = () =>
+  render(
+    React.createElement(
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) },
+      React.createElement(HubScreen),
+    ),
+  );
+
+describe("HubScreen", () => {
+  beforeAll(async () => i18n.changeLanguage("pt"));
+  beforeEach(() => {
+    mockPush.mockReset();
+    mockFrom.mockReset();
+    mockListHubShops.mockResolvedValue(SHOPS);
+    mockListMyRecentShops.mockResolvedValue(["s2"]);
+    mockSession = null;
+    mockProfile = null;
+    mockRecordsNotice.mockClear();
+    mockRecordsNotice.mockImplementation(({ target }: { target?: string }) =>
+      React.createElement(View, { accessibilityLabel: target, testID: "records-notice" }),
+    );
+  });
+
+  it("renders signed-out hub with Entrar, only active category chips, cards, footer, and never calls .from()", async () => {
+    const view = await show();
+
+    await waitFor(() => expect(view.getByText("Espaço Marina")).toBeTruthy());
+    expect(view.getByText("Studio Lua")).toBeTruthy();
+    expect(view.getByTestId("hub-sign-in")).toBeTruthy();
+    expect(view.getByTestId("hub-chip-all")).toBeTruthy();
+    expect(view.getByTestId("hub-chip-salon")).toBeTruthy();
+    expect(view.getByTestId("hub-chip-nails")).toBeTruthy();
+    expect(view.queryByTestId("hub-chip-barber")).toBeNull();
+    expect(view.queryByTestId("hub-recents")).toBeNull();
+    expect(view.getByTestId("hub-footer")).toBeTruthy();
+    expect(mockListMyRecentShops).not.toHaveBeenCalled();
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it("filters cards by category chip", async () => {
+    const view = await show();
+
+    await waitFor(() => expect(view.getByText("Espaço Marina")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("hub-chip-nails"));
+
+    expect(view.getByText("Studio Lua")).toBeTruthy();
+    expect(view.queryByText("Espaço Marina")).toBeNull();
+  });
+
+  it("shows avatar, recents, and RecordsFoundNotice targeting /me for signed-in customers", async () => {
+    mockSession = { user: { id: "u1" } };
+    mockProfile = { role: "customer" };
+    const view = await show();
+
+    await waitFor(() => expect(view.getByTestId("hub-recents")).toBeTruthy());
+    expect(view.getByTestId("hub-avatar")).toBeTruthy();
+    expect(view.getByTestId("hub-recent-studio-lua")).toBeTruthy();
+    expect(view.getByTestId("records-notice").props.accessibilityLabel).toBe("/me");
+  });
+
+  it("shows typo correction and matched service on search", async () => {
+    const view = await show();
+
+    await waitFor(() => expect(view.getByText("Espaço Marina")).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId("hub-search-input"), "progresiva");
+
+    await waitFor(() => expect(view.getByTestId("hub-search-corrected")).toBeTruthy());
+    expect(view.getByText("Mostrando resultados para progressiva")).toBeTruthy();
+    expect(view.getByText("Progressiva · R$ 150,00")).toBeTruthy();
+  });
+});

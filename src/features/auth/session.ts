@@ -3,6 +3,8 @@ import type { Session } from "@supabase/supabase-js";
 import type { AppRole } from "./types";
 
 type ResolveAuthRedirectInput = {
+  // False on the bare domain (no shop slug), where "/" renders the public hub. Defaults to true (a shop host).
+  hasShop?: boolean;
   // They signed in from the invite screen: return there instead of the home.
   inviteEntry?: boolean;
   // An owner whose business is not open yet is kept on the setup checklist instead of the panel.
@@ -49,6 +51,7 @@ const GROUP_ROLE: Record<string, AppRole> = {
 };
 
 export function resolveAuthRedirect({
+  hasShop = true,
   inviteEntry = false,
   ownerSetupPending = false,
   pendingBookingHref = null,
@@ -64,8 +67,10 @@ export function resolveAuthRedirect({
   const group = getTopLevelGroup(segments);
 
   if (!session) {
-    // "/" renders app/index.tsx's signed-in fallback; signed-out visitors go straight to the customer Início.
-    if (segments.length === 0 || (segments.length === 1 && segments[0] === "index")) return VISITOR_HOME_ROUTE;
+    // On a shop host "/" redirects to the visitor profile (/home). On the bare domain (hasShop === false) "/" renders the public hub.
+    if (segments.length === 0 || (segments.length === 1 && segments[0] === "index")) {
+      return hasShop ? VISITOR_HOME_ROUTE : null;
+    }
 
     return group === "(auth)" || isVisitorAllowed(segments) ? null : LOGIN_ROUTE;
   }

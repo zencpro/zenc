@@ -30,12 +30,12 @@ jest.mock("expo-router", () => {
 
   Stack.Screen = () => null;
 
-  return { Stack, useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ dismissAll: jest.fn(), navigate: jest.fn(), push: mockPush, replace: jest.fn() }) };
+  return { Stack, useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ dismissAll: jest.fn(), navigate: jest.fn(), push: mockPush, replace: jest.fn() }), useSegments: () => [] };
 });
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn(), useHardwareBack: () => undefined }));
 jest.mock("../../src/lib/navigation/use-step-back", () => ({ useStepBack: () => undefined }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: mockProfile, session: { user: { email: "m@x.com", id: "u1" } }, supabase: mockSupabase }) }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop, slug: "loja-1" }), useOptionalCurrentShop: () => ({ shop: mockShop }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop, slug: "loja-1", status: "ready" }), useOptionalCurrentShop: () => ({ shop: mockShop, status: "ready" }) }));
 jest.mock("../../src/features/shops/open-on-business", () => ({ useOpenOnBusiness: () => (slug: string, path: string) => mockOpen(slug, path) }));
 jest.mock("../../src/features/notifications/use-push-registration", () => ({ usePushRegistration: (on: boolean) => mockPushRegistration(on) }));
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: mockProfile }) }));
