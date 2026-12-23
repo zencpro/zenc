@@ -5,7 +5,9 @@ import React from "react";
 import OwnerCustomerFormScreen from "../../app/(owner)/customer-form";
 import { createCustomer, findCustomersByName, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
 import i18n from "../../src/i18n";
+import { PhoneOwnerError } from "../../src/lib/errors/domain-errors";
 
+const mockRpc = jest.fn();
 const mockSetParams = jest.fn();
 let mockParams: Record<string, string> = {};
 const mockFocus: Array<() => void> = [];
@@ -20,7 +22,7 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams, useRouter: () => ({ navigate: jest.fn(), setParams: (...args: unknown[]) => mockSetParams(...args) }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", error: null, isLoading: false }) }));
 jest.mock("../../src/features/customers/api", () => ({ createCustomer: jest.fn(), findCustomersByName: jest.fn(), listOwnerCustomers: jest.fn(), updateCustomer: jest.fn() }));
 
@@ -44,6 +46,7 @@ describe("owner customer form: a name that already exists", () => {
     jest.mocked(findCustomersByName).mockResolvedValue([joao]);
     jest.mocked(createCustomer).mockResolvedValue({} as never);
     jest.mocked(updateCustomer).mockResolvedValue({} as never);
+    mockRpc.mockImplementation((name: string) => Promise.resolve({ data: name === "lookup_contact" ? { status: "none" } : [], error: null }));
   });
 
   const typeName = async (view: Awaited<ReturnType<typeof renderForm>>) => {
@@ -68,7 +71,7 @@ describe("owner customer form: a name that already exists", () => {
     await typeName(view);
     await fireEvent.press(await view.findByTestId("duplicate-create"));
 
-    await waitFor(() => expect(createCustomer).toHaveBeenCalledWith({}, expect.objectContaining({ email: null, fullName: "joao da silva", shopId: "shop1" })));
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ email: null, fullName: "joao da silva", shopId: "shop1" })));
   });
 
   it("creates at once when nobody has the name, and does not ask with an e-mail", async () => {
@@ -160,5 +163,19 @@ describe("owner customer form: a name that already exists", () => {
       fireEvent.press(emailSave);
     });
     await waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(1));
+  });
+
+  it("looks up a changed phone on submit and, when the server still refuses it, says so without naming whose it is", async () => {
+    mockParams = { id: "c5" };
+    jest.mocked(listOwnerCustomers).mockResolvedValue([{ active: true, archivedAt: null, email: null, fullName: "Bia", id: "c5", phone: null, shopId: "shop1", userId: null }]);
+    jest.mocked(updateCustomer).mockRejectedValueOnce(new PhoneOwnerError("CUSTOMER_PHONE_IN_USE", "Ana Souza", "dup"));
+    const view = await renderForm();
+
+    await fireEvent.changeText(view.getByTestId("customer-phone"), "81911112222");
+    await fireEvent.press(view.getByTestId("customer-save"));
+
+    await waitFor(() => expect(view.getByText("Este número já pertence a outro cliente. Informe outro número ou salve sem telefone.")).toBeTruthy());
+    expect(view.queryByText(/Ana Souza/)).toBeNull();
+    expect(mockRpc).toHaveBeenCalledWith("lookup_contact", { p_shop: "shop1", p_term: "81911112222" });
   });
 });

@@ -74,6 +74,7 @@ select is((pg_temp.rec(pg_temp.id(3, 4))).user_id, pg_temp.u(13), 'an unknown e-
 
 -- E-mail wins over a phone of another account.
 reset role;
+select set_config('request.jwt.claim.sub', '', true);
 select pg_temp.signup(14, '81911110014'), pg_temp.signup(15);
 select pg_temp.walkin(1, 6, '81911110014', 't97-15@example.com'), pg_temp.walkin(1, 7, '81911110016'), pg_temp.walkin(1, 8, '81911110017');
 select pg_temp.signup(16, '81911110016'), pg_temp.signup(17, '81911110017');
@@ -89,22 +90,27 @@ select is((pg_temp.rec(pg_temp.id(3, 8))).user_id, pg_temp.u(17), 'a plan joins'
 
 -- At sign-in, in every business.
 reset role;
+select set_config('request.jwt.claim.sub', '', true);
 select pg_temp.signup(18, '81911110018'), pg_temp.signup(19, '81911110019', false);
 select pg_temp.walkin(1, 20, '81911110018'), pg_temp.walkin(1, 21, '81911110018'), pg_temp.walkin(2, 22, '81911110018'), pg_temp.walkin(1, 23, '81911110019');
 select pg_temp.as_user(pg_temp.u(18));
-select is(public.claim_my_records(), 3, 'sign-in joins the records of that phone everywhere');
+select is(public.claim_my_records(), 2, 'sign-in joins one active record per business under 0119');
 select is(public.claim_my_records(), 0, 'once');
 reset role;
-select is((select count(*)::int from public.customers where user_id = pg_temp.u(18)), 2, 'one record per business, the two of one business merged');
+select is((select phone from public.customers where id = pg_temp.id(3, 21)), null, 'duplicate walk-in phone in same shop was cleared');
+select is((select count(*)::int from public.customer_phone_history where customer_id = pg_temp.id(3, 21) and reason = 'phone_conflict' and old_value = '81911110018'), 1, 'dropped duplicate phone logged as phone_conflict');
+select is((select count(*)::int from public.customers where user_id = pg_temp.u(18)), 2, 'one record per business');
 select pg_temp.as_user(pg_temp.u(19));
 select is(public.claim_my_records(), 0, 'no phone join without a confirmed e-mail');
 reset role;
 
 -- A phone record never merges into an own record that proved nothing there.
-select pg_temp.signup(24, '81911110024');
-insert into public.customers (id, shop_id, user_id, full_name, phone, confirmed_at) values (pg_temp.id(3, 24), pg_temp.id(1, 1), pg_temp.u(24), 'Own', '81911110024', now());
+-- Seeded without violating 0119: own record has no phone, walk-in holds the number, then the account sets that phone.
+select pg_temp.signup(24);
+insert into public.customers (id, shop_id, user_id, full_name, phone, confirmed_at) values (pg_temp.id(3, 24), pg_temp.id(1, 1), pg_temp.u(24), 'Own', null, now());
 select pg_temp.walkin(1, 25, '81911110024');
 select pg_temp.as_user(pg_temp.u(24));
+select public.update_my_profile('Account 24 Surname', '81911110024', 'Typed');
 select is(public.claim_my_records(), 0, 'at sign-in it stays apart');
 select pg_temp.as_user(pg_temp.u(1));
 select pg_temp.book(1, pg_temp.id(3, 25), 9);
@@ -128,6 +134,7 @@ select is(pg_temp.links(current_setting('t97.c26')::uuid), 'email', 'registering
 
 -- A failure to join never fails the booking.
 reset role;
+select set_config('request.jwt.claim.sub', '', true);
 select pg_temp.signup(27, '81911110027');
 select pg_temp.walkin(1, 27, '81911110027');
 create function pg_temp.boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$;

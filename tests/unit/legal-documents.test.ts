@@ -97,8 +97,8 @@ describe("business agreement", () => {
 describe("the text for records joining accounts", () => {
   const text = (kind: "business" | "privacy" | "terms") => LEGAL_DOCUMENTS[kind].sections.flatMap((section) => section.paragraphs).join("\n");
 
-  it("is a new version of the three documents", () => {
-    expect([LEGAL_VERSIONS.privacy, LEGAL_VERSIONS.terms, LEGAL_VERSIONS.business]).toEqual(["2026-12-18", "2026-12-18", "2026-12-18"]);
+  it("is a new version of privacy and business agreement while terms stay 2026-12-18", () => {
+    expect([LEGAL_VERSIONS.privacy, LEGAL_VERSIONS.terms, LEGAL_VERSIONS.business]).toEqual(["2026-12-22", "2026-12-18", "2026-12-22"]);
   });
 
   it.each([
@@ -108,7 +108,10 @@ describe("the text for records joining accounts", () => {
     "primeiro nome e a inicial do sobrenome",
     "Não reconheço",
     "Use sempre o seu próprio telefone",
-    "ao menos um nome em comum",
+    "só ligamos se o primeiro nome que o estabelecimento digitou for o primeiro nome ou o apelido da sua conta; um sobrenome igual não basta.",
+    "Em cada estabelecimento, um número de telefone pertence a um único cliente.",
+    "quem divide o telefone com você, como um filho, é cadastrado sem telefone.",
+    "como em qualquer consulta, dentro do mesmo limite.",
     "Qualquer estabelecimento que digite o seu telefone ou e-mail completo",
     "e nada mais",
     "até 30 dessas consultas por hora e 100 por dia",
@@ -124,5 +127,7 @@ describe("the text for records joining accounts", () => {
     expect(text("business")).toContain("ligado à conta Zenc");
     expect(text("business")).toContain("nunca para descobrir quem tem conta");
     expect(text("business")).toContain("somente depois de conferir o nome com ela");
+    expect(text("business")).toContain("Cada número de telefone pertence a um único cliente do Estabelecimento.");
+    expect(text("business")).toContain("Antes de cadastrar ou trocar um número, a equipe precisa buscá-lo, e essa busca entra no limite de consultas.");
   });
 });

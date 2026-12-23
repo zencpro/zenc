@@ -3,7 +3,7 @@ import type { LegalDocument } from "../types";
 export const businessDocument: LegalDocument = {
   kind: "business",
   title: "Contrato do Estabelecimento",
-  version: "2026-12-18",
+  version: "2026-12-22",
   sections: [
     {
       id: "objeto",
@@ -27,6 +27,7 @@ export const businessDocument: LegalDocument = {
         "O Estabelecimento deve fornecer aos seus clientes o seu próprio aviso de privacidade sobre os registros de atendimento que controla, e responde pelas observações que seus profissionais registram sobre clientes.",
         "Cadastre clientes apenas com os dados que eles informaram. Um cadastro com telefone ou e-mail pode ser ligado à conta Zenc da pessoa, que passa a ver o que o Estabelecimento registrou para ela. Confira o contato antes de agendar e corrija o cadastro se ele estiver errado.",
         "Use a consulta por telefone ou e-mail apenas para atender a própria pessoa, nunca para descobrir quem tem conta. Escolha a conta encontrada somente depois de conferir o nome com ela.",
+        "Cada número de telefone pertence a um único cliente do Estabelecimento. Não é possível cadastrar um número que já está em outro cliente ativo do Estabelecimento ou que é de uma conta Zenc: use o cadastro existente ou escolha a conta encontrada. Quem divide o telefone com outra pessoa é cadastrado sem telefone. Antes de cadastrar ou trocar um número, a equipe precisa buscá-lo, e essa busca entra no limite de consultas.",
       ],
     },
     {

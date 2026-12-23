@@ -8,6 +8,7 @@ import { RadioBlock } from "../../components/domain/RadioBlock";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { errorMessage } from "../../i18n/errors";
+import { isPhoneRefusal } from "../../lib/errors/domain-errors";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import type { CustomerNameMatch } from "./api";
 import { prefillFrom } from "./contact";
@@ -66,7 +67,12 @@ export function CustomerPicker({ adding, create, findByName, onAddingChange, onP
     return (
       <>
         <NewCustomerForm busy={save.isPending} findByName={findByName} initial={prefillFrom(term)} onCreate={(input) => save.mutate(input)} onUse={(match) => pick({ id: match.id, name: match.fullName })} onUseContact={pick} shopId={shopId} testIDPrefix={testIDs.form} />
-        {save.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(save.error, t, t("owner.appointmentForm.newCustomerError"))}</Text> : null}
+        {save.error ? (
+          <>
+            <Text className="text-sm font-sans text-danger-500">{errorMessage(save.error, t, t("owner.appointmentForm.newCustomerError"))}</Text>
+            {isPhoneRefusal(save.error) ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDs.form}-shared-phone`}>{t("staffField.sharedPhone")}</Text> : null}
+          </>
+        ) : null}
         <Button key={testIDs.back} label={t("owner.appointmentForm.pickFromList")} lock={false} onPress={() => { save.reset(); onAddingChange(false); }} testID={testIDs.back} variant="ghost" />
       </>
     );

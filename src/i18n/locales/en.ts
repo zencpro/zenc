@@ -503,7 +503,7 @@ export const en = {
   },
   shop: { bookedByBusiness: "The business makes the bookings", call: "Call", contactToChange: "To change this appointment, contact the shop.", whatsapp: "WhatsApp" },
   links: { checkContact: "Check the e-mail with the customer", checkPhone: "Check the number with the customer", nameWithAccount: "{{name}} (booked by the account {{account}})", accountBooked: "Booked by the account {{name}}", accountRecord: "Zenc account: {{name}}", refusedContact: "Contact not recognised by the customer", refusedPhone: "Phone not recognised by the customer", lockedBody: "Booked by the business. To change it, talk to them.", notNow: "Not now", refuse: "I don't recognise this", refuseAppointmentBody: "This appointment leaves your account. If you never booked at this business yourself, everything it recorded for you leaves too. It is not notified; the record stays with it, marked as not recognised.", refuseError: "Could not finish. Try again.", refusePackageBody: "This package leaves your account. If you never booked at this business yourself, everything it recorded for you leaves too. It is not notified; the record stays with it.", refuseTitle: "Don't recognise this?", seeAgenda: "See agenda", talkToThem: "Talk to the business." },
-  staffField: { hasAccount: "has an account", label: "Customer's phone", limit: "Zenc search limit reached. Register the customer by hand.", limitPicked: "We cannot check right now whether this number has a Zenc account.", limitTitle: "Zenc search limit reached", none: "No customer with this number.", pickError: "Could not pick them. Try again.", placeholder: "(81) 99999-9999, name or e-mail", previewBody: "The appointment will show on this person's account. Check it is who you are serving." },
+  staffField: { numberTaken: "This number already belongs to another customer. Enter another number or save without a phone.", hasAccount: "has an account", label: "Customer's phone", limit: "Zenc search limit reached. Register the customer by hand.", limitPicked: "We cannot check right now whether this number has a Zenc account.", limitTitle: "Zenc search limit reached", none: "No customer with this number.", pickError: "Could not pick them. Try again.", placeholder: "(81) 99999-9999, name or e-mail", previewBody: "The appointment will show on this person's account. Check it is who you are serving.", sharedPhone: "Anyone who shares a phone with someone else is registered without a phone." },
   zencAccount: { phoneTaken: "That phone number is already on another account, so it was not saved on this one. Add another number in My details.", phoneTakenAction: "Open My details" },
   webPush: {
     deniedBody: "Allow notifications for this site in your browser settings, then reload the page.",
@@ -594,7 +594,7 @@ export const en = {
     staffLogin: "I'm staff, sign in",
     staffLoginHint: "Staff: sign in below.",
   },
-  legal: { gate: { changes: "What changed: appointments a business recorded with your e-mail or phone may join your account; a business that types your full phone or e-mail sees that you have an account, with your first name and last initial; the rest only once the link is confirmed; you can say \"I don't recognise this\"; always use your own phone.", accept: "I have read and accept", body: "To continue, read and accept the current versions of the documents below.", error: "Could not record your acceptance. Please try again.", title: "We updated our terms" }, link: { business: "Business agreement", privacy: "Privacy policy", terms: "Terms of use" }, ptOnlyNote: "This document is in Portuguese, the official language of the service. Ask us if you need help understanding it.", version: "Version {{version}}" },
+  legal: { gate: { changes: "What changed: appointments a business recorded with your e-mail or phone may join your account; a business that types your full phone or e-mail sees that you have an account, with your first name and last initial; the rest only once the link is confirmed; you can say \"I don't recognise this\"; always use your own phone; each phone number belongs to a single customer in each business, and a matching surname alone no longer joins a record to your account by phone.", accept: "I have read and accept", body: "To continue, read and accept the current versions of the documents below.", error: "Could not record your acceptance. Please try again.", title: "We updated our terms" }, link: { business: "Business agreement", privacy: "Privacy policy", terms: "Terms of use" }, ptOnlyNote: "This document is in Portuguese, the official language of the service. Ask us if you need help understanding it.", version: "Version {{version}}" },
   owner: {
     appearance: {
       otherColor: "Other colour",
@@ -1396,6 +1396,10 @@ export const en = {
       ACCOUNT_OWNED: "The customer changes this on their Zenc account.",
       LINK_UNCONFIRMED: "The business booked this. To change it, talk to the business.",
       PHONE_CHANGE_LIMIT: "Limit reached: up to 3 refused numbers a day and 1 change a day (3 in 30 days). Try again later or contact Zenc (contato@zencpro.com.br).",
+      CUSTOMER_PHONE_IN_USE: "This number already belongs to {{name}}, a customer of this business. Use that record or register without a phone.",
+      CUSTOMER_PHONE_IN_USE_unnamed: "This number already belongs to another customer of this business. Use that record or register without a phone.",
+      PHONE_ZENC_ACCOUNT: "{{name}}'s Zenc account already uses this number. To use it, pick that account when you search the number, or register without a phone.",
+      LOOKUP_REQUIRED: "Search the number before saving.",
       PROFILE_INVALID: "Enter your name and a valid phone number.",
       RECURRENCE_INVALID: "Choose a valid recurrence rule and 90-day window.",
       RECURRENCE_PRICE_INVALID: "Enter a valid recurrence price.",
@@ -1411,7 +1415,7 @@ export const en = {
       SHOP_HOURS_INVALID: "Check the opening hours and breaks.",
       SERVICE_UNAVAILABLE: "That service is no longer available.",
       SLOT_UNAVAILABLE: "That time is no longer available.",
-    } satisfies Record<DomainErrorCode, string>,
+    } satisfies Record<DomainErrorCode | "CUSTOMER_PHONE_IN_USE_unnamed", string>,
     generic: "Something went wrong. Please try again.",
     invalidDateTime: "Enter a valid date and time.",
   },

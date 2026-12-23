@@ -112,11 +112,17 @@ select pg_temp.signup(13, 'Pedro Prado', '81911104013'), pg_temp.signup(14, 'Car
 select pg_temp.walkin(4, 'Outro', '81911104099');
 select pg_temp.as_user(pg_temp.u(1));
 select pg_temp.look('81911104013'); -- shown for no record
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
 select pg_temp.walkin(5, 'Nada', '81911104013');
+select pg_temp.as_user(pg_temp.u(1));
 select pg_temp.book(pg_temp.id(3, 5), 7);
 select is((pg_temp.rec(pg_temp.id(3, 5))).user_id, null, 'a name seen for a search does not check a record typed afterwards');
 select public.preview_record(pg_temp.id(3, 4));
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
 update public.customers set phone = '81911104014' where id = pg_temp.id(3, 4);
+select pg_temp.as_user(pg_temp.u(1));
 select pg_temp.book(pg_temp.id(3, 4), 8);
 select is((pg_temp.rec(pg_temp.id(3, 4))).user_id, null, 'nor does a preview of another number');
 select is(pg_temp.run(format('insert into public.zenc_shown (shop_id, actor, customer_id, account_id, contact_hash) values (%L, %L, %L, %L, ''x'')', pg_temp.id(1, 1), pg_temp.u(1), pg_temp.id(3, 4), pg_temp.u(14))), '42501', 'nobody writes it by hand');

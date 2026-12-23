@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(37);
 
 insert into auth.users (
   instance_id,
@@ -549,7 +549,7 @@ select is(
   'owners can still read internal professional user associations'
 );
 
-select lives_ok(
+select throws_ok(
   $$
     insert into public.customers (
       id,
@@ -566,6 +566,32 @@ select lives_ok(
       'Walk In',
       'task3-walk-in@example.com',
       '+5511999990001'
+    )
+  $$,
+  'P0071',
+  'CUSTOMER_PHONE_IN_USE',
+  'owner cannot reuse an active customer phone'
+);
+
+select public.lookup_contact('21000000-0000-0000-0000-000000000001', '+5511999990004');
+
+select lives_ok(
+  $$
+    insert into public.customers (
+      id,
+      shop_id,
+      user_id,
+      full_name,
+      email,
+      phone
+    )
+    values (
+      '22000000-0000-0000-0000-000000000034',
+      '21000000-0000-0000-0000-000000000001',
+      null,
+      'Walk In',
+      'task3-walk-in@example.com',
+      '+5511999990004'
     )
   $$,
   'owner can create an unlinked customer record'

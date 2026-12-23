@@ -185,3 +185,46 @@ test("double-clicking duplicate-create creates one customer and confirms on the 
   await expect(page.getByText("Customer saved.")).toBeVisible();
   expect(creates).toBe(1);
 });
+
+test("Novo with an existing record's number offers that record and disables create", async ({ page }) => {
+  const calls: Record<string, unknown> = {};
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, calls);
+  await page.route("**/rest/v1/rpc/lookup_contact", (route) =>
+    json(route, { account_name: null, record: { has_account: false, id: C1, name: "Ana Souza" }, status: "record" }),
+  );
+
+  await page.goto("/customer-form");
+  await page.getByTestId("customer-name").fill("Outra Pessoa");
+  await page.getByTestId("customer-phone").pressSequentially("11988887777", { delay: 40 });
+  await expect(page.getByTestId("lookup-record")).toContainText("Ana Souza");
+  await expect(page.getByTestId("customer-save")).toBeDisabled();
+  await page.getByTestId("lookup-record").click();
+  await expect(page).toHaveURL(new RegExp(`/customer-form\\?id=${C1}`));
+  expect(calls.create).toBeUndefined();
+});
+
+test("reactivating a customer whose number belongs to an active record shows the refusal toast", async ({ page }) => {
+  await signInAsOwner(page);
+  await page.route("**/rest/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+
+    if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
+    if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
+    if (path.endsWith("/customers") && method === "GET") return json(route, customers);
+    if (path.endsWith("/customers") && method === "PATCH") {
+      return route.fulfill({
+        body: JSON.stringify({ code: "P0071", details: "Ana Souza", hint: null, message: "CUSTOMER_PHONE_IN_USE" }),
+        contentType: "application/json",
+        status: 400,
+      });
+    }
+    await route.abort();
+  });
+
+  await page.goto("/customers");
+  await page.getByTestId(`customer-toggle-${C2}`).click();
+  await expect(page.getByText("This number already belongs to Ana Souza, a customer of this business.")).toBeVisible();
+});
