@@ -24,7 +24,7 @@ export function ShopContactButtons({ phone, whatsapp }: { phone: string | null; 
 }
 
 // `hideContact`: the buttons are already right above the card.
-export function ShopInfoCard({ hideContact = false, hours, shop }: { hideContact?: boolean; hours: ShopPeriod[]; shop: PublicShop }) {
+export function ShopInfoCard({ hideContact = false, hours, shop, title }: { hideContact?: boolean; hours: ShopPeriod[]; shop: PublicShop; title?: string }) {
   const language = useLanguage();
   const groups = groupWeek(hours);
   const address = formatShopAddress(shop);
@@ -32,7 +32,7 @@ export function ShopInfoCard({ hideContact = false, hours, shop }: { hideContact
 
   return (
     <View className="gap-2 rounded-[20px] bg-neutral-50 p-4" testID="shop-info-card">
-      <Text className="text-base font-sans-semibold text-ink">{shop.name}</Text>
+      <Text className="text-base font-sans-semibold text-ink">{title ?? shop.name}</Text>
       {address ? <Text className="text-sm font-sans text-neutral-600">{address}</Text> : null}
       {groups.map((group) => (
         <View className="flex-row justify-between" key={group.from}>

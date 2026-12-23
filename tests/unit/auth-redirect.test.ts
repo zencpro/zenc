@@ -45,3 +45,70 @@ describe("owner setup pending", () => {
     expect(resolveAuthRedirect({ ownerSetupPending: true, profileRole: "customer", segments: ["(customer)", "(tabs)", "home"], session: sessionStub })).toBeNull();
   });
 });
+
+describe("visitor browsing without login", () => {
+  it.each([
+    [[]],
+    [["index"]],
+  ])("sends signed-out visitors on %j to /home", (segments) => {
+    expect(resolveAuthRedirect({ profileRole: null, segments, session: null })).toBe("/home");
+  });
+
+  it.each([
+    [["(customer)", "(tabs)", "home"]],
+    [["(customer)", "(tabs)", "appointments"]],
+    [["(customer)", "(tabs)", "profile"]],
+    [["(customer)", "business"]],
+    [["(customer)", "(tabs)", "book"]],
+    [["(customer)", "(tabs)", "book", "professional"]],
+    [["(customer)", "(tabs)", "book", "category"]],
+    [["(customer)", "(tabs)", "book", "service"]],
+    [["(customer)", "(tabs)", "book", "date"]],
+    [["(customer)", "(tabs)", "book", "time"]],
+    [["(customer)", "(tabs)", "book", "review"]],
+  ])("allows signed-out access to %j", (segments) => {
+    expect(resolveAuthRedirect({ profileRole: null, segments, session: null })).toBeNull();
+  });
+
+  it.each([
+    [["(customer)", "me", "account"]],
+    [["(customer)", "me", "packages"]],
+    [["(customer)", "me", "recurrence"]],
+    [["(customer)", "notifications"]],
+    [["(customer)", "reschedule"]],
+    [["(owner)", "agenda"]],
+    [["(professional)", "my-agenda"]],
+  ])("still redirects signed-out visitors from %j to /login", (segments) => {
+    expect(resolveAuthRedirect({ profileRole: null, segments, session: null })).toBe("/login");
+  });
+});
+
+describe("pending booking return after login", () => {
+  const reviewHref = "/book/review?shopId=s1&professionalId=p1&professionalServiceId=ps1&localDate=2099-08-17&startsAt=2099-08-17T12%3A00%3A00Z";
+
+  it("sends a customer leaving auth to the stored review instead of /", () => {
+    expect(resolveAuthRedirect({ pendingBookingHref: reviewHref, profileRole: "customer", segments: ["(auth)", "login"], session: sessionStub })).toBe(reviewHref);
+  });
+
+  it("prefers /accept-terms over the stored review", () => {
+    expect(resolveAuthRedirect({ pendingBookingHref: reviewHref, pendingLegal: true, profileRole: "customer", segments: ["(auth)", "login"], session: sessionStub })).toBe("/accept-terms");
+  });
+
+  it("prefers /invite over the stored review", () => {
+    expect(resolveAuthRedirect({ inviteEntry: true, pendingBookingHref: reviewHref, profileRole: "customer", segments: ["(auth)", "login"], session: sessionStub })).toBe("/invite");
+  });
+
+  it("goes back to the stored review right after login, before the profile has loaded", () => {
+    expect(resolveAuthRedirect({ pendingBookingHref: reviewHref, profileRole: null, segments: ["(auth)", "login"], session: sessionStub })).toBe(reviewHref);
+  });
+
+  it("goes back to the stored review after accepting the new terms", () => {
+    expect(resolveAuthRedirect({ pendingBookingHref: reviewHref, profileRole: "customer", segments: ["accept-terms"], session: sessionStub })).toBe(reviewHref);
+    expect(resolveAuthRedirect({ profileRole: "customer", segments: ["accept-terms"], session: sessionStub })).toBe("/");
+  });
+
+  it("ignores the stored review for staff accounts", () => {
+    expect(resolveAuthRedirect({ pendingBookingHref: reviewHref, profileRole: "owner", segments: ["(auth)", "login"], session: sessionStub })).toBe("/");
+    expect(resolveAuthRedirect({ pendingBookingHref: reviewHref, profileRole: "professional", segments: ["(auth)", "login"], session: sessionStub })).toBe("/");
+  });
+});

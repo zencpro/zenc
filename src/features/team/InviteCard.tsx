@@ -11,12 +11,12 @@ import { getMyTeamInvites } from "./api";
 export function InviteCard() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { supabase } = useSupabaseSession();
-  const invites = useQuery({ queryFn: () => getMyTeamInvites(supabase), queryKey: ["my-team-invites"] });
+  const { session, supabase } = useSupabaseSession();
+  const invites = useQuery({ enabled: Boolean(session), queryFn: () => getMyTeamInvites(supabase), queryKey: ["my-team-invites"] });
   const invite = invites.data?.[0];
   const { refetch } = invites;
   // The home is a tab that stays mounted, and the invite is made (or cancelled) by someone else.
-  useFocusEffect(useCallback(() => void refetch(), [refetch]));
+  useFocusEffect(useCallback(() => { if (session) void refetch(); }, [refetch, session]));
 
   if (!invite) return null;
 

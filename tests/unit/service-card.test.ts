@@ -62,4 +62,16 @@ describe("ServiceCard", () => {
       expect.objectContaining({ selected: true }),
     );
   });
+
+  it("shows a custom priceLabel such as 'from R$ 40,00'", async () => {
+    const view = await render(React.createElement(ServiceCard, { durationMinutes: 30, name: "Cut", priceCents: 4000, priceLabel: "from R$ 40,00" }));
+
+    expect(view.getByText("from R$ 40,00")).toBeTruthy();
+  });
+
+  it("is not a button when onPress is omitted", async () => {
+    const view = await render(React.createElement(ServiceCard, { durationMinutes: 30, name: "Cut", priceCents: 4000 }));
+
+    expect(view.queryByRole("button")).toBeNull();
+  });
 });

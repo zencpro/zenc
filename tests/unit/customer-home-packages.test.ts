@@ -9,7 +9,7 @@ const mockRpc = jest.fn();
 jest.mock("../../src/features/team/InviteCard", () => ({ InviteCard: () => null }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useRouter: () => ({ push: mockPush }) }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop1" } }) }));
 jest.mock("../../src/features/appointments/lifecycle", () => ({ listMyAppointments: jest.fn().mockResolvedValue([]) }));
 jest.mock("../../src/features/appointments/use-appointment-cards", () => ({ useAppointmentCards: () => () => ({}) }));

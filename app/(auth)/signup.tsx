@@ -3,7 +3,7 @@ import { Redirect, useRouter } from "expo-router";
 import { Check } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Platform, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { EmptyState } from "../../src/components/domain/EmptyState";
@@ -14,7 +14,9 @@ import { PhoneInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
 import { signUpCustomer, signupPhoneAvailable } from "../../src/features/auth/api";
 import { parseSignupInput } from "../../src/features/auth/validation";
+import { buildSignupRedirectUrl } from "../../src/features/booking/pending-booking";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
+import { currentShopSlug, shopBaseDomain } from "../../src/features/shops/host";
 import { errorMessage } from "../../src/i18n/errors";
 import { useColors } from "../../src/lib/design/theme/ThemeProvider";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
@@ -50,7 +52,16 @@ export default function SignupScreen() {
         setErrors({ phone: "auth.validation.phoneTaken" });
         return;
       }
-      const { needsEmailConfirmation } = await signUpCustomer(supabase, parsed.value, Linking.createURL("/"));
+      const isWeb = Platform.OS === "web" && typeof window !== "undefined";
+      const redirectTo = buildSignupRedirectUrl({
+        baseDomain: shopBaseDomain(),
+        defaultUrl: Linking.createURL("/"),
+        hostname: isWeb ? window.location.hostname : "",
+        isWeb,
+        origin: isWeb ? window.location.origin : "",
+        shopSlug: currentShopSlug(),
+      });
+      const { needsEmailConfirmation } = await signUpCustomer(supabase, parsed.value, redirectTo);
       setConfirmationSent(needsEmailConfirmation);
     } catch (caught) {
       setServerError(errorMessage(caught, t, t("auth.signup.error")));

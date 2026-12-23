@@ -20,9 +20,10 @@ function param(value: string | string[] | undefined) {
 }
 
 export default function BookDateScreen() {
-  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string; serviceId?: string }>();
   const router = useRouter();
   const categoryId = param(params.categoryId);
+  const serviceId = param(params.serviceId);
   const professionalId = param(params.professionalId);
   const professionalServiceId = param(params.professionalServiceId);
   const shopId = useBookingShopId();
@@ -39,13 +40,13 @@ export default function BookDateScreen() {
         <View className="w-full max-w-[420px]">
           <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.dateTitle")} />
         </View>
-        <StepIndicator current="date" ids={{ categoryId, professionalId, professionalServiceId, shopId }} />
+        <StepIndicator current="date" ids={{ categoryId, professionalId, professionalServiceId, serviceId, shopId }} />
         <AvailabilityCalendar selection={selection} today={today} />
         <View className="w-full max-w-[420px]">
           <Button
             disabled={!selection.canContinue}
             label={t("book.continue")}
-            onPress={() => router.push(stepHref("time", { categoryId, localDate, professionalId, professionalServiceId, shopId }) as never)}
+            onPress={() => router.push(stepHref("time", { categoryId, localDate, professionalId, professionalServiceId, serviceId, shopId }) as never)}
           />
         </View>
       </View>

@@ -29,7 +29,8 @@ function getRedirect(
 
 describe("auth session routing", () => {
   it("redirects anonymous visitors away from protected routes", () => {
-    expect(getRedirect()).toBe("/login");
+    expect(getRedirect({ segments: ["(customer)", "me", "account"] })).toBe("/login");
+    expect(getRedirect({ segments: ["(owner)", "agenda"] })).toBe("/login");
   });
 
   it("keeps anonymous visitors on auth routes", () => {

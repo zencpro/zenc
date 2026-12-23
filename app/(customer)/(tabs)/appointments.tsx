@@ -17,6 +17,7 @@ import { saveCalendarFile } from "../../../src/features/appointments/save-calend
 import { cancelAppointment, HISTORY_PAGE_SIZE, isLifecycleWindowOpen, listMyAppointments } from "../../../src/features/appointments/lifecycle";
 import type { Appointment } from "../../../src/features/appointments/types";
 import { useAppointmentCards } from "../../../src/features/appointments/use-appointment-cards";
+import { SignInPrompt } from "../../../src/features/auth/SignInPrompt";
 import { SelfBookingOffNotice } from "../../../src/features/shops/SelfBookingOff";
 import { useOpenOnBusiness } from "../../../src/features/shops/open-on-business";
 import { errorMessage } from "../../../src/i18n/errors";
@@ -32,6 +33,17 @@ import { BusinessContact } from "../../../src/features/shops/BusinessContact";
 import { formatShopAddress } from "../../../src/features/shops/address";
 
 export default function AgendaScreen() {
+  const { t } = useTranslation();
+  const { session } = useSupabaseSession();
+
+  if (!session) {
+    return <SignInPrompt body={t("visitor.signInAgendaBody")} testID="agenda-sign-in" title={t("visitor.signInAgendaTitle")} />;
+  }
+
+  return <SignedInAgendaScreen />;
+}
+
+function SignedInAgendaScreen() {
   // Rescheduling and booking again follow the rules of the item's business: they open on its address.
   const openOn = useOpenOnBusiness();
   const queryClient = useQueryClient();

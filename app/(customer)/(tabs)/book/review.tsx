@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -12,54 +12,117 @@ import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
 import { Toast } from "../../../../src/components/domain/Toast";
 import { Button } from "../../../../src/components/ui/Button";
 import { Input } from "../../../../src/components/ui/Input";
-import { bookAppointment } from "../../../../src/features/appointments/api";
-import { listPublicProfessionals } from "../../../../src/features/professionals/api";
+import { Screen } from "../../../../src/components/ui/Screen";
 import { useBookAsCustomer } from "../../../../src/features/account/use-book-as-customer";
+import { bookAppointment } from "../../../../src/features/appointments/api";
+import { getAvailableSlotsQueryOptions } from "../../../../src/features/availability/query";
+import {
+  clearPendingBooking,
+  readPendingBooking,
+  savePendingBooking,
+  validateReviewChoice,
+} from "../../../../src/features/booking/pending-booking";
+import { stepHref } from "../../../../src/features/booking/steps";
+import { useBookingShopId } from "../../../../src/features/booking/use-booking-shop-id";
+import { RecordsFoundNotice } from "../../../../src/features/notifications/RecordsFoundNotice";
+import { listPublicProfessionals } from "../../../../src/features/professionals/api";
 import { useProfessionalServices } from "../../../../src/features/services/use-professional-services";
 import { errorMessage } from "../../../../src/i18n/errors";
 import { useLanguage } from "../../../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../../../src/lib/dates/shop-time";
+import { DomainError } from "../../../../src/lib/errors/domain-errors";
 import { formatDateNumeric } from "../../../../src/lib/i18n/format";
 import { useBack } from "../../../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../../../src/providers/AppProviders";
-import { Screen } from "../../../../src/components/ui/Screen";
-import { useBookingShopId } from "../../../../src/features/booking/use-booking-shop-id";
 
 const notesSchema = z.object({ notes: z.string().trim().max(500) });
 // The button is disabled until a time is chosen, so this is only a safety net; it is mapped to text in onError.
 const NO_SLOT_SELECTED = "NO_SLOT_SELECTED";
+const LOST_SLOT_CODES = new Set(["SLOT_UNAVAILABLE", "INVALID_BOOKING_START", "BOOKING_WINDOW_CLOSED"]);
 
 function param(value: string | string[] | undefined) {
   return typeof value === "string" ? value : "";
 }
 
 export default function BookReviewScreen() {
-  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string; localDate?: string; startsAt?: string }>();
+  const params = useLocalSearchParams<{
+    categoryId?: string;
+    localDate?: string;
+    professionalId?: string;
+    professionalServiceId?: string;
+    serviceId?: string;
+    shopId?: string;
+    startsAt?: string;
+  }>();
   const shopId = useBookingShopId();
   const categoryId = param(params.categoryId);
+  const serviceId = param(params.serviceId);
   const professionalId = param(params.professionalId);
   const professionalServiceId = param(params.professionalServiceId);
   const localDate = param(params.localDate);
   const startsAt = param(params.startsAt);
+  const validChoice = validateReviewChoice({
+    categoryId: categoryId || undefined,
+    localDate,
+    professionalId,
+    professionalServiceId,
+    serviceId: serviceId || undefined,
+    shopId: param(params.shopId),
+    startsAt,
+  });
   const router = useRouter();
   const queryClient = useQueryClient();
   const back = useBack();
   const { t } = useTranslation();
   const language = useLanguage();
-  const { profile, supabase } = useSupabaseSession();
+  const { profile, session, supabase } = useSupabaseSession();
   const [notes, setNotes] = useState("");
   const [feedback, setFeedback] = useState<{ message: string; variant: "success" | "error" } | null>(null);
+  const timeHref = stepHref("time", { categoryId, localDate, professionalId, professionalServiceId, serviceId, shopId });
+  const goPickAnotherTime = () => {
+    if (timeHref) router.replace(`${timeHref}&slotLost=1` as never);
+  };
+
+  // Restore notes once (guards against StrictMode double effects) and clear pending storage when resumed signed in.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!validChoice || restored.current) return;
+    restored.current = true;
+    const pending = readPendingBooking();
+    if (pending?.notes) setNotes(pending.notes);
+    if (profile?.role === "customer") clearPendingBooking();
+  }, [profile?.role, validChoice]);
+
   const professionals = useQuery({
-    enabled: Boolean(shopId),
+    enabled: Boolean(validChoice && shopId),
     queryFn: () => listPublicProfessionals(supabase, shopId),
     queryKey: ["public-professionals", shopId],
   });
-  const services = useProfessionalServices(professionalId);
+  const services = useProfessionalServices(validChoice ? professionalId : "");
+  const availability = useQuery({
+    ...getAvailableSlotsQueryOptions(supabase, { professionalId, professionalServiceId, localDate }),
+    enabled: Boolean(validChoice && professionalId && professionalServiceId && localDate),
+  });
   const option = services.data?.find((candidate) => candidate.professionalServiceId === professionalServiceId);
   const professional = professionals.data?.find((candidate) => candidate.id === professionalId);
   const bookAsCustomer = useBookAsCustomer();
+
+  // Checked once, when the review opens. Later refreshes (after booking, the time is the customer's own and leaves the free slots) must not
+  // send them away: from then on a lost time is the booking's own error (LOST_SLOT_CODES below).
+  const slotChecked = useRef(false);
+  // Set when Confirm is pressed: a booking under way or done owns the time, whatever the free-slot list says afterwards.
+  const confirming = useRef(false);
+  useEffect(() => {
+    if (!validChoice || !availability.isSuccess || slotChecked.current || confirming.current) return;
+    slotChecked.current = true;
+    if (!availability.data.some((slot) => slot.startsAt === startsAt)) {
+      if (timeHref) router.replace(`${timeHref}&slotLost=1` as never);
+    }
+  }, [availability.data, availability.isSuccess, router, startsAt, timeHref, validChoice]);
+
   const booking = useMutation({
     mutationFn: (submittedNotes: string) => {
+      confirming.current = true;
       if (profile?.role !== "customer" || !startsAt) {
         throw new Error(NO_SLOT_SELECTED);
       }
@@ -72,6 +135,13 @@ export default function BookReviewScreen() {
       }));
     },
     onError: (error) => {
+      confirming.current = false;
+      // The slot may have just been taken by someone else; refresh the list so the time step shows it as gone.
+      void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
+      if (error instanceof DomainError && LOST_SLOT_CODES.has(error.code)) {
+        goPickAnotherTime();
+        return;
+      }
       setFeedback({
         message: errorMessage(
           error,
@@ -80,10 +150,9 @@ export default function BookReviewScreen() {
         ),
         variant: "error",
       });
-      // The slot may have just been taken by someone else; refresh the list so the time step shows it as gone.
-      void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
     },
     onSuccess: () => {
+      clearPendingBooking();
       // Home and Agenda stay mounted under the tab bar, so their cached lists must be refreshed explicitly.
       void queryClient.invalidateQueries({ queryKey: ["my-appointments"] });
       void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
@@ -92,6 +161,22 @@ export default function BookReviewScreen() {
       router.navigate(`/home?booked=${Date.now()}`);
     },
   });
+
+  if (!validChoice) return <Redirect href="/" />;
+
+  const signInToConfirm = () => {
+    savePendingBooking({
+      ...(categoryId ? { categoryId } : {}),
+      localDate,
+      notes,
+      professionalId,
+      professionalServiceId,
+      ...(serviceId ? { serviceId } : {}),
+      shopId,
+      startsAt,
+    });
+    router.push("/login");
+  };
 
   const submit = () => {
     const parsed = notesSchema.safeParse({ notes });
@@ -110,7 +195,7 @@ export default function BookReviewScreen() {
           <View className="w-full max-w-[420px]">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.reviewTitle")} />
           </View>
-          <StepIndicator current="review" ids={{ categoryId, professionalId, professionalServiceId, localDate, shopId }} />
+          <StepIndicator current="review" ids={{ categoryId, professionalId, professionalServiceId, serviceId, localDate, shopId }} />
           {option && professional && localDate ? (
             <View className="w-full max-w-[420px]">
               <BookingSummary
@@ -136,14 +221,19 @@ export default function BookReviewScreen() {
             visible={feedback !== null}
           />
           <View className="w-full max-w-[420px] gap-2">
-            <Button
-              disabled={!startsAt || booking.isPending}
-              label={t("book.confirm")}
-              onPress={submit}
-            />
+            {!session ? (
+              <Button disabled={!startsAt} label={t("book.signInToConfirm")} onPress={signInToConfirm} />
+            ) : (
+              <Button
+                disabled={!startsAt || booking.isPending}
+                label={t("book.confirm")}
+                onPress={submit}
+              />
+            )}
           </View>
         </View>
       </KeyboardAwareScrollView>
+      {profile?.role === "customer" ? <RecordsFoundNotice /> : null}
     </Screen>
   );
 }

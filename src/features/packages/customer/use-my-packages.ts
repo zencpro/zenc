@@ -6,9 +6,9 @@ import { listActivePackages, listCustomerPackages } from "../api";
 
 // The signed-in customer's packages of every business (the database returns only their own; payment is never included).
 export function useMyPackages() {
-  const { supabase } = useSupabaseSession();
+  const { session, supabase } = useSupabaseSession();
 
-  return useQuery({ queryFn: () => listCustomerPackages(supabase, { shopId: null }), queryKey: ["my-packages", "all"] });
+  return useQuery({ enabled: Boolean(session), queryFn: () => listCustomerPackages(supabase, { shopId: null }), queryKey: ["my-packages", "all"] });
 }
 
 // The shop's active catalogue, to request from.

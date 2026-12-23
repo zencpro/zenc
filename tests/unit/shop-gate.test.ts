@@ -61,12 +61,15 @@ describe("ShopGate", () => {
     expect(view.getByText("navigator")).toBeTruthy();
   });
 
-  it("offers a retry when the lookup failed", async () => {
+  it("shows a connection error title and retry button (never 'Business not found') when the lookup failed", async () => {
     const retry = jest.fn();
     setup({ retry, status: "error" }, {});
     const view = await render(React.createElement(ShopGate, null, child()));
 
-    expect(view.getByText("Try again")).toBeTruthy();
+    expect(view.getByText("Connection error")).toBeTruthy();
+    expect(view.queryByText("Business not found")).toBeNull();
+    await fireEvent.press(view.getByText("Try again"));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it("shows the closed page for a shop that is not open, without a login or signup action", async () => {
