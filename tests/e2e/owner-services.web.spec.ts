@@ -228,3 +228,26 @@ test("the owner puts a service in two categories and sees it once, with both tag
   await expect(page.getByTestId(`category-${BEARD}`)).toHaveCount(0);
   await expect(page.getByTestId("category-other")).toHaveText("Other");
 });
+
+test("double-clicking service-save creates one service and confirms on the list", async ({ page }) => {
+  let creates = 0;
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await page.route("**/rest/v1/services**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    creates += 1;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    return json(route, { ...services[0], id: S3, name: "Express Cut" });
+  });
+
+  await page.goto("/services");
+  await page.getByTestId("fab-add").click();
+  await page.getByTestId("service-name").fill("Express Cut");
+  await page.getByTestId("service-save").dblclick();
+
+  await expect(page).toHaveURL(/\/services/);
+  await expect(page.getByText("Service saved.")).toBeVisible();
+  expect(creates).toBe(1);
+});

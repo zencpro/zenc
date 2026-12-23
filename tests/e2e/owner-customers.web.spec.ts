@@ -135,3 +135,53 @@ test("the owner edits a customer on its own screen and deactivates from the list
   await page.getByTestId(`customer-toggle-${C1}`).click();
   await expect.poll(() => (calls.patch as { active?: boolean } | undefined)?.active).toBe(false);
 });
+
+test("double-clicking customer-save without an e-mail creates one customer and confirms on the list", async ({ page }) => {
+  let creates = 0;
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await page.route("**/rest/v1/rpc/find_customers_by_name", (route) => json(route, []));
+  await page.route("**/rest/v1/customers**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    creates += 1;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    return json(route, { ...customers[0], email: null, full_name: "Lia Martins", id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd9" });
+  });
+
+  await page.goto("/customers");
+  await page.getByTestId("fab-add").click();
+  await page.getByTestId("customer-name").fill("Lia Martins");
+  await page.getByTestId("customer-save").dblclick();
+
+  await expect(page).toHaveURL(/\/customers/);
+  await expect(page.getByText("Customer saved.")).toBeVisible();
+  expect(creates).toBe(1);
+});
+
+test("double-clicking duplicate-create creates one customer and confirms on the list", async ({ page }) => {
+  let creates = 0;
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await page.route("**/rest/v1/rpc/find_customers_by_name", (route) => json(route, [{ full_name: "Ana Souza", id: C1, phone: null }]));
+  await page.route("**/rest/v1/customers**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    creates += 1;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    return json(route, { ...customers[0], email: null, full_name: "Ana Souza", id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd8" });
+  });
+
+  await page.goto("/customers");
+  await page.getByTestId("fab-add").click();
+  await page.getByTestId("customer-name").fill("Ana Souza");
+  await page.getByTestId("customer-save").click();
+  await expect(page.getByTestId("duplicate-customer")).toBeVisible();
+  await page.getByTestId("duplicate-create").dblclick();
+
+  await expect(page).toHaveURL(/\/customers/);
+  await expect(page.getByText("Customer saved.")).toBeVisible();
+  expect(creates).toBe(1);
+});

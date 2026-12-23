@@ -80,7 +80,7 @@ function CustomerForm() {
     onError: (caught) => setError(errorMessage(caught, t, t("owner.customers.saveError"))),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
-      back();
+      router.navigate({ params: { saved: "1" }, pathname: "/customers" });
     },
   });
 
@@ -147,7 +147,7 @@ function CustomerForm() {
                   <Button
                     disabled={!canSubmitCustomerForm({ fullName, isLoading: loading, isSaving: save.isPending, shopId })}
                     label={id ? t("owner.customers.save") : t("owner.customers.add")}
-                    onPress={() => void submit()}
+                    onPress={submit}
                     testID="customer-save"
                   />
                     </>

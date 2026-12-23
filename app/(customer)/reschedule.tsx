@@ -51,7 +51,7 @@ function RescheduleScreen() {
       onMoved={async () => {
         await queryClient.invalidateQueries({ queryKey: ["my-appointments"] });
         // dismissTo pops back to the tabs already underneath; replace would mount a second tab navigator.
-        router.dismissTo("/appointments");
+        router.dismissTo({ params: { rescheduled: "1" }, pathname: "/appointments" } as never);
       }}
       submit={(startsAt) => rescheduleAppointment(supabase, appointmentId, startsAt)}
       summaryRows={[

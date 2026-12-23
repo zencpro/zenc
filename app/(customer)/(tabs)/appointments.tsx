@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
@@ -43,6 +44,13 @@ export default function AgendaScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ message: string; variant: "success" | "error" } | null>(null);
+  const router = useRouter();
+  const { rescheduled } = useLocalSearchParams<{ rescheduled?: string }>();
+  useEffect(() => {
+    if (!rescheduled) return;
+    setFeedback({ message: t("reschedule.done"), variant: "success" });
+    router.setParams({ rescheduled: undefined });
+  }, [rescheduled]);
   const [pickedDate, setPickedDate] = useState<string | null>(null);
 
   const upcoming = useQuery({ queryFn: () => listMyAppointments(supabase, null), queryKey: ["my-appointments", "all", "upcoming"] });

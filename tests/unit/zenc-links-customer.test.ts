@@ -21,7 +21,7 @@ const business = { address_cep: null, address_city: "Recife", address_city_ibge:
 const row = (extra: Record<string, unknown> = {}) => ({ created_at: "2099-01-01T00:00:00Z", customer_id: "c1", ends_at: "2099-01-05T13:30:00Z", id: "a1", locked_for_account: true, notes: null, occupied_until: "2099-01-05T13:30:00Z", professional_buffer_minutes_snapshot: 0, professional_id: "p", professional_service_id: "ps", professionals: { name: "Ana" }, refusable_by_account: true, service_duration_minutes_snapshot: 30, service_id: "s", service_name_snapshot: "Corte", service_price_cents_snapshot: 1000, shop_id: "shop1", shops: business, source: "owner", starts_at: "2099-01-05T13:00:00Z", status: "scheduled", updated_at: "2099-01-01T00:00:00Z", ...extra });
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearchParams: () => ({ id: "pk1" }), useRouter: () => ({ push: mockPush, replace: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearchParams: () => ({ id: "pk1" }), useRouter: () => ({ push: mockPush, replace: jest.fn(), setParams: jest.fn() }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, supabase: mockSupabase }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop1", name: "Loja", selfBooking: true, slug: "loja-1" }, slug: "loja-1" }) }));

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Check, Minus, Plus } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,6 +40,7 @@ export default function PackageFormScreen() {
   const { t } = useTranslation();
   const colors = useColors();
   const back = useBack();
+  const router = useRouter();
   const field = useFieldChain(4);
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
@@ -85,13 +86,16 @@ export default function PackageFormScreen() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-packages"] });
       if (id) setFeedback({ message: t("owner.packages.saved"), variant: "success" });
-      else back();
+      else router.navigate({ params: { saved: "1" }, pathname: "/packages" });
     },
   });
   const toggleActive = useMutation({
     mutationFn: (active: boolean) => setPackageActive(supabase, id ?? "", active),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.packages.saveError")), variant: "error" }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["owner-packages"] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["owner-packages"] });
+      setFeedback({ message: t("owner.packages.saved"), variant: "success" });
+    },
   });
 
   const submit = () => {
