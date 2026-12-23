@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -32,6 +32,7 @@ import { useSupabaseSession } from "../../src/providers/AppProviders";
 export default function OwnerServiceFormScreen() {
   const { t } = useTranslation();
   const back = useBack();
+  const router = useRouter();
   const field = useFieldChain(4);
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
@@ -95,7 +96,7 @@ export default function OwnerServiceFormScreen() {
         return;
       }
       if (id) notify(t("owner.services.saved"), "success");
-      else if (!fromSetup) back();
+      else if (!fromSetup) router.navigate({ params: { saved: "1" }, pathname: "/services" });
       returnToSetup();
     },
   });

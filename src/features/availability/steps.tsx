@@ -148,7 +148,7 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
             </View>
           )}
           <Button label={t("staffOverride.otherTime")} onPress={() => setOtherChoice(!otherOpen)} testID="other-time-open" variant="outline" />
-          {otherOpen ? <OtherTimeField busy={checking} onUse={(time) => void useOtherTime(time)} /> : null}
+          {otherOpen ? <OtherTimeField busy={checking} onUse={useOtherTime} /> : null}
         </>
       ) : null}
       <Button disabled={!startsAt} label={t("book.continue")} onPress={onContinue} size="lg" testID={testID} />

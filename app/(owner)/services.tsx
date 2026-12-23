@@ -1,10 +1,12 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
+import { Toast } from "../../src/components/domain/Toast";
 import { CategorySections } from "../../src/features/services/CategorySections";
 import { CategoryTags } from "../../src/features/services/CategoryTags";
 import { groupByCategory } from "../../src/features/services/group-by-category";
@@ -26,7 +28,15 @@ export default function OwnerServicesScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const back = useBack();
+  const { saved } = useLocalSearchParams<{ saved?: string }>();
+  const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const { carry } = useFromSetup();
+
+  useEffect(() => {
+    if (!saved) return;
+    setFeedback({ message: t("owner.services.saved"), variant: "success" });
+    router.setParams({ saved: undefined });
+  }, [saved]);
   const { catalog, shop, shopId } = useOwnerServiceCatalog();
   const categories = useServiceCategories(shopId);
   const loading = shop.isLoading || catalog.isLoading;
@@ -86,6 +96,7 @@ export default function OwnerServicesScreen() {
                 ))
               }
             </CategorySections>
+            <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </ScrollView>

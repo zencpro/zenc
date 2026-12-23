@@ -101,3 +101,36 @@ describe("PackageBookingSteps and Android's hardware Back", () => {
   });
 });
 
+describe("PackageBookingSteps button lock", () => {
+  beforeAll(async () => i18n.changeLanguage("pt"));
+
+  it("calls onConfirm once on two synchronous presses in the same frame and keeps the button disabled until settled", async () => {
+    let resolveConfirm!: () => void;
+    const onConfirm = jest.fn(() => new Promise<void>((resolve) => { resolveConfirm = resolve; }));
+    const view = await render(
+      React.createElement(PackageBookingSteps, {
+        choices,
+        confirmLabel: "Vender",
+        errorFallback: "Falhou",
+        onConfirm,
+        onExit: jest.fn(),
+        presetStartsAt: "2099-12-10T13:00:00Z",
+        testIDPrefix: "pk",
+      }),
+    );
+
+    await fireEvent.press(view.getByText("Corte"));
+    await fireEvent.press(view.getByText("Ana"));
+    const confirmButton = view.getByTestId("pk-confirm");
+
+    await act(async () => {
+      fireEvent.press(confirmButton);
+      fireEvent.press(confirmButton);
+    });
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId("pk-confirm").props.accessibilityState?.disabled).toBe(true);
+    await act(async () => { resolveConfirm(); });
+  });
+});
+

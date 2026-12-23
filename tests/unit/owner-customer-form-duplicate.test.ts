@@ -19,7 +19,7 @@ jest.mock("expo-router", () => ({
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]);
   },
-  useLocalSearchParams: () => mockParams, useRouter: () => ({ setParams: (...args: unknown[]) => mockSetParams(...args) }),
+  useLocalSearchParams: () => mockParams, useRouter: () => ({ navigate: jest.fn(), setParams: (...args: unknown[]) => mockSetParams(...args) }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
@@ -122,6 +122,47 @@ describe("owner customer form: a name that already exists", () => {
 
     expect(view.getByTestId("customer-name").props.value).toBe("");
     expect(view.queryByTestId("duplicate-customer")).toBeNull();
+  });
+
+  it("ignores a second press on customer-save in the same frame (with email and name-only) and on duplicate-create", async () => {
+    let resolveLookup!: (value: typeof joao[]) => void;
+    jest.mocked(findCustomersByName).mockReturnValue(new Promise((resolve) => { resolveLookup = resolve; }));
+    const view = await renderForm();
+
+    await fireEvent.changeText(view.getByTestId("customer-name"), "joao da silva");
+    await waitFor(() => expect(view.getByTestId("customer-save").props.accessibilityState?.disabled).toBeFalsy());
+    const saveButton = view.getByTestId("customer-save");
+
+    await act(async () => {
+      fireEvent.press(saveButton);
+      fireEvent.press(saveButton);
+    });
+    expect(findCustomersByName).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId("customer-save").props.accessibilityState?.disabled).toBe(true);
+
+    await act(async () => { resolveLookup([joao]); });
+    const createAnyway = await view.findByTestId("duplicate-create");
+
+    await act(async () => {
+      fireEvent.press(createAnyway);
+      fireEvent.press(createAnyway);
+    });
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(1));
+    await view.unmount();
+
+    jest.clearAllMocks();
+    jest.mocked(listOwnerCustomers).mockResolvedValue([]);
+    const emailView = await renderForm();
+    await fireEvent.changeText(emailView.getByTestId("customer-email"), "j@x.com");
+    await fireEvent.changeText(emailView.getByTestId("customer-name"), "joao da silva");
+    await waitFor(() => expect(emailView.getByTestId("customer-save").props.accessibilityState?.disabled).toBeFalsy());
+    const emailSave = emailView.getByTestId("customer-save");
+
+    await act(async () => {
+      fireEvent.press(emailSave);
+      fireEvent.press(emailSave);
+    });
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(1));
   });
 
   it("looks up a changed phone on submit and, when the server still refuses it, says so without naming whose it is", async () => {

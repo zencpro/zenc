@@ -1,6 +1,6 @@
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -27,6 +27,7 @@ export default function ResetPasswordScreen() {
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
   const invite = isInvite();
   const resolved = resolveRecoveryStatus({ hasSession: session !== null, isLoading, platform: Platform.OS, proof: hasRecovery() });
   const status: RecoveryStatus = linkFailed || (timedOut && resolved === "checking") ? "invalid" : resolved;
@@ -61,6 +62,8 @@ export default function ResetPasswordScreen() {
   }, [supabase]);
 
   const save = async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -73,6 +76,7 @@ export default function ResetPasswordScreen() {
     } catch (caught) {
       setError(errorMessage(caught, t, t("auth.reset.saveError")));
     } finally {
+      inFlightRef.current = false;
       setSaving(false);
     }
   };
@@ -108,7 +112,7 @@ export default function ResetPasswordScreen() {
                 <Button
                   disabled={!canSave}
                   label={invite ? t("auth.reset.createSubmit") : t("auth.reset.saveSubmit")}
-                  onPress={() => void save()}
+                  onPress={save}
                   size="lg"
                   testID="reset-submit"
                 />

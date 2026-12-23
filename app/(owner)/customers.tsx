@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
@@ -33,8 +33,15 @@ export default function OwnerCustomersScreen() {
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
-  const [error, setError] = useState<string | null>(null);
+  const { saved } = useLocalSearchParams<{ saved?: string }>();
+  const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (!saved) return;
+    setFeedback({ message: t("owner.customers.saved"), variant: "success" });
+    router.setParams({ saved: undefined });
+  }, [saved]);
 
   const customers = useQuery({
     enabled: shopId !== null,
@@ -44,7 +51,7 @@ export default function OwnerCustomersScreen() {
 
   const toggle = useMutation({
     mutationFn: (customer: Customer) => setCustomerActive(supabase, customer.id, !customer.active),
-    onError: (caught) => setError(errorMessage(caught, t, t("owner.customers.updateError"))),
+    onError: (caught) => setFeedback({ message: errorMessage(caught, t, t("owner.customers.updateError")), variant: "error" }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["owner-customers"] }),
   });
 
@@ -85,7 +92,7 @@ export default function OwnerCustomersScreen() {
                 </View>
               </Card>
             ))}
-            <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
+            <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </RefreshableScrollView>

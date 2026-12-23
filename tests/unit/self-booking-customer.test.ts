@@ -12,7 +12,7 @@ jest.mock("expo-router", () => ({
   // Planos listens for Android Back while focused.
   useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(callback, [callback]),
   useLocalSearchParams: () => ({}),
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), setParams: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));

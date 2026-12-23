@@ -73,7 +73,7 @@ export function CustomerPicker({ adding, create, findByName, onAddingChange, onP
             {isPhoneRefusal(save.error) ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDs.form}-shared-phone`}>{t("staffField.sharedPhone")}</Text> : null}
           </>
         ) : null}
-        <Button label={t("owner.appointmentForm.pickFromList")} onPress={() => { save.reset(); onAddingChange(false); }} testID={testIDs.back} variant="ghost" />
+        <Button key={testIDs.back} label={t("owner.appointmentForm.pickFromList")} lock={false} onPress={() => { save.reset(); onAddingChange(false); }} testID={testIDs.back} variant="ghost" />
       </>
     );
   }
@@ -86,7 +86,7 @@ export function CustomerPicker({ adding, create, findByName, onAddingChange, onP
       <Input label={t("staffField.label")} onChangeText={setTerm} placeholder={t("staffField.placeholder")} testID={testIDs.search} value={term} />
       <ContactLookupResult contact={contact} lookup={lookup} onPick={pick} shopId={shopId} />
       {/* Above the list: the list can be longer than the screen. */}
-      <Button label={t("owner.appointmentForm.newCustomer")} onPress={() => onAddingChange(true)} testID={testIDs.add} variant="outline" />
+      <Button key={testIDs.add} label={t("owner.appointmentForm.newCustomer")} lock={false} onPress={() => onAddingChange(true)} testID={testIDs.add} variant="outline" />
       {list.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(list.error, t, t("owner.customers.loadError"))}</Text> : null}
       <RadioBlock items={customers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => choose(candidate), selected: candidate.id === selectedId }))} testID={testIDs.list} />
       <ConfirmDialog
