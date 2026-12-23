@@ -113,4 +113,19 @@ describe("BookReviewScreen visitor & slot-lost behaviour", () => {
       `/book/time?shopId=${valid.shopId}&professionalId=${valid.professionalId}&professionalServiceId=${valid.professionalServiceId}&localDate=${valid.localDate}&slotLost=1`,
     ));
   });
+
+  it("does not send the customer away after a successful booking, when the slots refresh without the time they just took", async () => {
+    mockSessionState = { profile: { role: "customer", userId: "u1" }, session: { user: { id: "u1" } }, supabase: {} };
+    mockBook.mockResolvedValue({ id: "appt-1" });
+    const view = await show();
+
+    await waitFor(() => expect(mockSlots).toHaveBeenCalledTimes(1));
+    // After booking, the list is fetched again and the time is now the customer's own: it is gone from the free slots.
+    mockSlots.mockResolvedValue([]);
+    await fireEvent.press(view.getByText("Confirm booking"));
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    await waitFor(() => expect(mockSlots.mock.calls.length).toBeGreaterThan(1));
+    expect(mockReplace).not.toHaveBeenCalledWith(expect.stringContaining("slotLost=1"));
+  });
 });

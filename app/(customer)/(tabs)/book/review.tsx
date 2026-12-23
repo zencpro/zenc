@@ -107,8 +107,12 @@ export default function BookReviewScreen() {
   const professional = professionals.data?.find((candidate) => candidate.id === professionalId);
   const bookAsCustomer = useBookAsCustomer();
 
+  // Checked once, when the review opens. Later refreshes (after booking, the time is the customer's own and leaves the free slots) must not
+  // send them away: from then on a lost time is the booking's own error (LOST_SLOT_CODES below).
+  const slotChecked = useRef(false);
   useEffect(() => {
-    if (!validChoice || !availability.isSuccess) return;
+    if (!validChoice || !availability.isSuccess || slotChecked.current) return;
+    slotChecked.current = true;
     if (!availability.data.some((slot) => slot.startsAt === startsAt)) {
       if (timeHref) router.replace(`${timeHref}&slotLost=1` as never);
     }
