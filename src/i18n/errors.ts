@@ -1,3 +1,4 @@
+import { PhoneOwnerError } from "../lib/errors/domain-errors";
 import { en } from "./locales/en";
 
 // The resource groups double as the list of known error codes: a code is translated
@@ -6,7 +7,18 @@ import { en } from "./locales/en";
 // `t` is typed loosely so screens can pass their typed `t` without casting; the keys built here are dynamic.
 const GROUPS = ["codes", "schedule", "availability", "auth"] as const;
 
-export function errorMessage(error: unknown, t: (key: never) => string, fallback: string) {
+export function errorMessage(error: unknown, t: (key: never, options?: Record<string, unknown>) => string, fallback: string) {
+  if (error instanceof PhoneOwnerError) {
+    if (error.ownerName) {
+      return t(`errors.codes.${error.code}` as never, { name: error.ownerName });
+    }
+    if (error.code === "CUSTOMER_PHONE_IN_USE") {
+      return t("errors.codes.CUSTOMER_PHONE_IN_USE_unnamed" as never);
+    }
+
+    return fallback;
+  }
+
   const code = (error as { code?: unknown } | null)?.code;
 
   if (typeof code === "string") {

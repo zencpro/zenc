@@ -10,7 +10,7 @@ insert into name_case values
   ('Mario', 'Samuel Neres', false),
   ('Marina Alves', 'Marina Alves', true),
   ('marina', 'MARINA ALVES', true),
-  ('Alves Marina', 'Marina Alves', true),
+  ('Alves Marina', 'Marina Alves', false),
   ('Mari', 'Marina Alves', true),
   ('Marina', 'Mari', true),
   ('João', 'Joao Pedro', true),
@@ -32,14 +32,14 @@ insert into name_case values
   ('Lu', 'Luciana Prado', false),
   ('Gabi', 'Gabriela Santos', false),
   -- Doubtful joins the rule does make: a shared surname, and one name that starts another.
-  ('José Silva', 'Marina Silva', true),
+  ('José Silva', 'Marina Silva', false),
   ('Mari', 'Mario Souza', true),
   ('Maria', 'Mariana Costa', true),
   ('Ana', 'Anabela Reis', true),
   ('Rafa', 'Rafaela Dias', true),
   ('Rafinha', 'Rafaela Dias', false);
 
-select is(public.names_share(typed, account), shares, coalesce(nullif(typed, ''), '(empty)') || ' / ' || account) from name_case;
+select is(public.first_names_match(typed, account, null), shares, coalesce(nullif(typed, ''), '(empty)') || ' / ' || account) from name_case;
 
 -- The guard at work.
 create function pg_temp.u(n integer) returns uuid language sql as $$ select ('a1030000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;

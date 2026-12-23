@@ -143,6 +143,7 @@ select set_config('t97.cmine', pg_temp.at(pg_temp.id(3, 3), interval '-11 days',
 select pg_temp.as_user(pg_temp.u(1));
 update public.customers set full_name = 'Typed again' where id = pg_temp.id(3, 3);
 select is((pg_temp.rec(pg_temp.id(3, 3))).user_id, pg_temp.u(13), 'another field leaves the join');
+select public.lookup_contact(pg_temp.id(1, 1), '81911119999');
 update public.customers set phone = '81911119999' where id = pg_temp.id(3, 3);
 select is((pg_temp.rec(pg_temp.id(3, 3))).user_id, null, 'correcting the matched number ends it');
 select is((pg_temp.of_appt(current_setting('t97.cmine')::uuid)).user_id, pg_temp.u(13), 'what the account booked stays with it');
@@ -152,6 +153,7 @@ select is(pg_temp.links(pg_temp.id(3, 3)), 'phone:contact_corrected', 'written d
 
 -- Phone changes: the first is free, then one a day and three in thirty days.
 reset role;
+select set_config('request.jwt.claim.sub', '', true);
 select pg_temp.signup(20), pg_temp.signup(21, '81933330021');
 select pg_temp.walkin(1, 30, '81933330001');
 select pg_temp.as_user(pg_temp.u(20));

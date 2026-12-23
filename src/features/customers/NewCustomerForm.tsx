@@ -33,6 +33,7 @@ export function NewCustomerForm({ busy = false, findByName, initial, onCreate, o
   const [phone, setPhone] = useState(initial?.phone ?? "");
   // The number (else the e-mail) is looked up before a name is asked: nobody registers a second person over an account unseen.
   const { contact, lookup } = useContactLookup(onUseContact ? shopId : undefined, phone || email);
+  const blockedByLookup = lookup?.status === "record" || lookup?.status === "account";
   const [matches, setMatches] = useState<CustomerNameMatch[]>([]);
   // A ref, not state: two taps in the same frame must not ask twice (and create twice).
   const checking = useRef(false);
@@ -62,11 +63,11 @@ export function NewCustomerForm({ busy = false, findByName, initial, onCreate, o
       <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("professionalBook.newCustomer")}</Text>
       <View className="gap-3">
         <PhoneInput {...field(0)} label={t("professional.agenda.bookPhone")} onChangeValue={setPhone} testID={`${testIDPrefix}-phone`} value={phone} />
-        <ContactLookupResult contact={contact} lookup={lookup} onPick={(customer) => onUseContact?.(customer)} shopId={shopId} />
+        <ContactLookupResult contact={contact} explain lookup={lookup} onPick={(customer) => onUseContact?.(customer)} shopId={shopId} />
         <Input {...field(1)} label={t("professional.agenda.bookCustomerName")} onChangeText={setName} placeholder={t("examples.fullName")} testID={`${testIDPrefix}-name`} value={name} />
         <Input {...field(2)} autoCapitalize="none" keyboardType="email-address" label={t("professional.agenda.bookEmail")} onChangeText={setEmail} placeholder={t("examples.email")} testID={`${testIDPrefix}-email`} value={email} />
         {name.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDPrefix}-no-email`}>{t("professional.agenda.bookNoEmailHint")}</Text> : null}
-        <Button disabled={busy || name.trim() === ""} label={t("book.continue")} onPress={() => void next()} testID={`${testIDPrefix}-customer-continue`} />
+        <Button disabled={busy || blockedByLookup || name.trim() === ""} label={t("book.continue")} onPress={() => void next()} testID={`${testIDPrefix}-customer-continue`} />
       </View>
       <DuplicateCustomerDialog matches={matches} onClose={() => setMatches([])} onCreate={createNew} onUse={(match) => { setMatches([]); onUse(match); }} />
     </>

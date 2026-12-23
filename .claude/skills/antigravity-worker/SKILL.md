@@ -26,10 +26,13 @@ implements task by task, failing tests first → I review, run the gates, push a
 
 - **Worktree:** always a new one per task, so agy never sees another session's files. `cp -al <other-worktree>/node_modules .` is enough when
   package-lock.json is the same; otherwise `npm ci`.
-- **Model:** `gemini-helium-medium` for routine work (screens, texts, tests). For the database, RLS, auth or anything about who sees what,
-  use `claude-opus-5-5-medium` (separate quota, "Claude and GPT models"). List: `agy models`. Quota: `agy usage --json`.
+- **Model:** `gemini-helium-high` for specs, plans and database work; `gemini-helium-medium` for routine work (screens, texts, tests).
+  `claude-opus-5-5-medium` has a separate but SMALL quota ("Claude and GPT models"): one spec (3 runs, ~600k tokens) took the whole 5-hour
+  limit and half the weekly one. Keep it for a short, critical review. List: `agy models`. Quota: `agy usage --json`.
 - **Resume / correct:** pass the `conversation_id` from the JSON as the last argument, with a new brief that says what to fix.
 - **Never** `--dangerously-skip-permissions`. `--settings` applies to that run only.
+- **Never edit `run.sh` while a run is going**: `sh` reads the script as it runs, and the summary breaks.
+- **Several plan tasks per run** (one plan part) is fine: commit once per part after the review, with the task list in the message.
 
 ## Permissions (learned the hard way)
 
@@ -41,15 +44,30 @@ implements task by task, failing tests first → I review, run the gates, push a
   by itself. The allow list is the real gate: keep it to the exact commands the task needs.
 - Inside the sandbox `git` fails in a worktree (the main `.git` is outside it): git status/diff, commits and pushes are always mine.
 - Commands that need env vars (`npm run e2e:export`, `expo export` with Supabase vars) cannot be allowed: I run them.
+- **A path with parentheses** (`app/(owner)/...`) in a shell command is always denied. Briefs say: read and edit those with the file tools.
+- **agy stops at the first denial** and returns an empty response. Find the command in its transcript, then resume with `--conversation`:
+  `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (steps with `"status": "ERROR"`).
+- Docker and psql are never allowed: `scratch-db.sh` (below) gives it what it needs on a copy of the database.
 
 | Need | Allow prefix |
 |---|---|
 | types / lint / unit tests | `npx tsc --noEmit`, `npx eslint .`, `npx jest` |
-| one pgTAP file (local stack running) | `npx supabase test db` |
+| database work (a copy, see below) | `.claude/skills/antigravity-worker/scratch-db.sh` |
 | dependencies | `npm ls`, `npm explain`, `npm view`, `npm update`, `npm install` |
 
-Not tested yet: Playwright (no browsers installed locally; CI runs it) and applying a new migration (`npx supabase migration up`). Try them on
-the first task that needs them, and update this table.
+Playwright: agy writes the specs and type-checks them; I run them (they need the static export with env vars, see `verify.yml`).
+
+## The database: a scratch copy, never `db reset`
+
+`scratch-db.sh` keeps `zenc_scratch`, a copy of the local dev database in the same container (4 s to make), so a new migration can be applied,
+changed and applied again. `npx supabase db reset` is never run: it wipes the dev data.
+
+- `reset` (fresh copy at the dev database's migration), `up` (apply the worktree's new migrations), `test [files]` (pgTAP; no file = all),
+  `sql "<query>"`, `file <path.sql>` (rollbacks, prechecks), `fresh` (dump the dev database again).
+- **The whole suite, every time:** `reset`, `test` (baseline), `up`, `test`, and compare the failing files. agy tends to run only the files
+  of the task; on 0119 that hid 7 broken files, two of them real bugs.
+- The dev database must hold no data the new migration refuses (0119 stopped on a duplicate left by a manual test): fix the dev data first.
+- At the end, I apply the migration to the dev database (`npx supabase migration up`) for the user's test.
 
 ## The brief
 
@@ -86,3 +104,5 @@ Two failed runs on the same task, or a fix of a few lines: do it myself.
 |---|---|---|---|---|
 | Dependabot alerts, overrides (PR #162) | gemini-helium-medium | 4.5 min | ~2% of weekly Gemini | right, well argued |
 | pgTAP table of name cases | gemini-helium-medium | 40 s | <1% | right, flagged 3 questionable cases |
+| One phone spec (0119) | claude-opus-5-5-medium | 12 min, 3 runs | 50% of the WEEKLY Opus quota | very good, found 2 real gaps |
+| One phone plan + code, 15 tasks | gemini-helium-high | ~1 h of runs, 8 resumes | ~10% of weekly Gemini | good; stopped on a real design flaw instead of faking it; missed 7 broken old tests until told to run everything |

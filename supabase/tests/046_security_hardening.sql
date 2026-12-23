@@ -142,6 +142,7 @@ select throws_ok(
   $$ update public.customers set user_id = 'b4600000-0000-0000-0000-000000000004' where id = 'b4650000-0000-0000-0000-000000000001' $$,
   '42501', 'ACCOUNT_LINK_FORBIDDEN', 'the owner cannot relink a customer row to another account'
 );
+select public.lookup_contact('b4610000-0000-0000-0000-000000000001', '11 98888-0000');
 select lives_ok(
   $$ insert into public.customers (shop_id, full_name, phone) values ('b4610000-0000-0000-0000-000000000001', 'Walk-in', '11 98888-0000') $$,
   'the owner still creates customers without an account'

@@ -70,7 +70,10 @@ export type DomainErrorCode =
   | "APPOINTMENT_PRICE_REQUIRED"
   | "APPOINTMENT_DURATION_UNAVAILABLE"
   | "SERVICE_PRICE_LOCKED"
-  | "BOOKING_NEEDS_CONFIRMATION";
+  | "BOOKING_NEEDS_CONFIRMATION"
+  | "LOOKUP_REQUIRED"
+  | "CUSTOMER_PHONE_IN_USE"
+  | "PHONE_ZENC_ACCOUNT";
 
 export class DomainError extends Error {
   constructor(
@@ -89,6 +92,25 @@ export class BookingConfirmationError extends DomainError {
     super("BOOKING_NEEDS_CONFIRMATION", "This time needs your confirmation.");
     this.name = "BookingConfirmationError";
   }
+}
+
+export class PhoneOwnerError extends DomainError {
+  constructor(
+    code: "CUSTOMER_PHONE_IN_USE" | "PHONE_ZENC_ACCOUNT",
+    public readonly ownerName: string | null,
+    message: string,
+  ) {
+    super(code, message);
+    this.name = "PhoneOwnerError";
+  }
+}
+
+const PHONE_REFUSAL_CODES = new Set<string>(["CUSTOMER_PHONE_IN_USE", "PHONE_ZENC_ACCOUNT"]);
+
+export function isPhoneRefusal(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+
+  return typeof code === "string" && PHONE_REFUSAL_CODES.has(code);
 }
 
 export function toDomainError(error: { code?: string; details?: string | null; message?: string }): DomainError {
@@ -230,6 +252,17 @@ export function toDomainError(error: { code?: string; details?: string | null; m
       return new DomainError("LINK_UNCONFIRMED", "The business booked this. Talk to them to change it.");
     case "P0069":
       return new DomainError("PHONE_CHANGE_LIMIT", "Phone change limit reached.");
+    case "P0070":
+      return new DomainError("LOOKUP_REQUIRED", "Search the number before saving.");
+    case "P0071":
+      return new PhoneOwnerError("CUSTOMER_PHONE_IN_USE", error.details?.trim() || null, "This number already belongs to another customer of this business.");
+    case "P0072":
+      return new PhoneOwnerError("PHONE_ZENC_ACCOUNT", error.details?.trim() || null, "This number belongs to a Zenc account.");
+    case "23505":
+      if (error.message?.includes("customers_shop_phone_key")) {
+        return new PhoneOwnerError("CUSTOMER_PHONE_IN_USE", null, "This number already belongs to another customer of this business.");
+      }
+      return new DomainError("BOOKING_REQUEST_FAILED", "Unable to create the appointment.");
     case "P0061":
       return new DomainError("TEAM_ALREADY_MEMBER", "This person is already on the team.");
     case "P0062":

@@ -37,10 +37,38 @@ test("Gerenciar > Clientes > Novo asks the number first and offers whose it is",
 
   await expect(phone).toBeVisible();
   expect((await phone.boundingBox())!.y).toBeLessThan((await page.getByTestId("customer-name").boundingBox())!.y);
+  await page.getByTestId("customer-name").fill("Outra Pessoa");
   await phone.pressSequentially("81999991234", { delay: 60 });
   await expect(page.getByText("Samuel N. · has an account")).toBeVisible();
+  await expect(page.getByTestId("customer-save")).toBeDisabled();
   // One question for the whole number, none while it was being typed.
   expect(calls.filter(([name]) => name === "lookup_contact")).toEqual([["lookup_contact", { p_shop: "11111111-1111-4111-8111-111111111111", p_term: "81999991234" }]]);
   await page.getByTestId("lookup-account").click();
   await expect(page).toHaveURL(/id=c9/);
+});
+
+test("registering a family member without a phone succeeds", async ({ page }) => {
+  let created: unknown = null;
+
+  await signInAsOwner(page);
+  await page.route("**/rest/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    const rpc = path.split("/rpc/")[1];
+
+    if (rpc === "get_current_profile") return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
+    if (rpc === "find_customers_by_name") return json(route, []);
+    if (path.endsWith("/shops")) return json(route, [{ id: "11111111-1111-4111-8111-111111111111" }]);
+    if (path.endsWith("/customers") && method === "POST") {
+      created = route.request().postDataJSON();
+      return json(route, { active: true, archived_at: null, email: null, full_name: "Filho Silva", id: "c10", phone: null, shop_id: "11111111-1111-4111-8111-111111111111", user_id: null });
+    }
+    await json(route, []);
+  });
+
+  await page.goto("/customer-form");
+  await page.getByTestId("customer-name").fill("Filho Silva");
+  await expect(page.getByTestId("customer-save")).toBeEnabled();
+  await page.getByTestId("customer-save").click();
+  await expect.poll(() => created).toMatchObject({ full_name: "Filho Silva", phone: null });
 });

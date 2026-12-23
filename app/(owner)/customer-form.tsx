@@ -9,6 +9,7 @@ import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { StepError } from "../../src/components/domain/StepError";
 import { WarningMark } from "../../src/components/domain/WarningMark";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
@@ -18,15 +19,17 @@ import { useLinkMarks } from "../../src/features/customers/use-link-marks";
 import { PhoneInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
 import { avatarUrl } from "../../src/features/account/avatar";
-import { phoneDigits } from "../../src/features/account/phone";
+import { phoneDigits, normalizeBrPhone } from "../../src/features/account/phone";
 import { createCustomer, findCustomersByName, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
 import type { CustomerNameMatch } from "../../src/features/customers/api";
 import { DuplicateCustomerDialog } from "../../src/features/customers/DuplicateCustomerDialog";
 import { ContactLookupResult } from "../../src/features/customers/ContactLookupResult";
+import { lookupContact } from "../../src/features/customers/staff-api";
 import { useContactLookup } from "../../src/features/customers/use-contact-lookup";
 import { canSubmitCustomerForm } from "../../src/features/customers/validation";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
+import { isPhoneRefusal } from "../../src/lib/errors/domain-errors";
 import { useBack } from "../../src/lib/navigation/use-back";
 import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
@@ -58,6 +61,8 @@ function CustomerForm() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  // Editing: why the new number cannot be saved. Never whose it is: that does not help while editing someone else.
+  const [editRefusal, setEditRefusal] = useState<"taken" | "limited" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Filled once per customer: the list read again (another device, coming back to the app) never overwrites what is being typed.
@@ -69,6 +74,7 @@ function CustomerForm() {
     setFullName(customer.fullName);
     setEmail(customer.email ?? "");
     setPhone(phoneDigits(customer.phone ?? ""));
+    setEditRefusal(null);
   }, [customer]);
 
   const save = useMutation({
@@ -77,7 +83,7 @@ function CustomerForm() {
 
       return id ? updateCustomer(supabase, id, payload) : createCustomer(supabase, { ...payload, shopId: shopId ?? "" });
     },
-    onError: (caught) => setError(errorMessage(caught, t, t("owner.customers.saveError"))),
+    onError: (caught) => (id && isPhoneRefusal(caught) ? setEditRefusal("taken") : setError(errorMessage(caught, t, t("owner.customers.saveError")))),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
       back();
@@ -87,6 +93,7 @@ function CustomerForm() {
   const loading = shop.isLoading || customers.isLoading;
   // A new customer starts by the number (else the e-mail): whose it is is shown before anybody is registered over it.
   const { contact, lookup } = useContactLookup(id ? undefined : shopId ?? undefined, phone || email);
+  const blockedByLookup = !id && (lookup?.status === "record" || lookup?.status === "account");
   // A confirmed customer's name, e-mail and phone are their account's: the server refuses a change, so the fields only show them.
   const owned = Boolean(customer?.confirmedAt);
   const marks = useLinkMarks();
@@ -100,8 +107,33 @@ function CustomerForm() {
     save.mutate();
   };
   const submit = async () => {
+    if (id) {
+      const nextNorm = normalizeBrPhone(phone);
+      const oldNorm = normalizeBrPhone(customer?.phone ?? "");
+
+      if (!owned && nextNorm !== null && nextNorm !== oldNorm) {
+        if (checking.current) return;
+        checking.current = true;
+        try {
+          const result = await lookupContact(supabase, shopId, nextNorm);
+
+          if (result.status === "record" || result.status === "account" || result.status === "limited") {
+            setEditRefusal(result.status === "limited" ? "limited" : "taken");
+            return;
+          }
+          setEditRefusal(null);
+        } catch (caught) {
+          setError(errorMessage(caught, t, t("owner.customers.saveError")));
+          return;
+        } finally {
+          checking.current = false;
+        }
+      }
+
+      return save.mutate();
+    }
     // A new customer without an e-mail: the name is all that can warn about a second row for the same person.
-    if (id || email.trim() !== "") return save.mutate();
+    if (email.trim() !== "") return save.mutate();
     if (checking.current) return;
     checking.current = true;
     try {
@@ -135,21 +167,29 @@ function CustomerForm() {
                   {id ? null : (
                     <>
                       <PhoneInput {...field(0)} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
-                      <ContactLookupResult contact={contact} lookup={lookup} onPick={(found) => router.setParams({ id: found.id })} shopId={shopId ?? undefined} />
+                      <ContactLookupResult contact={contact} explain lookup={lookup} onPick={(found) => router.setParams({ id: found.id })} shopId={shopId ?? undefined} />
                     </>
                   )}
                   <Input {...field(id ? 0 : 1)} editable={!owned} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
                   <Input {...field(id ? 1 : 2)} autoCapitalize="none" autoComplete="email" editable={!owned} keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
-                  {id ? <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} /> : null}
+                  {id ? (
+                    <>
+                      <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={(value) => { setPhone(value); setEditRefusal(null); }} testID="customer-phone" value={phone} />
+                      <StepError message={editRefusal ? t(editRefusal === "taken" ? "staffField.numberTaken" : "staffField.limit") : null} testID="customer-phone-refused" />
+                    </>
+                  ) : null}
                   {owned ? null : (
                     <>
                   {fullName.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID="customer-no-email">{t("owner.customers.noEmailHint")}</Text> : null}
                   <Button
-                    disabled={!canSubmitCustomerForm({ fullName, isLoading: loading, isSaving: save.isPending, shopId })}
+                    disabled={blockedByLookup || !canSubmitCustomerForm({ fullName, isLoading: loading, isSaving: save.isPending, shopId })}
                     label={id ? t("owner.customers.save") : t("owner.customers.add")}
                     onPress={() => void submit()}
                     testID="customer-save"
                   />
+                  {!id && isPhoneRefusal(save.error) ? (
+                    <Text className="text-sm font-sans text-neutral-600" testID="customer-shared-phone">{t("staffField.sharedPhone")}</Text>
+                  ) : null}
                     </>
                   )}
                 </View>

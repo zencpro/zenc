@@ -15,6 +15,7 @@ import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScr
 import { listMyClients, type MyClient } from "../../../src/features/clients/api";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
+import { isPhoneRefusal } from "../../../src/lib/errors/domain-errors";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
 import { formatDateLabel } from "../../../src/lib/i18n/format";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
@@ -74,7 +75,12 @@ export default function ClientsScreen() {
             {adding ? (
               <>
                 <NewCustomerForm busy={create.isPending} findByName={(name) => findCustomersByName(supabase, name)} onCreate={(input) => create.mutate(input)} onUse={open} onUseContact={open} shopId={null} testIDPrefix="client-new" />
-                {create.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(create.error, t, t("owner.appointmentForm.newCustomerError"))}</Text> : null}
+                {create.error ? (
+                  <>
+                    <Text className="text-sm font-sans text-danger-500">{errorMessage(create.error, t, t("owner.appointmentForm.newCustomerError"))}</Text>
+                    {isPhoneRefusal(create.error) ? <Text className="text-sm font-sans text-neutral-600" testID="client-new-shared-phone">{t("staffField.sharedPhone")}</Text> : null}
+                  </>
+                ) : null}
                 <Button label={t("common.cancel")} onPress={() => { create.reset(); setAdding(false); }} testID="client-new-back" variant="ghost" />
               </>
             ) : (
