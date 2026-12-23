@@ -107,8 +107,14 @@ export default function BookReviewScreen() {
   const professional = professionals.data?.find((candidate) => candidate.id === professionalId);
   const bookAsCustomer = useBookAsCustomer();
 
+  // Checked once, when the review opens. Later refreshes (after booking, the time is the customer's own and leaves the free slots) must not
+  // send them away: from then on a lost time is the booking's own error (LOST_SLOT_CODES below).
+  const slotChecked = useRef(false);
+  // Set when Confirm is pressed: a booking under way or done owns the time, whatever the free-slot list says afterwards.
+  const confirming = useRef(false);
   useEffect(() => {
-    if (!validChoice || !availability.isSuccess) return;
+    if (!validChoice || !availability.isSuccess || slotChecked.current || confirming.current) return;
+    slotChecked.current = true;
     if (!availability.data.some((slot) => slot.startsAt === startsAt)) {
       if (timeHref) router.replace(`${timeHref}&slotLost=1` as never);
     }
@@ -116,6 +122,7 @@ export default function BookReviewScreen() {
 
   const booking = useMutation({
     mutationFn: (submittedNotes: string) => {
+      confirming.current = true;
       if (profile?.role !== "customer" || !startsAt) {
         throw new Error(NO_SLOT_SELECTED);
       }
@@ -128,6 +135,7 @@ export default function BookReviewScreen() {
       }));
     },
     onError: (error) => {
+      confirming.current = false;
       // The slot may have just been taken by someone else; refresh the list so the time step shows it as gone.
       void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
       if (error instanceof DomainError && LOST_SLOT_CODES.has(error.code)) {
