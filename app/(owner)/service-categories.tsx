@@ -131,7 +131,7 @@ function Categories() {
                     {index < list.length - 1 ? arrow(index, 1, category) : null}
                   </View>
                   <View className="flex-row gap-2">
-                    <Button label={t("owner.categories.rename")} onPress={() => { setProblem(null); setRenaming({ id: category.id, name: category.name }); }} size="sm" testID={`category-rename-${category.id}`} variant="outline" />
+                    <Button label={t("owner.categories.rename")} lock={false} onPress={() => { setProblem(null); setRenaming({ id: category.id, name: category.name }); }} size="sm" testID={`category-rename-${category.id}`} variant="outline" />
                     <Button label={t("owner.categories.remove")} onPress={() => setRemoving(category)} size="sm" testID={`category-delete-${category.id}`} variant="ghost" />
                   </View>
                 </View>

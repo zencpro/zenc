@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -25,12 +25,16 @@ export default function PasswordScreen() {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
+  const inFlightRef = useRef(false);
   const problem = next || confirm ? validateNewPassword(next, confirm) : null;
   const problemText = problem === "password" ? t("profile.security.tooShort") : problem === "mismatch" ? t("profile.security.mismatch") : undefined;
 
   const change = useMutation({
     mutationFn: () => changePassword(supabase, createPasswordCheckClient(), session!.user.email!, current, next),
     onError: (caught) => setFeedback({ message: errorMessage(caught, t, t("profile.security.error")), variant: "error" }),
+    onSettled: () => {
+      inFlightRef.current = false;
+    },
     onSuccess: (result) => {
       if (result === "wrong-password") {
         setFeedback({ message: t("profile.security.wrongCurrent"), variant: "error" });
@@ -44,6 +48,11 @@ export default function PasswordScreen() {
   });
 
   const canChange = !change.isPending && Boolean(current) && Boolean(next) && validateNewPassword(next, confirm) === null;
+  const submitChange = () => {
+    if (!canChange || inFlightRef.current) return;
+    inFlightRef.current = true;
+    change.mutate();
+  };
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -53,11 +62,11 @@ export default function PasswordScreen() {
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("profile.security.passwordTitle")} />
             <Input {...field(0)} autoComplete="current-password" label={t("profile.security.current")} onChangeText={setCurrent} secureTextEntry testID="security-current" textContentType="password" value={current} />
             <Input {...field(1)} autoComplete="new-password" label={t("profile.security.next")} onChangeText={setNext} secureTextEntry testID="security-next" textContentType="newPassword" value={next} />
-            <Input {...field(2)} autoComplete="new-password" error={problemText} label={t("profile.security.confirm")} onChangeText={setConfirm} secureTextEntry onSubmitEditing={() => canChange && change.mutate()} returnKeyType="go" testID="security-confirm" textContentType="newPassword" value={confirm} />
+            <Input {...field(2)} autoComplete="new-password" error={problemText} label={t("profile.security.confirm")} onChangeText={setConfirm} secureTextEntry onSubmitEditing={submitChange} returnKeyType="go" testID="security-confirm" textContentType="newPassword" value={confirm} />
             <Button
               disabled={!canChange}
               label={t("profile.security.submit")}
-              onPress={() => change.mutate()}
+              onPress={submitChange}
               testID="security-submit"
             />
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />

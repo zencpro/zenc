@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -30,8 +30,11 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const inFlightRef = useRef(false);
 
   const handleSignIn = async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setIsSubmitting(true);
     setError(null);
     try {
@@ -39,6 +42,7 @@ export default function LoginScreen() {
     } catch (caught) {
       setError(errorMessage(caught, t, t("auth.login.error")));
     } finally {
+      inFlightRef.current = false;
       setIsSubmitting(false);
     }
   };

@@ -1,7 +1,7 @@
 import * as Linking from "expo-linking";
 import { Redirect, useRouter } from "expo-router";
 import { Check } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -32,16 +32,19 @@ export default function SignupScreen() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
+  const inFlightRef = useRef(false);
   const set = (key: keyof typeof form) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
   // Validation returns translation keys; translate them at render time so a language change applies at once.
   const fieldError = (key: string) => (errors[key] ? t(errors[key] as never) : undefined);
 
   const submit = async () => {
+    if (inFlightRef.current) return;
     const parsed = parseSignupInput({ ...form, acceptedTerms });
     if (!parsed.ok) {
       setErrors(parsed.errors);
       return;
     }
+    inFlightRef.current = true;
     setErrors({});
     setServerError(null);
     setIsSubmitting(true);
@@ -55,6 +58,7 @@ export default function SignupScreen() {
     } catch (caught) {
       setServerError(errorMessage(caught, t, t("auth.signup.error")));
     } finally {
+      inFlightRef.current = false;
       setIsSubmitting(false);
     }
   };

@@ -85,7 +85,7 @@ export function ServiceAssignments({ professionalServices, professionals, onFeed
                 <Button
                   disabled={busy}
                   label={t("owner.services.assign")}
-                  onPress={() => change.mutate(() => (assignment ? setProfessionalServiceActive(supabase, assignment.id, true) : createProfessionalService(supabase, { professionalId: professional.id, serviceId: service.id, shopId })))}
+                  onPress={() => change.mutateAsync(() => (assignment ? setProfessionalServiceActive(supabase, assignment.id, true) : createProfessionalService(supabase, { professionalId: professional.id, serviceId: service.id, shopId }))).catch(() => undefined)}
                   size="sm"
                   testID={`assign-${service.id}-${professional.id}`}
                 />
