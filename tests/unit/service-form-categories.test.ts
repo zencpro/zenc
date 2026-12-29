@@ -6,11 +6,12 @@ const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
 const mockSet = jest.fn();
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
 let mockId: string | undefined;
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: mockId }), useRouter: () => ({ push: jest.fn(), replace: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: mockId }), useRouter: () => ({ navigate: mockNavigate, push: jest.fn(), replace: jest.fn() }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("../../src/features/setup/from-setup", () => ({ useFromSetup: () => ({ fromSetup: false, returnToSetup: jest.fn() }) }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
@@ -107,7 +108,7 @@ describe("the service form and its categories", () => {
     await fireEvent.press(view.getByTestId("service-save"));
 
     await waitFor(() => expect(mockSet).toHaveBeenCalledWith({}, "s9", ["b"]));
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ params: { saved: "1" }, pathname: "/services" }));
   });
 
   it("says when a new service was created without its categories, and a second tap cannot create it again", async () => {
@@ -122,5 +123,6 @@ describe("the service form and its categories", () => {
     await waitFor(() => expect(view.getByTestId("service-toast")).toHaveTextContent(/Serviço criado, mas as categorias não foram salvas/));
     expect(view.getByTestId("service-save")).toBeDisabled();
     expect(mockBack).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

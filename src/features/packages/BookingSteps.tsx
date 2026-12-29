@@ -173,7 +173,7 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
           </View>
           {reviewNote ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDPrefix}-review-note`}>{reviewNote}</Text> : null}
           <Input label={t("book.notes")} multiline onChangeText={setNotes} placeholder={t("examples.notes")} testID={`${testIDPrefix}-notes`} value={notes} />
-          <Button disabled={!startsAt || busy} label={confirmLabel} onPress={() => void confirm()} size="lg" testID={`${testIDPrefix}-confirm`} />
+          <Button disabled={!startsAt || busy} label={confirmLabel} onPress={() => confirm()} size="lg" testID={`${testIDPrefix}-confirm`} />
         </>
       ) : null}
       <OverrideDialog

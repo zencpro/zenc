@@ -1,10 +1,12 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { EmptyState } from "../../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
+import { Toast } from "../../../src/components/domain/Toast";
 import { Screen } from "../../../src/components/ui/Screen";
 import { PackageCard } from "../../../src/features/packages/PackageCard";
 import { SoldPackageCard } from "../../../src/features/packages/SoldPackageCard";
@@ -20,6 +22,14 @@ export default function CustomerPackagesScreen() {
   const { t } = useTranslation();
   const back = useBack();
   const router = useRouter();
+  const { requested } = useLocalSearchParams<{ requested?: string }>();
+  const [showRequested, setShowRequested] = useState(false);
+
+  useEffect(() => {
+    if (!requested) return;
+    setShowRequested(true);
+    router.setParams({ requested: undefined });
+  }, [requested]);
   const shopId = useCurrentShop().shop?.id ?? "";
   const offers = useActivePackages();
   const mine = useMyPackages();
@@ -57,6 +67,7 @@ export default function CustomerPackagesScreen() {
                 {history.map((sold) => <SoldPackageCard key={sold.id} onPress={() => open(sold.id)} showCustomer={false} showPayment={false} sold={sold} />)}
               </>
             ) : null}
+            <Toast message={t("packages.customer.requested")} onDismiss={() => setShowRequested(false)} variant="success" visible={showRequested} />
           </View>
         </View>
       </ScrollView>

@@ -1,7 +1,6 @@
-import { useEffect } from "react";
-import { Text, View } from "react-native";
+import { useContext, useEffect, useId, useRef } from "react";
 
-import { shadows } from "../../lib/design/shadows";
+import { ToastBox, ToastHostContext } from "./ToastHost";
 
 export type ToastVariant = "success" | "error" | "info";
 
@@ -13,37 +12,41 @@ export type ToastProps = {
   testID?: string;
 };
 
-const VARIANT_CLASSNAME: Record<ToastVariant, string> = {
-  success: "bg-success-500",
-  error: "bg-danger-500",
-  info: "bg-ink",
-};
-
 const AUTO_DISMISS_MS = 3000;
 
 export function Toast({ variant, message, visible, onDismiss, testID }: ToastProps) {
+  const host = useContext(ToastHostContext);
+  const id = useId();
+  const onDismissRef = useRef(onDismiss);
+
+  // Keep the latest callback so inline arrows do not restart the timer.
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
+
   useEffect(() => {
     if (!visible) {
       return;
     }
 
-    const timer = setTimeout(onDismiss, AUTO_DISMISS_MS);
+    const timer = setTimeout(() => onDismissRef.current(), AUTO_DISMISS_MS);
 
     return () => clearTimeout(timer);
-  }, [visible, onDismiss]);
+  }, [visible, message]);
 
-  if (!visible) {
+  useEffect(() => {
+    if (!host || !visible) {
+      return;
+    }
+
+    host.show({ id, message, testID, variant });
+
+    return () => host.hide(id);
+  }, [host, id, message, testID, variant, visible]);
+
+  if (!visible || host) {
     return null;
   }
 
-  return (
-    <View
-      accessibilityLiveRegion="polite"
-      className={`rounded-2xl p-4 ${VARIANT_CLASSNAME[variant]}`}
-      style={shadows.level2}
-      testID={testID}
-    >
-      <Text className="text-sm font-sans-medium text-white">{message}</Text>
-    </View>
-  );
+  return <ToastBox message={message} testID={testID} variant={variant} />;
 }

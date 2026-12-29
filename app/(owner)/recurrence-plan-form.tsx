@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -31,6 +31,7 @@ import { useSupabaseSession } from "../../src/providers/AppProviders";
 export default function RecurrencePlanFormScreen() {
   const { t } = useTranslation();
   const back = useBack();
+  const router = useRouter();
   const field = useFieldChain(3);
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
@@ -70,7 +71,7 @@ export default function RecurrencePlanFormScreen() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-recurrence-plans"] });
       if (id) setFeedback({ message: t("owner.plans.saved"), variant: "success" });
-      else back();
+      else router.navigate({ params: { saved: "1" }, pathname: "/recurrence-plans" });
     },
   });
 

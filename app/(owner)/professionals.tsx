@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
@@ -36,13 +36,23 @@ export default function OwnerProfessionalsScreen() {
   const { professionals, shop } = useOwnerProfessionals();
   const pull = useRefreshAll();
   useFreshTeam();
+  const { saved } = useLocalSearchParams<{ saved?: string }>();
   const [showInactive, setShowInactive] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
+
+  useEffect(() => {
+    if (!saved) return;
+    setFeedback({ message: t("owner.professionals.saved"), variant: "success" });
+    router.setParams({ saved: undefined });
+  }, [saved]);
 
   const reactivate = useMutation({
     mutationFn: (professional: OwnerProfessional) => setProfessionalActive(supabase, professional.id, true),
-    onError: (caught) => setError(errorMessage(caught, t, t("owner.professionals.updateError"))),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] }),
+    onError: (caught) => setFeedback({ message: errorMessage(caught, t, t("owner.professionals.updateError")), variant: "error" }),
+    onSuccess: () => {
+      setFeedback({ message: t("owner.professionals.saved"), variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
+    },
   });
 
   const { active, inactive } = splitByActive(professionals.data?.list ?? []);
@@ -91,7 +101,7 @@ export default function OwnerProfessionalsScreen() {
                 {showInactive ? inactive.map(row) : null}
               </>
             ) : null}
-            <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
+            <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </RefreshableScrollView>

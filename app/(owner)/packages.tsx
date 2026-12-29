@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { FabAdd } from "../../src/components/ui/FabAdd";
 import { Screen } from "../../src/components/ui/Screen";
@@ -35,6 +36,14 @@ export default function PackagesScreen() {
   const shopId = shop.data ?? null;
   const [tab, setTab] = useState<Tab>("catalogue");
   const [status, setStatus] = useState<PackageStatus | null>(null);
+  const { saved } = useLocalSearchParams<{ saved?: string }>();
+  const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
+
+  useEffect(() => {
+    if (!saved) return;
+    setFeedback({ message: t("owner.packages.saved"), variant: "success" });
+    router.setParams({ saved: undefined });
+  }, [saved]);
   const packages = useQuery({ enabled: shopId !== null && tab === "catalogue", queryFn: () => listPackages(supabase, shopId ?? ""), queryKey: ["owner-packages", shopId] });
   const sold = useQuery({ enabled: shopId !== null && tab === "sold", queryFn: () => listCustomerPackages(supabase, { shopId: shopId ?? "", status: status ?? undefined }), queryKey: ["owner-sold-packages", shopId, status] });
   const current = tab === "catalogue" ? packages : sold;
@@ -64,6 +73,7 @@ export default function PackagesScreen() {
             {tab === "catalogue" ? (packages.data ?? []).map((pkg) => <PackageCard key={pkg.id} onEdit={() => router.push({ params: { id: pkg.id }, pathname: "/package-form" })} pkg={pkg} />) : null}
             {tab === "sold" && sold.data && sold.data.length === 0 ? <EmptyState title={t("owner.packages.soldEmpty")} /> : null}
             {tab === "sold" ? (sold.data ?? []).map((item) => <SoldPackageCard key={item.id} onPress={() => router.push({ params: { id: item.id }, pathname: "/package-detail" })} sold={item} />) : null}
+            <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </RefreshableScrollView>

@@ -30,7 +30,7 @@ describe("requesting a package", () => {
 
     await fireEvent.press(view.getByTestId("stub-confirm"));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/me/packages"));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ params: { requested: "1" }, pathname: "/me/packages" }));
   });
 
   it("stays in the flow when the request is refused", async () => {

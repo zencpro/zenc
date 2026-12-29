@@ -146,7 +146,7 @@ export function RescheduleFlow({ excludeAppointmentId, professionalId, professio
                 ))}
               </View>
               <View className="gap-2">
-                <Button disabled={!startsAt || move.isPending} label={t("reschedule.confirm")} onPress={() => startsAt && move.mutate({ confirmed: override, newStartsAt: startsAt })} size="lg" testID={`${testPrefix}-confirm`} />
+                <Button disabled={!startsAt || move.isPending} label={t("reschedule.confirm")} onPress={() => { if (startsAt) move.mutate({ confirmed: override, newStartsAt: startsAt }); }} size="lg" testID={`${testPrefix}-confirm`} />
                 <Button label={keepLabel ?? t("reschedule.keep")} onPress={onExit} testID={`${testPrefix}-keep`} variant="ghost" />
               </View>
             </View>

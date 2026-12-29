@@ -24,6 +24,16 @@ export function currentShopSlug(): string | null {
   if (typeof window === "undefined") return null;
 
   const baseDomain = shopBaseDomain();
+
+  // Hub and shops share the hosted dev address: loading it bare means the hub, so the shop remembered for the tab is forgotten.
+  if (window.location.pathname === "/" && !isUnderBaseDomain(window.location.host, baseDomain) && !new URLSearchParams(window.location.search).has("shop")) {
+    try {
+      window.sessionStorage.removeItem(REMEMBERED_KEY);
+    } catch {
+      // sessionStorage can be blocked; nothing was remembered then.
+    }
+  }
+
   const slug = resolveCurrentSlug({ baseDomain, devSlug, host: window.location.host, remembered: remembered(), search: window.location.search });
 
   // Off the base domain a ?shop= choice sticks for the tab, so navigating without the query keeps the shop.

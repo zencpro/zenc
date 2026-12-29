@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -32,6 +32,7 @@ import { useSupabaseSession } from "../../src/providers/AppProviders";
 export default function OwnerServiceFormScreen() {
   const { t } = useTranslation();
   const back = useBack();
+  const router = useRouter();
   const field = useFieldChain(4);
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
@@ -95,7 +96,7 @@ export default function OwnerServiceFormScreen() {
         return;
       }
       if (id) notify(t("owner.services.saved"), "success");
-      else if (!fromSetup) back();
+      else if (!fromSetup) router.navigate({ params: { saved: "1" }, pathname: "/services" });
       returnToSetup();
     },
   });
@@ -103,7 +104,10 @@ export default function OwnerServiceFormScreen() {
   const change = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),
     onError: (error) => notify(errorMessage(error, t, t("owner.services.updateError")), "error"),
-    onSuccess: () => void refresh(),
+    onSuccess: () => {
+      notify(t("owner.services.saved"), "success");
+      void refresh();
+    },
   });
 
   const loading = shop.isLoading || catalog.isLoading;
@@ -116,7 +120,6 @@ export default function OwnerServiceFormScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.services.editTitle") : t("owner.services.newTitle")} />
-            {/* Right under the header: at the bottom of this long screen the message was out of sight. */}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} testID="service-toast" variant={feedback?.variant ?? "info"} visible={feedback !== null} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {catalog.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(catalog.error, t, t("owner.services.loadError"))}</Text> : null}

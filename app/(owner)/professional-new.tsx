@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -27,6 +28,7 @@ export default function OwnerProfessionalNewScreen() {
 function NewProfessionalForm() {
   const { t } = useTranslation();
   const back = useBack();
+  const router = useRouter();
   const { fromSetup, returnToSetup } = useFromSetup();
   const field = useFieldChain(2);
   const queryClient = useQueryClient();
@@ -45,7 +47,7 @@ function NewProfessionalForm() {
   const leave = () => {
     void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
     if (fromSetup) returnToSetup();
-    else back();
+    else router.navigate({ params: { saved: "1" }, pathname: "/professionals" });
   };
 
   useEffect(() => () => { if (leaveTimer.current) clearTimeout(leaveTimer.current); }, []);

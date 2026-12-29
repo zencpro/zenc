@@ -8,6 +8,7 @@ import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { Input } from "../../src/components/ui/Input";
@@ -47,6 +48,7 @@ function Categories() {
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<ServiceCategory | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const change = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),
     onError: (error) =>
@@ -55,9 +57,9 @@ function Categories() {
       ),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["service-categories"] }),
   });
-  const run = (job: () => Promise<unknown>, done?: () => void) => {
+  const run = (job: () => Promise<unknown>, done?: () => void, settled?: () => void) => {
     setProblem(null);
-    change.mutate(job, { onSuccess: done });
+    change.mutate(job, { onSettled: settled, onSuccess: done });
   };
   const list = categories.data ?? [];
   const ids = list.map((category) => category.id);
@@ -110,7 +112,7 @@ function Categories() {
                 onPress={() =>
                   run(
                     () => createServiceCategory(supabase, { name, position: Math.max(0, ...list.map((c) => c.position)) + 1, shopId: shopId ?? "" }),
-                    () => setName(""),
+                    () => { setName(""); setToast(t("owner.categories.added")); },
                   )
                 }
                 testID="category-add"
@@ -131,12 +133,13 @@ function Categories() {
                     {index < list.length - 1 ? arrow(index, 1, category) : null}
                   </View>
                   <View className="flex-row gap-2">
-                    <Button label={t("owner.categories.rename")} onPress={() => { setProblem(null); setRenaming({ id: category.id, name: category.name }); }} size="sm" testID={`category-rename-${category.id}`} variant="outline" />
+                    <Button label={t("owner.categories.rename")} lock={false} onPress={() => { setProblem(null); setRenaming({ id: category.id, name: category.name }); }} size="sm" testID={`category-rename-${category.id}`} variant="outline" />
                     <Button label={t("owner.categories.remove")} onPress={() => setRemoving(category)} size="sm" testID={`category-delete-${category.id}`} variant="ghost" />
                   </View>
                 </View>
               </Card>
             ))}
+            <Toast message={toast ?? ""} onDismiss={() => setToast(null)} variant="success" visible={toast !== null} />
           </View>
         </View>
       </ScrollView>
@@ -156,7 +159,7 @@ function Categories() {
               <Button
                 disabled={!renaming.name.trim() || change.isPending}
                 label={t("owner.categories.save")}
-                onPress={() => run(() => renameServiceCategory(supabase, renaming.id, renaming.name), closeRename)}
+                onPress={() => run(() => renameServiceCategory(supabase, renaming.id, renaming.name), () => { closeRename(); setToast(t("owner.categories.renamed")); })}
                 testID="category-rename-save"
               />
             </Pressable>
@@ -172,8 +175,11 @@ function Categories() {
         onCancel={() => setRemoving(null)}
         onConfirm={() => {
           const id = removing?.id ?? "";
-          setRemoving(null);
-          run(() => deleteServiceCategory(supabase, id));
+          run(
+            () => deleteServiceCategory(supabase, id),
+            () => setToast(t("owner.categories.deleted")),
+            () => setRemoving(null),
+          );
         }}
         title={t("owner.categories.deleteTitle", { name: removing?.name ?? "" })}
         visible={Boolean(removing)}

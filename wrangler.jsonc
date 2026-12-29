@@ -1,5 +1,5 @@
 {
-  // Top level = the dev Worker (workers.dev, behind Cloudflare Access): `wrangler deploy`.
+  // Top level = the dev Worker (workers.dev, a public demo site: noindex): `wrangler deploy`.
   // env.production = zenc-web on zencpro.app and every *.zencpro.app (Workers Routes: Custom Domains cannot be wildcards): `wrangler deploy --env production`.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "zenc-web-dev",

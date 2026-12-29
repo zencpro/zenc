@@ -333,7 +333,7 @@ export default function OwnerAppointmentFormScreen() {
                 </View>
                 {onRequest ? <AgreedPriceFields duration={agreedDuration} onDuration={setAgreedDuration} onPrice={setAgreedPrice} price={agreedPrice} testPrefix="owner-form" /> : null}
                 <Input label={t("book.notes")} multiline onChangeText={setNotes} placeholder={t("examples.notes")} testID="owner-form-notes" value={notes} />
-                <Button disabled={!selectedStartsAt || create.isPending || (onRequest && agreed === null)} label={t("owner.appointmentForm.create")} onPress={() => create.mutate({ confirmed: confirmationCovers(override, agreed) })} size="lg" testID="owner-form-create" />
+                <Button disabled={!selectedStartsAt || create.isPending || (onRequest && agreed === null)} label={t("owner.appointmentForm.create")} onPress={() => create.mutateAsync({ confirmed: confirmationCovers(override, agreed) }).catch(() => undefined)} size="lg" testID="owner-form-create" />
               </>
             ) : null}
             <OverrideDialog

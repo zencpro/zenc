@@ -20,6 +20,7 @@ export { EmptyState } from "./EmptyState";
 export type { EmptyStateProps } from "./EmptyState";
 export { Toast } from "./Toast";
 export type { ToastProps, ToastVariant } from "./Toast";
+export { ToastHost } from "./ToastHost";
 export { SkeletonBlock, SkeletonCircle, SkeletonText } from "./SkeletonLoader";
 export type { SkeletonBlockProps, SkeletonCircleProps, SkeletonTextProps } from "./SkeletonLoader";
 export { StatTile } from "./StatTile";

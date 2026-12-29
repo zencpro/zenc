@@ -134,6 +134,99 @@ test("the owner edits a customer on its own screen and deactivates from the list
   await expect(page.getByTestId(`customer-toggle-${C1}`)).toHaveCSS("background-color", "rgb(220, 59, 48)");
   await page.getByTestId(`customer-toggle-${C1}`).click();
   await expect.poll(() => (calls.patch as { active?: boolean } | undefined)?.active).toBe(false);
+  await expect(page.getByTestId("toast-host").getByText("Customer deactivated.")).toBeVisible();
+});
+
+test("double-clicking customer-save without an e-mail creates one customer and confirms on the list", async ({ page }) => {
+  let creates = 0;
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await page.route("**/rest/v1/rpc/find_customers_by_name", (route) => json(route, []));
+  await page.route("**/rest/v1/customers**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    creates += 1;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    return json(route, { ...customers[0], email: null, full_name: "Lia Martins", id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd9" });
+  });
+
+  await page.goto("/customers");
+  await page.getByTestId("fab-add").click();
+  await page.getByTestId("customer-name").fill("Lia Martins");
+  await page.getByTestId("customer-save").dblclick();
+
+  await expect(page).toHaveURL(/\/customers/);
+  await expect(page.getByText("Customer saved.")).toBeVisible();
+  expect(creates).toBe(1);
+});
+
+test("after saving on a long list and small phone viewport, the confirmation shows near the top", async ({ page }) => {
+  const manyCustomers = Array.from({ length: 40 }, (_, index) => ({
+    active: true,
+    archived_at: null,
+    email: `customer${index + 1}@x.com`,
+    full_name: `Customer ${index + 1}`,
+    id: `dddddddd-dddd-4ddd-8ddd-${String(index + 1).padStart(12, "0")}`,
+    phone: null,
+    shop_id: shop,
+    user_id: null,
+  }));
+
+  await page.setViewportSize({ height: 667, width: 375 });
+  await signInAsOwner(page);
+  await page.route("**/rest/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+
+    if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
+    if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
+    if (path.endsWith("/rpc/find_customers_by_name")) return json(route, []);
+    if (path.endsWith("/customers") && method === "GET") return json(route, manyCustomers);
+    if (path.endsWith("/customers") && method === "POST") {
+      return json(route, { ...manyCustomers[0], email: null, full_name: "Nova Cliente", id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" });
+    }
+    await route.abort();
+  });
+
+  await page.goto("/customers");
+  await page.getByTestId("fab-add").click();
+  await page.getByTestId("customer-name").fill("Nova Cliente");
+  await page.getByTestId("customer-save").click();
+
+  await expect(page).toHaveURL(/\/customers/);
+  const toast = page.getByTestId("toast-host").getByText("Customer saved.");
+  await expect(toast).toBeVisible();
+  await expect(toast).toBeInViewport();
+  const box = await toast.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box?.y ?? Infinity).toBeLessThan(120);
+});
+
+test("double-clicking duplicate-create creates one customer and confirms on the list", async ({ page }) => {
+  let creates = 0;
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await page.route("**/rest/v1/rpc/find_customers_by_name", (route) => json(route, [{ full_name: "Ana Souza", id: C1, phone: null }]));
+  await page.route("**/rest/v1/customers**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    creates += 1;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    return json(route, { ...customers[0], email: null, full_name: "Ana Souza", id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd8" });
+  });
+
+  await page.goto("/customers");
+  await page.getByTestId("fab-add").click();
+  await page.getByTestId("customer-name").fill("Ana Souza");
+  await page.getByTestId("customer-save").click();
+  await expect(page.getByTestId("duplicate-customer")).toBeVisible();
+  await page.getByTestId("duplicate-create").dblclick();
+
+  await expect(page).toHaveURL(/\/customers/);
+  await expect(page.getByText("Customer saved.")).toBeVisible();
+  expect(creates).toBe(1);
 });
 
 test("Novo with an existing record's number offers that record and disables create", async ({ page }) => {

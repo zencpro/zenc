@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
@@ -7,6 +8,7 @@ import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { FabAdd } from "../../src/components/ui/FabAdd";
@@ -24,6 +26,14 @@ export default function RecurrencePlansScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const back = useBack();
+  const { saved } = useLocalSearchParams<{ saved?: string }>();
+  const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
+
+  useEffect(() => {
+    if (!saved) return;
+    setFeedback({ message: t("owner.plans.saved"), variant: "success" });
+    router.setParams({ saved: undefined });
+  }, [saved]);
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
@@ -55,6 +65,7 @@ export default function RecurrencePlansScreen() {
                 </Card>
               );
             })}
+            <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </ScrollView>

@@ -260,3 +260,13 @@ test("a phone number pasted after another one replaces it", async ({ page }) => 
   await page.keyboard.insertText("+55 (021) 98888-7777");
   await expect(phone).toHaveValue("(21) 98888-7777");
 });
+
+test("the login page hydrates without a mismatch with the exported HTML", async ({ page }) => {
+  const errors: string[] = [];
+
+  page.on("pageerror", (error) => errors.push(String(error)));
+  await page.goto("/login");
+  await expect(page.getByTestId("login-email")).toBeVisible();
+
+  expect(errors).toEqual([]);
+});

@@ -70,7 +70,7 @@ export function PackageRequestScreen() {
                   void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
                   void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
                   void queryClient.invalidateQueries({ queryKey: ["appointments"] });
-                  router.replace("/me/packages" as never);
+                  router.replace({ params: { requested: "1" }, pathname: "/me/packages" } as never);
                 }}
                 onExit={back}
                 reviewNote={t("packages.customer.reviewNote")}

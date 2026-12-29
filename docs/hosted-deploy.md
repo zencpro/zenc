@@ -44,7 +44,10 @@
    unset SUPABASE_SERVICE_ROLE_KEY
    ```
 
-   then set the GitHub variable `EXPO_PUBLIC_DEV_SHOP_SLUG=demo` and re-run the `deploy` workflow.
+   The bare dev address shows the hub, as in production; the demo is `<dev address>/?shop=demo` (one shared address: `?shop=` picks the
+   business for the tab, and opening the bare address again returns to the hub). To list a business in the hub, its owner finishes the
+   setup and fills in the cover photo and a category (Gerenciar > Perfil do estabelecimento). `EXPO_PUBLIC_DEV_SHOP_SLUG` is for local
+   development only: the deploy workflow does not read it.
 
 ### E-mail logo per environment
 
@@ -78,7 +81,7 @@ the remotes the same way, with a test in `tests/unit/deploy-config.test.ts`.
 | `SUPABASE_DB_PASSWORD` | secret | GitHub env `dev`, `production` | `db push` |
 | `SUPABASE_PROJECT_REF` | variable | GitHub env `dev`, `production` | every Supabase command |
 | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | variable (public values) | GitHub env `dev`, `production` | web build, smoke checks |
-| `EXPO_PUBLIC_SHOP_BASE_DOMAIN`, `EXPO_PUBLIC_AUTH_COOKIE_DOMAIN`, `EXPO_PUBLIC_DEV_SHOP_SLUG`, `EXPO_PUBLIC_VAPID_PUBLIC_KEY`, `EXPO_PUBLIC_SENTRY_DSN` | variable | GitHub env `dev`, `production` | web build |
+| `EXPO_PUBLIC_SHOP_BASE_DOMAIN`, `EXPO_PUBLIC_AUTH_COOKIE_DOMAIN` (production only), `EXPO_PUBLIC_VAPID_PUBLIC_KEY`, `EXPO_PUBLIC_SENTRY_DSN` | variable | GitHub env `dev`, `production` | web build |
 | `RESEND_API_KEY` | secret | GitHub env (one key per env) **and** Supabase function secret | SMTP in `config push`; `dispatch-notifications` |
 | `DISPATCH_TOKEN` | secret | GitHub env **and** Supabase function secret (same value) | cron job to `dispatch-notifications` (Vault via `db push`) |
 | `CLOUDFLARE_API_TOKEN` | secret | GitHub env `dev`, `production` (a separate token each) | `wrangler deploy` |
@@ -119,7 +122,7 @@ GitHub and in Supabase (never print it; compare lengths only).
    (section 0c), `CLOUDFLARE_API_TOKEN`, `SENTRY_AUTH_TOKEN`. Variables: `SUPABASE_PROJECT_REF`, `CLOUDFLARE_ACCOUNT_ID`,
    `EXPO_PUBLIC_SUPABASE_URL` (`https://<PROD_REF>.supabase.co`), `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (the prod publishable key),
    `EXPO_PUBLIC_SHOP_BASE_DOMAIN=zencpro.app`, `EXPO_PUBLIC_AUTH_COOKIE_DOMAIN=.zencpro.app`, `EXPO_PUBLIC_VAPID_PUBLIC_KEY`,
-   `EXPO_PUBLIC_SENTRY_DSN` (the `zenc-app` DSN). `EXPO_PUBLIC_DEV_SHOP_SLUG` stays unset.
+   `EXPO_PUBLIC_SENTRY_DSN` (the `zenc-app` DSN).
 2. **Cloudflare API token for production:** create a second token (`zenc-deploy-prod`) with Workers edit on the account **and**
    Zone > Workers Routes > Edit on `zencpro.app`. Never reuse the dev token.
 3. **`supabase/config.toml`:** replace the `[remotes.prod]` placeholder `project_id` with the `zenc-prod` ref and merge. A workflow run
@@ -144,7 +147,7 @@ GitHub and in Supabase (never print it; compare lengths only).
     `dispatch_url` (never the secret column); `select jobname, active from cron.job order by jobname;` lists four active jobs
     (`barberschedule-payout-due`, `zenc-dispatch-notifications`, `zenc-materialize-recurrence`, `zenc-notification-reminders`).
 12. **Turn the e-mail claim on** (only now: confirmations are enforced, the CI step proved it): `update public.app_settings set email_claim_enabled = true;`.
-13. **Bare domain:** `https://zencpro.app/` shows the page asking for the business's link; `https://anything.zencpro.app/` says "negócio não encontrado".
+13. **Bare domain:** `https://zencpro.app/` shows the hub; `https://anything.zencpro.app/` says "negócio não encontrado".
 
 ### 0e. The first real business
 

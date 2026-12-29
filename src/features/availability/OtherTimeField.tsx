@@ -17,7 +17,7 @@ export function parseStaffTime(value: string): string | null {
 }
 
 // "Outro horário": any start on a 5-minute mark, for the staff. The parent decides whether it needs the confirmation.
-export function OtherTimeField({ busy = false, onUse }: { busy?: boolean; onUse: (localTime: string) => void }) {
+export function OtherTimeField({ busy = false, onUse }: { busy?: boolean; onUse: (localTime: string) => void | Promise<unknown> }) {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
   const time = parseStaffTime(value);
@@ -27,7 +27,7 @@ export function OtherTimeField({ busy = false, onUse }: { busy?: boolean; onUse:
     <View className="gap-2" testID="other-time">
       <TimeInput label={t("staffOverride.otherTimeLabel")} onChangeValue={setValue} testID="other-time-input" value={value} />
       {typedFully && time === null ? <Text className="text-sm font-sans text-neutral-600">{t("staffOverride.otherTimeHint")}</Text> : null}
-      <Button disabled={busy || time === null} label={t("staffOverride.otherTimeUse")} onPress={() => time && onUse(time)} testID="other-time-use" />
+      <Button disabled={busy || time === null} label={t("staffOverride.otherTimeUse")} onPress={() => { if (time) return onUse(time); }} testID="other-time-use" />
     </View>
   );
 }

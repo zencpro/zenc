@@ -45,7 +45,7 @@ export default function OwnerScheduleScreen() {
   const { professional: wanted } = useLocalSearchParams<{ professional?: string }>();
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [selectedProfessionalId, setSelectedProfessionalId] = useState<string | null>(null);
   const [weekday, setWeekday] = useState(1);
   const [startTime, setStartTime] = useState("09:00");
@@ -82,7 +82,8 @@ export default function OwnerScheduleScreen() {
   const lunch = lunches.data?.find((item) => item.professionalId === selectedProfessionalId) ?? null;
   const showOverrideTimes = overrideKind === "opening" || !isAllDayBlock;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["owner-schedule"] });
-  const fail = (error: unknown, fallback: string) => setFeedback(errorMessage(error, t, fallback));
+  const fail = (error: unknown, fallback: string) => setFeedback({ message: errorMessage(error, t, fallback), variant: "error" });
+  const notify = (message: string) => setFeedback({ message, variant: "success" });
 
   const addPeriod = useMutation({
     mutationFn: () => {
@@ -92,13 +93,13 @@ export default function OwnerScheduleScreen() {
       return createWorkingPeriod(supabase, input);
     },
     onError: (error) => fail(error, t("owner.schedule.addPeriodError")),
-    onSuccess: () => void refresh(),
+    onSuccess: () => { notify(t("owner.schedule.saved")); void refresh(); },
   });
 
   const copyShopHours = useMutation({
     mutationFn: () => copyShopHoursToProfessional(supabase, shopId ?? "", selectedProfessionalId ?? ""),
     onError: (error) => fail(error, t("owner.schedule.addPeriodError")),
-    onSuccess: () => void refresh(),
+    onSuccess: () => { notify(t("owner.schedule.saved")); void refresh(); },
   });
 
   const addOverride = useMutation({
@@ -112,13 +113,13 @@ export default function OwnerScheduleScreen() {
         startTime: showOverrideTimes ? overrideStartTime : null,
       }),
     onError: (error) => fail(error, t("owner.schedule.addOverrideError")),
-    onSuccess: () => void refresh(),
+    onSuccess: () => { notify(t("owner.schedule.saved")); void refresh(); },
   });
 
   const remove = useMutation({
     mutationFn: (job: () => Promise<void>) => job(),
     onError: (error) => fail(error, t("owner.schedule.removeError")),
-    onSuccess: () => void refresh(),
+    onSuccess: () => { notify(t("owner.schedule.removed")); void refresh(); },
   });
 
   const busy = addPeriod.isPending || addOverride.isPending || remove.isPending || copyShopHours.isPending;
@@ -233,7 +234,7 @@ export default function OwnerScheduleScreen() {
                 ))}
               </>
             ) : null}
-            <Toast message={feedback ?? ""} onDismiss={() => setFeedback(null)} variant="error" visible={feedback !== null} />
+            <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </KeyboardAwareScrollView>

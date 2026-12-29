@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -42,6 +42,7 @@ export default function AccountScreen() {
   const [newEmail, setNewEmail] = useState("");
   const [changingEmail, setChangingEmail] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const inFlightRef = useRef(false);
   const fail = (caught: unknown, fallback: string) =>
     setFeedback({ message: errorMessage(caught, t, fallback), variant: "error" });
 
@@ -54,12 +55,17 @@ export default function AccountScreen() {
 
   // A number that is not one is said on the field. One stored before this rule, sent back unchanged, is left to the server.
   const submit = () => {
+    if (inFlightRef.current) return;
     if (phone && phone !== stored && !normalizeBrPhone(phone)) return setPhoneError(true);
+    inFlightRef.current = true;
     save.mutate();
   };
   const save = useMutation({
     mutationFn: () => updateMyProfile(supabase, { fullName, nickname: nickname.trim() || null, phone: phone.trim() || null }),
     onError: (caught) => fail(caught, t("profile.saveError")),
+    onSettled: () => {
+      inFlightRef.current = false;
+    },
     onSuccess: async () => {
       setFeedback({ message: t("profile.saved"), variant: "success" });
       // The saved values are read again before the fields follow the account, so the old ones never flash.

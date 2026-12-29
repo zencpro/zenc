@@ -71,7 +71,8 @@ export default function OwnerProfessionalProfileScreen() {
     onError: (error) => notify(errorMessage(error, t, t("owner.professionals.updateError")), "error"),
     onSuccess: (_result, active) => {
       void refresh();
-      if (!active) back();
+      if (active) notify(t("owner.professionals.saved"), "success");
+      else back();
     },
   });
 

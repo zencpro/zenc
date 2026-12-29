@@ -1,6 +1,6 @@
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -20,9 +20,11 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState("");
   const [feedback, setFeedback] = useState<{ message: string; variant: "success" | "error" } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const inFlightRef = useRef(false);
 
   const submit = async () => {
-    if (!email.trim()) return;
+    if (!email.trim() || inFlightRef.current) return;
+    inFlightRef.current = true;
     setIsSubmitting(true);
     setFeedback(null);
     try {
@@ -31,6 +33,7 @@ export default function ForgotPasswordScreen() {
     } catch (caught) {
       setFeedback({ message: errorMessage(caught, t, t("auth.reset.error")), variant: "error" });
     } finally {
+      inFlightRef.current = false;
       setIsSubmitting(false);
     }
   };

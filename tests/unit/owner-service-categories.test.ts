@@ -178,4 +178,27 @@ describe("service categories screen", () => {
     await fireEvent.press(view.getByTestId("category-up-c"));
     await waitFor(() => expect(mockReorder).toHaveBeenLastCalledWith(mockSupabase, "shop-1", ["a", "c", "b"]));
   });
+
+  it("shows confirmation toasts for add, rename, and delete, and keeps the delete dialog open until delete settles", async () => {
+    let resolveDelete!: () => void;
+    mockDelete.mockReturnValue(new Promise<void>((resolve) => { resolveDelete = resolve; }));
+    const view = await open();
+    await waitFor(() => expect(view.getByTestId("category-row-a")).toBeTruthy());
+
+    await fireEvent.changeText(view.getByTestId("category-new-name"), "Estética");
+    await fireEvent.press(view.getByTestId("category-add"));
+    expect(await view.findByText("Categoria adicionada.")).toBeTruthy();
+
+    await fireEvent.press(view.getByTestId("category-rename-a"));
+    await fireEvent.changeText(view.getByTestId("category-rename-name"), "Cabelos");
+    await fireEvent.press(view.getByTestId("category-rename-save"));
+    expect(await view.findByText("Categoria renomeada.")).toBeTruthy();
+
+    await fireEvent.press(view.getByTestId("category-delete-c"));
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
+    resolveDelete();
+    await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
+    expect(await view.findByText("Categoria excluída.")).toBeTruthy();
+  });
 });

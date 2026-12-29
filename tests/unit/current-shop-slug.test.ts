@@ -3,14 +3,14 @@ import { Platform } from "react-native";
 import { currentShopSlug } from "../../src/features/shops/host";
 
 // The browser host and the tab's sessionStorage, faked.
-function browser(host: string, search = "", stored: Record<string, string> = {}) {
+function browser(host: string, search = "", stored: Record<string, string> = {}, pathname = "/home") {
   const store = new Map(Object.entries(stored));
 
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
-      location: { host, hostname: host.split(":")[0], search },
-      sessionStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) },
+      location: { host, hostname: host.split(":")[0], pathname, search },
+      sessionStorage: { getItem: (key: string) => store.get(key) ?? null, removeItem: (key: string) => void store.delete(key), setItem: (key: string, value: string) => void store.set(key, value) },
     },
   });
 
@@ -58,6 +58,20 @@ describe("currentShopSlug", () => {
     browser("zenc-dev.example.workers.dev", "", { "zenc.shop": "shop-q" });
 
     expect(currentShopSlug()).toBe("shop-q");
+  });
+
+  it("off the base domain, the bare address is the hub and forgets the remembered shop", () => {
+    const store = browser("zenc-dev.example.workers.dev", "", { "zenc.shop": "shop-q" }, "/");
+
+    expect(currentShopSlug()).toBeNull();
+    expect(store.size).toBe(0);
+  });
+
+  it("off the base domain, the bare address with ?shop= still opens that shop", () => {
+    const store = browser("zenc-dev.example.workers.dev", "?shop=shop-w", { "zenc.shop": "shop-q" }, "/");
+
+    expect(currentShopSlug()).toBe("shop-w");
+    expect(store.get("zenc.shop")).toBe("shop-w");
   });
 
   it("off the base domain, falls back to EXPO_PUBLIC_DEV_SHOP_SLUG, then to nothing", () => {

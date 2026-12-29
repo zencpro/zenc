@@ -56,7 +56,7 @@ export function PricePrompt({ appointment, busy, confirm, error, onClose, onSubm
           <Button
             disabled={!valid || busy}
             label={t(confirm ? "professional.agenda.priceSubmitConfirm" : "professional.agenda.priceSubmitCorrect")}
-            onPress={() => valid && onSubmit({ durationMinutes: minutes === appointment.durationMinutes ? null : minutes, priceCents })}
+            onPress={() => { if (valid) onSubmit({ durationMinutes: minutes === appointment.durationMinutes ? null : minutes, priceCents }); }}
             testID="price-prompt-submit"
             variant="dark"
           />

@@ -6,7 +6,7 @@ const mockMaybeSingle = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: "22222222-2222-4222-8222-222222222222" }), useRouter: () => ({ push: jest.fn(), replace: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: "22222222-2222-4222-8222-222222222222" }), useRouter: () => ({ navigate: jest.fn(), push: jest.fn(), replace: jest.fn() }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/setup/from-setup", () => ({ useFromSetup: () => ({ fromSetup: false, returnToSetup: jest.fn() }) }));
 jest.mock("../../src/providers/AppProviders", () => ({
