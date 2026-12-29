@@ -117,7 +117,6 @@ export default function OwnerServiceFormScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.services.editTitle") : t("owner.services.newTitle")} />
-            {/* Right under the header: at the bottom of this long screen the message was out of sight. */}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} testID="service-toast" variant={feedback?.variant ?? "info"} visible={feedback !== null} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {catalog.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(catalog.error, t, t("owner.services.loadError"))}</Text> : null}

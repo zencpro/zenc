@@ -20,6 +20,8 @@ jest.mock("expo-router", () => ({
 jest.mock("react-native-gesture-handler", () => ({
   GestureHandlerRootView: jest.fn(({ children }: { children: unknown }) => children),
 }));
+// The router mounts SafeAreaProvider above the layout; it is mocked here, so the notice host gets its inset from this.
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("../../src/features/auth/session", () => ({
   resolveAuthRedirect: jest.fn(() => null),
 }));

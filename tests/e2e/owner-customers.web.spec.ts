@@ -160,6 +160,48 @@ test("double-clicking customer-save without an e-mail creates one customer and c
   expect(creates).toBe(1);
 });
 
+test("after saving on a long list and small phone viewport, the confirmation shows near the top", async ({ page }) => {
+  const manyCustomers = Array.from({ length: 40 }, (_, index) => ({
+    active: true,
+    archived_at: null,
+    email: `customer${index + 1}@x.com`,
+    full_name: `Customer ${index + 1}`,
+    id: `dddddddd-dddd-4ddd-8ddd-${String(index + 1).padStart(12, "0")}`,
+    phone: null,
+    shop_id: shop,
+    user_id: null,
+  }));
+
+  await page.setViewportSize({ height: 667, width: 375 });
+  await signInAsOwner(page);
+  await page.route("**/rest/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+
+    if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
+    if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
+    if (path.endsWith("/rpc/find_customers_by_name")) return json(route, []);
+    if (path.endsWith("/customers") && method === "GET") return json(route, manyCustomers);
+    if (path.endsWith("/customers") && method === "POST") {
+      return json(route, { ...manyCustomers[0], email: null, full_name: "Nova Cliente", id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" });
+    }
+    await route.abort();
+  });
+
+  await page.goto("/customers");
+  await page.getByTestId("fab-add").click();
+  await page.getByTestId("customer-name").fill("Nova Cliente");
+  await page.getByTestId("customer-save").click();
+
+  await expect(page).toHaveURL(/\/customers/);
+  const toast = page.getByTestId("toast-host").getByText("Customer saved.");
+  await expect(toast).toBeVisible();
+  await expect(toast).toBeInViewport();
+  const box = await toast.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box?.y ?? Infinity).toBeLessThan(120);
+});
+
 test("double-clicking duplicate-create creates one customer and confirms on the list", async ({ page }) => {
   let creates = 0;
 

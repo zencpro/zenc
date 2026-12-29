@@ -27,6 +27,7 @@ import { NotificationsPromptGate } from "../src/features/notifications/Notificat
 import { ShopGate } from "../src/features/shops/ShopGate";
 import { ShopThemeProvider } from "../src/features/shops/ShopThemeProvider";
 import { DemoFrame } from "../src/components/domain/DemoBanner";
+import { ToastHost } from "../src/components/domain/ToastHost";
 import { useColors } from "../src/lib/design/theme/ThemeProvider";
 import { initMonitoring, withMonitoring } from "../src/lib/monitoring/sentry";
 import { AppProviders } from "../src/providers/AppProviders";
@@ -99,10 +100,13 @@ export function RootNavigator() {
 
   return (
     <ThemeProvider value={navigationTheme}>
-      <ShopGate>
-        <NotificationsPromptGate />
-        <Stack screenOptions={{ headerShown: false }} />
-      </ShopGate>
+      {/* After the loading screen on purpose: the exported HTML stops there, and a box around it breaks the hydration. */}
+      <ToastHost>
+        <ShopGate>
+          <NotificationsPromptGate />
+          <Stack screenOptions={{ headerShown: false }} />
+        </ShopGate>
+      </ToastHost>
     </ThemeProvider>
   );
 }
