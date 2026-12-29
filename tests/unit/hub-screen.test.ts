@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { Linking } from "react-native";
 
 const mockPush = jest.fn();
 let mockSession: { user: { id: string } } | null = null;
@@ -135,5 +136,18 @@ describe("HubScreen", () => {
     await waitFor(() => expect(view.getByTestId("hub-search-corrected")).toBeTruthy());
     expect(view.getByText("Mostrando resultados para progressiva")).toBeTruthy();
     expect(view.getByText("Progressiva · R$ 150,00")).toBeTruthy();
+  });
+
+  it("opens a matched service on the shop's /business page, which shows it signed in or out and is never redirected", async () => {
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    const view = await show();
+
+    await waitFor(() => expect(view.getByText("Espaço Marina")).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId("hub-search-input"), "progressiva");
+    await fireEvent.press(await view.findByTestId("hub-result-shop-espaco-marina"));
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls[0][0]).toMatch(/^https:\/\/espaco-marina\.[^/]+\/business\?service=sv1$/);
+    open.mockRestore();
   });
 });

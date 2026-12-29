@@ -73,9 +73,9 @@ test.describe("Zenc hub (bare host)", () => {
     await page.getByTestId("hub-search-input").fill("unha em boa viagem");
     await expect(page.getByTestId("hub-result-shop-studio-lua")).toBeVisible();
 
-    // Clicking matched shop opens subdomain with ?service=<id>.
+    // Clicking matched shop opens its /business page with ?service=<id>.
     await page.getByTestId("hub-search-input").fill("progresiva");
-    const nav = page.waitForRequest((req) => req.url().includes("espaco-marina.localhost:4173/?service=aaaaaaaa-1111-4111-8111-111111111111"));
+    const nav = page.waitForRequest((req) => req.url().includes("espaco-marina.localhost:4173/business?service=aaaaaaaa-1111-4111-8111-111111111111"));
     await page.getByTestId("hub-result-shop-espaco-marina").click();
     await nav;
   });

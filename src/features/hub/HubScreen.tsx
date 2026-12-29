@@ -117,7 +117,8 @@ export function HubScreen() {
   }, [shopRows, shopsQuery.isError, shopsQuery.isLoading]);
 
   const openShop = (shop: HubShop, serviceId?: string) => {
-    const path = serviceId ? `/?service=${encodeURIComponent(serviceId)}` : "/";
+    // /business shows the services signed in or out; "/" redirects and would drop the service.
+    const path = serviceId ? `/business?service=${encodeURIComponent(serviceId)}` : "/";
     const url =
       Platform.OS === "web" && typeof window !== "undefined"
         ? itemActionUrl(shop.slug, path, window.location, shopBaseDomain())
