@@ -64,6 +64,19 @@ test.describe("Zenc hub (bare host)", () => {
     await expect(page.getByTestId("hub-shop-studio-lua")).toBeVisible();
     await expect(page.getByTestId("hub-shop-espaco-marina")).toHaveCount(0);
 
+    // Typing key by key: the field is the same one from the first letter on, so it never loses the focus.
+    const search = page.getByTestId("hub-search-input");
+    await search.click();
+    await page.keyboard.type("unha", { delay: 60 });
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("unha");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+
     // Search with typo correction.
     await page.getByTestId("hub-search-input").fill("progresiva");
     await expect(page.getByTestId("hub-search-corrected")).toContainText("progressiva");

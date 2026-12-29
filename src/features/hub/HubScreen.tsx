@@ -36,6 +36,7 @@ type HubListItem =
   | { key: "search"; kind: "search" }
   | { key: "chips"; kind: "chips" }
   | { key: "status"; kind: "status" }
+  | { key: "results"; kind: "results" }
   | { key: string; kind: "row"; shops: HubShop[] };
 
 export function HubScreen() {
@@ -50,6 +51,7 @@ export function HubScreen() {
   const myProfile = useMyProfile();
   const [selectedCategory, setSelectedCategory] = useState<ShopCategoryKey | "all">("all");
   const [query, setQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
   const [dateKey] = useState(() => saoPauloDateKey());
 
   const shopsQuery = useQuery({
@@ -104,8 +106,12 @@ export function HubScreen() {
     const items: HubListItem[] = [
       { key: "header", kind: "header" },
       { key: "search", kind: "search" },
-      { key: "chips", kind: "chips" },
     ];
+    if (searching) {
+      items.push({ key: "results", kind: "results" });
+      return items;
+    }
+    items.push({ key: "chips", kind: "chips" });
     if (shopsQuery.isLoading || shopsQuery.isError || shopRows.length === 0) {
       items.push({ key: "status", kind: "status" });
     } else {
@@ -114,7 +120,7 @@ export function HubScreen() {
       }
     }
     return items;
-  }, [shopRows, shopsQuery.isError, shopsQuery.isLoading]);
+  }, [searching, shopRows, shopsQuery.isError, shopsQuery.isLoading]);
 
   const openShop = (shop: HubShop, serviceId?: string) => {
     // /business shows the services signed in or out; "/" redirects and would drop the service.
@@ -134,7 +140,10 @@ export function HubScreen() {
       style={Platform.OS === "web" ? ({ position: "sticky", top: 0, zIndex: 10 } as never) : undefined}
       testID="hub-search-bar"
     >
-      <View className="mx-auto w-full max-w-[1120px] flex-row items-center gap-2 rounded-full border border-neutral-200 bg-surface px-4">
+      <View
+        className={`mx-auto w-full max-w-[1120px] flex-row items-center gap-2 rounded-full border-[1.5px] bg-surface px-4 ${searchFocused ? "border-primary-400" : "border-neutral-200"}`}
+        testID="hub-search-box"
+      >
         {searching ? (
           <Pressable accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={8} onPress={() => setQuery("")} testID="hub-search-back">
             <ChevronLeft color={colors.ink} size={20} />
@@ -147,10 +156,14 @@ export function HubScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           className="min-h-[44px] flex-1 text-base font-sans text-ink"
+          onBlur={() => setSearchFocused(false)}
           onChangeText={setQuery}
+          onFocus={() => setSearchFocused(true)}
           placeholder={t("hub.searchPlaceholder")}
           placeholderTextColor={colors.neutral[500]}
           returnKeyType="search"
+          // The rounded box shows the focus: the browser's own rectangle would cut it.
+          style={Platform.OS === "web" ? ({ outlineStyle: "none" } as never) : undefined}
           testID="hub-search-input"
           value={query}
         />
@@ -243,42 +256,39 @@ export function HubScreen() {
     </View>
   );
 
-  if (searching) {
-    return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-        <ScrollView className="flex-1" keyboardShouldPersistTaps="handled" testID="hub-screen">
-          {searchBar}
-          <View className="mx-auto w-full max-w-[720px]">
-            <HubSearchOverlay
-              categories={categories}
-              onSelectCategory={(key) => {
-                setSelectedCategory(key);
-                setQuery("");
-              }}
-              onSelectService={(service) => setQuery(service.label)}
-              onSelectShop={openShop}
-              onSelectTerm={setQuery}
-              result={searchResult}
-            />
-          </View>
-        </ScrollView>
-      </Screen>
-    );
-  }
-
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
       <FlatList
-        contentContainerStyle={{ gap: 16 }}
+        contentContainerStyle={searching ? undefined : { gap: 16 }}
         data={listData}
         initialNumToRender={isDesktop ? 6 : 7}
         key={numColumns}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.key}
-        ListFooterComponent={<HubFooter />}
+        ListFooterComponent={searching ? undefined : <HubFooter />}
         removeClippedSubviews={Platform.OS !== "web"}
         renderItem={({ item }) => {
-          if (item.kind === "header") return blackHeader;
+          // Keep index 0 mounted as an empty view while searching so the sticky search bar stays at index 1 without remounting the TextInput.
+          if (item.kind === "header") return searching ? <View /> : blackHeader;
           if (item.kind === "search") return searchBar;
+          if (item.kind === "results") {
+            return (
+              <View className="mx-auto w-full max-w-[720px]">
+                <HubSearchOverlay
+                  categories={categories}
+                  fallbackShops={dayOrderedShops}
+                  onSelectCategory={(key) => {
+                    setSelectedCategory(key);
+                    setQuery("");
+                  }}
+                  onSelectService={(service) => setQuery(service.label)}
+                  onSelectShop={openShop}
+                  onSelectTerm={setQuery}
+                  result={searchResult}
+                />
+              </View>
+            );
+          }
           if (item.kind === "chips") return chipsAndRecents;
           if (item.kind === "status") {
             if (shopsQuery.isLoading) {

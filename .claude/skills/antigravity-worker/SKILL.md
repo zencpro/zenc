@@ -47,6 +47,8 @@ implements task by task, failing tests first → I review, run the gates, push a
 - **A path with parentheses** (`app/(owner)/...`) in a shell command is always denied. Briefs say: read and edit those with the file tools.
 - **agy stops at the first denial** and returns an empty response. Find the command in its transcript, then resume with `--conversation`:
   `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (steps with `"status": "ERROR"`).
+- **Reads outside the worktree are denied too** (since 1.6.x agy tries its own `~/.agents/skills/...` first, and that ends the run in seconds).
+  Every brief says: "Read nothing outside the worktree (no skill files) except the folders named here."
 - Docker and psql are never allowed: `scratch-db.sh` (below) gives it what it needs on a copy of the database.
 
 | Need | Allow prefix |

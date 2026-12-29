@@ -150,4 +150,27 @@ describe("HubScreen", () => {
     expect(open.mock.calls[0][0]).toMatch(/^https:\/\/espaco-marina\.[^/]+\/business\?service=sv1$/);
     open.mockRestore();
   });
+
+  it("keeps the shops of the day on screen when a search finds nothing", async () => {
+    const view = await show();
+
+    await waitFor(() => expect(view.getByText("Espaço Marina")).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId("hub-search-input"), "xyzw");
+
+    await waitFor(() => expect(view.getByText("Nenhum resultado para esta busca.")).toBeTruthy());
+    expect(view.getByText("Espaço Marina")).toBeTruthy();
+    expect(view.getByText("Studio Lua")).toBeTruthy();
+  });
+
+  it("shows the focus on the whole rounded search bar, as the other fields do", async () => {
+    const view = await show();
+    const box = () => view.getByTestId("hub-search-box").props.className as string;
+
+    await waitFor(() => expect(view.getByText("Espaço Marina")).toBeTruthy());
+    expect(box()).not.toContain("border-primary-400");
+    await fireEvent(view.getByTestId("hub-search-input"), "focus");
+    expect(box()).toContain("border-primary-400");
+    await fireEvent(view.getByTestId("hub-search-input"), "blur");
+    expect(box()).not.toContain("border-primary-400");
+  });
 });

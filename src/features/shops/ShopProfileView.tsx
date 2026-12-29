@@ -11,6 +11,7 @@ import { ScreenTopBar } from "../../components/domain/ScreenTopBar";
 import { formatPriceBRL, ServiceCard } from "../../components/domain/ServiceCard";
 import { ShopInfoCard } from "../../components/domain/ShopInfoCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
+import { Wordmark } from "../../components/domain/Wordmark";
 import { Button } from "../../components/ui/Button";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { Screen } from "../../components/ui/Screen";
@@ -20,7 +21,6 @@ import { SHOP_CATEGORIES } from "../directory/categories";
 import { listPublicProfessionals } from "../professionals/api";
 import { listPublicServices } from "../services/api";
 import { listShopServiceOfferings, summarizeServicePrice } from "../services/service-offerings";
-import { WORDMARK_TEXT } from "../../lib/design/brand";
 import { useBack } from "../../lib/navigation/use-back";
 import { useRefresh } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
@@ -122,9 +122,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
                   onPress={openHub}
                   testID="back-to-hub"
                 >
-                  <Text className="text-lg font-display-bold text-ink" style={{ letterSpacing: 1 }}>
-                    {WORDMARK_TEXT}
-                  </Text>
+                  <Wordmark scheme="light" size={24} />
                 </Pressable>
               }
               right={

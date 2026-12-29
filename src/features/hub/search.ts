@@ -57,10 +57,11 @@ function ensureDpCapacity(size: number) {
 }
 
 // Optimal string alignment (Damerau-Levenshtein) bounded by maxDist with Ukkonen diagonal banding.
-function editDistanceBounded(a: string, b: string, maxDist: number): number {
+// When prefix is true, returns the minimum distance between `a` and any prefix of `b`.
+function editDistanceBounded(a: string, b: string, maxDist: number, prefix = false): number {
   const la = a.length;
-  const lb = b.length;
-  if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+  const lb = prefix ? Math.min(b.length, la + maxDist) : b.length;
+  if (prefix ? b.length < la - maxDist : Math.abs(la - lb) > maxDist) return maxDist + 1;
   if (a === b) return 0;
 
   ensureDpCapacity(lb + 1);
@@ -112,7 +113,14 @@ function editDistanceBounded(a: string, b: string, maxDist: number): number {
     curr = tmp;
   }
 
-  return prev[lb];
+  if (!prefix) return prev[lb];
+
+  let min = inf;
+  const minStart = la > maxDist ? la - maxDist : 0;
+  for (let j = minStart; j <= lb; j += 1) {
+    if (prev[j] < min) min = prev[j];
+  }
+  return min;
 }
 
 // 26-bit mask of ASCII letters a-z for an exact Damerau-Levenshtein lower bound.
@@ -308,6 +316,27 @@ function matchToken(index: SearchIndex, token: string): TokenHit[] {
     for (let i = 0; i < bucket.length; i += 1) {
       const candidate = bucket[i];
       const dist = editDistanceBounded(token, candidate, Math.min(maxDist, bestDist));
+      if (dist <= maxDist) {
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestTokens = [candidate];
+        } else if (dist === bestDist) {
+          bestTokens.push(candidate);
+        }
+      }
+    }
+  }
+
+  if (bestTokens.length === 0 && token.length >= 5) {
+    // Prefix-typo fallback for unfinished words: same first letter only, longer candidates only.
+    const firstCode = token.charCodeAt(0);
+    let start = firstWithPrefix(index.sortedTokens, token[0]);
+    while (start < index.sortedTokens.length) {
+      const candidate = index.sortedTokens[start];
+      if (candidate.charCodeAt(0) !== firstCode) break;
+      start += 1;
+      if (candidate.length <= token.length) continue;
+      const dist = editDistanceBounded(token, candidate, Math.min(maxDist, bestDist), true);
       if (dist <= maxDist) {
         if (dist < bestDist) {
           bestDist = dist;

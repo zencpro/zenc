@@ -11,6 +11,7 @@ import type { HubService, HubShop } from "./types";
 
 type Props = {
   categories: ShopCategoryKey[];
+  fallbackShops?: HubShop[];
   onSelectCategory: (key: ShopCategoryKey) => void;
   onSelectService: (service: Suggestion) => void;
   onSelectShop: (shop: HubShop, serviceId?: string) => void;
@@ -29,7 +30,7 @@ function formatMatchedService(
   return service.from ? `${service.name} · ${labels.priceFrom(price)}` : `${service.name} · ${price}`;
 }
 
-export function HubSearchOverlay({ categories, onSelectCategory, onSelectService, onSelectShop, onSelectTerm, result }: Props) {
+export function HubSearchOverlay({ categories, fallbackShops, onSelectCategory, onSelectService, onSelectShop, onSelectTerm, result }: Props) {
   const { t } = useTranslation();
   const colors = useColors();
 
@@ -60,6 +61,19 @@ export function HubSearchOverlay({ categories, onSelectCategory, onSelectService
             </Pressable>
           ))}
         </View>
+        {fallbackShops && fallbackShops.length > 0 ? (
+          <View className="gap-2">
+            <Text className="text-sm font-sans-medium text-neutral-600">{t("hub.shops")}</Text>
+            {fallbackShops.slice(0, 6).map((shop) => (
+              <HubShopCard
+                horizontal
+                key={shop.id}
+                onPress={() => onSelectShop(shop)}
+                shop={shop}
+              />
+            ))}
+          </View>
+        ) : null}
       </View>
     );
   }

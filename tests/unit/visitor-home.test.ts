@@ -132,6 +132,8 @@ describe("visitor home (signed out)", () => {
 
     await waitFor(() => expect(view.getByTestId(`visitor-service-${serviceId}`)).toBeTruthy());
     expect(view.getByTestId("back-to-hub")).toBeTruthy();
+    // The official wordmark, with its wine period.
+    expect(view.getByTestId("wordmark-dot").props.style).toEqual(expect.objectContaining({ backgroundColor: "#7A1F2B" }));
     expect(view.getByTestId(`visitor-service-${serviceId}`).props.accessibilityState?.selected).toBe(true);
     expect(view.getByTestId("visitor-service-svc-2").props.accessibilityState?.selected).toBe(false);
 

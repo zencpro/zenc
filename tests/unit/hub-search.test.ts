@@ -133,6 +133,17 @@ describe("hub search engine", () => {
     expect(searchShops(index, "salao").shops.map((m) => m.shop.id)).toEqual(["s1", "s2"]);
   });
 
+  it("tolerates a typo while the word is still being typed, from 5 letters on, against the start of the known words", () => {
+    for (const typed of ["barge", "bargea", "bargear", "bargeari", "bargearia"]) {
+      const result = searchShops(index, typed);
+      expect([typed, result.shops.map((m) => m.shop.id)]).toEqual([typed, ["s4"]]);
+      expect(result.corrected).toBe("barbearia");
+    }
+    expect(searchShops(index, "manicr").shops.map((m) => m.shop.id)).toEqual(["s3"]);
+    // Four letters are still too few to guess an unfinished word.
+    expect(searchShops(index, "barg").shops).toEqual([]);
+  });
+
   it("returns closest known term when there are no results", () => {
     const result = searchShops(index, "progressivazzz");
     expect(result.shops).toEqual([]);
