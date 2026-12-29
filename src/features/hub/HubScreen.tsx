@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { ChevronLeft, Search, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, Linking, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { FlatList, Linking, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 
 import { Avatar } from "../../components/domain/Avatar";
 import { EmptyState } from "../../components/domain/EmptyState";
@@ -11,7 +10,7 @@ import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Wordmark } from "../../components/domain/Wordmark";
 import { Screen } from "../../components/ui/Screen";
-import { useColors } from "../../lib/design/theme/ThemeProvider";
+import { SearchInput } from "../../components/ui/SearchInput";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { PhoneTakenNotice } from "../account/PhoneTakenNotice";
 import { useMyProfile } from "../account/use-my-profile";
@@ -42,7 +41,6 @@ type HubListItem =
 export function HubScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const colors = useColors();
   const { width } = useWindowDimensions();
   const isDesktop = width >= DESKTOP_BREAKPOINT;
   const numColumns = isDesktop ? 3 : 1;
@@ -51,7 +49,6 @@ export function HubScreen() {
   const myProfile = useMyProfile();
   const [selectedCategory, setSelectedCategory] = useState<ShopCategoryKey | "all">("all");
   const [query, setQuery] = useState("");
-  const [searchFocused, setSearchFocused] = useState(false);
   const [dateKey] = useState(() => saoPauloDateKey());
 
   const shopsQuery = useQuery({
@@ -140,38 +137,18 @@ export function HubScreen() {
       style={Platform.OS === "web" ? ({ position: "sticky", top: 0, zIndex: 10 } as never) : undefined}
       testID="hub-search-bar"
     >
-      <View
-        className={`mx-auto w-full max-w-[1120px] flex-row items-center gap-2 rounded-full border-[1.5px] bg-surface px-4 ${searchFocused ? "border-primary-400" : "border-neutral-200"}`}
-        testID="hub-search-box"
-      >
-        {searching ? (
-          <Pressable accessibilityLabel={t("common.back")} accessibilityRole="button" hitSlop={8} onPress={() => setQuery("")} testID="hub-search-back">
-            <ChevronLeft color={colors.ink} size={20} />
-          </Pressable>
-        ) : (
-          <Search color={colors.neutral[500]} size={18} />
-        )}
-        <TextInput
-          accessibilityLabel={t("hub.searchPlaceholder")}
-          autoCapitalize="none"
-          autoCorrect={false}
-          className="min-h-[44px] min-w-0 flex-1 text-base font-sans text-ink"
-          onBlur={() => setSearchFocused(false)}
+      <View className="mx-auto w-full max-w-[1120px]">
+        <SearchInput
+          backTestID="hub-search-back"
+          boxTestID="hub-search-box"
+          clearTestID="hub-search-clear"
+          label={t("hub.searchPlaceholder")}
+          onBack={searching ? () => setQuery("") : undefined}
           onChangeText={setQuery}
-          onFocus={() => setSearchFocused(true)}
           placeholder={t("hub.searchPlaceholder")}
-          placeholderTextColor={colors.neutral[500]}
-          returnKeyType="search"
-          // The rounded box shows the focus: the browser's own rectangle would cut it.
-          style={Platform.OS === "web" ? ({ outlineStyle: "none" } as never) : undefined}
           testID="hub-search-input"
           value={query}
         />
-        {query.length > 0 ? (
-          <Pressable accessibilityLabel={t("common.clear")} accessibilityRole="button" hitSlop={8} onPress={() => setQuery("")} testID="hub-search-clear">
-            <X color={colors.neutral[500]} size={18} />
-          </Pressable>
-        ) : null}
       </View>
     </View>
   );

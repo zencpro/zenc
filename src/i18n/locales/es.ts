@@ -44,6 +44,7 @@ export const es: DeepStringRecord<typeof en> = {
   common: {
     moreInfo: "Más información",
     priceOnRequest: "A convenir",
+    searchPeople: "Nombre, teléfono o correo",
     activate: "Activar",
     allDay: "todo el día",
     appName: "Zenc",

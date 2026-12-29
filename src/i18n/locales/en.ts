@@ -45,6 +45,7 @@ export const en = {
   common: {
     moreInfo: "More information",
     priceOnRequest: "On request",
+    searchPeople: "Name, phone or email",
     activate: "Activate",
     allDay: "all day",
     appName: "Zenc",

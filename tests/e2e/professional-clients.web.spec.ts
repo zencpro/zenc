@@ -74,8 +74,13 @@ test("the clients tab lists clients, filters lapsed ones and searches", async ({
   await page.getByTestId("client-search").fill("ana");
   await expect.poll(() => calls.some((c) => c.search === "ana")).toBe(true);
 
-  // The X appears with text and clears the field.
+  // The X appears with text, stays inside the box on a 320px phone, and clears the field.
+  await page.setViewportSize({ height: 640, width: 320 });
   await expect(page.getByTestId("client-search-clear")).toBeVisible();
+  const bar = await page.getByTestId("client-search-box").boundingBox();
+  const clear = await page.getByTestId("client-search-clear").boundingBox();
+  expect(bar!.x + bar!.width - (clear!.x + clear!.width)).toBeGreaterThanOrEqual(12);
+  await page.setViewportSize({ height: 844, width: 390 });
   await page.getByTestId("client-search-clear").click();
   await expect(page.getByTestId("client-search")).toHaveValue("");
   await expect(page.getByTestId("client-search-clear")).toHaveCount(0);

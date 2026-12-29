@@ -271,3 +271,30 @@ test("reactivating a customer whose number belongs to an active record shows the
   await page.getByTestId(`customer-toggle-${C2}`).click();
   await expect(page.getByText("This number already belongs to Ana Souza, a customer of this business.")).toBeVisible();
 });
+
+test("search ignores accents and word order, includes archived customers, and keeps X inside on a 320px phone", async ({ page }) => {
+  const C3 = "dddddddd-dddd-4ddd-8ddd-ddddddddddd3";
+  const list = [
+    ...customers,
+    { active: false, archived_at: "2026-10-01T00:00:00Z", email: null, full_name: "Filho José", id: C3, phone: "11966665555", shop_id: shop, user_id: null },
+  ];
+
+  await signInAsOwner(page);
+  await page.route("**/rest/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
+    if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
+    if (path.endsWith("/customers") && route.request().method() === "GET") return json(route, list);
+    await route.abort();
+  });
+
+  await page.setViewportSize({ height: 640, width: 320 });
+  await page.goto("/customers");
+  await page.getByTestId("customer-search").fill("jose filho");
+  await expect(page.getByTestId(`owner-customer-${C3}`)).toBeVisible();
+  await expect(page.getByTestId(`owner-customer-${C1}`)).toHaveCount(0);
+
+  const bar = await page.getByTestId("customer-search-box").boundingBox();
+  const clear = await page.getByTestId("customer-search-clear").boundingBox();
+  expect(bar!.x + bar!.width - (clear!.x + clear!.width)).toBeGreaterThanOrEqual(12);
+});

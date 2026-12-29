@@ -2,6 +2,12 @@
 
 Date: 2026-12-29. Status: design only (no code changes yet).
 
+> **Changed in review (what the code does; it wins over the text below).**
+> - The words typed become LIKE patterns once per search (`public.people_search_patterns`), and each name is normalized once:
+>   `' ' || normalize_search_text(name) like all (patterns)`. `people_name_matches` was not kept: about 400 ms with 5,000 customers.
+> - A one-letter word must start any word of the name. `"ana s"` therefore also finds `"Susana"`, `"ana o"` does not find `"Mariana Souza"`.
+> - A term of punctuation only (`"%"`) matches no name, only an e-mail that contains it. `foldLiteralText` was not kept.
+
 ## Problem
 
 Zenc has three different search fields with different looks and behaviours:

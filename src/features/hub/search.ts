@@ -1,4 +1,7 @@
+import { normalizeText } from "../../lib/text/normalize";
 import type { HubService, HubShop } from "./types";
+
+export { normalizeText };
 
 export type SearchCategory = { key: string; label: string; terms: readonly string[] };
 export type Suggestion = { key: string; label: string; shopCount: number };
@@ -22,15 +25,6 @@ export type SearchResult = {
 const FILLER_WORDS = new Set(["em", "de", "da", "do", "no", "na", "para", "com", "e"]);
 const FIELD_RANK: Record<MatchField, number> = { name: 0, category: 1, service: 2, place: 3 };
 const QUALITY_RANK: Record<MatchQuality, number> = { exact: 0, prefix: 1, typo: 2 };
-
-export function normalizeText(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
 
 export function queryTokens(query: string): string[] {
   const norm = normalizeText(query);
