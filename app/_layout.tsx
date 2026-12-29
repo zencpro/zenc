@@ -22,7 +22,7 @@ import { clearPendingBooking, readPendingBookingHref } from "../src/features/boo
 import { useSetupPending } from "../src/features/setup/use-setup-pending";
 import { usePendingLegal } from "../src/features/legal/use-pending-legal";
 import { clearInviteEntry, hasInviteEntry } from "../src/features/team/invite-entry";
-import { CurrentShopProvider } from "../src/features/shops/CurrentShopProvider";
+import { CurrentShopProvider, useCurrentShop } from "../src/features/shops/CurrentShopProvider";
 import { NotificationsPromptGate } from "../src/features/notifications/NotificationsPromptGate";
 import { ShopGate } from "../src/features/shops/ShopGate";
 import { ShopThemeProvider } from "../src/features/shops/ShopThemeProvider";
@@ -42,6 +42,7 @@ export function RootNavigator() {
   );
   const segments = useSegments();
   const { isLoading, profile, session } = useSupabaseSession();
+  const { status: shopStatus } = useCurrentShop();
   const setupPending = useSetupPending();
   // An owner accepts the business agreement in the setup checklist the first time; the gate asks for it only after opening.
   const legal = usePendingLegal(!setupPending);
@@ -58,6 +59,7 @@ export function RootNavigator() {
   const redirect = useMemo(
     () =>
       resolveAuthRedirect({
+        hasShop: shopStatus !== "no-slug",
         inviteEntry: hasInviteEntry(),
         ownerSetupPending: setupPending,
         // Read before the profile loads too: right after login it is not there yet. Staff accounts clear it (below).
@@ -67,7 +69,7 @@ export function RootNavigator() {
         segments,
         session,
       }),
-    [pendingLegal, profile?.role, segments, session, setupPending],
+    [pendingLegal, profile?.role, segments, session, setupPending, shopStatus],
   );
 
   // Staff accounts ignore and clear any stored customer booking choice.

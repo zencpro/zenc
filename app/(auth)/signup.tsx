@@ -1,5 +1,5 @@
 import * as Linking from "expo-linking";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Check } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,6 @@ import { Screen } from "../../src/components/ui/Screen";
 import { signUpCustomer, signupPhoneAvailable } from "../../src/features/auth/api";
 import { parseSignupInput } from "../../src/features/auth/validation";
 import { buildSignupRedirectUrl } from "../../src/features/booking/pending-booking";
-import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
 import { currentShopSlug, shopBaseDomain } from "../../src/features/shops/host";
 import { errorMessage } from "../../src/i18n/errors";
 import { useColors } from "../../src/lib/design/theme/ThemeProvider";
@@ -27,7 +26,6 @@ export default function SignupScreen() {
   const { t } = useTranslation();
   const field = useFieldChain(6);
   const { supabase } = useSupabaseSession();
-  const { status: shopStatus } = useCurrentShop();
   const [form, setForm] = useState({ confirmPassword: "", email: "", fullName: "", nickname: "", password: "", phone: "" });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -69,9 +67,6 @@ export default function SignupScreen() {
       setIsSubmitting(false);
     }
   };
-
-  // No shop on the bare domain: nothing to sign up to.
-  if (shopStatus === "no-slug") return <Redirect href="/login" />;
 
   if (confirmationSent) {
     return (

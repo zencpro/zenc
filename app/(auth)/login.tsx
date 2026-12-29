@@ -20,10 +20,9 @@ export default function LoginScreen() {
   const { notice } = useLocalSearchParams<{ notice?: string }>();
   const { t } = useTranslation();
   const { isLoading, supabase } = useSupabaseSession();
-  // On the bare domain there is no shop: staff can still sign in, but there is nothing to sign up to.
-  const { shop, status } = useCurrentShop();
-  // No account can be created on the bare domain, nor at a business that is not open yet.
-  const bare = status === "no-slug" || shop?.ready === false;
+  const { shop } = useCurrentShop();
+  // No account can be created at a business that is not open yet; on the bare domain accounts are Zenc-wide.
+  const closedShop = shop?.ready === false;
   const field = useFieldChain(2);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -56,7 +55,7 @@ export default function LoginScreen() {
             <Wordmark />
             {shop?.ready && shop.selfBooking === false ? <SelfBookingOffBusiness /> : null}
             <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{t("auth.login.title")}</Text>
-            <Text className="text-base font-sans text-neutral-600">{bare ? `${t("shopGate.bareTitle")}. ${t("shopGate.staffLoginHint")}` : t("auth.login.subtitle")}</Text>
+            <Text className="text-base font-sans text-neutral-600">{closedShop ? `${t("shopGate.bareTitle")}. ${t("shopGate.staffLoginHint")}` : t("auth.login.subtitle")}</Text>
             <Input {...field(0)} autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" label={t("common.email")} onChangeText={setEmail} placeholder={t("examples.email")} testID="login-email" value={email} />
             <Input {...field(1)} autoComplete="current-password" label={t("common.password")} onChangeText={setPassword} onSubmitEditing={submitFromKeyboard} returnKeyType="go" textContentType="password" secureTextEntry testID="login-password" value={password} />
             <Toast message={t("auth.login.passwordReset")} onDismiss={() => setNoticeDismissed(true)} variant="success" visible={notice === "password-reset" && !noticeDismissed} />
@@ -68,7 +67,7 @@ export default function LoginScreen() {
               size="lg"
             />
             <Button label={t("auth.login.forgot")} onPress={() => router.push("/forgot-password")} variant="ghost" />
-            {bare ? null : <Button label={t("auth.login.createAccount")} onPress={() => router.push("/signup")} variant="outline" />}
+            {closedShop ? null : <Button label={t("auth.login.createAccount")} onPress={() => router.push("/signup")} variant="outline" />}
           </View>
         </View>
       </KeyboardAwareScrollView>

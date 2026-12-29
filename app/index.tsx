@@ -8,13 +8,19 @@ import { Button } from "../src/components/ui/Button";
 import { Screen } from "../src/components/ui/Screen";
 import { signOut } from "../src/features/auth/api";
 import { readPendingBookingHref } from "../src/features/booking/pending-booking";
+import { HubScreen } from "../src/features/hub/HubScreen";
+import { useCurrentShop } from "../src/features/shops/CurrentShopProvider";
 import { errorMessage } from "../src/i18n/errors";
 import { useSupabaseSession } from "../src/providers/AppProviders";
 
 export default function HomeScreen() {
   const { t } = useTranslation();
   const { profile, supabase } = useSupabaseSession();
+  const { status } = useCurrentShop();
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Bare domain: render the public hub for signed-out visitors and customers. Staff continue to redirect to their agenda.
+  if (status === "no-slug" && (!profile || profile.role === "customer")) return <HubScreen />;
 
   // Right after login the navigator starts here: a stored booking choice wins over Início (this runs before the root layout's redirect).
   if (profile?.role === "customer") return <Redirect href={(readPendingBookingHref() ?? "/home") as never} />;

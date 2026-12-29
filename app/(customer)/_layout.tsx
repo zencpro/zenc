@@ -1,8 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { claimMyRecords } from "../../src/features/account/api";
+import { HUB_PANEL_WIDTH, isHubAccountPanel } from "../../src/features/hub/account-panel";
+import { HubScreen } from "../../src/features/hub/HubScreen";
 import { usePushRegistration } from "../../src/features/notifications/use-push-registration";
+import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
 import { useHardwareBack } from "../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
@@ -11,6 +16,11 @@ export const unstable_settings = { initialRouteName: "(tabs)" };
 
 export default function CustomerLayout() {
   useHardwareBack();
+  const { t } = useTranslation();
+  const router = useRouter();
+  const segments = useSegments();
+  const { width } = useWindowDimensions();
+  const { status } = useCurrentShop();
   const { profile, supabase } = useSupabaseSession();
   const queryClient = useQueryClient();
 
@@ -35,12 +45,13 @@ export default function CustomerLayout() {
     staleTime: Infinity,
   });
 
-  return (
+  const stack = (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="business" />
       <Stack.Screen name="reschedule" />
       <Stack.Screen name="notifications" />
+      <Stack.Screen name="me/index" />
       <Stack.Screen name="me/account" />
       <Stack.Screen name="me/security" />
       <Stack.Screen name="me/security/password" />
@@ -55,4 +66,30 @@ export default function CustomerLayout() {
       <Stack.Screen name="me/about" />
     </Stack>
   );
+
+  const showPanel = isHubAccountPanel({ hasShop: status !== "no-slug", segments: segments as string[], width });
+
+  if (showPanel) {
+    return (
+      <View className="flex-1">
+        <HubScreen />
+        <Pressable
+          accessibilityLabel={t("common.close")}
+          accessibilityRole="button"
+          className="absolute inset-0 bg-ink/40"
+          onPress={() => router.replace("/")}
+          testID="hub-panel-scrim"
+        />
+        <View
+          className="absolute bottom-0 right-0 top-0 bg-canvas shadow-lg"
+          style={{ maxWidth: "100%", width: HUB_PANEL_WIDTH }}
+          testID="hub-account-panel"
+        >
+          {stack}
+        </View>
+      </View>
+    );
+  }
+
+  return stack;
 }

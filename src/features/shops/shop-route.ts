@@ -31,7 +31,7 @@ export function resolveShopRoute({ canRedirect, currentSlug, mySlug, role, shopR
   if (staff && mySlug === undefined) return { kind: "wait" };
   if (canRedirect && staff && mySlug && mySlug !== currentSlug) return { kind: "redirect", slug: mySlug };
   if (status === "loading") return { kind: "wait" };
-  if (status === "no-slug") return signedIn ? { kind: "bare" } : { kind: "app" };
+  if (status === "no-slug") return staff ? { kind: "bare" } : { kind: "app" };
   if (status === "not-found") return { kind: "not-found" };
   if (status === "error") return { kind: "error" };
 

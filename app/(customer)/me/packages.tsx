@@ -10,6 +10,7 @@ import { PackageCard } from "../../../src/features/packages/PackageCard";
 import { SoldPackageCard } from "../../../src/features/packages/SoldPackageCard";
 import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
 import { useActivePackages, useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
+import { useCurrentShop } from "../../../src/features/shops/CurrentShopProvider";
 import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useBack } from "../../../src/lib/navigation/use-back";
@@ -19,6 +20,7 @@ export default function CustomerPackagesScreen() {
   const { t } = useTranslation();
   const back = useBack();
   const router = useRouter();
+  const shopId = useCurrentShop().shop?.id ?? "";
   const offers = useActivePackages();
   const mine = useMyPackages();
   const current = (mine.data ?? []).filter(isCurrentPackage);
@@ -33,12 +35,16 @@ export default function CustomerPackagesScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.title")} />
 
-            <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("packages.customer.offers")}</Text>
-            {offers.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
-            {offers.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(offers.error, t, t("packages.customer.loadError"))}</Text> : null}
-            {offers.data?.length === 0 ? <EmptyState title={t("packages.customer.emptyCatalogue")} /> : null}
-            {bookingOff ? <SelfBookingOffNotice /> : null}
-            {offers.data?.map((pkg) => <PackageCard key={pkg.id} onRequest={bookingOff ? undefined : () => router.push(`/me/package-request?packageId=${pkg.id}` as never)} pkg={pkg} />)}
+            {shopId ? (
+              <>
+                <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("packages.customer.offers")}</Text>
+                {offers.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
+                {offers.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(offers.error, t, t("packages.customer.loadError"))}</Text> : null}
+                {offers.data?.length === 0 ? <EmptyState title={t("packages.customer.emptyCatalogue")} /> : null}
+                {bookingOff ? <SelfBookingOffNotice /> : null}
+                {offers.data?.map((pkg) => <PackageCard key={pkg.id} onRequest={bookingOff ? undefined : () => router.push(`/me/package-request?packageId=${pkg.id}` as never)} pkg={pkg} />)}
+              </>
+            ) : null}
 
             <Text accessibilityRole="header" className="pt-2 text-xl font-display-semibold text-ink">{t("packages.customer.mine")}</Text>
             {mine.isLoading ? <SkeletonBlock height={96} width={320} /> : null}

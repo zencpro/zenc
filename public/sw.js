@@ -35,23 +35,37 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// Allow the worker's own origin, or a single-label subdomain on the same scheme and port (so a hub worker can open a shop's address).
+// Foreign hosts, nested subdomains, and cross-shop origins are rejected.
+function isAllowedTarget(requested, worker) {
+  if (requested.origin === worker.origin) return true;
+  if (requested.protocol !== worker.protocol || requested.port !== worker.port) return false;
+  if (requested.username || requested.password) return false;
+  const suffix = `.${worker.hostname}`;
+  if (!requested.hostname.endsWith(suffix)) return false;
+  const label = requested.hostname.slice(0, -suffix.length);
+
+  return Boolean(label) && !label.includes(".");
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  // Only this worker's own origin is ever opened: a url that points elsewhere falls back to the root.
-  let target = new URL("/", self.location.origin).href;
+  const worker = new URL("/", self.location.origin);
+  let target = worker.href;
 
   try {
     const requested = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
 
-    if (requested.origin === self.location.origin) target = requested.href;
+    if (isAllowedTarget(requested, worker)) target = requested.href;
   } catch {
     // A malformed url opens the root.
   }
 
   event.waitUntil(
     self.clients.matchAll({ includeUncontrolled: true, type: "window" }).then((windows) => {
-      const open = windows.find((client) => new URL(client.url).origin === new URL(target).origin);
+      const targetOrigin = new URL(target).origin;
+      const open = windows.find((client) => new URL(client.url).origin === targetOrigin);
 
       if (!open) return self.clients.openWindow(target);
 

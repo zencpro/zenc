@@ -145,6 +145,19 @@ test.describe("visitor browsing", () => {
   });
 });
 
+test.describe("arriving from the hub's search", () => {
+  test.use({ locale: "pt-BR", shop: { ...defaultShop, id: SHOP_ID } });
+
+  test("the searched service is highlighted, and the address keeps it", async ({ page }) => {
+    await mockPublicRest(page);
+    await page.goto(`/business?service=${SERVICE_ID}`);
+    const card = page.locator(`[data-testid="visitor-service-${SERVICE_ID}"]:visible`); // Início stays mounted, hidden, underneath
+    await expect(card).toBeInViewport();
+    await expect(card).toHaveClass(/border-primary-400/);
+    await expect(page).toHaveURL(new RegExp(`/business\\?service=${SERVICE_ID}`));
+  });
+});
+
 test.describe("visitor self-booking off", () => {
   test.use({ locale: "pt-BR", shop: { ...defaultShop, id: SHOP_ID, self_booking_enabled: false, whatsapp: "81999990000" } });
 

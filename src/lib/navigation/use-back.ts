@@ -2,14 +2,17 @@ import { useGlobalSearchParams, useRouter, useSegments } from "expo-router";
 import { useEffect, useRef } from "react";
 import { BackHandler, Platform } from "react-native";
 
+import { useOptionalCurrentShop } from "../../features/shops/CurrentShopProvider";
 import { HISTORY_ROUTES, parentOf, routePattern } from "./parents";
 
 export function useParentHref() {
   const segments = useSegments();
   const params = useGlobalSearchParams();
   const pattern = routePattern(segments);
+  const shopCtx = useOptionalCurrentShop();
+  const hasShop = shopCtx ? shopCtx.status !== "no-slug" : true;
 
-  return { group: segments[0] as string | undefined, href: parentOf(pattern, params), pattern };
+  return { group: segments[0] as string | undefined, href: parentOf(pattern, params, { hasShop }), pattern };
 }
 
 // Back always goes to the screen's fixed parent, never through the history: after a notification or a tab hop the
