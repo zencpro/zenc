@@ -77,6 +77,14 @@ test.describe("Zenc hub (bare host)", () => {
     await expect(search).toHaveValue("");
     await expect(search).toBeFocused();
 
+    // On a narrow phone the field shrinks instead of pushing the X out of the bar.
+    await page.setViewportSize({ height: 640, width: 320 });
+    await search.fill("unha");
+    const bar = await page.getByTestId("hub-search-box").boundingBox();
+    const clear = await page.getByTestId("hub-search-clear").boundingBox();
+    expect(bar!.x + bar!.width - (clear!.x + clear!.width)).toBeGreaterThanOrEqual(12);
+    await page.setViewportSize({ height: 844, width: 390 });
+
     // Search with typo correction.
     await page.getByTestId("hub-search-input").fill("progresiva");
     await expect(page.getByTestId("hub-search-corrected")).toContainText("progressiva");

@@ -155,7 +155,7 @@ export function HubScreen() {
           accessibilityLabel={t("hub.searchPlaceholder")}
           autoCapitalize="none"
           autoCorrect={false}
-          className="min-h-[44px] flex-1 text-base font-sans text-ink"
+          className="min-h-[44px] min-w-0 flex-1 text-base font-sans text-ink"
           onBlur={() => setSearchFocused(false)}
           onChangeText={setQuery}
           onFocus={() => setSearchFocused(true)}
