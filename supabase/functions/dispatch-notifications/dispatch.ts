@@ -32,6 +32,8 @@ export type Message = { body: string; title: string; url?: string };
 export type Deps = {
   appointmentsUrl: (slug: string | null) => string;
   inviteUrl: (slug: string | null) => string;
+  // Builds a shop's own URL so hub web subscriptions still open the shop's address.
+  shopUrl?: (slug: string, path: string) => string;
   // Optional address of the e-mail logo (EMAIL_LOGO_URL); production uses the default.
   logoUrl?: string;
   deactivateExpo: (token: string) => Promise<void>;
@@ -101,7 +103,8 @@ export function createDispatcher(deps: Deps) {
     const message = withShopName(buildMessage(row.event_type, row.locale, row.payload), row.shop_name);
 
     if (row.web_subscription) {
-      const url = `${row.web_origin ?? ""}${notificationPath(row.event_type, row.recipient_role)}`;
+      const path = notificationPath(row.event_type, row.recipient_role);
+      const url = row.shop_slug && deps.shopUrl ? deps.shopUrl(row.shop_slug, path) : `${row.web_origin ?? ""}${path}`;
       const { status } = await deps.sendWeb(row.web_subscription, { body: message.body, title: message.title, url });
 
       if (status >= 200 && status < 300) return { outcome: "sent" };

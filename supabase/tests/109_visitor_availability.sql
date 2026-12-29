@@ -19,11 +19,12 @@ select is(
   ),
   array[
     'get_available_slots(professional_id uuid, local_date date, professional_service_id uuid, p_duration_minutes integer, p_exclude_appointment_id uuid)',
+    'list_hub_shops()',
     'list_unavailable_dates(professional_id uuid, from_date date, to_date date)',
     'resolve_effective_service(target_professional_service_id uuid)',
     'signup_phone_available(p_phone text)'
   ],
-  'anon can execute exactly the four intended public functions'
+  'anon can execute exactly the five intended public functions'
 );
 
 -- Fixtures: owner, customer, three shops (open, unfinished, self-booking off), each with one pro working Mon-Fri 09:00-12:00.

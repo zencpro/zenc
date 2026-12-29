@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(__dirname, "..", "..");
-const HUBS = ["app/(customer)/(tabs)/profile.tsx", "app/(owner)/settings.tsx", "app/(professional)/my-profile/index.tsx"];
+const HUBS = ["src/features/account/CustomerProfileMenu.tsx", "app/(owner)/settings.tsx", "app/(professional)/my-profile/index.tsx"];
 const read = (file: string) => readFileSync(join(root, file), "utf8");
 
 describe("profile hubs", () => {

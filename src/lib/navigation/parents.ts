@@ -56,6 +56,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/book/review": (params) => stepHref("time", bookingIds(params)),
   "/reschedule": "/appointments",
   "/notifications": "/home",
+  "/me": "/",
   "/me/account": "/profile",
   "/me/security": "/profile",
   "/me/security/password": "/me/security",
@@ -139,7 +140,14 @@ export function routePattern(segments: string[]) {
   return `/${parts.join("/")}`;
 }
 
-export function parentOf(pattern: string, params: RouteParams = {}): string | null {
+const HUB_ME_ROOTS = new Set(["/me/account", "/me/security", "/me/settings", "/me/privacy", "/me/about", "/me/recurrence", "/me/packages"]);
+
+export function parentOf(pattern: string, params: RouteParams = {}, options: { hasShop?: boolean } = {}): string | null {
+  if (options.hasShop === false) {
+    if (pattern === "/me") return "/";
+    if (HUB_ME_ROOTS.has(pattern)) return "/me";
+  }
+
   const parent = ROUTE_PARENTS[pattern];
 
   if (parent === undefined) return null;

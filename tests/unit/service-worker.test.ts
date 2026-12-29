@@ -2,12 +2,12 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import vm from "vm";
 
-function load() {
+function load(origin = "https://shop-a.zencpro.app") {
   const listeners: Record<string, (event: Record<string, unknown>) => void> = {};
   const self = {
     addEventListener: (type: string, listener: (event: Record<string, unknown>) => void) => { listeners[type] = listener; },
     clients: { claim: jest.fn().mockResolvedValue(undefined), matchAll: jest.fn().mockResolvedValue([]), openWindow: jest.fn().mockResolvedValue(undefined) },
-    location: { origin: "https://shop-a.zencpro.app" },
+    location: { origin },
     registration: { showNotification: jest.fn().mockResolvedValue(undefined) },
     skipWaiting: jest.fn(),
   };
@@ -129,6 +129,42 @@ describe("notificationclick", () => {
   it("falls back to the root when the notification has no url", async () => {
     const { listeners, self } = load();
     const event = click();
+
+    listeners.notificationclick(event);
+    await (event.waitUntil.mock.calls[0][0] as Promise<unknown>);
+
+    expect(self.clients.openWindow).toHaveBeenCalledWith("https://shop-a.zencpro.app/");
+  });
+
+  it("lets a hub worker open a single-label shop subdomain in a new window", async () => {
+    const { listeners, self } = load("https://zencpro.app");
+    const event = click("https://shop-a.zencpro.app/appointments");
+
+    listeners.notificationclick(event);
+    await (event.waitUntil.mock.calls[0][0] as Promise<unknown>);
+
+    expect(self.clients.openWindow).toHaveBeenCalledWith("https://shop-a.zencpro.app/appointments");
+  });
+
+  it.each([
+    ["nested subdomain", "https://a.b.zencpro.app/appointments"],
+    ["foreign origin", "https://evil.example/phish"],
+    ["lookalike host", "https://evilzencpro.app/appointments"],
+    ["different protocol", "http://shop-a.zencpro.app/appointments"],
+    ["different port", "https://shop-a.zencpro.app:8443/appointments"],
+  ])("refuses %s on a hub worker", async (_label, url) => {
+    const { listeners, self } = load("https://zencpro.app");
+    const event = click(url);
+
+    listeners.notificationclick(event);
+    await (event.waitUntil.mock.calls[0][0] as Promise<unknown>);
+
+    expect(self.clients.openWindow).toHaveBeenCalledWith("https://zencpro.app/");
+  });
+
+  it("refuses cross-shop origins on a shop worker", async () => {
+    const { listeners, self } = load("https://shop-a.zencpro.app");
+    const event = click("https://shop-b.zencpro.app/appointments");
 
     listeners.notificationclick(event);
     await (event.waitUntil.mock.calls[0][0] as Promise<unknown>);

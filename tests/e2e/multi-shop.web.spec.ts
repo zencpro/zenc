@@ -24,12 +24,13 @@ test.describe("unknown shop", () => {
   });
 });
 
-test("the bare domain offers staff login only", async ({ page }) => {
+test("the bare domain (the hub) offers sign-in and account creation, as accounts are Zenc-wide", async ({ page }) => {
   await page.route("**/rest/v1/**", (route) => json(route, []));
   await page.goto(`http://localhost:${process.env.ZENC_E2E_WEB_PORT ?? "4173"}/login`);
 
-  await expect(page.getByText("Open the link your business sent you", { exact: false })).toBeVisible();
-  await expect(page.getByText("Create account")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
+  await expect(page.getByText("Open the link your business sent you", { exact: false })).toHaveCount(0);
 });
 
 test("a customer's home reads every business's agenda, and the visit creates no record", async ({ page }) => {

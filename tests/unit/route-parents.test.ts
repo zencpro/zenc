@@ -99,3 +99,27 @@ describe("the booking type step", () => {
     expect(parentOf("/professional-package-sell", {})).toBe("/clients");
   });
 });
+
+describe("hub /me parents when there is no shop", () => {
+  it("routes /me to / and /me/* directly to /me when hasShop is false", () => {
+    expect(parentOf("/me", {}, { hasShop: false })).toBe("/");
+    expect(parentOf("/me/account", {}, { hasShop: false })).toBe("/me");
+    expect(parentOf("/me/security", {}, { hasShop: false })).toBe("/me");
+    expect(parentOf("/me/settings", {}, { hasShop: false })).toBe("/me");
+    expect(parentOf("/me/privacy", {}, { hasShop: false })).toBe("/me");
+    expect(parentOf("/me/about", {}, { hasShop: false })).toBe("/me");
+    expect(parentOf("/me/recurrence", {}, { hasShop: false })).toBe("/me");
+    expect(parentOf("/me/packages", {}, { hasShop: false })).toBe("/me");
+  });
+
+  it("keeps nested sub-screen parents unchanged when hasShop is false", () => {
+    expect(parentOf("/me/security/password", {}, { hasShop: false })).toBe("/me/security");
+    expect(parentOf("/me/language", {}, { hasShop: false })).toBe("/me/settings");
+    expect(parentOf("/me/package", {}, { hasShop: false })).toBe("/me/packages");
+  });
+
+  it("keeps /me/* pointing to /profile on a shop host", () => {
+    expect(parentOf("/me/account", {}, { hasShop: true })).toBe("/profile");
+    expect(parentOf("/me/packages", {}, { hasShop: true })).toBe("/profile");
+  });
+});

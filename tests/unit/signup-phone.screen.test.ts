@@ -3,12 +3,13 @@ import React from "react";
 
 const mockRpc = jest.fn();
 const mockSignUp = jest.fn();
+let mockShopStatus = "ready";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-linking", () => ({ createURL: () => "http://app/" }));
 jest.mock("expo-router", () => ({ Redirect: () => null, useRouter: () => ({ push: jest.fn(), replace: jest.fn() }) }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ status: "ready" }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ status: mockShopStatus }) }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { auth: { signUp: (...args: unknown[]) => mockSignUp(...args) }, rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
 
 import SignupScreen from "../../app/(auth)/signup";
@@ -33,6 +34,7 @@ async function fill(phone: string) {
 beforeAll(async () => i18n.changeLanguage("pt"));
 beforeEach(() => {
   jest.clearAllMocks();
+  mockShopStatus = "ready";
   mockSignUp.mockResolvedValue({ data: { session: null }, error: null });
   mockRpc.mockResolvedValue({ data: true, error: null });
 });
@@ -92,5 +94,31 @@ describe("a taken phone at signup", () => {
     await fireEvent.press(view.getByTestId("signup-submit"));
     await jest.advanceTimersByTimeAsync(3100);
     expect(mockSignUp).toHaveBeenCalled();
+  });
+});
+
+describe("signup on the bare domain", () => {
+  it("renders the form, keeps legal acceptance required, and checks phone availability", async () => {
+    mockShopStatus = "no-slug";
+    mockRpc.mockResolvedValue({ data: false, error: null });
+    const view = await render(React.createElement(SignupScreen));
+
+    await fireEvent.changeText(view.getByTestId("signup-name"), "Marina Alves");
+    await fireEvent.changeText(view.getByTestId("signup-email"), "marina@example.com");
+    await fireEvent.changeText(view.getByTestId("signup-phone"), "81999991234");
+    await fireEvent.changeText(view.getByTestId("signup-password"), VALUE);
+    await fireEvent.changeText(view.getByTestId("signup-confirm-password"), VALUE);
+
+    // Without accepting terms: blocked before phone check or signup.
+    await fireEvent.press(view.getByTestId("signup-submit"));
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockSignUp).not.toHaveBeenCalled();
+
+    // With terms accepted: phone check still blocks a taken phone.
+    await fireEvent.press(view.getByTestId("signup-accept-terms"));
+    await fireEvent.press(view.getByTestId("signup-submit"));
+    await waitFor(() => expect(view.getByText(TAKEN)).toBeTruthy());
+    expect(mockRpc).toHaveBeenCalledWith("signup_phone_available", { p_phone: "81999991234" });
+    expect(mockSignUp).not.toHaveBeenCalled();
   });
 });
