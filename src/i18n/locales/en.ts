@@ -901,6 +901,8 @@ export const en = {
       noEmail: "no email",
       noPhone: "no phone",
       save: "Save customer",
+      activated: "Customer activated.",
+      deactivated: "Customer deactivated.",
       saved: "Customer saved.",
       saveError: "Unable to save customer.",
       title: "Owner customers",

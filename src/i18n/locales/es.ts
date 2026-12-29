@@ -900,6 +900,8 @@ export const es: DeepStringRecord<typeof en> = {
       noEmail: "sin correo",
       noPhone: "sin teléfono",
       save: "Guardar cliente",
+      activated: "Cliente activado.",
+      deactivated: "Cliente desactivado.",
       saved: "Cliente guardado.",
       saveError: "No se pudo guardar el cliente.",
       title: "Clientes",

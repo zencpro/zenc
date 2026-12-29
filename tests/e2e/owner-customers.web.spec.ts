@@ -134,6 +134,7 @@ test("the owner edits a customer on its own screen and deactivates from the list
   await expect(page.getByTestId(`customer-toggle-${C1}`)).toHaveCSS("background-color", "rgb(220, 59, 48)");
   await page.getByTestId(`customer-toggle-${C1}`).click();
   await expect.poll(() => (calls.patch as { active?: boolean } | undefined)?.active).toBe(false);
+  await expect(page.getByTestId("toast-host").getByText("Customer deactivated.")).toBeVisible();
 });
 
 test("double-clicking customer-save without an e-mail creates one customer and confirms on the list", async ({ page }) => {

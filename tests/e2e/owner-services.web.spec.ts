@@ -168,6 +168,9 @@ test("Edit opens the service form with its professionals, price overrides and a 
 
   await expect(page.getByTestId(`service-toggle-${S1}`)).toContainText("Deactivate");
   await expect(page.getByTestId(`service-toggle-${S1}`)).toHaveCSS("background-color", "rgb(220, 59, 48)");
+  await page.route("**/rest/v1/services**", (route) => (route.request().method() === "PATCH" ? json(route, { ...services[0], active: false }) : route.fallback()));
+  await page.getByTestId(`service-toggle-${S1}`).click();
+  await expect(page.getByTestId("service-toast")).toHaveText("Service saved.");
 });
 
 test("the owner puts a service in two categories and sees it once, with both tags and who does it", async ({ page }) => {

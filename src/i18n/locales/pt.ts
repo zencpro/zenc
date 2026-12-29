@@ -900,6 +900,8 @@ export const pt: DeepStringRecord<typeof en> = {
       noEmail: "sem e-mail",
       noPhone: "sem telefone",
       save: "Salvar cliente",
+      activated: "Cliente ativado.",
+      deactivated: "Cliente desativado.",
       saved: "Cliente salvo.",
       saveError: "Não foi possível salvar o cliente.",
       title: "Clientes",

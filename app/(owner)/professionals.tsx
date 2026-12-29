@@ -49,7 +49,10 @@ export default function OwnerProfessionalsScreen() {
   const reactivate = useMutation({
     mutationFn: (professional: OwnerProfessional) => setProfessionalActive(supabase, professional.id, true),
     onError: (caught) => setFeedback({ message: errorMessage(caught, t, t("owner.professionals.updateError")), variant: "error" }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] }),
+    onSuccess: () => {
+      setFeedback({ message: t("owner.professionals.saved"), variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
+    },
   });
 
   const { active, inactive } = splitByActive(professionals.data?.list ?? []);

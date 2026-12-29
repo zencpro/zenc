@@ -104,7 +104,10 @@ export default function OwnerServiceFormScreen() {
   const change = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),
     onError: (error) => notify(errorMessage(error, t, t("owner.services.updateError")), "error"),
-    onSuccess: () => void refresh(),
+    onSuccess: () => {
+      notify(t("owner.services.saved"), "success");
+      void refresh();
+    },
   });
 
   const loading = shop.isLoading || catalog.isLoading;

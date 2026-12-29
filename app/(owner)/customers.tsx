@@ -52,7 +52,10 @@ export default function OwnerCustomersScreen() {
   const toggle = useMutation({
     mutationFn: (customer: Customer) => setCustomerActive(supabase, customer.id, !customer.active),
     onError: (caught) => setFeedback({ message: errorMessage(caught, t, t("owner.customers.updateError")), variant: "error" }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["owner-customers"] }),
+    onSuccess: (_result, customer) => {
+      setFeedback({ message: t(customer.active ? "owner.customers.deactivated" : "owner.customers.activated"), variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
+    },
   });
 
   const loading = shop.isLoading || customers.isLoading;
