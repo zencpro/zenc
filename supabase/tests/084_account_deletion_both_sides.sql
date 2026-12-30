@@ -44,7 +44,7 @@ select pg_temp.as_user('8b900000-0000-0000-0000-000000000002');
 select lives_ok($$ select public.prepare_account_deletion() $$, 'with nothing ahead they can');
 reset role;
 select results_eq($$ select name, user_id, active from public.professionals where id = '8bb00000-0000-0000-0000-000000000002' $$,
-  $$ values ('Barbeiro removido', null::uuid, false) $$, 'the professional side is released');
+  $$ values ('Profissional removido', null::uuid, false) $$, 'the professional side is released');
 select results_eq($$ select full_name, email, phone, user_id, active from public.customers where id = '8bc00000-0000-0000-0000-000000000002' $$,
   $$ values ('Cliente removido', null::text, null::text, null::uuid, false) $$, 'and the customer side is anonymised');
 
