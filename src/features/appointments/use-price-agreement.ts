@@ -5,6 +5,7 @@ import { useState } from "react";
 import { errorMessage } from "../../i18n/errors";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { BookingConfirmationError } from "../../lib/errors/domain-errors";
+import { invalidateAgendaEffects } from "./agenda-query-keys";
 import { setAppointmentPrice } from "./price-on-request";
 import type { PricePromptAppointment } from "./PricePrompt";
 
@@ -27,6 +28,7 @@ export function usePriceAgreement(t: TFunction, queryKeys: string[][], onDone?: 
     onSuccess: () => {
       setTarget(null);
       for (const queryKey of queryKeys) void queryClient.invalidateQueries({ queryKey });
+      invalidateAgendaEffects(queryClient); // a longer or shorter appointment also changes the free times and the reports
       onDone?.();
     },
   });
