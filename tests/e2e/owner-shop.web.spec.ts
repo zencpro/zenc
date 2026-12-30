@@ -191,5 +191,6 @@ test("a date closed for every professional is listed and can be reopened", async
   await page.goto("/shop");
   await expect(page.getByTestId(`shop-closed-${date}`)).toContainText("2099-12-25");
   await page.getByTestId(`shop-reopen-${date}`).click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => (calls.deletes as string[]).length).toBe(2);
 });

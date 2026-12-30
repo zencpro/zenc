@@ -24,6 +24,7 @@ export function ClosedDatesCard({ busy, dates, disabled, onClose, onReopen, toda
   const language = useLanguage();
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [reopening, setReopening] = useState<string | null>(null);
 
   return (
     <>
@@ -34,7 +35,7 @@ export function ClosedDatesCard({ busy, dates, disabled, onClose, onReopen, toda
           {dates.map((date) => (
             <View className="flex-row items-center justify-between gap-2" key={date} testID={`shop-closed-${date}`}>
               <Text className="text-base font-sans-medium text-ink" style={{ fontVariant: ["tabular-nums"] }}>{formatDateNumeric(date, language)}</Text>
-              <Button disabled={busy} label={t("owner.shop.reopen")} onPress={() => onReopen(date)} size="sm" testID={`shop-reopen-${date}`} variant="outline" />
+              <Button disabled={busy} label={t("owner.shop.reopen")} onPress={() => setReopening(date)} size="sm" testID={`shop-reopen-${date}`} variant="outline" />
             </View>
           ))}
           <Button disabled={busy || disabled} label={t("owner.shop.closedAdd")} onPress={() => setPicking(true)} testID="shop-closed-add" variant="outline" />
@@ -65,6 +66,20 @@ export function ClosedDatesCard({ busy, dates, disabled, onClose, onReopen, toda
         }}
         title={t("owner.shop.closedConfirmTitle")}
         visible={picked !== null}
+      />
+      <ConfirmDialog
+        body={t("confirm.reopenDate.body", { date: reopening ? formatDateNumeric(reopening, language) : "" })}
+        busy={busy}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("owner.shop.reopen")}
+        confirmVariant="dark"
+        onCancel={() => setReopening(null)}
+        onConfirm={() => {
+          if (reopening) onReopen(reopening);
+          setReopening(null);
+        }}
+        title={t("confirm.reopenDate.title")}
+        visible={reopening !== null}
       />
     </>
   );

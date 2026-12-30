@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -51,6 +52,7 @@ export default function OwnerServiceFormScreen() {
   const [durationMinutes, setDurationMinutes] = useState("30");
   const [price, setPrice] = useState("25,00");
   const [priceOnRequest, setPriceOnRequest] = useState(false);
+  const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const notify = (message: string, variant: "error" | "success") => setFeedback({ message, variant });
   // The categories carry their services' ids, so saving a service changes them too.
   const refresh = () => Promise.all([["owner-services"], ["service-categories"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
@@ -104,6 +106,7 @@ export default function OwnerServiceFormScreen() {
   const change = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),
     onError: (error) => notify(errorMessage(error, t, t("owner.services.updateError")), "error"),
+    onSettled: () => setConfirmingDeactivate(false),
     onSuccess: () => {
       notify(t("owner.services.saved"), "success");
       void refresh();
@@ -147,9 +150,19 @@ export default function OwnerServiceFormScreen() {
                 <Button disabled={busy} label={service.isStandard ? t("owner.services.removeStandard") : t("owner.services.makeStandard")} onPress={() => change.mutate(() => setServiceStandard(supabase, service.id, !service.isStandard))} testID={`service-standard-${service.id}`} variant="outline" />
                 <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.services.professionals")}</Text>
                 <ServiceAssignments professionalServices={catalog.data.professionalServices} professionals={catalog.data.professionals} onFeedback={notify} service={service} shopId={shopId} />
-                <Button disabled={busy} label={service.active ? t("common.deactivate") : t("common.activate")} onPress={() => change.mutate(() => setServiceActive(supabase, service.id, !service.active))} testID={`service-toggle-${service.id}`} variant={service.active ? "danger" : "primary"} />
+                <Button disabled={busy} label={service.active ? t("common.deactivate") : t("common.activate")} onPress={() => (service.active ? setConfirmingDeactivate(true) : change.mutate(() => setServiceActive(supabase, service.id, true)))} testID={`service-toggle-${service.id}`} variant={service.active ? "danger" : "primary"} />
               </>
             ) : null}
+            <ConfirmDialog
+              body={t("confirm.deactivateService.body")}
+              busy={change.isPending}
+              cancelLabel={t("common.cancel")}
+              confirmLabel={t("common.deactivate")}
+              onCancel={() => setConfirmingDeactivate(false)}
+              onConfirm={() => { if (service && !change.isPending) change.mutate(() => setServiceActive(supabase, service.id, false)); }}
+              title={t("confirm.deactivateService.title")}
+              visible={confirmingDeactivate}
+            />
           </View>
         </View>
       </KeyboardAwareScrollView>

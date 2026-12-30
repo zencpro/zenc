@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { RadioBlock } from "../../src/components/domain/RadioBlock";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -49,6 +50,7 @@ export default function RecurrencePlanFormScreen() {
   const [priceText, setPriceText] = useState("");
   const [weeksText, setWeeksText] = useState("1");
   const [nameTouched, setNameTouched] = useState(false);
+  const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
 
   useEffect(() => {
@@ -68,6 +70,7 @@ export default function RecurrencePlanFormScreen() {
   const save = useMutation({
     mutationFn: (active: boolean) => saveRecurrencePlan(supabase, { active, id: id ?? null, name, priceCents: priceCents ?? 0, serviceId: serviceId ?? "", weeks }),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.plans.saveError")), variant: "error" }),
+    onSettled: () => setConfirmingDeactivate(false),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-recurrence-plans"] });
       if (id) setFeedback({ message: t("owner.plans.saved"), variant: "success" });
@@ -102,11 +105,21 @@ export default function RecurrencePlanFormScreen() {
                 {priceCents !== null && weeksValid ? <Text className="text-sm font-sans-medium text-ink" testID="plan-summary">{recurrencePriceText(t, priceCents, weeks)}</Text> : null}
                 <Button disabled={!valid || save.isPending} label={t("owner.plans.save")} onPress={() => save.mutate(plan ? plan.active : true)} testID="plan-save" />
                 {plan ? (
-                  <Button disabled={save.isPending} label={plan.active ? t("common.deactivate") : t("common.activate")} onPress={() => save.mutate(!plan.active)} testID="plan-toggle" variant={plan.active ? "danger" : "primary"} />
+                  <Button disabled={save.isPending} label={plan.active ? t("common.deactivate") : t("common.activate")} onPress={() => (plan.active ? setConfirmingDeactivate(true) : save.mutate(true))} testID="plan-toggle" variant={plan.active ? "danger" : "primary"} />
                 ) : null}
               </>
             ) : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
+            <ConfirmDialog
+              body={t("confirm.deactivatePlan.body")}
+              busy={save.isPending}
+              cancelLabel={t("common.cancel")}
+              confirmLabel={t("common.deactivate")}
+              onCancel={() => setConfirmingDeactivate(false)}
+              onConfirm={() => { if (!save.isPending) save.mutate(false); }}
+              title={t("confirm.deactivatePlan.title")}
+              visible={confirmingDeactivate}
+            />
           </View>
         </View>
       </KeyboardAwareScrollView>

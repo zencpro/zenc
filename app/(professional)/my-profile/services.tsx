@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { EmptyState } from "../../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { priceText } from "../../../src/features/services/price-text";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
@@ -49,7 +50,7 @@ export default function ProfessionalServicesScreen() {
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.myServices.title")} />
             {options.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
             {options.error ? (
-              <Text className="text-sm font-sans text-danger-500">{errorMessage(options.error, t, t("professional.myServices.loadError"))}</Text>
+              <ErrorRetry message={errorMessage(options.error, t, t("professional.myServices.loadError"))} onRetry={() => void options.refetch()} testID="my-services-retry" />
             ) : null}
             {options.data?.length === 0 ? <EmptyState title={t("professional.myServices.empty")} /> : null}
             <CategorySections groups={groupByCategory(options.data ?? [], (service) => service.serviceId, categories.data ?? [], t("categories.other"))}>

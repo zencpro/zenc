@@ -5,6 +5,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { Toast } from "../../src/components/domain/Toast";
 import { CategorySections } from "../../src/features/services/CategorySections";
@@ -66,13 +67,14 @@ export default function OwnerServicesScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.services.title")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.services.loadError"))}</Text> : null}
+            {loadError ? <ErrorRetry message={errorMessage(loadError, t, t("owner.services.loadError"))} onRetry={() => void (shop.error ? shop.refetch() : catalog.refetch())} testID="services-retry" /> : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
             {shop.data ? (
               <View className="flex-row">
                 <Button label={t("owner.categories.button")} onPress={() => router.push("/service-categories")} size="sm" testID="services-categories" variant="outline" />
               </View>
             ) : null}
+            {catalog.data && catalog.data.services.length === 0 ? <EmptyState title={t("owner.services.empty")} /> : null}
 
             <CategorySections groups={groupByCategory(catalog.data?.services ?? [], (service) => service.id, categories.data ?? [], t("categories.other"))}>
               {(services) =>

@@ -7,6 +7,7 @@ import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Avatar } from "../../src/components/domain/Avatar";
+import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -41,6 +42,7 @@ export default function OwnerProfessionalProfileScreen() {
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [name, setName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
+  const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const notify = (message: string, variant: "error" | "success") => setFeedback({ message, variant });
   // The services load after the screen: it keeps scrolling to them as the page grows, until the first touch.
   const [pageHeight, setPageHeight] = useState(0);
@@ -80,6 +82,7 @@ export default function OwnerProfessionalProfileScreen() {
   const toggle = useMutation({
     mutationFn: (active: boolean) => setProfessionalActive(supabase, id, active),
     onError: (error) => notify(errorMessage(error, t, t("owner.professionals.updateError")), "error"),
+    onSettled: () => setConfirmingDeactivate(false),
     onSuccess: (_result, active) => {
       void refresh();
       if (active) notify(t("owner.professionals.saved"), "success");
@@ -143,13 +146,23 @@ export default function OwnerProfessionalProfileScreen() {
                 <Button
                   disabled={toggle.isPending}
                   label={professional.active ? t("common.deactivate") : t("common.activate")}
-                  onPress={() => toggle.mutate(!professional.active)}
+                  onPress={() => (professional.active ? setConfirmingDeactivate(true) : toggle.mutate(true))}
                   testID="professional-toggle"
                   variant={professional.active ? "danger" : "primary"}
                 />
               </>
             ) : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
+            <ConfirmDialog
+              body={t("confirm.deactivateProfessional.body")}
+              busy={toggle.isPending}
+              cancelLabel={t("common.cancel")}
+              confirmLabel={t("common.deactivate")}
+              onCancel={() => setConfirmingDeactivate(false)}
+              onConfirm={() => { if (!toggle.isPending) toggle.mutate(false); }}
+              title={t("confirm.deactivateProfessional.title")}
+              visible={confirmingDeactivate}
+            />
           </View>
         </View>
       </KeyboardAwareScrollView>
