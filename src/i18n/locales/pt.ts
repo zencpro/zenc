@@ -1380,6 +1380,16 @@ export const pt: DeepStringRecord<typeof en> = {
     backToToday: "Voltar para hoje",
     datePickerLabel: "Data da agenda",
   },
+  loadFailed: {
+    payouts: "Não foi possível carregar os repasses.",
+    payoutHistory: "Não foi possível carregar o histórico de repasses.",
+    rentPayments: "Não foi possível carregar os pagamentos de aluguel.",
+    previousPeriod: "Não foi possível carregar o período anterior.",
+    planRequests: "Não foi possível carregar os pedidos de plano.",
+    planCancellations: "Não foi possível carregar os pedidos de cancelamento.",
+    plans: "Não foi possível carregar os planos.",
+    services: "Não foi possível carregar os serviços.",
+  },
   confirm: {
     cancelAppointment: {
       title: "Cancelar este agendamento?",
