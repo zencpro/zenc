@@ -103,13 +103,14 @@ function CustomerForm() {
     onError: (caught) => (id && isPhoneRefusal(caught) ? setEditRefusal("taken") : setError(errorMessage(caught, t, t("owner.customers.saveError")))),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
-      void queryClient.invalidateQueries({ queryKey: ["owner-client", id] });
+      if (id) void queryClient.invalidateQueries({ queryKey: ["owner-customer", id] });
       if (id && from === "detail") router.navigate({ params: { id, saved: "1" }, pathname: "/customer-detail" });
       else router.navigate({ params: { saved: "1" }, pathname: "/customers" });
     },
   });
 
   const loading = shop.isLoading || customers.isLoading;
+  const loadError = shop.error ?? customers.error;
   // A new customer starts by the number (else the e-mail): whose it is is shown before anybody is registered over it.
   const { contact, lookup } = useContactLookup(id ? undefined : shopId ?? undefined, phone || email);
   const blockedByLookup = !id && (lookup?.status === "record" || lookup?.status === "account");
@@ -176,7 +177,16 @@ function CustomerForm() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.customers.editTitle") : t("owner.customers.newTitle")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {customers.error ? <ErrorRetry message={errorMessage(customers.error, t, t("owner.customers.loadError"))} onRetry={() => void customers.refetch()} testID="customer-form-retry" /> : null}
+            {loadError ? (
+              <ErrorRetry
+                message={errorMessage(loadError, t, t("owner.customers.loadError"))}
+                onRetry={() => {
+                  if (shop.error) void shop.refetch();
+                  else void customers.refetch();
+                }}
+                testID="customer-form-retry"
+              />
+            ) : null}
             {id && customers.data && !customer ? <EmptyState title={t("customers.notFound")} /> : null}
             {!id || customer ? (
               <Card>

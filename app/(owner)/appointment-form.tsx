@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as ExpoRouter from "expo-router";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { EmptyState } from "../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { RadioBlock } from "../../src/components/domain/RadioBlock";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -44,15 +44,12 @@ import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 type Step = "customer" | "date" | "professional" | "review" | "service" | "time";
 const FLOW = ["customer", "service", "professional", "date", "time", "review", "confirm"] as const;
-const emptyParams = () => ({});
-const useParams: () => { customerId?: string | string[] } = ExpoRouter.useLocalSearchParams ?? emptyParams;
 
 // The owner books for a customer with the same steps as every booking: customer › category › service › professional › date › time › review ›
 // create. The category is part of the "service" step (it only exists when some service is in one), kept in `categoryId`.
 export default function OwnerAppointmentFormScreen() {
   const { generation } = useFreshOnFocus();
-  const params = useParams();
-  const raw = params.customerId;
+  const { customerId: raw } = useLocalSearchParams<{ customerId?: string }>();
   const customerId = typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined;
 
   return <AppointmentForm customerId={customerId} key={`${generation}-${customerId ?? ""}`} />;
@@ -81,43 +78,15 @@ function AppointmentForm({ customerId }: { customerId?: string }) {
   const [selectedProfessionalServiceId, setSelectedProfessionalServiceId] = useState<string | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(customerId ?? null);
   const [selectedStartsAt, setSelectedStartsAt] = useState<string | null>(null);
+  // A customer just saved or found may not be in the catalogue yet: the pick itself names them meanwhile.
+  const [pickedCustomer, setPickedCustomer] = useState<PickedCustomer | null>(null);
+  const [lockedPreset, setLockedPreset] = useState<{ fullName: string; id: string; phone: string | null } | null>(null);
   // The instant the staff confirmed (occupied, off hours, closed day, block): it only counts while it is still the chosen one.
   const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
   const [needsConfirmation, setNeedsConfirmation] = useState<string[] | null>(null);
   const override = confirmedAt !== null && confirmedAt === selectedStartsAt;
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  // The customer field keeps what was typed while mounted: a new key forgets it with the rest of the form.
-  const [visit, setVisit] = useState(0);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
-  const clearPreset = () => {
-    if (customerId) router.setParams?.({ customerId: undefined });
-  };
-
-  // The owner Tabs navigator keeps this screen mounted when the user leaves it, so the form must forget itself: every open starts at
-  // step 1 with nothing chosen. The cleanup of a focus effect runs when the screen loses focus (tab switch, or leaving after booking).
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        setTrail(["customer"]);
-        setVisit((current) => current + 1);
-        setFeedback(null);
-        setLocalDate(formatInstantInShopTime(new Date()).localDate);
-        setNotes("");
-        setAgreedPrice("");
-        setAgreedDuration("");
-        setAddingCustomer(false);
-        setCategoryId(null);
-        setSelectedServiceId(null);
-        setSelectedProfessionalServiceId(null);
-        setSelectedCustomerId(null);
-        setPickedCustomer(null);
-        setSelectedStartsAt(null);
-        setConfirmedAt(null);
-        setNeedsConfirmation(null);
-      },
-      [],
-    ),
-  );
 
   const catalog = useQuery({
     enabled: shopId !== null,
@@ -133,7 +102,7 @@ function AppointmentForm({ customerId }: { customerId?: string }) {
       return {
         professionalServices: professionalServices.filter((item) => item.active),
         professionals: professionals.filter((professional: OwnerProfessional) => professional.active),
-        customers: customers.filter((customer) => customer.active),
+        customers: customers.filter((customer) => customer.active && !customer.anonymizedAt),
         services: services.filter((service) => service.active),
       };
     },
@@ -172,16 +141,12 @@ function AppointmentForm({ customerId }: { customerId?: string }) {
   const flow: readonly ((typeof FLOW)[number] | "category")[] = cards.length > 0 ? FLOW.flatMap((key) => (key === "service" ? (["category", key] as const) : [key])) : FLOW;
   // Back from a category's services returns to the cards before it leaves the step.
   const inCategory = step === "service" && cards.length > 0 && categoryId !== null;
-  const leave = () => {
-    clearPreset();
-    back();
-  };
   const goBack = () => {
     // The new-customer form is part of step 1: Back closes only it, back to the customer list.
     if (addingCustomer) setAddingCustomer(false);
     else if (inCategory) setCategoryId(null);
     else if (trail.length > 1) setTrail((existing) => existing.slice(0, -1));
-    else leave();
+    else back();
   };
   useStepBack(addingCustomer || inCategory || trail.length > 1, goBack);
   const chooseCategory = (id: string) => {
@@ -192,9 +157,12 @@ function AppointmentForm({ customerId }: { customerId?: string }) {
     setSelectedStartsAt(null);
   };
 
-  // A customer just saved or found may not be in the catalogue yet: the pick itself names them meanwhile.
-  const [pickedCustomer, setPickedCustomer] = useState<PickedCustomer | null>(null);
-  const customer = catalog.data?.customers.find((candidate) => candidate.id === selectedCustomerId) ?? (pickedCustomer?.id === selectedCustomerId && pickedCustomer ? { fullName: pickedCustomer.name, id: pickedCustomer.id, phone: null } : null);
+  const foundPreset = customerId ? catalog.data?.customers.find((candidate) => candidate.id === customerId) ?? null : null;
+  useEffect(() => {
+    if (!lockedPreset && foundPreset) setLockedPreset({ fullName: foundPreset.fullName, id: foundPreset.id, phone: foundPreset.phone });
+  }, [foundPreset, lockedPreset]);
+  const presetCustomer = lockedPreset ?? foundPreset;
+  const customer = presetCustomer ?? catalog.data?.customers.find((candidate) => candidate.id === selectedCustomerId) ?? (pickedCustomer?.id === selectedCustomerId && pickedCustomer ? { fullName: pickedCustomer.name, id: pickedCustomer.id, phone: null } : null);
   const choice = choices.find((candidate) => candidate.professionalService.id === selectedProfessionalServiceId) ?? null;
   const onRequest = choice?.service?.priceOnRequest ?? false;
   const estimate = choice?.professionalService.durationOverrideMinutes ?? choice?.service?.durationMinutes ?? 30;
@@ -226,7 +194,6 @@ function AppointmentForm({ customerId }: { customerId?: string }) {
       setFeedback({ message: errorMessage(error, t, t("owner.appointmentForm.createError")), variant: "error" });
     },
     onSuccess: () => {
-      clearPreset();
       void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
       void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
       router.navigate({ params: { created: "1" }, pathname: "/agenda" });
@@ -250,12 +217,42 @@ function AppointmentForm({ customerId }: { customerId?: string }) {
 
   const title = t(`owner.appointmentForm.${view}Title`);
 
+  if (customerId && !presetCustomer) {
+    return (
+      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+        <View className="items-center p-5">
+          <View className="w-full max-w-[420px] gap-4">
+            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.agenda.newAppointment")} />
+            {shop.isLoading || catalog.isLoading ? (
+              <View testID="appointment-form-loading">
+                <SkeletonBlock height={96} width={320} />
+              </View>
+            ) : shop.error || catalog.error ? (
+              <ErrorRetry
+                message={errorMessage(shop.error ?? catalog.error, t, t("owner.appointmentForm.loadError"))}
+                onRetry={() => {
+                  if (shop.error) void shop.refetch();
+                  else void catalog.refetch();
+                }}
+                testID="appointment-form-retry"
+              />
+            ) : shop.data === null ? (
+              <EmptyState title={t("common.noShop")} />
+            ) : catalog.data ? (
+              <EmptyState testID="appointment-customer-not-found" title={t("customers.notFound")} />
+            ) : null}
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
   if (nothingToBook) {
     return (
       <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={leave} title={t("owner.agenda.newAppointment")} />
+            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.agenda.newAppointment")} />
             <EmptyState title={t("owner.appointmentForm.noServices")} />
             <Button label={t("owner.appointmentForm.assignServices")} onPress={() => router.push("/professionals")} testID="owner-assign-services" />
           </View>
@@ -286,7 +283,6 @@ function AppointmentForm({ customerId }: { customerId?: string }) {
 
             {step === "customer" ? (
               <CustomerPicker
-                key={visit}
                 adding={addingCustomer}
                 create={createCustomer}
                 findByName={(name) => findCustomersByName(supabase, name)}

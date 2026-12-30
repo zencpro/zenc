@@ -11,13 +11,23 @@ jest.mock("expo-router", () => {
   const react = jest.requireActual("react");
 
   return {
-    // Runs the effect like a focused screen, and keeps its cleanup so a test can blur the screen.
+    // Runs the effect like a focused screen, and lets a test blur and focus again.
     useFocusEffect: (effect: () => (() => void) | void) => {
       react.useEffect(() => {
-        const cleanup = effect();
-        if (cleanup) blurCallbacks.push(cleanup);
-      }, []);
+        let cleanup = effect();
+        const trigger = () => {
+          cleanup?.();
+          cleanup = effect();
+        };
+        blurCallbacks.push(trigger);
+        return () => {
+          cleanup?.();
+          const index = blurCallbacks.indexOf(trigger);
+          if (index >= 0) blurCallbacks.splice(index, 1);
+        };
+      }, [effect]);
     },
+    useLocalSearchParams: () => ({}),
     useRouter: () => ({ navigate: jest.fn(), push: jest.fn() }),
   };
 });

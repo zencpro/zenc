@@ -101,6 +101,12 @@ describe("the booking type step", () => {
     expect(parentOf("/professional-book", {})).toBe("/my-agenda");
     expect(parentOf("/professional-package-sell", { customerId: "c1" })).toBe("/clients/c1");
     expect(parentOf("/professional-package-sell", {})).toBe("/clients");
+    expect(parentOf("/appointment-form", { customerId: "c1" })).toBe("/customer-detail?id=c1");
+    expect(parentOf("/appointment-form", {})).toBe("/agenda");
+    expect(parentOf("/appointment-form", { from: "type" })).toBe("/book-type");
+    expect(parentOf("/package-sell", { customerId: "c1" })).toBe("/customer-detail?id=c1");
+    expect(parentOf("/package-sell", {})).toBe("/packages");
+    expect(parentOf("/package-sell", { from: "type" })).toBe("/book-type");
   });
 });
 
