@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
+import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { InfoHint } from "../../components/domain/InfoHint";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { Toast } from "../../components/domain/Toast";
@@ -10,6 +11,7 @@ import { Button } from "../../components/ui/Button";
 import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
+import { useConfirmation } from "../../lib/use-confirmation";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { buildExportFile, deleteMyAccount, exportMyData } from "./api";
 import { LegalLinks } from "../legal/LegalLinks";
@@ -29,7 +31,6 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
   const back = useBack();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
 
   const exportData = useMutation({
@@ -44,11 +45,11 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
       await supabase.auth.signOut().catch(() => undefined);
     },
     onError: (caught) => {
-      setConfirmingDelete(false);
       setFeedback({ message: errorMessage(caught, t, t("profile.deleteError")), variant: "error" });
     },
     onSuccess: () => queryClient.clear(),
   });
+  const deleteDialog = useConfirmation<true>(remove.isPending);
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -59,20 +60,22 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
             <LegalLinks kinds={showBusiness ? ["privacy", "terms", "business"] : ["privacy", "terms"]} testIDPrefix="privacy-link" />
             <Button disabled={exportData.isPending} label={t("profile.download")} onPress={() => exportData.mutate()} testID="profile-export" variant="outline" />
             {allowDelete ? (
-              confirmingDelete ? (
-                <View className="gap-2">
-                  <Text className="text-base font-sans text-neutral-700">{t("profile.deleteWarning")}</Text>
-                  <Button disabled={remove.isPending} label={t("profile.deleteConfirm")} onPress={() => remove.mutate()} testID="profile-delete-confirm" variant="danger" />
-                  <Button label={t("profile.keep")} onPress={() => setConfirmingDelete(false)} variant="ghost" />
-                </View>
-              ) : (
-                <Button label={t("profile.delete")} onPress={() => setConfirmingDelete(true)} testID="profile-delete" variant="outline" />
-              )
+              <Button label={t("profile.delete")} onPress={() => deleteDialog.ask(true)} testID="profile-delete" variant="outline" />
             ) : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </ScrollView>
+      <ConfirmDialog
+        body={t("profile.deleteWarning")}
+        busy={remove.isPending}
+        cancelLabel={t("profile.keep")}
+        confirmLabel={t("profile.deleteConfirm")}
+        onCancel={deleteDialog.cancel}
+        onConfirm={() => deleteDialog.confirm(() => remove.mutate(undefined, { onSettled: deleteDialog.cancel }))}
+        title={t("confirm.deleteAccount.title")}
+        visible={deleteDialog.target !== null}
+      />
     </Screen>
   );
 }

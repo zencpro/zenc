@@ -97,7 +97,7 @@ describe("the customer's appointments across businesses", () => {
 
     await fireEvent.press(await view.findByTestId("appointment-card-a2"));
     await fireEvent.press(view.getByTestId("appointment-cancel-a2"));
-    await fireEvent.press(view.getByTestId("appointment-cancel-confirm-a2"));
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
     await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("cancel_appointment", { appointment_id: "a2" }));
     expect(mockOpen).not.toHaveBeenCalled();
   });

@@ -101,6 +101,7 @@ test("a customer subscribes plan-first: plan, professional, day (vertical list),
 
   await expect(page.getByTestId("my-request-status-rq1")).toHaveText("Waiting for plan confirmation");
   await page.getByTestId("my-request-cancel-rq1").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => calls.cancel).toEqual({ target_request_id: "rq1" });
 });
 
