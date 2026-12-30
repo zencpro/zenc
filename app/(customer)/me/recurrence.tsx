@@ -1,12 +1,13 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { ProfessionalCard } from "../../../src/components/domain/ProfessionalCard";
 import { BottomActionBar } from "../../../src/components/domain/BottomActionBar";
 import { ConfirmDialog } from "../../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
@@ -16,6 +17,7 @@ import type { TimeSlot } from "../../../src/components/domain/TimeSlotPicker";
 import { Toast } from "../../../src/components/domain/Toast";
 import { Button } from "../../../src/components/ui/Button";
 import { Card } from "../../../src/components/ui/Card";
+import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
 import { Screen } from "../../../src/components/ui/Screen";
 import type { AvailableSlot } from "../../../src/features/availability/types";
 import { listPublicProfessionals } from "../../../src/features/professionals/api";
@@ -43,6 +45,7 @@ import { formatDateNumeric } from "../../../src/lib/i18n/format";
 import { useBack } from "../../../src/lib/navigation/use-back";
 import { useStepBack } from "../../../src/lib/navigation/use-step-back";
 import { useNow } from "../../../src/lib/use-now";
+import { useRefreshAll } from "../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 
 type Step = "professional" | "list" | "plan" | "review" | "time" | "weekday";
@@ -68,7 +71,9 @@ export default function CustomerRecurrenceScreen() {
   const [startsAt, setStartsAt] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<RecurrenceRequest | null>(null);
+  const [cancelRequestTarget, setCancelRequestTarget] = useState<RecurrenceRequest | null>(null);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
+  const pullRefresh = useRefreshAll();
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
   const bookingOff = useSelfBookingOff();
   const goBack = () => (trail.length > 1 ? setTrail((existing) => existing.slice(0, -1)) : back());
@@ -139,6 +144,7 @@ export default function CustomerRecurrenceScreen() {
   const cancel = useMutation({
     mutationFn: (id: string) => cancelMyRecurrenceRequest(supabase, id),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("recurrence.sendError")), variant: "error" }),
+    onSettled: () => setCancelRequestTarget(null),
     onSuccess: refresh,
   });
 
@@ -177,7 +183,7 @@ export default function CustomerRecurrenceScreen() {
           {status === "active" || status === "cancel_requested" ? <Text className="text-xs font-sans text-neutral-600">{t("recurrence.noEnd")}</Text> : null}
           {status === "pending" ? (
             <View className="flex-row">
-              <Button disabled={cancel.isPending} label={t("recurrence.cancelRequest")} onPress={() => cancel.mutate(request.id)} size="sm" testID={`my-request-cancel-${request.id}`} variant="outline" />
+              <Button disabled={cancel.isPending} label={t("recurrence.cancelRequest")} onPress={() => setCancelRequestTarget(request)} size="sm" testID={`my-request-cancel-${request.id}`} variant="outline" />
             </View>
           ) : null}
           {!muted && !here(request) ? (
@@ -197,7 +203,7 @@ export default function CustomerRecurrenceScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: showBar ? 140 : 24 }}>
+      <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: showBar ? 140 : 24 }} onRefresh={pullRefresh.onRefresh} refreshing={pullRefresh.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={t("recurrence.title")} />
@@ -215,6 +221,7 @@ export default function CustomerRecurrenceScreen() {
               <>
                 {shopId ? (bookingOff ? <SelfBookingOffNotice /> : !currentPlan ? <Button label={t("recurrence.request")} onPress={() => startFlow(false)} testID="recurrence-request" /> : null) : null}
                 {requests.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
+                {requests.error ? <ErrorRetry message={errorMessage(requests.error, t, t("errors.auth.generic"))} onRetry={() => void requests.refetch()} testID="recurrence-requests-retry" /> : null}
                 {requests.data && requests.data.length === 0 ? <EmptyState title={t("recurrence.empty")} /> : null}
                 {currentPlans.map((request) => requestCard(request, false))}
                 {history.length > 0 ? (
@@ -230,7 +237,8 @@ export default function CustomerRecurrenceScreen() {
               <>
                 <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.choosePlan")}</Text>
                 {plansLoading ? <SkeletonBlock height={72} width={320} /> : null}
-                {!plansLoading && offers.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("recurrence.noPlansShop")}</Text> : null}
+                {professionals.error ? <ErrorRetry message={errorMessage(professionals.error, t, t("errors.auth.generic"))} onRetry={() => void professionals.refetch()} testID="recurrence-plans-retry" /> : null}
+                {!plansLoading && !professionals.error && offers.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("recurrence.noPlansShop")}</Text> : null}
                 {offers.map((candidate) => {
                   const value = planValue(t, candidate.priceCents, candidate.weeks);
 
@@ -300,7 +308,7 @@ export default function CustomerRecurrenceScreen() {
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
-      </ScrollView>
+      </RefreshableScrollView>
       {showBar && !bookingOff ? (
         <BottomActionBar>
           <Button label={t("recurrence.changePlan")} onPress={() => startFlow(true)} testID="plan-change" />
@@ -315,6 +323,19 @@ export default function CustomerRecurrenceScreen() {
         onConfirm={() => cancelTarget?.seriesId && requestCancellation.mutate(cancelTarget.seriesId)}
         title={t("recurrence.cancelDialogTitle")}
         visible={cancelTarget !== null}
+      />
+      <ConfirmDialog
+        body={t("confirm.cancelRequest.body")}
+        busy={cancel.isPending}
+        cancelLabel={t("confirm.cancelAppointment.keep")}
+        confirmLabel={t("confirm.cancelRequest.confirm")}
+        onCancel={() => setCancelRequestTarget(null)}
+        onConfirm={() => {
+          if (!cancelRequestTarget || cancel.isPending) return;
+          cancel.mutate(cancelRequestTarget.id);
+        }}
+        title={t("confirm.cancelRequest.title")}
+        visible={cancelRequestTarget !== null}
       />
     </Screen>
   );

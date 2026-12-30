@@ -6,6 +6,7 @@ import { Text, View } from "react-native";
 
 import { AppointmentCard } from "../../../src/components/domain/AppointmentCard";
 import { CalendarStrip } from "../../../src/components/domain/CalendarStrip";
+import { ConfirmDialog } from "../../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
@@ -87,8 +88,8 @@ function SignedInAgendaScreen() {
   const cancel = useMutation({
     mutationFn: (appointmentId: string) => cancelAppointment(supabase, appointmentId),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("appointments.cancelError")), variant: "error" }),
+    onSettled: () => setConfirmingId(null),
     onSuccess: () => {
-      setConfirmingId(null);
       setSelectedId(null);
       setFeedback({ message: t("appointments.cancelled"), variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["my-appointments"] });
@@ -156,39 +157,24 @@ function SignedInAgendaScreen() {
                   {!bookingOff && business ? <ShopContactButtons phone={business.phone} whatsapp={business.whatsapp} /> : null}
                 </View>
               ) : null}
-              {confirmingId === appointment.id ? (
-                <>
-                  <Button
-                    disabled={cancel.isPending}
-                    label={t("appointments.confirmCancel")}
-                    onPress={() => cancel.mutate(appointment.id)}
-                    testID={`appointment-cancel-confirm-${appointment.id}`}
-                    variant="danger"
-                  />
-                  <Button label={t("appointments.keep")} onPress={() => setConfirmingId(null)} variant="ghost" />
-                </>
-              ) : (
-                <>
-                  {bookingOff ? <SelfBookingOffNotice business={business} /> : (
-                  <Button
-                    disabled={!open}
-                    label={t("appointments.reschedule")}
-                    onPress={() => openOn(business?.slug,
-                      `/reschedule?appointmentId=${encodeURIComponent(appointment.id)}&professionalId=${encodeURIComponent(appointment.professionalId)}&professionalServiceId=${encodeURIComponent(appointment.professionalServiceId)}`,
-                    )}
-                    testID={`appointment-reschedule-${appointment.id}`}
-                    variant="outline"
-                  />
-                  )}
-                  <Button
-                    disabled={!open}
-                    label={t("appointments.cancel")}
-                    onPress={() => setConfirmingId(appointment.id)}
-                    testID={`appointment-cancel-${appointment.id}`}
-                    variant="danger"
-                  />
-                </>
+              {bookingOff ? <SelfBookingOffNotice business={business} /> : (
+              <Button
+                disabled={!open}
+                label={t("appointments.reschedule")}
+                onPress={() => openOn(business?.slug,
+                  `/reschedule?appointmentId=${encodeURIComponent(appointment.id)}&professionalId=${encodeURIComponent(appointment.professionalId)}&professionalServiceId=${encodeURIComponent(appointment.professionalServiceId)}`,
+                )}
+                testID={`appointment-reschedule-${appointment.id}`}
+                variant="outline"
+              />
               )}
+              <Button
+                disabled={!open}
+                label={t("appointments.cancel")}
+                onPress={() => setConfirmingId(appointment.id)}
+                testID={`appointment-cancel-${appointment.id}`}
+                variant="danger"
+              />
               </>
             ) : null}
             {appointment.refusable ? <RefuseItem appointmentId={appointment.id} onDone={() => setSelectedId(null)} /> : null}
@@ -274,6 +260,19 @@ function SignedInAgendaScreen() {
           />
         </View>
       </RefreshableScrollView>
+      <ConfirmDialog
+        body={t("confirm.cancelAppointment.bodyCustomer")}
+        busy={cancel.isPending}
+        cancelLabel={t("confirm.cancelAppointment.keep")}
+        confirmLabel={t("confirm.cancelAppointment.confirm")}
+        onCancel={() => setConfirmingId(null)}
+        onConfirm={() => {
+          if (!confirmingId || cancel.isPending) return;
+          cancel.mutate(confirmingId);
+        }}
+        title={t("confirm.cancelAppointment.title")}
+        visible={confirmingId !== null}
+      />
     </Screen>
   );
 }

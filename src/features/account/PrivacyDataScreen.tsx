@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
+import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { InfoHint } from "../../components/domain/InfoHint";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { Toast } from "../../components/domain/Toast";
@@ -44,9 +45,9 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
       await supabase.auth.signOut().catch(() => undefined);
     },
     onError: (caught) => {
-      setConfirmingDelete(false);
       setFeedback({ message: errorMessage(caught, t, t("profile.deleteError")), variant: "error" });
     },
+    onSettled: () => setConfirmingDelete(false),
     onSuccess: () => queryClient.clear(),
   });
 
@@ -59,20 +60,25 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
             <LegalLinks kinds={showBusiness ? ["privacy", "terms", "business"] : ["privacy", "terms"]} testIDPrefix="privacy-link" />
             <Button disabled={exportData.isPending} label={t("profile.download")} onPress={() => exportData.mutate()} testID="profile-export" variant="outline" />
             {allowDelete ? (
-              confirmingDelete ? (
-                <View className="gap-2">
-                  <Text className="text-base font-sans text-neutral-700">{t("profile.deleteWarning")}</Text>
-                  <Button disabled={remove.isPending} label={t("profile.deleteConfirm")} onPress={() => remove.mutate()} testID="profile-delete-confirm" variant="danger" />
-                  <Button label={t("profile.keep")} onPress={() => setConfirmingDelete(false)} variant="ghost" />
-                </View>
-              ) : (
-                <Button label={t("profile.delete")} onPress={() => setConfirmingDelete(true)} testID="profile-delete" variant="outline" />
-              )
+              <Button label={t("profile.delete")} onPress={() => setConfirmingDelete(true)} testID="profile-delete" variant="outline" />
             ) : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </ScrollView>
+      <ConfirmDialog
+        body={t("profile.deleteWarning")}
+        busy={remove.isPending}
+        cancelLabel={t("profile.keep")}
+        confirmLabel={t("profile.deleteConfirm")}
+        onCancel={() => setConfirmingDelete(false)}
+        onConfirm={() => {
+          if (remove.isPending) return;
+          remove.mutate();
+        }}
+        title={t("confirm.deleteAccount.title")}
+        visible={confirmingDelete}
+      />
     </Screen>
   );
 }
