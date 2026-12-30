@@ -24,17 +24,28 @@ const agendaRow = (overrides: Record<string, unknown> = {}) => ({
   professional_name: "Bruno Professional", customer_name: "Ana Customer",
 });
 
-async function mockOwnerRest(page: Page, state: { rows: unknown[]; calls: Record<string, unknown>; noOverrides?: boolean }) {
+async function mockOwnerRest(page: Page, state: { agendaDates?: string[]; calls: Record<string, unknown>; noOverrides?: boolean; onAgenda?: (body: { page_offset?: number; range_start: string }) => unknown[] | null; rows: unknown[]; slots?: unknown[] }) {
   await page.route("**/rest/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
 
     if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
     if (path.endsWith("/shops")) return json(route, [{ id: "11111111-1111-4111-8111-111111111111" }]);
-    if (path.endsWith("/rpc/list_owner_agenda")) return json(route, state.rows);
+    if (path.endsWith("/rpc/list_agenda_dates")) return json(route, state.agendaDates ?? []);
+    if (path.endsWith("/rpc/list_owner_agenda")) {
+      const body = (route.request().postDataJSON() ?? {}) as { page_offset?: number; range_start: string };
+      const custom = state.onAgenda?.(body);
+      return json(route, custom ?? state.rows);
+    }
     if (path.endsWith("/rpc/list_owner_agenda_overrides")) {
       if (state.noOverrides) return json(route, []);
 
       return json(route, [{ professional_id: "b1", professional_name: "Bruno Professional", end_time: "13:00:00", id: "ov-1", kind: "block", local_date: "2026-10-01", start_time: "12:00:00" }]);
+    }
+    if (path.endsWith("/rpc/get_available_slots")) return json(route, state.slots ?? []);
+    if (path.endsWith("/rpc/list_staff_day_slots")) return json(route, []);
+    if (path.endsWith("/rpc/reschedule_appointment")) {
+      state.calls.reschedule = route.request().postDataJSON();
+      return json(route, [agendaRow()]);
     }
     if (path.endsWith("/rpc/set_owner_appointment_status")) {
       state.calls.status = route.request().postDataJSON();
@@ -71,12 +82,14 @@ test("the owner completes and cancels from the agenda", async ({ page }) => {
   await page.goto("/agenda");
   await page.getByTestId("owner-complete-appt-1").click();
   await expect.poll(() => state.calls.status).toEqual({ appointment_id: "appt-1", new_status: "completed" });
+  await expect(page.getByText("Appointment updated.")).toBeVisible();
 
   await openOwnerCard(page);
-  await page.getByTestId("owner-cancel-appt-1").click(); // first tap only asks for confirmation
+  await page.getByTestId("owner-cancel-appt-1").click(); // opens the confirmation dialog
   expect(state.calls.cancel).toBeUndefined();
-  await page.getByTestId("owner-cancel-appt-1").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => state.calls.cancel).toEqual({ appointment_id: "appt-1" });
+  await expect(page.getByText("Appointment cancelled.")).toBeVisible();
 });
 
 test("an empty range shows the empty state and the Agendar button opens the type step, and Serviço comum the form", async ({ page }) => {
@@ -250,6 +263,7 @@ test("booking opened from a record, browser Back, then Agenda -> New appointment
 
     if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
     if (path.endsWith("/shops")) return json(route, [{ id: "11111111-1111-4111-8111-111111111111" }]);
+    if (path.endsWith("/rpc/list_agenda_dates")) return json(route, []);
     if (path.endsWith("/rpc/list_owner_agenda")) return json(route, []);
     if (path.endsWith("/rpc/list_owner_agenda_overrides")) return json(route, []);
     if (path.endsWith("/rpc/list_owner_professionals")) return json(route, [{ active: true, id: "p1", name: "Bruno" }]);
@@ -275,4 +289,64 @@ test("booking opened from a record, browser Back, then Agenda -> New appointment
   await expect(page).toHaveURL(/\/appointment-form/);
   await expect(page.getByTestId("owner-customer-search")).toBeVisible();
   await expect(page.getByTestId("owner-service-list")).toHaveCount(0);
+});
+
+test("the owner moves an appointment without PII in the URL, survives hard refresh, and sees the WhatsApp reminder", async ({ page }) => {
+  const futureStart = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const futureEnd = new Date(futureStart.getTime() + 30 * 60 * 1000);
+  const slotStart = new Date(Date.now() + 4 * 60 * 60 * 1000);
+  const slotDate = slotStart.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const state = {
+    calls: {} as Record<string, unknown>,
+    noOverrides: true,
+    rows: [agendaRow({ customer_phone: "11988887777", ends_at: futureEnd.toISOString(), starts_at: futureStart.toISOString() })],
+    slots: [{ ends_at: new Date(slotStart.getTime() + 30 * 60 * 1000).toISOString(), local_date: slotDate, local_time: "15:00:00", starts_at: slotStart.toISOString() }],
+  };
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, state);
+
+  await page.goto("/agenda");
+  await openOwnerCard(page);
+  await expect(page.getByTestId("owner-remind-appt-1")).toHaveAttribute("href", /https:\/\/wa\.me\/5511988887777\?text=/);
+  await page.getByTestId("owner-move-appt-1").click();
+
+  await expect(page).toHaveURL(/\/owner-move-appointment\?/);
+  expect(page.url()).not.toContain("Ana");
+  expect(page.url()).not.toContain("customerName");
+  await expect(page.getByTestId("move-current")).toContainText("Ana Customer");
+
+  // Hard refresh of the move route loads the appointment by id and keeps working.
+  await page.reload();
+  await expect(page.getByTestId("move-current")).toContainText("Ana Customer");
+  await page.getByTestId("move-continue").click();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 4 · Time");
+  await page.getByTestId("time-slot-15:00").click();
+  await page.getByTestId("move-continue").click();
+  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 4 · Review");
+  await page.getByTestId("move-confirm").click();
+
+  await expect.poll(() => state.calls.reschedule).toEqual({ appointment_id: "appt-1", new_starts_at: slotStart.toISOString() });
+  await expect(page).toHaveURL(/\/agenda/);
+  await expect(page.getByText("Appointment moved.")).toBeVisible();
+});
+
+test("owner move finds an appointment past the first 100 rows", async ({ page }) => {
+  const futureStart = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const today = futureStart.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const state = {
+    calls: {} as Record<string, unknown>,
+    noOverrides: true,
+    onAgenda: ({ page_offset = 0 }: { page_offset?: number }) =>
+      page_offset === 0
+        ? Array.from({ length: 100 }, (_, i) => agendaRow({ id: `other-${i}`, starts_at: futureStart.toISOString() }))
+        : [agendaRow({ customer_name: "Dora Late", id: "appt-101", starts_at: futureStart.toISOString() })],
+    rows: [],
+  };
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, state);
+
+  await page.goto(`/owner-move-appointment?appointmentId=appt-101&date=${today}&from=agenda`);
+  await expect(page.getByTestId("move-current")).toContainText("Dora Late");
 });

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,8 +6,10 @@ import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { AgendaCard } from "../../src/components/domain/AgendaCard";
+import { AgendaDayPicker } from "../../src/components/domain/AgendaDayPicker";
 import { AppointmentSheet } from "../../src/components/domain/AppointmentSheet";
 import { EmptyState } from "../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { AgendaScopeSwitch } from "../../src/components/domain/AgendaScopeSwitch";
 import { ScreenTopBar } from "../../src/components/domain/ScreenTopBar";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -17,7 +19,10 @@ import { Card } from "../../src/components/ui/Card";
 import { DateField } from "../../src/components/ui/DateField";
 import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
+import { agendaDatesQueryKey, agendaDateYears, listAgendaDates } from "../../src/features/appointments/agenda-dates";
 import { listOwnerAgenda, listOwnerAgendaOverrides } from "../../src/features/appointments/agenda-query";
+import { invalidateAgendaEffects } from "../../src/features/appointments/agenda-query-keys";
+import { reminderWhatsappUrl } from "../../src/features/appointments/agenda-reminder";
 import { cancelAppointment } from "../../src/features/appointments/lifecycle";
 import { setOwnerAppointmentStatus } from "../../src/features/appointments/owner-api";
 import { setPackagePaid } from "../../src/features/packages/api";
@@ -37,6 +42,7 @@ import { errorMessage } from "../../src/i18n/errors";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
+import { useNow } from "../../src/lib/use-now";
 import { useRefreshAll } from "../../src/lib/use-refresh";
 import { useLinkMarks } from "../../src/features/customers/use-link-marks";
 
@@ -63,12 +69,14 @@ export default function OwnerAgendaScreen() {
   const language = useLanguage();
   const pull = useRefreshAll();
   const router = useRouter();
-  const { created, date, open } = useLocalSearchParams<{ created?: string; date?: string; open?: string }>();
+  const { created, date, moved, open } = useLocalSearchParams<{ created?: string; date?: string; moved?: string; open?: string }>();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
   const marks = useLinkMarks();
   const shopName = useCurrentShop().shop?.name ?? "";
+  const now = useNow();
+  const today = formatInstantInShopTime(now).localDate;
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   // Coming back from the new-appointment steps after a successful booking: confirm it here, once.
   useEffect(() => {
@@ -76,11 +84,32 @@ export default function OwnerAgendaScreen() {
     setFeedback({ message: t("owner.appointmentForm.created"), variant: "success" });
     router.setParams({ created: undefined });
   }, [created]);
-  const [localDate, setLocalDate] = useState(formatInstantInShopTime(new Date()).localDate);
+  // Coming back from the move screen after a successful move: confirm it here, once.
+  useEffect(() => {
+    if (!moved) return;
+    setFeedback({ message: t("professional.agenda.appointmentMoved"), variant: "success" });
+    router.setParams({ moved: undefined });
+  }, [moved]);
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
+  const localDate = pickedDate ?? today;
+  const pickDate = (value: string) => {
+    setPickedDate(value === today ? null : value);
+    setOffset(0);
+  };
   const [offset, setOffset] = useState(0);
   const [view, setView] = useState<AgendaView>("day");
   const range = useMemo(() => agendaRange(localDate, view), [localDate, view]);
   const shopId = shop.data ?? null;
+
+  const dotYears = useMemo(() => agendaDateYears(localDate, today), [localDate, today]);
+  const markedDates = useQueries({
+    combine: (results) => results.flatMap((result) => result.data ?? []),
+    queries: dotYears.map((year) => ({
+      enabled: shopId !== null,
+      queryFn: () => listAgendaDates(supabase, { targetShop: shopId, year }),
+      queryKey: agendaDatesQueryKey(shopId ?? "", year),
+    })),
+  });
 
   const agenda = useQuery({
     enabled: shopId !== null,
@@ -96,13 +125,17 @@ export default function OwnerAgendaScreen() {
   // "Pacote pago?": asked once, when the first appointment of an unpaid package is completed.
   const [askPaid, setAskPaid] = useState<{ id: string; name: string } | null>(null);
   const update = useMutation({
-    mutationFn: (input: { id: string; status: "completed" | "confirmed" | "no_show" | "cancelled"; ask?: { id: string; name: string } }) =>
+    mutationFn: (input: { ask?: { id: string; name: string }; customerId?: string | null; id: string; status: "completed" | "confirmed" | "no_show" | "cancelled" }) =>
       input.status === "cancelled" ? cancelAppointment(supabase, input.id) : setOwnerAppointmentStatus(supabase, input.id, input.status),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.agenda.updateError")), variant: "error" }),
     onSuccess: (_data, input) => {
       setOpenId(null);
       if (input.ask) setAskPaid(input.ask);
-      void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+      setFeedback({
+        message: t(input.status === "cancelled" ? "professional.agenda.appointmentCancelled" : "professional.agenda.updated"),
+        variant: "success",
+      });
+      invalidateAgendaEffects(queryClient, input.customerId);
     },
   });
   const paid = useMutation({
@@ -110,7 +143,7 @@ export default function OwnerAgendaScreen() {
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.packages.saveError")), variant: "error" }),
     onSettled: () => setAskPaid(null),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+      invalidateAgendaEffects(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
     },
   });
@@ -118,6 +151,7 @@ export default function OwnerAgendaScreen() {
   const pricing = (appointment: (typeof appointments)[number]) => ({ durationMinutes: appointment.serviceDurationMinutesSnapshot, id: appointment.id, priceCents: appointment.servicePriceCentsSnapshot, serviceName: appointment.serviceNameSnapshot });
   const completeInput = (appointment: (typeof appointments)[number]) => ({
     ask: shouldAskPackagePaid(appointment, "owner") && appointment.customerPackageId ? { id: appointment.customerPackageId, name: appointment.packageName ?? "" } : undefined,
+    customerId: appointment.customerId,
     id: appointment.id,
     status: "completed" as const,
   });
@@ -140,8 +174,7 @@ export default function OwnerAgendaScreen() {
     if (!target.date && !target.open) return;
     if (target.date) {
       setView("day");
-      setOffset(0);
-      setLocalDate(target.date);
+      pickDate(target.date);
     }
     if (target.open) setOpenId(target.open);
     router.setParams({ date: undefined, open: undefined });
@@ -164,11 +197,23 @@ export default function OwnerAgendaScreen() {
                 <Button key={item} label={t(VIEW_LABEL[item])} onPress={() => selectView(item)} size="sm" testID={`owner-view-${item}`} variant={view === item ? "dark" : "outline"} />
               ))}
             </View>
-            <DateField label={t("common.localDate")} onChange={(value) => { setLocalDate(value); setOffset(0); }} step={view} testID="owner-agenda-date" value={localDate} />
-            {nav.range ? <Text className="text-center text-sm font-sans text-neutral-600">{t(nav.range, { date: formatDateNumeric(localDate, language) })}</Text> : null}
+            {view === "day" ? (
+              <AgendaDayPicker markedDates={markedDates} onChange={pickDate} selectedDate={localDate} testID="owner-agenda-date" today={today} />
+            ) : (
+              <>
+                <DateField hideLabel label={t("agenda.datePickerLabel")} markedDates={markedDates} onChange={pickDate} step={view} testID="owner-agenda-date" value={localDate} />
+                {nav.range ? <Text className="text-center text-sm font-sans text-neutral-600">{t(nav.range, { date: formatDateNumeric(localDate, language) })}</Text> : null}
+              </>
+            )}
 
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.agenda.loadError"))}</Text> : null}
+            {loadError ? (
+              <ErrorRetry
+                message={errorMessage(loadError, t, t("owner.agenda.loadError"))}
+                onRetry={() => void (shop.error ? shop.refetch() : agenda.refetch())}
+                testID="owner-agenda-retry"
+              />
+            ) : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
             {agenda.data && appointments.length === 0 && overrides.length === 0 ? <EmptyState title={t("owner.agenda.empty")} /> : null}
 
@@ -177,7 +222,7 @@ export default function OwnerAgendaScreen() {
 
               return (
                 <AgendaCard
-                  actions={quickActions({ canConfirm: true, endsAt: appointment.endsAt, now: new Date(), status: appointment.status })}
+                  actions={quickActions({ canConfirm: true, endsAt: appointment.endsAt, now, status: appointment.status })}
                   appointmentId={appointment.id}
                   awaitingPrice={awaitingPrice(appointment)}
                   busy={busy}
@@ -186,8 +231,8 @@ export default function OwnerAgendaScreen() {
                   warning={marks.appointmentWarning(appointment.id)?.text}
                   key={appointment.id}
                   onComplete={() => update.mutate(completeInput(appointment))}
-                  onConfirm={() => (awaitingPrice(appointment) ? agreement.open(pricing(appointment), true) : update.mutate({ id: appointment.id, status: "confirmed" }))}
-                  onNoShow={() => update.mutate({ id: appointment.id, status: "no_show" })}
+                  onConfirm={() => (awaitingPrice(appointment) ? agreement.open(pricing(appointment), true) : update.mutate({ customerId: appointment.customerId, id: appointment.id, status: "confirmed" }))}
+                  onNoShow={() => update.mutate({ customerId: appointment.customerId, id: appointment.id, status: "no_show" })}
                   onOpen={() => setOpenId(appointment.id)}
                   packageName={appointment.packageName}
                   status={appointment.status}
@@ -227,10 +272,19 @@ export default function OwnerAgendaScreen() {
                 timeLabel: openStart.localTime,
               } : null}
               busy={busy}
-              onCancel={() => update.mutate({ id: openAppointment?.id ?? "", status: "cancelled" })}
+              onCancel={() => openAppointment && update.mutate({ customerId: openAppointment.customerId, id: openAppointment.id, status: "cancelled" })}
               onClose={() => setOpenId(null)}
               onCorrectPrice={() => openAppointment && agreement.open(pricing(openAppointment), false)}
+              onMove={() => {
+                if (!openAppointment || !openStart) return;
+                setOpenId(null);
+                router.push({
+                  params: { appointmentId: openAppointment.id, date: openStart.localDate, from: "agenda" },
+                  pathname: "/owner-move-appointment",
+                });
+              }}
               priceMessageUrl={openAppointment && openStart && awaitingPrice(openAppointment) ? priceOnRequestWhatsappUrl(t, { business: shopName, customerName: openAppointment.customerName, date: formatDateNumeric(openStart.localDate, language), phone: openAppointment.customerPhone, service: openAppointment.serviceNameSnapshot, time: openStart.localTime }) : null}
+              remindUrl={openAppointment && openStart ? reminderWhatsappUrl(t, openAppointment, openStart, now) : null}
               onOpenCustomer={() => {
                 const customerId = openAppointment?.customerId;
                 setOpenId(null);

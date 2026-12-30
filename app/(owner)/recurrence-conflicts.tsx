@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Linking, Text, View } from "react-native";
 
 import { EmptyState } from "../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { InfoHint } from "../../src/components/domain/InfoHint";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -77,7 +78,13 @@ export default function RecurrenceConflictsScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("owner.conflicts.back")} onBack={back} right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.conflicts.note")} header testID="conflicts-hint" title={t("owner.conflicts.title")} />} title={t("owner.conflicts.title")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.conflicts.loadError"))}</Text> : null}
+            {loadError ? (
+              <ErrorRetry
+                message={errorMessage(loadError, t, t("owner.conflicts.loadError"))}
+                onRetry={() => void (shop.error ? shop.refetch() : conflicts.refetch())}
+                testID="recurrence-conflicts-retry"
+              />
+            ) : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
             {(conflicts.data ?? []).map((conflict: RecurrenceConflict) => {
               const open = conflict.status === "open";
@@ -92,7 +99,7 @@ export default function RecurrenceConflictsScreen() {
                     {open ? (
                       <View className="flex-row flex-wrap gap-2">
                         <Button label={t("owner.conflicts.reschedule")} onPress={() => router.push({
-                          params: { professionalId: conflict.professionalId, professionalServiceId: conflict.professionalServiceId, conflictId: conflict.id, customerName: conflict.customerName, localStartTime: conflict.localStartTime, occurrenceDate: conflict.occurrenceDate, serviceName: conflict.serviceName },
+                          params: { conflictId: conflict.id },
                           pathname: "/conflict-reschedule",
                         })} size="sm" testID={`conflict-reschedule-${conflict.id}`} />
                         <Button disabled={resolve.isPending} label={t("owner.conflicts.dismiss")} onPress={() => resolve.mutate({ id: conflict.id })} size="sm" testID={`conflict-dismiss-${conflict.id}`} variant="outline" />

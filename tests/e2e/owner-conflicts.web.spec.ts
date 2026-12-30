@@ -82,7 +82,9 @@ test("Reschedule is the booking steps: date, time, review, then it books and ret
   const resolves = await openConflicts(page);
 
   await page.getByTestId(`conflict-reschedule-${OPEN}`).click();
-  await expect(page).toHaveURL(/\/conflict-reschedule/);
+  await expect(page).toHaveURL(/\/conflict-reschedule\?conflictId=/);
+  expect(page.url()).not.toContain("Ana");
+  expect(page.url()).not.toContain("customerName");
   await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 4 · Date");
   await expect(page.getByTestId("conflict-current")).toContainText("Ana Souza");
   await expect(page.getByTestId("month-calendar")).toBeVisible();
