@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,10 +7,11 @@ import { Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { AgendaCard } from "../../components/domain/AgendaCard";
+import { AgendaDayPicker } from "../../components/domain/AgendaDayPicker";
 import { AppointmentSheet } from "../../components/domain/AppointmentSheet";
-import { CalendarStrip } from "../../components/domain/CalendarStrip";
 import { DaySummaryCard } from "../../components/domain/DaySummaryCard";
 import { EmptyState } from "../../components/domain/EmptyState";
+import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { ScreenTopBar } from "../../components/domain/ScreenTopBar";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Toast } from "../../components/domain/Toast";
@@ -18,18 +19,22 @@ import { Button } from "../../components/ui/Button";
 import { Screen } from "../../components/ui/Screen";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { quickActions } from "./agenda-actions";
+import { agendaDatesQueryKey, agendaDateYears, listAgendaDates } from "./agenda-dates";
+import { invalidateAgendaEffects } from "./agenda-query-keys";
+import { reminderWhatsappUrl } from "./agenda-reminder";
+import { allPages } from "./all-pages";
 import { listMyProfessionalAgenda, setMyAppointmentStatus, type ProfessionalAgendaAppointment, type ProfessionalAppointmentStatus } from "./professional-agenda";
 import { setPackagePaid } from "../packages/api";
 import { PackagePaidPrompt } from "../packages/PackagePaidPrompt";
 import { shouldAskPackagePaid } from "../packages/rules";
 import { parseAgendaTarget } from "./agenda-target";
-import { groupByLocalDate, markAppointmentDays, pendingClosure } from "./agenda-view";
+import { groupByLocalDate, pendingClosure } from "./agenda-view";
 import { presetParams } from "../booking-type/presets";
 import { buildDayTimeline, nextBusyStartAfter } from "./day-slots";
 import { buildDaySummary } from "./day-summary";
 import { getAvailableSlots } from "../../features/availability/api";
+import { useBookingWindowDays } from "../availability/booking-window";
 import { cancelAppointment } from "./lifecycle";
-import { whatsappUrl } from "../../features/clients/format";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../features/professionals/api";
 import { getMyProfessionalReport } from "../../features/reports/api";
 import { errorMessage } from "../../i18n/errors";
@@ -39,15 +44,22 @@ import { OverrideDialog } from "../availability/OverrideDialog";
 import { usePriceAgreement } from "./use-price-agreement";
 import { useCurrentShop } from "../shops/CurrentShopProvider";
 import { useLanguage } from "../../i18n/use-language";
-import { buildCalendarStripDays } from "../../lib/dates/calendar-strip-days";
+import { addLocalDays } from "../../lib/dates/calendar-strip-days";
 import { formatDateNumeric } from "../../lib/i18n/format";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { useSupabaseSession } from "../../providers/AppProviders";
+import { useNow } from "../../lib/use-now";
 import { useRefreshAll } from "../../lib/use-refresh";
 import { useLinkMarks } from "../customers/use-link-marks";
 
-const DAYS_AHEAD = 30;
 const PENDING_DAYS_BACK = 30;
+
+function monthBounds(date: string) {
+  const month = date.slice(0, 7);
+  const [year, monthNumber] = month.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return { monthEnd: `${month}-${String(lastDay).padStart(2, "0")}`, monthStart: `${month}-01` };
+}
 
 export type ProfessionalAgendaMode = "professional" | "owner";
 
@@ -57,20 +69,34 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   const language = useLanguage();
   const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
-  const today = formatInstantInShopTime(new Date()).localDate;
+  const now = useNow();
+  const today = formatInstantInShopTime(now).localDate;
+  const windowDays = useBookingWindowDays();
+  const windowEnd = addLocalDays(today, windowDays);
   const [pickedDate, setPickedDate] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const selectedDate = pickedDate ?? today;
+  const withinBookingWindow = selectedDate >= today && selectedDate <= windowEnd;
+  const isBeyondWindow = selectedDate > windowEnd;
+  const { monthEnd, monthStart } = monthBounds(selectedDate);
 
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
-  const rangeEnd = useMemo(() => buildCalendarStripDays(new Date(), DAYS_AHEAD, language).at(-1)?.date ?? today, [language, today]);
-  const agenda = useQuery({
-    queryFn: () => listMyProfessionalAgenda(supabase, { limit: 100, offset: 0, rangeEnd, rangeStart: today }),
-    queryKey: ["professional-agenda", today, rangeEnd],
+  const dotYears = useMemo(() => agendaDateYears(selectedDate, today, true), [selectedDate, today]);
+  const dotDates = useQueries({
+    combine: (results) => [...new Set(results.flatMap((result) => result.data ?? []))].sort(),
+    queries: dotYears.map((year) => ({
+      queryFn: () => listAgendaDates(supabase, { targetShop: null, year }),
+      queryKey: agendaDatesQueryKey("mine", year),
+    })),
   });
-  const pendingStart = formatInstantInShopTime(new Date(Date.now() - PENDING_DAYS_BACK * 86_400_000)).localDate;
+  const beyondWindowDates = useMemo(() => dotDates.filter((d) => d > windowEnd), [dotDates, windowEnd]);
+  const agenda = useQuery({
+    queryFn: () => allPages((offset) => listMyProfessionalAgenda(supabase, { limit: 100, offset, rangeEnd: monthEnd, rangeStart: monthStart })),
+    queryKey: ["professional-agenda", monthStart, monthEnd],
+  });
+  const pendingStart = addLocalDays(today, -PENDING_DAYS_BACK);
   const pendingAgenda = useQuery({
-    queryFn: () => listMyProfessionalAgenda(supabase, { limit: 100, offset: 0, rangeEnd: today, rangeStart: pendingStart }),
+    queryFn: () => allPages((offset) => listMyProfessionalAgenda(supabase, { limit: 100, offset, rangeEnd: today, rangeStart: pendingStart })),
     queryKey: ["professional-agenda", "pending", pendingStart, today],
   });
   const services = useQuery({ queryFn: () => listMyProfessionalServices(supabase), queryKey: ["my-professional-services"] });
@@ -78,16 +104,16 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   // Free times come from the shortest service; the booking flow then offers only the services that fit the chosen time.
   const shortest = useMemo(() => [...activeServices].sort((a, b) => a.durationMinutes - b.durationMinutes)[0] ?? null, [activeServices]);
   const slots = useQuery({
-    enabled: Boolean(professional.data && shortest),
+    enabled: Boolean(professional.data && shortest) && withinBookingWindow,
     queryFn: () => getAvailableSlots(supabase, { professionalId: professional.data?.id ?? "", professionalServiceId: shortest?.professionalServiceId ?? "", localDate: selectedDate }),
     queryKey: ["professional-slots", professional.data?.id, shortest?.professionalServiceId, selectedDate],
   });
 
-  const pending = useMemo(() => pendingClosure(pendingAgenda.data ?? []), [pendingAgenda.data]);
+  const activeSlots = useMemo(() => (withinBookingWindow ? (slots.data ?? []) : []), [slots.data, withinBookingWindow]);
+  const pending = useMemo(() => pendingClosure(pendingAgenda.data ?? [], now), [now, pendingAgenda.data]);
   const grouped = useMemo(() => groupByLocalDate(agenda.data ?? []), [agenda.data]);
-  const days = useMemo(() => markAppointmentDays(buildCalendarStripDays(new Date(), DAYS_AHEAD, language), grouped), [grouped, language]);
-  const dayAppointments = grouped.get(selectedDate) ?? [];
-  const timeline = useMemo(() => buildDayTimeline(dayAppointments, slots.data ?? []), [dayAppointments, slots.data]);
+  const dayAppointments = useMemo(() => grouped.get(selectedDate) ?? [], [grouped, selectedDate]);
+  const timeline = useMemo(() => buildDayTimeline(dayAppointments, activeSlots, now), [activeSlots, dayAppointments, now]);
   const showEarned = selectedDate <= today;
   const router = useRouter();
   const { booked, date, moved, open } = useLocalSearchParams<{ booked?: string; date?: string; moved?: string; open?: string }>();
@@ -108,7 +134,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     queryFn: () => getMyProfessionalReport(supabase, selectedDate, selectedDate),
     queryKey: ["professional-report", selectedDate, selectedDate],
   });
-  const summary = useMemo(() => buildDaySummary(dayAppointments, slots.data ?? [], new Date()), [dayAppointments, slots.data]);
+  const summary = useMemo(() => buildDaySummary(dayAppointments, activeSlots, now), [activeSlots, dayAppointments, now]);
 
   const fail = (error: unknown, fallback: string) => setFeedback({ message: errorMessage(error, t, fallback), variant: "error" });
 
@@ -125,8 +151,8 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   }, [date, open]);
   const openAppointment = [...pending, ...dayAppointments].find((appointment) => appointment.id === openId) ?? null;
   const openStart = openAppointment ? formatInstantInShopTime(new Date(openAppointment.startsAt)) : null;
-  const openRemindUrl = openAppointment && openStart && new Date(openAppointment.startsAt) > new Date()
-    ? whatsappUrl(openAppointment.customerPhone, t("professional.agenda.remindMessage", { date: openStart.localDate, name: openAppointment.customerName, service: openAppointment.serviceNameSnapshot, time: openStart.localTime }))
+  const openRemindUrl = openAppointment && openStart
+    ? reminderWhatsappUrl(t, openAppointment, openStart, now)
     : null;
 
   // "Pacote pago?" (the owner serving as a professional only): asked once, when the first appointment of an unpaid package is completed.
@@ -136,35 +162,31 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     onError: (error) => fail(error, t("owner.packages.saveError")),
     onSettled: () => setAskPaid(null),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
+      invalidateAgendaEffects(queryClient, openAppointment?.customerId);
       void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
     },
   });
   const setStatus = useMutation({
-    mutationFn: (input: { ask?: { id: string; name: string }; id: string; status: ProfessionalAppointmentStatus }) => setMyAppointmentStatus(supabase, input.id, input.status),
+    mutationFn: (input: { ask?: { id: string; name: string }; customerId?: string | null; id: string; status: ProfessionalAppointmentStatus }) => setMyAppointmentStatus(supabase, input.id, input.status),
     onError: (error) => fail(error, t("professional.agenda.updateError")),
     onSuccess: (_data, input) => {
       if (input.ask) setAskPaid(input.ask);
       setFeedback({ message: t("professional.agenda.updated"), variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
+      invalidateAgendaEffects(queryClient, input.customerId ?? openAppointment?.customerId);
       void queryClient.invalidateQueries({ queryKey: ["professional-earnings"] });
-      void queryClient.invalidateQueries({ queryKey: ["professional-report"] });
+      void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
     },
   });
 
-  const refreshAgenda = () => {
-    void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
-    void queryClient.invalidateQueries({ queryKey: ["professional-slots"] });
-    void queryClient.invalidateQueries({ queryKey: ["professional-report"] });
-  };
-
   const cancel = useMutation({
-    mutationFn: (id: string) => cancelAppointment(supabase, id),
+    mutationFn: (input: { customerId?: string | null; id: string }) => cancelAppointment(supabase, input.id),
     onError: (error) => fail(error, t("professional.agenda.updateError")),
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       setOpenId(null);
       setFeedback({ message: t("professional.agenda.appointmentCancelled"), variant: "success" });
-      refreshAgenda();
+      invalidateAgendaEffects(queryClient, input.customerId);
+      void queryClient.invalidateQueries({ queryKey: ["professional-earnings"] });
+      void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
     },
   });
 
@@ -177,7 +199,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
 
   const renderAppointment = (appointment: ProfessionalAgendaAppointment, withDate = false) => {
     const startsAt = formatInstantInShopTime(new Date(appointment.startsAt));
-    const actions = quickActions({ canConfirm: true, endsAt: appointment.endsAt, now: new Date(), status: appointment.status });
+    const actions = quickActions({ canConfirm: true, endsAt: appointment.endsAt, now, status: appointment.status });
 
     return (
       <AgendaCard
@@ -186,16 +208,17 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
         awaitingPrice={awaitingPrice(appointment)}
         busy={busy}
         customerName={appointment.customerName}
-                  note={marks.appointment(appointment.id)}
-                  warning={marks.appointmentWarning(appointment.id)?.text}
+        note={marks.appointment(appointment.id)}
+        warning={marks.appointmentWarning(appointment.id)?.text}
         key={appointment.id}
         onComplete={() => setStatus.mutate({
           ask: shouldAskPackagePaid(appointment, profile?.role === "owner" ? "owner" : "professional") && appointment.customerPackageId ? { id: appointment.customerPackageId, name: appointment.packageName ?? "" } : undefined,
+          customerId: appointment.customerId,
           id: appointment.id,
           status: "completed",
         })}
-        onConfirm={() => (awaitingPrice(appointment) ? agreement.open(pricing(appointment), true) : setStatus.mutate({ id: appointment.id, status: "confirmed" }))}
-        onNoShow={() => setStatus.mutate({ id: appointment.id, status: "no_show" })}
+        onConfirm={() => (awaitingPrice(appointment) ? agreement.open(pricing(appointment), true) : setStatus.mutate({ customerId: appointment.customerId, id: appointment.id, status: "confirmed" }))}
+        onNoShow={() => setStatus.mutate({ customerId: appointment.customerId, id: appointment.id, status: "no_show" })}
         onOpen={() => setOpenId(appointment.id)}
         packageName={appointment.packageName}
         status={appointment.status}
@@ -211,23 +234,36 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
         <View className="items-center gap-4 p-5">
           <ScreenTopBar title={t("professional.agenda.title")} />
           {header}
-          {pending.length > 0 ? (
+          <View className="w-full max-w-[420px]">
+            <Button label={t("professional.agenda.book")} onPress={() => router.push((mode === "owner" ? "/book-type" : "/professional-book-type") as never)} testID="professional-new-booking" />
+          </View>
+          {pending.length > 0 || pendingAgenda.error ? (
             <View className="w-full max-w-[420px] gap-3" testID="professional-pending-closure">
               <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
                 {t("professional.agenda.pendingTitle")}
               </Text>
-              <Text className="text-sm font-sans text-neutral-600">{t("professional.agenda.pendingHint")}</Text>
+              {pending.length > 0 ? <Text className="text-sm font-sans text-neutral-600">{t("professional.agenda.pendingHint")}</Text> : null}
+              {pendingAgenda.error ? (
+                <ErrorRetry
+                  message={errorMessage(pendingAgenda.error, t, t("professional.agenda.loadError"))}
+                  onRetry={() => void pendingAgenda.refetch()}
+                  testID="professional-pending-retry"
+                />
+              ) : null}
               {pending.map((appointment) => renderAppointment(appointment, true))}
             </View>
           ) : null}
-          <View className="w-full">
-            <CalendarStrip days={days} onSelectDate={setPickedDate} selectedDate={selectedDate} />
+          <View className="w-full max-w-[420px]">
+            <AgendaDayPicker
+              beyondWindowDates={beyondWindowDates}
+              markedDates={dotDates}
+              maxDate={windowEnd}
+              onChange={setPickedDate}
+              selectedDate={selectedDate}
+              testID="professional-agenda-date"
+              today={today}
+            />
           </View>
-          {mode === "professional" ? (
-            <View className="w-full max-w-[420px]">
-              <Button label={t("professional.agenda.book")} onPress={() => router.push("/professional-book-type" as never)} testID="professional-new-booking" />
-            </View>
-          ) : null}
           <View className="w-full max-w-[420px]">
             <DaySummaryCard earnedCents={showEarned ? (earned.data?.days[0]?.earningsCents ?? 0) : null} summary={summary} testID="professional-day-summary" />
           </View>
@@ -235,11 +271,33 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
             <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
               {t("professional.agenda.slotsTitle")}
             </Text>
-            {agenda.isLoading || slots.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {agenda.error ? (
-              <Text className="text-sm font-sans text-danger-500">{errorMessage(agenda.error, t, t("professional.agenda.loadError"))}</Text>
+            {isBeyondWindow ? (
+              <Text className="text-sm font-sans text-neutral-600" testID="professional-beyond-window-hint">
+                {t("professional.agenda.beyondWindowHint")}
+              </Text>
             ) : null}
-            {!agenda.isLoading && !agenda.error && !slots.isLoading && timeline.length === 0 ? <EmptyState title={t("professional.agenda.noFreeSlots")} /> : null}
+            {agenda.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
+            {agenda.error ? (
+              <ErrorRetry
+                message={errorMessage(agenda.error, t, t("professional.agenda.loadError"))}
+                onRetry={() => void agenda.refetch()}
+                testID="professional-agenda-retry"
+              />
+            ) : null}
+            {withinBookingWindow && slots.isLoading ? <SkeletonBlock height={48} width={320} /> : null}
+            {withinBookingWindow && slots.error ? (
+              <ErrorRetry
+                message={errorMessage(slots.error, t, t("professional.agenda.loadError"))}
+                onRetry={() => void slots.refetch()}
+                testID="professional-slots-retry"
+              />
+            ) : null}
+            {!withinBookingWindow && !agenda.isLoading && !agenda.error && dayAppointments.length === 0 ? (
+              <EmptyState title={t("professional.agenda.noAppointmentsDay")} />
+            ) : null}
+            {withinBookingWindow && !agenda.isLoading && !agenda.error && !slots.isLoading && !slots.error && timeline.length === 0 ? (
+              <EmptyState title={t("professional.agenda.noFreeSlots")} />
+            ) : null}
             {timeline.map((entry) =>
               entry.kind === "appointment" ? (
                 renderAppointment(entry.appointment)
@@ -283,17 +341,24 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
               timeLabel: openStart.localTime,
             } : null}
             busy={busy}
-            onCancel={() => cancel.mutate(openAppointment?.id ?? "")}
+            onCancel={() => openAppointment && cancel.mutate({ customerId: openAppointment.customerId, id: openAppointment.id })}
             onClose={() => setOpenId(null)}
             onCorrectPrice={() => openAppointment && agreement.open(pricing(openAppointment), false)}
             priceMessageUrl={openAppointment && openStart && awaitingPrice(openAppointment) ? priceOnRequestWhatsappUrl(t, { business: shopName, customerName: openAppointment.customerName, date: formatDateNumeric(openStart.localDate, language), phone: openAppointment.customerPhone, service: openAppointment.serviceNameSnapshot, time: openStart.localTime }) : null}
-            onMove={mode === "owner" ? undefined : () => {
-              if (!openAppointment) return;
+            onMove={() => {
+              if (!openAppointment || !openStart) return;
               setOpenId(null);
-              router.push({
-                params: { appointmentId: openAppointment.id, professionalId: openAppointment.professionalId, professionalServiceId: openAppointment.professionalServiceId, customerName: openAppointment.customerName, serviceName: openAppointment.serviceNameSnapshot, startsAt: openAppointment.startsAt },
-                pathname: "/move-appointment",
-              });
+              if (mode === "owner") {
+                router.push({
+                  params: { appointmentId: openAppointment.id, date: openStart.localDate, from: "mine" },
+                  pathname: "/owner-move-appointment",
+                } as never);
+              } else {
+                router.push({
+                  params: { appointmentId: openAppointment.id, date: openStart.localDate },
+                  pathname: "/move-appointment",
+                });
+              }
             }}
             onOpenCustomer={() => {
               const customerId = openAppointment?.customerId;

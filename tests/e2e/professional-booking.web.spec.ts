@@ -48,6 +48,7 @@ async function mockProfessionalRest(page: Page, handler?: RestHandler) {
       return json(route, [{ active: true, professional_service_id: "bs1", duration_minutes: 30, price_cents: 4000, service_id: "s1", service_name: "Browser Cut" }]);
     }
     if (path.endsWith("/rpc/list_my_professional_agenda")) return json(route, []);
+    if (path.endsWith("/rpc/list_agenda_dates")) return json(route, []);
     if (path.endsWith("/schedule_overrides") && route.request().method() === "GET") return json(route, []);
     if (path.endsWith("/rpc/list_unavailable_dates")) return json(route, []);
     await route.abort();
@@ -204,7 +205,7 @@ test("a professional cancels an appointment after a second tap", async ({ page }
   await openProfessionalCard(page);
   await page.getByTestId("professional-cancel-appt-1").click();
   expect(cancelPayload).toBeNull();
-  await page.getByTestId("professional-cancel-appt-1").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect(page.getByText("Appointment cancelled.")).toBeVisible();
   expect(cancelPayload).toEqual({ appointment_id: "appt-1" });
 });
@@ -235,6 +236,7 @@ test("a professional moves an appointment: opens the calendar, picks the day, th
 
   // Like the customer's reschedule: date, then time, then review, with the step bar on top.
   await expect(page).toHaveURL(/\/move-appointment/);
+  expect(new URL(page.url()).searchParams.has("customerName")).toBe(false);
   await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 4 · Date");
   await expect(page.getByTestId("move-current")).toContainText("Ana Customer");
   await expect(page.getByTestId("month-calendar")).toBeVisible();
@@ -280,6 +282,7 @@ test("a failed move shows the error and goes back to the times", async ({ page }
 
   await expect(page.getByText("That time is no longer available.")).toBeVisible();
   await expect(page).toHaveURL(/\/move-appointment/);
+  expect(new URL(page.url()).searchParams.has("customerName")).toBe(false);
   await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 4 · Time");
 });
 

@@ -11,6 +11,7 @@ import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Toast } from "../../components/domain/Toast";
 import { Screen } from "../../components/ui/Screen";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
+import { invalidateAgendaEffects } from "../appointments/agenda-query-keys";
 import { endPackage, getCustomerPackage, setPackagePaid } from "./api";
 import { PackageDetail } from "./PackageDetail";
 import { errorMessage } from "../../i18n/errors";
@@ -33,7 +34,7 @@ export function PackageDetailScreen({ bookPath, role }: { bookPath: string; role
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["package-detail", id] });
     void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
-    void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+    invalidateAgendaEffects(queryClient);
   };
   const paid = useMutation({
     mutationFn: (value: boolean) => setPackagePaid(supabase, id ?? "", value),
