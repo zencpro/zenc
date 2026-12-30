@@ -614,7 +614,7 @@ export const pt: DeepStringRecord<typeof en> = {
   },
   hub: {
     all: "Todos",
-    backToHub: "Zenc",
+    backToHub: "Ver estabelecimentos na Zenc",
     businessLink: "Tem um negócio? Fale com a Zenc",
     categories: "Categorias",
     corrected: "Mostrando resultados para {{term}}",

@@ -252,4 +252,20 @@ test.describe("shop page back-to-hub link", () => {
     await page.goto("http://espaco-marina.localhost:4173/");
     await expect(page.getByTestId("back-to-hub")).toBeVisible();
   });
+
+  for (const address of ["http://espaco-marina.localhost:4173/login", "http://localhost:4173/login"]) {
+    test(`the sign-in screen has a way to the hub (${address})`, async ({ page }) => {
+      await page.route("**/rest/v1/**", (route) =>
+        json(route, new URL(route.request().url()).pathname.endsWith("/shops")
+          ? [{ categories: ["salon"], id: "11111111-1111-4111-8111-111111111111", name: "Espaço Marina", setup_completed_at: "2026-01-01T00:00:00Z", slug: "espaco-marina" }]
+          : []),
+      );
+      await page.setViewportSize({ height: 640, width: 320 });
+
+      await page.goto(address);
+      await page.getByTestId("login-back-to-hub").click();
+      await expect(page).toHaveURL("http://localhost:4173/");
+      await expect(page.getByTestId("hub-search-box")).toBeVisible();
+    });
+  }
 });

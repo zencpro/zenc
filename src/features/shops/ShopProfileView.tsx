@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import type { ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Image, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, Text, View } from "react-native";
 
 import { ProfessionalCard } from "../../components/domain/ProfessionalCard";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
@@ -24,10 +24,9 @@ import { listShopServiceOfferings, summarizeServicePrice } from "../services/ser
 import { useBack } from "../../lib/navigation/use-back";
 import { useRefresh } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
-import { shopBaseDomain } from "./host";
-import { hubUrl } from "./hub-url";
 import { SelfBookingOffNotice } from "./SelfBookingOff";
 import { shopPhotoUrl } from "./shop-photos";
+import { useOpenHub } from "./use-open-hub";
 import { useShopInfo } from "./use-shop-info";
 
 export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
@@ -59,13 +58,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
     if (highlightServiceId) tryScrollToService();
   });
 
-  const openHub = () => {
-    if (Platform.OS === "web" && typeof window !== "undefined") {
-      window.location.assign(hubUrl(shopBaseDomain(), window.location));
-    } else {
-      router.replace("/");
-    }
-  };
+  const openHub = useOpenHub();
 
   const services = useQuery({
     enabled: Boolean(shopId),
