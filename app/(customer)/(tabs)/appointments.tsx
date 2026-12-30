@@ -25,6 +25,7 @@ import { useOpenOnBusiness } from "../../../src/features/shops/open-on-business"
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
 import { buildCalendarStripDays } from "../../../src/lib/dates/calendar-strip-days";
+import { useConfirmation } from "../../../src/lib/use-confirmation";
 import { useNow } from "../../../src/lib/use-now";
 import { useRefresh } from "../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
@@ -55,7 +56,6 @@ function SignedInAgendaScreen() {
   const { supabase } = useSupabaseSession();
   const [segment, setSegment] = useState<"upcoming" | "history">("upcoming");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ message: string; variant: "success" | "error" } | null>(null);
   const router = useRouter();
   const { rescheduled } = useLocalSearchParams<{ rescheduled?: string }>();
@@ -88,13 +88,13 @@ function SignedInAgendaScreen() {
   const cancel = useMutation({
     mutationFn: (appointmentId: string) => cancelAppointment(supabase, appointmentId),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("appointments.cancelError")), variant: "error" }),
-    onSettled: () => setConfirmingId(null),
     onSuccess: () => {
       setSelectedId(null);
       setFeedback({ message: t("appointments.cancelled"), variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["my-appointments"] });
     },
   });
+  const cancelDialog = useConfirmation<string>(cancel.isPending);
 
   const addToCalendar = async (appointment: Appointment) => {
     const card = toCardProps(appointment);
@@ -171,7 +171,7 @@ function SignedInAgendaScreen() {
               <Button
                 disabled={!open}
                 label={t("appointments.cancel")}
-                onPress={() => setConfirmingId(appointment.id)}
+                onPress={() => cancelDialog.ask(appointment.id)}
                 testID={`appointment-cancel-${appointment.id}`}
                 variant="danger"
               />
@@ -265,13 +265,10 @@ function SignedInAgendaScreen() {
         busy={cancel.isPending}
         cancelLabel={t("confirm.cancelAppointment.keep")}
         confirmLabel={t("confirm.cancelAppointment.confirm")}
-        onCancel={() => setConfirmingId(null)}
-        onConfirm={() => {
-          if (!confirmingId || cancel.isPending) return;
-          cancel.mutate(confirmingId);
-        }}
+        onCancel={cancelDialog.cancel}
+        onConfirm={() => cancelDialog.confirm((appointmentId) => cancel.mutate(appointmentId, { onSettled: cancelDialog.cancel }))}
         title={t("confirm.cancelAppointment.title")}
-        visible={confirmingId !== null}
+        visible={cancelDialog.target !== null}
       />
     </Screen>
   );

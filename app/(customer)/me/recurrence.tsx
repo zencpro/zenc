@@ -44,6 +44,7 @@ import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../../src/lib/i18n/format";
 import { useBack } from "../../../src/lib/navigation/use-back";
 import { useStepBack } from "../../../src/lib/navigation/use-step-back";
+import { useConfirmation } from "../../../src/lib/use-confirmation";
 import { useNow } from "../../../src/lib/use-now";
 import { useRefreshAll } from "../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
@@ -71,7 +72,6 @@ export default function CustomerRecurrenceScreen() {
   const [startsAt, setStartsAt] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<RecurrenceRequest | null>(null);
-  const [cancelRequestTarget, setCancelRequestTarget] = useState<RecurrenceRequest | null>(null);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const pullRefresh = useRefreshAll();
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
@@ -144,9 +144,9 @@ export default function CustomerRecurrenceScreen() {
   const cancel = useMutation({
     mutationFn: (id: string) => cancelMyRecurrenceRequest(supabase, id),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("recurrence.sendError")), variant: "error" }),
-    onSettled: () => setCancelRequestTarget(null),
     onSuccess: refresh,
   });
+  const cancelRequestDialog = useConfirmation<RecurrenceRequest>(cancel.isPending);
 
   const requestCancellation = useMutation({
     mutationFn: (seriesId: string) => requestSeriesCancellation(supabase, seriesId),
@@ -183,7 +183,7 @@ export default function CustomerRecurrenceScreen() {
           {status === "active" || status === "cancel_requested" ? <Text className="text-xs font-sans text-neutral-600">{t("recurrence.noEnd")}</Text> : null}
           {status === "pending" ? (
             <View className="flex-row">
-              <Button disabled={cancel.isPending} label={t("recurrence.cancelRequest")} onPress={() => setCancelRequestTarget(request)} size="sm" testID={`my-request-cancel-${request.id}`} variant="outline" />
+              <Button disabled={cancel.isPending} label={t("recurrence.cancelRequest")} onPress={() => cancelRequestDialog.ask(request)} size="sm" testID={`my-request-cancel-${request.id}`} variant="outline" />
             </View>
           ) : null}
           {!muted && !here(request) ? (
@@ -221,8 +221,8 @@ export default function CustomerRecurrenceScreen() {
               <>
                 {shopId ? (bookingOff ? <SelfBookingOffNotice /> : !currentPlan ? <Button label={t("recurrence.request")} onPress={() => startFlow(false)} testID="recurrence-request" /> : null) : null}
                 {requests.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
-                {requests.error ? <ErrorRetry message={errorMessage(requests.error, t, t("errors.auth.generic"))} onRetry={() => void requests.refetch()} testID="recurrence-requests-retry" /> : null}
-                {requests.data && requests.data.length === 0 ? <EmptyState title={t("recurrence.empty")} /> : null}
+                {requests.error ? <ErrorRetry message={t("loadFailed.planRequests")} onRetry={() => void requests.refetch()} testID="recurrence-requests-retry" /> : null}
+                {!requests.error && requests.data && requests.data.length === 0 ? <EmptyState title={t("recurrence.empty")} /> : null}
                 {currentPlans.map((request) => requestCard(request, false))}
                 {history.length > 0 ? (
                   <View className="gap-3">
@@ -237,7 +237,7 @@ export default function CustomerRecurrenceScreen() {
               <>
                 <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.choosePlan")}</Text>
                 {plansLoading ? <SkeletonBlock height={72} width={320} /> : null}
-                {professionals.error ? <ErrorRetry message={errorMessage(professionals.error, t, t("errors.auth.generic"))} onRetry={() => void professionals.refetch()} testID="recurrence-plans-retry" /> : null}
+                {professionals.error ? <ErrorRetry message={t("loadFailed.plans")} onRetry={() => void professionals.refetch()} testID="recurrence-plans-retry" /> : null}
                 {!plansLoading && !professionals.error && offers.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("recurrence.noPlansShop")}</Text> : null}
                 {offers.map((candidate) => {
                   const value = planValue(t, candidate.priceCents, candidate.weeks);
@@ -329,13 +329,10 @@ export default function CustomerRecurrenceScreen() {
         busy={cancel.isPending}
         cancelLabel={t("confirm.cancelAppointment.keep")}
         confirmLabel={t("confirm.cancelRequest.confirm")}
-        onCancel={() => setCancelRequestTarget(null)}
-        onConfirm={() => {
-          if (!cancelRequestTarget || cancel.isPending) return;
-          cancel.mutate(cancelRequestTarget.id);
-        }}
+        onCancel={cancelRequestDialog.cancel}
+        onConfirm={() => cancelRequestDialog.confirm((request) => cancel.mutate(request.id, { onSettled: cancelRequestDialog.cancel }))}
         title={t("confirm.cancelRequest.title")}
-        visible={cancelRequestTarget !== null}
+        visible={cancelRequestDialog.target !== null}
       />
     </Screen>
   );

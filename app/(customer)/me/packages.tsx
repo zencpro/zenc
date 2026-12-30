@@ -54,7 +54,7 @@ export default function CustomerPackagesScreen() {
                 <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("packages.customer.offers")}</Text>
                 {offers.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
                 {offers.error ? <ErrorRetry message={errorMessage(offers.error, t, t("packages.customer.loadError"))} onRetry={() => void offers.refetch()} testID="packages-offers-retry" /> : null}
-                {offers.data?.length === 0 ? <EmptyState title={t("packages.customer.emptyCatalogue")} /> : null}
+                {!offers.error && offers.data?.length === 0 ? <EmptyState title={t("packages.customer.emptyCatalogue")} /> : null}
                 {bookingOff ? <SelfBookingOffNotice /> : null}
                 {offers.data?.map((pkg) => <PackageCard key={pkg.id} onRequest={bookingOff ? undefined : () => router.push(`/me/package-request?packageId=${pkg.id}` as never)} pkg={pkg} />)}
               </>
@@ -63,7 +63,7 @@ export default function CustomerPackagesScreen() {
             <Text accessibilityRole="header" className="pt-2 text-xl font-display-semibold text-ink">{t("packages.customer.mine")}</Text>
             {mine.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
             {mine.error ? <ErrorRetry message={errorMessage(mine.error, t, t("packages.customer.loadError"))} onRetry={() => void mine.refetch()} testID="packages-mine-retry" /> : null}
-            {mine.data?.length === 0 ? <EmptyState title={t("packages.customer.emptyMine")} /> : null}
+            {!mine.error && mine.data?.length === 0 ? <EmptyState title={t("packages.customer.emptyMine")} /> : null}
             {current.map((sold) => <SoldPackageCard key={sold.id} onPress={() => open(sold.id)} showCustomer={false} showPayment={false} sold={sold} />)}
             {history.length > 0 ? (
               <>
