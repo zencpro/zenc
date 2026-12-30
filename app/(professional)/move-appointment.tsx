@@ -22,16 +22,10 @@ import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
 import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
+import { isRealDate } from "../../src/lib/dates/real-date";
 
 function param(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function isValidDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
 }
 
 // The professional's move: loads the appointment by id so no customer data lives in the URL.
@@ -39,7 +33,7 @@ export default function MoveAppointmentScreen() {
   const params = useLocalSearchParams<{ appointmentId?: string; date?: string }>();
   const appointmentId = param(params.appointmentId);
   const date = param(params.date);
-  const validDate = isValidDate(date);
+  const validDate = isRealDate(date);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { t } = useTranslation();

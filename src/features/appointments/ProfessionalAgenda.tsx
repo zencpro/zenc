@@ -204,7 +204,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   });
 
 
-  const agreement = usePriceAgreement(t, [["professional-agenda"], ["owner-agenda"]], () => setOpenId(null));
+  const agreement = usePriceAgreement(t, () => setOpenId(null));
   const marks = useLinkMarks();
   const shopName = useCurrentShop().shop?.name ?? "";
   const pricing = (appointment: ProfessionalAgendaAppointment) => ({ durationMinutes: appointment.serviceDurationMinutesSnapshot, id: appointment.id, priceCents: appointment.servicePriceCentsSnapshot, serviceName: appointment.serviceNameSnapshot });

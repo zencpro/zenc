@@ -104,9 +104,11 @@ export default function OwnerAgendaScreen() {
   const pickFromStrip = (value: string) => {
     setPickedDate(value === today ? null : value);
     setPagination({ day: value, offset: 0 });
+    setOpenId(null);
   };
   const pickManualDate = (value: string) => {
     setPickedDate(value);
+    setOpenId(null);
     setPagination({ day: value, offset: 0 });
   };
   const [view, setView] = useState<AgendaView>("day");
@@ -167,7 +169,7 @@ export default function OwnerAgendaScreen() {
       void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
     },
   });
-  const agreement = usePriceAgreement(t, [["owner-agenda"]], () => setOpenId(null));
+  const agreement = usePriceAgreement(t, () => setOpenId(null));
   const pricing = (appointment: (typeof appointments)[number]) => ({ durationMinutes: appointment.serviceDurationMinutesSnapshot, id: appointment.id, priceCents: appointment.servicePriceCentsSnapshot, serviceName: appointment.serviceNameSnapshot });
   const completeInput = (appointment: (typeof appointments)[number]) => ({
     ask: shouldAskPackagePaid(appointment, "owner") && appointment.customerPackageId ? { id: appointment.customerPackageId, name: appointment.packageName ?? "" } : undefined,
@@ -202,6 +204,10 @@ export default function OwnerAgendaScreen() {
     if (target.open) setOpenId(target.open);
     router.setParams({ date: undefined, open: undefined });
   }, [dateParam, openParam]);
+  // The list loaded without the linked appointment: forget it, so it never opens later by surprise.
+  useEffect(() => {
+    if (openId && !openAppointment && agenda.isSuccess && !agenda.isFetching) setOpenId(null);
+  }, [agenda.isFetching, agenda.isSuccess, openAppointment, openId]);
   const openStart = openAppointment ? formatInstantInShopTime(new Date(openAppointment.startsAt)) : null;
   const overrides = agenda.data?.overrides ?? [];
   const busy = update.isPending;

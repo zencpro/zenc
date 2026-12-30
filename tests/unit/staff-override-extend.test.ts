@@ -18,7 +18,7 @@ describe("a longer appointment that touches the next one", () => {
 
   it("asks before extending, and extends once confirmed", async () => {
     jest.mocked(setAppointmentPrice).mockRejectedValueOnce(new BookingConfirmationError(["occupied"])).mockResolvedValue({} as never);
-    const { result } = await renderHook(() => usePriceAgreement(t, [["owner-agenda"]]), { wrapper });
+    const { result } = await renderHook(() => usePriceAgreement(t), { wrapper });
 
     await act(async () => result.current.open(appointment, false));
     await act(async () => result.current.submit({ durationMinutes: 60, priceCents: 7000 }));
@@ -33,7 +33,7 @@ describe("a longer appointment that touches the next one", () => {
 
   it("dismissing the question changes nothing", async () => {
     jest.mocked(setAppointmentPrice).mockRejectedValue(new BookingConfirmationError(["occupied"]));
-    const { result } = await renderHook(() => usePriceAgreement(t, [["owner-agenda"]]), { wrapper });
+    const { result } = await renderHook(() => usePriceAgreement(t), { wrapper });
 
     await act(async () => result.current.open(appointment, false));
     await act(async () => result.current.submit({ durationMinutes: 60, priceCents: 7000 }));

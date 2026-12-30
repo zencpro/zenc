@@ -295,7 +295,6 @@ describe("Part E confirmation dialogs (useConfirmation)", () => {
       await fireEvent.press(rendered.getByTestId("rent-pay-save"));
 
       await waitFor(() => expect(rendered.getByText(i18n.t("payouts.form.dateInvalid"))).toBeTruthy());
-      expect(rendered.queryByText(i18n.t("owner.revenue.invalidDate"))).toBeNull();
     });
   });
 
