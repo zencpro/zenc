@@ -15,6 +15,7 @@ const ENV: Record<string, string> = {
 type Setup = {
   authUser?: Record<string, unknown> | null;
   deleteStatus?: number;
+  env?: Record<string, string>;
   inviteBody?: unknown;
   inviteStatus?: number;
   owner?: boolean;
@@ -25,11 +26,11 @@ type Setup = {
   memberStatus?: number;
 };
 
-function setup({ authUser = null, deleteStatus = 200, inviteBody, inviteStatus = 200, owner = true, professional = { active: true, id: ID, shop_id: SHOP, user_id: null }, team = { result: "new_account" }, member = true, memberStatus = 201 }: Setup = {}) {
-  const calls: Array<{ body?: string; method: string; url: string }> = [];
-  const fetchFn = jest.fn(async (url: string, init: { body?: string; method?: string } = {}) => {
+function setup({ authUser = null, deleteStatus = 200, env = {}, inviteBody, inviteStatus = 200, owner = true, professional = { active: true, id: ID, shop_id: SHOP, user_id: null }, team = { result: "new_account" }, member = true, memberStatus = 201 }: Setup = {}) {
+  const calls: Array<{ apikey?: string; body?: string; method: string; url: string }> = [];
+  const fetchFn = jest.fn(async (url: string, init: { body?: string; headers?: Record<string, string>; method?: string } = {}) => {
     const method = init.method ?? "GET";
-    calls.push({ body: init.body, method, url });
+    calls.push({ apikey: init.headers?.apikey, body: init.body, method, url });
     const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
     if (url === "http://api/auth/v1/user") return reply(200, { id: "owner" });
@@ -52,7 +53,7 @@ function setup({ authUser = null, deleteStatus = 200, inviteBody, inviteStatus =
   const run = (body: Record<string, unknown>) =>
     handleInvite(
       new Request("http://fn/invite-professional", { body: JSON.stringify(body), headers: { Authorization: "Bearer owner-jwt" }, method: "POST" }),
-      { env: (name) => ENV[name], fetch: fetchFn as never },
+      { env: (name) => ({ ...ENV, ...env })[name], fetch: fetchFn as never },
     );
   const index = (match: (call: { method: string; url: string }) => boolean) => calls.findIndex(match);
   const isInvite = (c: { url: string }) => c.url.startsWith("http://api/auth/v1/invite");
@@ -315,5 +316,14 @@ describe("cancelling an invite to a new e-mail", () => {
 
     expect((await run({ action: "cancel", userId: USER })).status).toBe(403);
     expect(calls.some(isDelete)).toBe(false);
+  });
+});
+
+describe("invite-professional, API keys", () => {
+  it("never sends a legacy key when the platform gives the current ones", async () => {
+    const { calls, run } = setup({ env: { SUPABASE_PUBLISHABLE_KEYS: '{"default":"sb_publishable_test"}', SUPABASE_SECRET_KEYS: '{"default":"sb_secret_test"}' } });
+
+    expect((await run({ email: "ana@example.com", professionalId: ID })).status).toBe(200);
+    expect(new Set(calls.map((call) => call.apikey))).toEqual(new Set(["sb_publishable_test", "sb_secret_test"]));
   });
 });

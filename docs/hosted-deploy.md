@@ -36,7 +36,7 @@
    `<dev address>/robots.txt` says `Disallow: /`. Production never gets any of the three. **Known risk:** Resend's free 100 e-mails/day is shared
    by dev and production, so abuse of the public dev site (sign-ups, password recovery) could exhaust production e-mail for the day. Mitigations:
    the 1-minute per-address limit and, when real businesses start, a separate quota for production.
-7. Create the dev test business once (the owner's own shell, service-role key pasted by them):
+7. Create the dev test business once (the owner's own shell, secret key, `sb_secret_...`, pasted by them):
 
    ```bash
    read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY
@@ -98,7 +98,9 @@ production run) is section 6 of the spec; each plan repeats the items it needs.
 ## 0c. Function secrets (set once per Supabase project: `zenc-dev` AND `zenc-prod`)
 
 Dashboard > Edge Functions > Secrets, or `npx supabase secrets set --project-ref <REF> NAME=value ...` typed by the owner. They never
-travel through the repo or CI. `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected by the platform.
+travel through the repo or CI. `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`
+(JSON by key name; the functions use `default`) are injected by the platform. The legacy `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`,
+retired by Supabase in early 2027, are read only where the new ones are missing (`supabase/functions/_shared/api-keys.ts`).
 
 | Secret | `zenc-dev` | `zenc-prod` |
 |---|---|---|
@@ -259,7 +261,7 @@ row is merged into the account's own row if one exists). Turn it off again if co
   `0083` (plan 1) nothing called `dispatch-notifications`: it was only run by hand, so no push or reminder e-mail would leave a
   hosted project. `0083` adds the job `zenc-dispatch-notifications` (every minute, `pg_net`) that calls the function with
   `Authorization: Bearer <DISPATCH_TOKEN>`; the URL and the token come from Supabase Vault (`dispatch_url`, `dispatch_token`,
-  filled from `[remotes.*.db.vault]` by `db push`). The service-role bearer is still accepted for manual calls; the anon key gets 401.
+  filled from `[remotes.*.db.vault]` by `db push`). The secret-key bearer is still accepted for manual calls; the publishable key gets 401.
 
 ## 6. Smoke test on hosted
 

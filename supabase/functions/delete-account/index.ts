@@ -1,3 +1,4 @@
+import { publishableKey, secretKey } from "../_shared/api-keys.ts";
 import { createReporter, withMonitoring } from "../_shared/monitoring.ts";
 
 declare const Deno: {
@@ -35,8 +36,8 @@ Deno.serve(withMonitoring(async (request) => {
   if (!authorization) return json(401, { code: "UNAUTHENTICATED" });
 
   const url = requiredEnv("SUPABASE_URL");
-  const anonKey = requiredEnv("SUPABASE_ANON_KEY");
-  const serviceKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = publishableKey((name) => Deno.env.get(name));
+  const serviceKey = secretKey((name) => Deno.env.get(name));
 
   const userResponse = await fetch(`${url}/auth/v1/user`, {
     headers: { apikey: anonKey, Authorization: authorization },

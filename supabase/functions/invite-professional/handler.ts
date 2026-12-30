@@ -1,3 +1,4 @@
+import { publishableKey, secretKey } from "../_shared/api-keys.ts";
 import { buildShopUrl, DEFAULT_SHOP_URL_TEMPLATE } from "../_shared/shop-url.ts";
 
 // Split from index.ts (which owns Deno.serve) so the logic runs under Jest with an injected fetch and env.
@@ -66,8 +67,8 @@ export async function handleInvite(request: Request, { env, fetch }: Deps): Prom
   }
 
   const url = requiredEnv("SUPABASE_URL");
-  const anonKey = requiredEnv("SUPABASE_ANON_KEY");
-  const serviceKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = publishableKey(env);
+  const serviceKey = secretKey(env);
   const service = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" };
   const caller = { apikey: anonKey, Authorization: authorization, "Content-Type": "application/json" };
   const failed = () => json(500, { code: "INVITE_FAILED" });

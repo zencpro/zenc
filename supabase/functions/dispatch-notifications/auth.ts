@@ -1,5 +1,5 @@
-// Only the scheduler may drain the outbox; the anon key ships inside the app. Two credentials are accepted: the service-role key
-// (manual calls) and DISPATCH_TOKEN (the pg_cron job), so the service-role key never has to sit in Vault or in GitHub.
+// Only the scheduler may drain the outbox; the publishable key ships inside the app. Two credentials are accepted: the secret key
+// (manual calls) and DISPATCH_TOKEN (the pg_cron job), so the secret key never has to sit in Vault or in GitHub.
 // Compared in constant time so the response time does not leak how much of a key matched.
 function matches(authorization: string | null, key: string) {
   const expected = `Bearer ${key}`;
