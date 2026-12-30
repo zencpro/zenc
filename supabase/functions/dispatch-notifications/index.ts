@@ -4,6 +4,7 @@ import type { ClaimedNotification, Message, WebSubscription } from "./dispatch.t
 import { createResendSender } from "./resend.ts";
 import type { OutgoingEmail } from "./resend.ts";
 import { createWebSender } from "./web-push-lib.ts";
+import { secretKey } from "../_shared/api-keys.ts";
 import { createReporter, withMonitoring } from "../_shared/monitoring.ts";
 import { buildShopUrl, DEFAULT_SHOP_URL_TEMPLATE } from "../_shared/shop-url.ts";
 
@@ -24,7 +25,7 @@ function requiredEnv(name: string) {
 
 async function supabaseRpc(name: string, body: Record<string, unknown>) {
   const url = requiredEnv("SUPABASE_URL");
-  const key = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+  const key = secretKey((name) => Deno.env.get(name));
   const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: {
@@ -91,7 +92,7 @@ const dispatchRows = createDispatcher({
 
 async function dispatch(request: Request) {
   if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-  if (!isServiceRequest(request.headers.get("Authorization"), requiredEnv("SUPABASE_SERVICE_ROLE_KEY"), dispatchToken(Deno.env.get("DISPATCH_TOKEN")))) {
+  if (!isServiceRequest(request.headers.get("Authorization"), secretKey((name) => Deno.env.get(name)), dispatchToken(Deno.env.get("DISPATCH_TOKEN")))) {
     return new Response("Unauthorized", { status: 401 });
   }
 

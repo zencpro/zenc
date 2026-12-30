@@ -1,7 +1,7 @@
 # Security boundaries
 
 - Expo receives only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-- `SUPABASE_SERVICE_ROLE_KEY` is allowed only in backend Edge Functions and is never read by app code.
+- The secret key (`SUPABASE_SECRET_KEYS`, legacy `SUPABASE_SERVICE_ROLE_KEY`) is allowed only in backend Edge Functions and is never read by app code.
 - PostgreSQL derives actor identity from `auth.uid()`; client role flags do not grant owner access.
 - Direct reads of schedules, appointments, recurrence data, notification data, and outbox data are restricted by grants/RLS. Narrow security-definer RPCs expose only the fields required by each flow.
 - Push delivery is asynchronous. The service-role dispatcher claims rows, retries bounded failures, and deactivates invalid Expo tokens without changing appointment state.

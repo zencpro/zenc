@@ -47,9 +47,8 @@ Then wait two minutes: `select status_code, left(content, 80) from net._http_res
 ## S4b: key model
 
 Supabase projects expose a legacy JWT `service_role` key and newer `sb_secret_...` keys. `dispatch-notifications` compares the bearer
-with `SUPABASE_SERVICE_ROLE_KEY` as the platform injects it. Check (Dashboard > Edge Functions > Secrets lists the injected names) that
-`SUPABASE_SERVICE_ROLE_KEY` exists. The cron path does not depend on it (it uses `DISPATCH_TOKEN`); `scripts/create-shop.mjs` does,
-so run it once against dev with the key the Dashboard calls the service-role key. If it answers 401, use the legacy JWT key or adapt the script.
+with the secret key the platform injects (`SUPABASE_SECRET_KEYS`, else the legacy variable). The cron path does not depend on it (it uses
+`DISPATCH_TOKEN`). `scripts/create-shop.mjs` works with an `sb_secret_...` key: run on dev on 2026-12-29.
 
 ## S4c: source maps
 
