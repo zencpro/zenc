@@ -312,7 +312,7 @@ export const en = {
       weekdayTitle: "Choose the day of the week",
     },
     endPlan: "End plan",
-    endPlanBody: "Its future appointments will be cancelled and the customer will no longer have the plan.",
+    endPlanBody: "Future appointments will be cancelled.",
     endPlanTitle: "End this plan?",
     myPlansTitle: "Active plans",
     noEnd: "No end date: it stays active until cancelled.",
@@ -1056,6 +1056,7 @@ export const en = {
       removeStandard: "Remove standard",
       doneBy: "Done by: {{names}}",
       noOne: "No professional does this service",
+      empty: "No services yet.",
       standardBadge: "Standard",
       add: "Add service",
       descriptionLabel: "Description (optional)",
@@ -1086,6 +1087,7 @@ export const en = {
     },
     recurring: {
       activeSection: "Active",
+      emptyActive: "No active or ended plans yet.",
       endedBadge: "Ended",
       endedSection: "Ended",
       reactivate: "Reactivate",
@@ -1343,6 +1345,8 @@ export const en = {
       freeSlot: "Free",
       hasAccount: "Has an account",
       noFreeSlots: "No free times this day.",
+      noAppointmentsDay: "No appointments on this day.",
+      beyondWindowHint: "Outside the booking window — existing appointments only.",
       slotsTitle: "Day schedule",
       walkIn: "Walk-in",
       complete: "Mark completed",
@@ -1371,6 +1375,88 @@ export const en = {
       saveError: "Unable to save your profile.",
       serviceLine: "{{duration}} min · {{price}}",
       title: "My profile",
+    },
+  },
+  agenda: {
+    backToToday: "Back to today",
+    datePickerLabel: "Agenda date",
+  },
+  confirm: {
+    cancelAppointment: {
+      title: "Cancel this appointment?",
+      bodyStaff: "The time slot is freed. If the customer has an account, they are notified.",
+      bodyCustomer: "The time slot will be freed and the business will be notified.",
+      confirm: "Cancel appointment",
+      keep: "Back",
+    },
+    deletePayout: {
+      title: "Delete this payout?",
+      body: "The amount returns to the professional's open balance.",
+    },
+    removeRent: {
+      title: "Remove this payment?",
+      body: "It will be removed from this period's rent payments.",
+    },
+    removePeriod: {
+      title: "Remove this period?",
+      body: "{{weekday}} · {{start}}–{{end}} will stop applying weekly.",
+    },
+    removeOverride: {
+      title: "Remove this override?",
+      body: "{{date}} · {{kind}} · {{time}} will stop applying to the agenda.",
+    },
+    removeAbsence: {
+      title: "Remove this absence?",
+      body: "{{date}} · {{time}} will stop blocking your agenda.",
+    },
+    removeLunch: {
+      title: "Remove lunch break?",
+      body: "Times in this range become available for booking again.",
+    },
+    deactivateSeries: {
+      title: "Deactivate this plan?",
+      body: "Appointments already booked stay. New ones stop being created until you reactivate the plan.",
+    },
+    cancelOccurrence: {
+      title: "Cancel occurrence?",
+      body: "The {{date}} appointment of this plan will be cancelled.",
+      confirm: "Cancel occurrence",
+    },
+    cancelRequest: {
+      title: "Cancel plan request?",
+      body: "The pending request will be cancelled and removed for the business.",
+      confirm: "Cancel request",
+    },
+    deactivateService: {
+      title: "Deactivate this service?",
+      body: "It will no longer appear for new bookings. History is kept.",
+    },
+    deactivatePackage: {
+      title: "Deactivate this package?",
+      body: "It will no longer be offered for sale. Sold packages stay active.",
+    },
+    deactivatePlan: {
+      title: "Deactivate this plan?",
+      body: "It will no longer be offered for new requests. Active plans continue.",
+    },
+    deactivateProfessional: {
+      title: "Deactivate this professional?",
+      body: "They will no longer appear for new bookings. History is kept.",
+    },
+    deleteAccount: {
+      title: "Delete your account?",
+    },
+    rejectRequest: {
+      title: "Decline this request?",
+      body: "The request will be closed and the customer will be notified.",
+    },
+    acceptCancellation: {
+      title: "Accept cancellation?",
+      body: "Future appointments will be cancelled and the customer will leave the plan.",
+    },
+    reopenDate: {
+      title: "Reopen this date?",
+      body: "{{date}} will accept bookings again per team hours.",
     },
   },
   errors: {

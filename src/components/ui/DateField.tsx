@@ -12,10 +12,13 @@ import { formatDateNumeric } from "../../lib/i18n/format";
 
 export type DateFieldProps = {
   disabledDates?: readonly string[];
+  hideLabel?: boolean;
   label: string;
+  markedDates?: readonly string[];
   max?: string;
   min?: string;
   onChange: (date: string) => void;
+  selectableDates?: readonly string[];
   step?: StepUnit;
   testID: string;
   value: string;
@@ -25,7 +28,7 @@ const PREVIOUS = { day: "dateField.previousDay", month: "dateField.previousMonth
 const NEXT = { day: "dateField.nextDay", month: "dateField.nextMonth", week: "dateField.nextWeek" } as const;
 
 // `‹ 15/10/2026 ›`: the arrows move one step (a day, a week or a month) and never open anything; tapping the date opens a calendar.
-export function DateField({ disabledDates, label, max, min, onChange, step = "day", testID, value }: DateFieldProps) {
+export function DateField({ disabledDates, hideLabel = false, label, markedDates, max, min, onChange, selectableDates, step = "day", testID, value }: DateFieldProps) {
   const colors = useColors();
   const { t } = useTranslation();
   const language = useLanguage();
@@ -39,7 +42,7 @@ export function DateField({ disabledDates, label, max, min, onChange, step = "da
 
   return (
     <View className="gap-1">
-      <Text className="text-sm font-sans-medium text-neutral-700">{label}</Text>
+      {hideLabel ? null : <Text className="text-sm font-sans-medium text-neutral-700">{label}</Text>}
       <View className="h-input-height flex-row items-center rounded-xl border border-neutral-200 bg-surface px-1" testID={`${testID}-box`}>
         <Pressable accessibilityLabel={t(PREVIOUS[step])} accessibilityRole="button" accessibilityState={{ disabled: !canGoBack }} className={`${arrow} ${canGoBack ? "" : "opacity-30"}`} disabled={!canGoBack} onPress={() => onChange(previous)} testID={`${testID}-prev`}>
           <ChevronLeft color={colors.ink} size={20} />
@@ -53,6 +56,7 @@ export function DateField({ disabledDates, label, max, min, onChange, step = "da
       </View>
       <CalendarPopup
         disabledDates={disabledDates}
+        markedDates={markedDates}
         max={max}
         min={min}
         onClose={() => setOpen(false)}
@@ -60,6 +64,7 @@ export function DateField({ disabledDates, label, max, min, onChange, step = "da
           setOpen(false);
           onChange(date);
         }}
+        selectableDates={selectableDates}
         title={label}
         value={value}
         visible={open}

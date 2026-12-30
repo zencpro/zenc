@@ -53,6 +53,12 @@ describe("parentOf", () => {
     expect(parentOf("/owner-notifications")).toBe("/agenda");
   });
 
+  it("owner move goes back to the agenda it came from", () => {
+    expect(parentOf("/owner-move-appointment")).toBe("/agenda");
+    expect(parentOf("/owner-move-appointment", { from: "agenda" })).toBe("/agenda");
+    expect(parentOf("/owner-move-appointment", { from: "mine" })).toBe("/my-professional-agenda");
+  });
+
   it("booking steps go back one step keeping the choices made so far", () => {
     const params = { professionalId: "b1", professionalServiceId: "bs1", localDate: "2026-11-02", shopId: "s1" };
 

@@ -311,7 +311,7 @@ export const es: DeepStringRecord<typeof en> = {
       weekdayTitle: "Elige el día de la semana",
     },
     endPlan: "Terminar plan",
-    endPlanBody: "Sus citas futuras se cancelarán y el cliente dejará de tener el plan.",
+    endPlanBody: "Sus citas futuras serán canceladas.",
     endPlanTitle: "¿Terminar este plan?",
     myPlansTitle: "Planes activos",
     noEnd: "Sin fecha de fin: sigue activo hasta ser cancelado.",
@@ -1055,6 +1055,7 @@ export const es: DeepStringRecord<typeof en> = {
       removeStandard: "Quitar estándar",
       doneBy: "Lo hace: {{names}}",
       noOne: "Ningún profesional hace este servicio",
+      empty: "Aún no hay servicios.",
       standardBadge: "Estándar",
       add: "Añadir servicio",
       descriptionLabel: "Descripción (opcional)",
@@ -1085,6 +1086,7 @@ export const es: DeepStringRecord<typeof en> = {
     },
     recurring: {
       activeSection: "Activos",
+      emptyActive: "Aún no hay planes activos ni finalizados.",
       endedBadge: "Terminado",
       endedSection: "Terminados",
       reactivate: "Reactivar",
@@ -1342,6 +1344,8 @@ export const es: DeepStringRecord<typeof en> = {
       freeSlot: "Libre",
       hasAccount: "Tiene cuenta",
       noFreeSlots: "No hay horarios libres este día.",
+      noAppointmentsDay: "No hay citas este día.",
+      beyondWindowHint: "Fuera de la ventana de reservas — solo citas ya marcadas.",
       slotsTitle: "Agenda del día",
       walkIn: "Sin registro",
       complete: "Marcar completado",
@@ -1370,6 +1374,88 @@ export const es: DeepStringRecord<typeof en> = {
       saveError: "No se pudo guardar tu perfil.",
       serviceLine: "{{duration}} min · {{price}}",
       title: "Mi perfil",
+    },
+  },
+  agenda: {
+    backToToday: "Volver a hoy",
+    datePickerLabel: "Fecha de la agenda",
+  },
+  confirm: {
+    cancelAppointment: {
+      title: "¿Cancelar esta cita?",
+      bodyStaff: "El horario queda libre. Si el cliente tiene cuenta, se le avisa.",
+      bodyCustomer: "El horario quedará libre y el establecimiento será avisado.",
+      confirm: "Cancelar cita",
+      keep: "Volver",
+    },
+    deletePayout: {
+      title: "¿Eliminar este pago?",
+      body: "El importe vuelve al saldo pendiente del profesional.",
+    },
+    removeRent: {
+      title: "¿Quitar este pago?",
+      body: "Dejará de aparecer en los pagos de alquiler del período.",
+    },
+    removePeriod: {
+      title: "¿Quitar este período?",
+      body: "{{weekday}} · {{start}}–{{end}} dejará de aplicarse cada semana.",
+    },
+    removeOverride: {
+      title: "¿Quitar esta excepción?",
+      body: "{{date}} · {{kind}} · {{time}} dejará de aplicarse en la agenda.",
+    },
+    removeAbsence: {
+      title: "¿Quitar esta ausencia?",
+      body: "{{date}} · {{time}} dejará de bloquear tu agenda.",
+    },
+    removeLunch: {
+      title: "¿Quitar pausa para almorzar?",
+      body: "Los horarios de ese intervalo vuelven a estar disponibles.",
+    },
+    deactivateSeries: {
+      title: "¿Desactivar este plan?",
+      body: "Las citas ya reservadas se mantienen. Dejarán de crearse nuevas hasta que reactives el plan.",
+    },
+    cancelOccurrence: {
+      title: "¿Cancelar fecha?",
+      body: "La cita del {{date}} de este plan será cancelada.",
+      confirm: "Cancelar fecha",
+    },
+    cancelRequest: {
+      title: "¿Cancelar solicitud de plan?",
+      body: "La solicitud pendiente se cancelará y dejará de aparecer para el establecimiento.",
+      confirm: "Cancelar solicitud",
+    },
+    deactivateService: {
+      title: "¿Desactivar este servicio?",
+      body: "Dejará de aparecer para nuevas citas. El historial se conserva.",
+    },
+    deactivatePackage: {
+      title: "¿Desactivar este paquete?",
+      body: "Dejará de ofrecerse. Los paquetes vendidos siguen activos.",
+    },
+    deactivatePlan: {
+      title: "¿Desactivar este plan?",
+      body: "Dejará de ofrecerse. Los planes activos continúan.",
+    },
+    deactivateProfessional: {
+      title: "¿Desactivar este profesional?",
+      body: "Dejará de aparecer para nuevas citas. El historial se conserva.",
+    },
+    deleteAccount: {
+      title: "¿Eliminar tu cuenta?",
+    },
+    rejectRequest: {
+      title: "¿Rechazar esta solicitud?",
+      body: "La solicitud se cerrará y el cliente será avisado.",
+    },
+    acceptCancellation: {
+      title: "¿Aceptar cancelación?",
+      body: "Las citas futuras se cancelarán y el cliente dejará el plan.",
+    },
+    reopenDate: {
+      title: "¿Reabrir esta fecha?",
+      body: "{{date}} volverá a aceptar citas según el horario del equipo.",
     },
   },
   errors: {

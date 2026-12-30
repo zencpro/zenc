@@ -95,6 +95,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
 
   // owner
   "/owner-notifications": "/agenda",
+  "/owner-move-appointment": (params) => (text(params.from) === "mine" ? "/my-professional-agenda" : "/agenda"),
   "/my-professional-agenda": "/agenda",
   "/book-type": "/agenda",
   "/appointment-form": fromType("/book-type", (params) => (text(params.customerId) ? `/customer-detail?id=${text(params.customerId)}` : "/agenda")),

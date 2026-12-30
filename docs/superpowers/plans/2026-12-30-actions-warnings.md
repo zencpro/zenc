@@ -18,7 +18,9 @@ Execution: **Step 0** first (1 agent, committed green), then **Parts A–F** in 
 4. **Android Back on the sheet** while its confirmation is open closes the confirmation, not the sheet (`onRequestClose`).
 5. `recurrence-conflicts.tsx:77` also gets `ErrorRetry` (part B).
 6. The owner's Semana and Mês keep `DateField` with `hideLabel` and dots in its calendar.
-7. Run Jest as `npx jest --maxWorkers=3` (several agents share this computer); first only your files, the whole suite once at the end.
+7. Run Jest as `npx jest --maxWorkers=2` (several agents share this computer); first only your files, the whole suite once at the end.
+9. **Arrows and gap days (part A).** `DateField`'s arrows know only min and max. `AgendaDayPicker` wraps `onChange`: a day after `maxDate` that is not in
+   `beyondWindowDates` jumps to the nearest allowed day in the direction of the move (forward: the next booked day; back: the previous one or `maxDate`).
 8. A confirmation dialog closes when its action ends, well or badly; the button stays locked while it runs (`busy`).
 
 ## 0. Key Corrections From Spec §0 (Active Rules)

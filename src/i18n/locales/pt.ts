@@ -311,7 +311,7 @@ export const pt: DeepStringRecord<typeof en> = {
       weekdayTitle: "Escolha o dia da semana",
     },
     endPlan: "Encerrar plano",
-    endPlanBody: "Os agendamentos futuros dele serão cancelados e o cliente deixa de ter o plano.",
+    endPlanBody: "Os agendamentos futuros dele serão cancelados.",
     endPlanTitle: "Encerrar este plano?",
     myPlansTitle: "Planos ativos",
     noEnd: "Sem data de fim: fica ativo até ser cancelado.",
@@ -1055,6 +1055,7 @@ export const pt: DeepStringRecord<typeof en> = {
       removeStandard: "Remover padrão",
       doneBy: "Feito por: {{names}}",
       noOne: "Nenhum profissional faz este serviço",
+      empty: "Nenhum serviço cadastrado ainda.",
       standardBadge: "Padrão",
       add: "Adicionar serviço",
       descriptionLabel: "Descrição (opcional)",
@@ -1085,6 +1086,7 @@ export const pt: DeepStringRecord<typeof en> = {
     },
     recurring: {
       activeSection: "Ativos",
+      emptyActive: "Nenhum plano ativo ou encerrado ainda.",
       endedBadge: "Encerrado",
       endedSection: "Encerrados",
       reactivate: "Reativar",
@@ -1342,6 +1344,8 @@ export const pt: DeepStringRecord<typeof en> = {
       freeSlot: "Livre",
       hasAccount: "Tem conta",
       noFreeSlots: "Sem horários livres neste dia.",
+      noAppointmentsDay: "Nenhum agendamento neste dia.",
+      beyondWindowHint: "Fora da janela de agendamento — apenas horários já marcados.",
       slotsTitle: "Agenda do dia",
       walkIn: "Avulso",
       complete: "Marcar concluído",
@@ -1370,6 +1374,88 @@ export const pt: DeepStringRecord<typeof en> = {
       saveError: "Não foi possível salvar seu perfil.",
       serviceLine: "{{duration}} min · {{price}}",
       title: "Meu perfil",
+    },
+  },
+  agenda: {
+    backToToday: "Voltar para hoje",
+    datePickerLabel: "Data da agenda",
+  },
+  confirm: {
+    cancelAppointment: {
+      title: "Cancelar este agendamento?",
+      bodyStaff: "O horário fica livre. Se o cliente tiver conta, ele é avisado.",
+      bodyCustomer: "O horário será liberado e o estabelecimento será avisado.",
+      confirm: "Cancelar horário",
+      keep: "Voltar",
+    },
+    deletePayout: {
+      title: "Apagar este repasse?",
+      body: "O valor volta para o saldo em aberto do profissional.",
+    },
+    removeRent: {
+      title: "Remover este pagamento?",
+      body: "O valor deixa de constar nos pagamentos de aluguel do período.",
+    },
+    removePeriod: {
+      title: "Remover este período?",
+      body: "{{weekday}} · {{start}}–{{end}} deixa de valer toda semana.",
+    },
+    removeOverride: {
+      title: "Remover esta exceção?",
+      body: "{{date}} · {{kind}} · {{time}} deixa de valer na agenda.",
+    },
+    removeAbsence: {
+      title: "Remover esta ausência?",
+      body: "{{date}} · {{time}} deixa de bloquear sua agenda.",
+    },
+    removeLunch: {
+      title: "Remover pausa para almoço?",
+      body: "Os horários desse intervalo voltam a ficar livres para agendamento.",
+    },
+    deactivateSeries: {
+      title: "Desativar este plano?",
+      body: "Os agendamentos já marcados continuam. Novos deixam de ser criados até você reativar o plano.",
+    },
+    cancelOccurrence: {
+      title: "Cancelar ocorrência?",
+      body: "O agendamento de {{date}} deste plano será cancelado.",
+      confirm: "Cancelar ocorrência",
+    },
+    cancelRequest: {
+      title: "Cancelar pedido de plano?",
+      body: "O pedido pendente será cancelado e não aparecerá mais para o estabelecimento.",
+      confirm: "Cancelar pedido",
+    },
+    deactivateService: {
+      title: "Desativar este serviço?",
+      body: "Ele deixa de aparecer para novos agendamentos. O histórico fica salvo.",
+    },
+    deactivatePackage: {
+      title: "Desativar este pacote?",
+      body: "Ele deixa de ser oferecido para venda. Pacotes já vendidos seguem ativos.",
+    },
+    deactivatePlan: {
+      title: "Desativar este plano?",
+      body: "Ele deixa de ser oferecido para novos pedidos. Planos já ativos continuam.",
+    },
+    deactivateProfessional: {
+      title: "Desativar este profissional?",
+      body: "Ele deixa de aparecer para novos agendamentos. O histórico fica salvo.",
+    },
+    deleteAccount: {
+      title: "Excluir sua conta?",
+    },
+    rejectRequest: {
+      title: "Recusar este pedido?",
+      body: "O pedido será encerrado e o cliente será avisado.",
+    },
+    acceptCancellation: {
+      title: "Aceitar cancelamento?",
+      body: "Os agendamentos futuros serão cancelados e o cliente deixa de ter o plano.",
+    },
+    reopenDate: {
+      title: "Reabrir esta data?",
+      body: "{{date}} volta a aceitar agendamentos conforme os horários da equipe.",
     },
   },
   errors: {
