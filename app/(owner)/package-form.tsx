@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -33,6 +34,7 @@ import { errorMessage } from "../../src/i18n/errors";
 import { useColors } from "../../src/lib/design/theme/ThemeProvider";
 import { centsToReaisInput } from "../../src/lib/money";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useConfirmation } from "../../src/lib/use-confirmation";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 // Create (no `id`) or edit (`?id=`) a package of the catalogue.
@@ -90,13 +92,14 @@ export default function PackageFormScreen() {
     },
   });
   const toggleActive = useMutation({
-    mutationFn: (active: boolean) => setPackageActive(supabase, id ?? "", active),
+    mutationFn: (target: { active: boolean; id: string }) => setPackageActive(supabase, target.id, target.active),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.packages.saveError")), variant: "error" }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-packages"] });
       setFeedback({ message: t("owner.packages.saved"), variant: "success" });
     },
   });
+  const deactivateConfirm = useConfirmation<string>(toggleActive.isPending);
 
   const submit = () => {
     setSubmitted(true);
@@ -217,7 +220,7 @@ export default function PackageFormScreen() {
                   <Button
                     disabled={toggleActive.isPending}
                     label={existing.active ? t("common.deactivate") : t("common.activate")}
-                    onPress={() => toggleActive.mutate(!existing.active)}
+                    onPress={() => (existing.active ? deactivateConfirm.ask(existing.id) : toggleActive.mutate({ active: true, id: existing.id }))}
                     testID="package-toggle"
                     variant={existing.active ? "danger" : "primary"}
                   />
@@ -225,6 +228,16 @@ export default function PackageFormScreen() {
               </>
             ) : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
+            <ConfirmDialog
+              body={t("confirm.deactivatePackage.body")}
+              busy={toggleActive.isPending}
+              cancelLabel={t("common.cancel")}
+              confirmLabel={t("common.deactivate")}
+              onCancel={deactivateConfirm.cancel}
+              onConfirm={() => deactivateConfirm.confirm((packageId) => toggleActive.mutate({ active: false, id: packageId }, { onSettled: deactivateConfirm.cancel }))}
+              title={t("confirm.deactivatePackage.title")}
+              visible={deactivateConfirm.target !== null}
+            />
           </View>
         </View>
       </KeyboardAwareScrollView>

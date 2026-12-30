@@ -128,6 +128,7 @@ test("Edit opens the professional profile: rename, compensation and a red Deacti
   await expect(page.getByTestId("professional-toggle")).toContainText("Deactivate");
   await expect(page.getByTestId("professional-toggle")).toHaveCSS("background-color", "rgb(220, 59, 48)");
   await page.getByTestId("professional-toggle").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => (calls.patch as { active?: boolean } | undefined)?.active).toBe(false);
 });
 

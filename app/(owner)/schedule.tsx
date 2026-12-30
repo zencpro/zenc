@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { InfoHint } from "../../src/components/domain/InfoHint";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -14,8 +16,11 @@ import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { DateInput, TimeInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
+import { listOwnerAgenda } from "../../src/features/appointments/agenda-query";
+import { allPages } from "../../src/features/appointments/all-pages";
 import { listOwnerProfessionals, listShopLunchBreaks } from "../../src/features/professionals/api";
 import type { OwnerProfessional } from "../../src/features/professionals/types";
+import { appointmentsInAbsence } from "../../src/features/schedule/absence-range";
 import {
   createScheduleOverride,
   createWorkingPeriod,
@@ -25,14 +30,15 @@ import {
   listOwnerWorkingPeriods,
 } from "../../src/features/schedule/api";
 import { copyShopHoursToProfessional } from "../../src/features/schedule/copy-shop-hours";
-import type { ScheduleOverrideKind } from "../../src/features/schedule/types";
-import { assertNoOverlappingWorkingPeriod, parseWorkingPeriodInput } from "../../src/features/schedule/validation";
+import type { ScheduleOverrideInput, ScheduleOverrideKind } from "../../src/features/schedule/types";
+import { assertNoOverlappingWorkingPeriod, parseScheduleOverrideInput, parseWorkingPeriodInput } from "../../src/features/schedule/validation";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { useLanguage } from "../../src/i18n/use-language";
 import { errorMessage } from "../../src/i18n/errors";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useConfirmation } from "../../src/lib/use-confirmation";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 const WEEKDAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
@@ -55,6 +61,8 @@ export default function OwnerScheduleScreen() {
   const [isAllDayBlock, setIsAllDayBlock] = useState(true);
   const [overrideStartTime, setOverrideStartTime] = useState("16:00");
   const [overrideEndTime, setOverrideEndTime] = useState("18:00");
+  const [conflict, setConflict] = useState<{ count: number; key: string } | null>(null);
+  const resetWarning = () => setConflict(null);
 
   const data = useQuery({
     enabled: shopId !== null,
@@ -81,6 +89,25 @@ export default function OwnerScheduleScreen() {
   const selectedOverrides = (data.data?.overrides ?? []).filter((override) => override.professionalId === selectedProfessionalId);
   const lunch = lunches.data?.find((item) => item.professionalId === selectedProfessionalId) ?? null;
   const showOverrideTimes = overrideKind === "opening" || !isAllDayBlock;
+  const overrideInput: ScheduleOverrideInput = {
+    endTime: showOverrideTimes ? overrideEndTime : null,
+    kind: overrideKind,
+    localDate,
+    professionalId: selectedProfessionalId ?? "",
+    shopId: shopId ?? "",
+    startTime: showOverrideTimes ? overrideStartTime : null,
+  };
+  const overrideKey = JSON.stringify([
+    overrideInput.professionalId,
+    overrideInput.localDate,
+    overrideInput.kind,
+    overrideKind === "block" && isAllDayBlock,
+    overrideInput.startTime,
+    overrideInput.endTime,
+  ]);
+  const overrideKeyRef = useRef(overrideKey);
+  overrideKeyRef.current = overrideKey;
+  const activeConflict = conflict?.key === overrideKey ? conflict.count : 0;
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["owner-schedule"] });
   const fail = (error: unknown, fallback: string) => setFeedback({ message: errorMessage(error, t, fallback), variant: "error" });
   const notify = (message: string) => setFeedback({ message, variant: "success" });
@@ -103,17 +130,31 @@ export default function OwnerScheduleScreen() {
   });
 
   const addOverride = useMutation({
-    mutationFn: () =>
-      createScheduleOverride(supabase, {
-        professionalId: selectedProfessionalId ?? "",
-        endTime: showOverrideTimes ? overrideEndTime : null,
-        kind: overrideKind,
-        localDate,
-        shopId: shopId ?? "",
-        startTime: showOverrideTimes ? overrideStartTime : null,
-      }),
+    mutationFn: async (variables: { confirmed: boolean; input: ScheduleOverrideInput; key: string }) => {
+      const parsed = parseScheduleOverrideInput(variables.input);
+
+      if (parsed.kind === "block" && !variables.confirmed) {
+        const agenda = await allPages((offset) => listOwnerAgenda(supabase, { limit: 100, offset, rangeEnd: parsed.localDate, rangeStart: parsed.localDate, shopId: parsed.shopId }));
+        const own = agenda.filter((item) => item.professionalId === parsed.professionalId);
+        const affected = appointmentsInAbsence(own, [parsed.localDate], parsed.startTime, parsed.endTime);
+
+        if (affected.length > 0) return { affected: affected.length };
+      }
+      await createScheduleOverride(supabase, parsed);
+
+      return { affected: 0 };
+    },
     onError: (error) => fail(error, t("owner.schedule.addOverrideError")),
-    onSuccess: () => { notify(t("owner.schedule.saved")); void refresh(); },
+    onSuccess: ({ affected }, variables) => {
+      if (affected > 0) {
+        if (variables.key === overrideKeyRef.current) setConflict({ count: affected, key: variables.key });
+
+        return;
+      }
+      if (variables.key === overrideKeyRef.current) setConflict(null);
+      notify(t("owner.schedule.saved"));
+      void refresh();
+    },
   });
 
   const remove = useMutation({
@@ -121,8 +162,13 @@ export default function OwnerScheduleScreen() {
     onError: (error) => fail(error, t("owner.schedule.removeError")),
     onSuccess: () => { notify(t("owner.schedule.removed")); void refresh(); },
   });
+  const removeConfirm = useConfirmation<{ body: string; job: () => Promise<void>; title: string }>(remove.isPending);
 
   const busy = addPeriod.isPending || addOverride.isPending || remove.isPending || copyShopHours.isPending;
+  const submitOverride = () => {
+    if (busy) return;
+    addOverride.mutate({ confirmed: activeConflict > 0, input: overrideInput, key: overrideKey });
+  };
   const loading = shop.isLoading || data.isLoading;
   const loadError = shop.error ?? data.error;
   const selectable = (label: string, selected: boolean) => (selected ? t("common.selectedOption", { option: label }) : label);
@@ -136,15 +182,25 @@ export default function OwnerScheduleScreen() {
             <ScreenHeader backLabel={t("common.back")} onBack={back} right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.schedule.note")} header testID="schedule-hint" title={t("owner.schedule.title")} />} title={t("owner.schedule.title")} />
 
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.schedule.loadError"))}</Text> : null}
-            {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
+            {loadError ? (
+              <ErrorRetry
+                message={errorMessage(loadError, t, t("owner.schedule.loadError"))}
+                onRetry={() => {
+                  if (shop.error) void shop.refetch();
+                  if (data.error) void data.refetch();
+                }}
+                testID="owner-schedule-retry"
+              />
+            ) : null}
+            {lunches.error ? <ErrorRetry message={errorMessage(lunches.error, t, t("owner.schedule.loadError"))} onRetry={() => void lunches.refetch()} testID="owner-schedule-lunch-retry" /> : null}
+            {!shop.error && shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
 
             <View className="flex-row flex-wrap gap-2">
               {professionals.map((professional: OwnerProfessional) => (
-                <Button key={professional.id} label={selectable(professional.name, professional.id === selectedProfessionalId)} onPress={() => setSelectedProfessionalId(professional.id)} size="sm" testID={`schedule-professional-${professional.id}`} variant={professional.id === selectedProfessionalId ? "dark" : "outline"} />
+                <Button disabled={addOverride.isPending} key={professional.id} label={selectable(professional.name, professional.id === selectedProfessionalId)} onPress={() => { setSelectedProfessionalId(professional.id); resetWarning(); }} size="sm" testID={`schedule-professional-${professional.id}`} variant={professional.id === selectedProfessionalId ? "dark" : "outline"} />
               ))}
             </View>
-            {data.data && !selectedProfessional ? <Text className="text-sm font-sans text-neutral-600">{t("owner.schedule.noProfessional")}</Text> : null}
+            {!loadError && data.data && !selectedProfessional ? <Text className="text-sm font-sans text-neutral-600">{t("owner.schedule.noProfessional")}</Text> : null}
 
             {selectedProfessional ? (
               <>
@@ -190,7 +246,20 @@ export default function OwnerScheduleScreen() {
                       <Text className="flex-1 text-base font-sans-medium text-ink" style={{ fontVariant: ["tabular-nums"] }}>
                         {t("owner.schedule.periodLine", { end: period.endTime, start: period.startTime, weekday: t(`owner.schedule.weekdays.${WEEKDAY_KEYS[period.weekday - 1]}`) })}
                       </Text>
-                      <Button disabled={busy} label={t("common.remove")} onPress={() => remove.mutate(() => deleteWorkingPeriod(supabase, period.id))} size="sm" testID={`period-remove-${period.id}`} variant="danger" />
+                      <Button
+                        disabled={busy}
+                        label={t("common.remove")}
+                        onPress={() =>
+                          removeConfirm.ask({
+                            body: t("confirm.removePeriod.body", { end: period.endTime, start: period.startTime, weekday: t(`owner.schedule.weekdays.${WEEKDAY_KEYS[period.weekday - 1]}`) }),
+                            job: () => deleteWorkingPeriod(supabase, period.id),
+                            title: t("confirm.removePeriod.title"),
+                          })
+                        }
+                        size="sm"
+                        testID={`period-remove-${period.id}`}
+                        variant="danger"
+                      />
                     </View>
                   </Card>
                 ))}
@@ -198,24 +267,30 @@ export default function OwnerScheduleScreen() {
                 <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("owner.schedule.overridesTitle")}</Text>
                 <Card>
                   <View className="gap-3">
-                    <DateInput label={t("common.localDate")} onChangeValue={setLocalDate} testID="override-date" value={localDate} />
+                    <DateInput editable={!busy} label={t("common.localDate")} onChangeValue={(value) => { setLocalDate(value); resetWarning(); }} testID="override-date" value={localDate} />
                     <View className="flex-row flex-wrap gap-2">
-                      <Button label={selectable(t("owner.schedule.blockTime"), overrideKind === "block")} onPress={() => setOverrideKind("block")} size="sm" testID="override-kind-block" variant={overrideKind === "block" ? "dark" : "outline"} />
-                      <Button label={selectable(t("owner.schedule.extraOpening"), overrideKind === "opening")} onPress={() => setOverrideKind("opening")} size="sm" testID="override-kind-opening" variant={overrideKind === "opening" ? "dark" : "outline"} />
+                      <Button disabled={busy} label={selectable(t("owner.schedule.blockTime"), overrideKind === "block")} onPress={() => { setOverrideKind("block"); resetWarning(); }} size="sm" testID="override-kind-block" variant={overrideKind === "block" ? "dark" : "outline"} />
+                      <Button disabled={busy} label={selectable(t("owner.schedule.extraOpening"), overrideKind === "opening")} onPress={() => { setOverrideKind("opening"); resetWarning(); }} size="sm" testID="override-kind-opening" variant={overrideKind === "opening" ? "dark" : "outline"} />
                     </View>
                     {overrideKind === "block" ? (
                       <View className="flex-row flex-wrap gap-2">
-                        <Button label={selectable(t("owner.schedule.allDayOption"), isAllDayBlock)} onPress={() => setIsAllDayBlock(true)} size="sm" testID="override-allday" variant={isAllDayBlock ? "dark" : "outline"} />
-                        <Button label={selectable(t("owner.schedule.timedBlock"), !isAllDayBlock)} onPress={() => setIsAllDayBlock(false)} size="sm" testID="override-timed" variant={!isAllDayBlock ? "dark" : "outline"} />
+                        <Button disabled={busy} label={selectable(t("owner.schedule.allDayOption"), isAllDayBlock)} onPress={() => { setIsAllDayBlock(true); resetWarning(); }} size="sm" testID="override-allday" variant={isAllDayBlock ? "dark" : "outline"} />
+                        <Button disabled={busy} label={selectable(t("owner.schedule.timedBlock"), !isAllDayBlock)} onPress={() => { setIsAllDayBlock(false); resetWarning(); }} size="sm" testID="override-timed" variant={!isAllDayBlock ? "dark" : "outline"} />
                       </View>
                     ) : null}
                     {showOverrideTimes ? (
                       <>
-                        <TimeInput label={t("common.startTime")} onChangeValue={setOverrideStartTime} testID="override-start" value={overrideStartTime} />
-                        <TimeInput label={t("common.endTime")} onChangeValue={setOverrideEndTime} testID="override-end" value={overrideEndTime} />
+                        <TimeInput editable={!busy} label={t("common.startTime")} onChangeValue={(value) => { setOverrideStartTime(value); resetWarning(); }} testID="override-start" value={overrideStartTime} />
+                        <TimeInput editable={!busy} label={t("common.endTime")} onChangeValue={(value) => { setOverrideEndTime(value); resetWarning(); }} testID="override-end" value={overrideEndTime} />
                       </>
                     ) : null}
-                    <Button disabled={busy} label={t("owner.schedule.addOverride")} onPress={() => addOverride.mutate()} testID="override-add" />
+                    {activeConflict > 0 ? <Text accessibilityLiveRegion="polite" className="text-sm font-sans text-danger-500" testID="owner-override-conflict">{t("professional.availability.absenceConflict", { count: activeConflict })}</Text> : null}
+                    <Button
+                      disabled={busy}
+                      label={activeConflict > 0 ? t("professional.availability.absenceConfirm") : t("owner.schedule.addOverride")}
+                      onPress={submitOverride}
+                      testID={activeConflict > 0 ? "owner-override-confirm" : "override-add"}
+                    />
                   </View>
                 </Card>
                 {selectedOverrides.map((override) => (
@@ -228,13 +303,40 @@ export default function OwnerScheduleScreen() {
                           time: override.startTime ? `${override.startTime}–${override.endTime}` : t("common.allDay"),
                         })}
                       </Text>
-                      <Button disabled={busy} label={t("common.remove")} onPress={() => remove.mutate(() => deleteScheduleOverride(supabase, override.id))} size="sm" testID={`override-remove-${override.id}`} variant="danger" />
+                      <Button
+                        disabled={busy}
+                        label={t("common.remove")}
+                        onPress={() =>
+                          removeConfirm.ask({
+                            body: t("confirm.removeOverride.body", {
+                              date: formatDateNumeric(override.localDate, language),
+                              kind: override.kind === "opening" ? t("owner.schedule.kindOpening") : t("owner.schedule.kindBlock"),
+                              time: override.startTime ? `${override.startTime}–${override.endTime}` : t("common.allDay"),
+                            }),
+                            job: () => deleteScheduleOverride(supabase, override.id),
+                            title: t("confirm.removeOverride.title"),
+                          })
+                        }
+                        size="sm"
+                        testID={`override-remove-${override.id}`}
+                        variant="danger"
+                      />
                     </View>
                   </Card>
                 ))}
               </>
             ) : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
+            <ConfirmDialog
+              body={removeConfirm.target?.body ?? ""}
+              busy={remove.isPending}
+              cancelLabel={t("common.cancel")}
+              confirmLabel={t("common.remove")}
+              onCancel={removeConfirm.cancel}
+              onConfirm={() => removeConfirm.confirm((target) => remove.mutate(target.job, { onSettled: removeConfirm.cancel }))}
+              title={removeConfirm.target?.title ?? ""}
+              visible={removeConfirm.target !== null}
+            />
           </View>
         </View>
       </KeyboardAwareScrollView>
