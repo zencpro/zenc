@@ -44,6 +44,7 @@ async function mockOwnerRest(page: Page, serves: boolean, calls: Record<string, 
       return json(route, serves ? [{ active: true, archived_at: null, id: professionalId, name: "Owner Cuts", shop_id: shopId, user_id: ownerId }] : []);
     }
     if (path.endsWith("/rpc/list_owner_agenda")) return json(route, []);
+    if (path.endsWith("/rpc/list_agenda_dates")) return json(route, []);
     if (path.endsWith("/rpc/list_owner_agenda_overrides")) return json(route, []);
     if (path.endsWith("/rpc/get_my_professional_profile")) {
       return json(route, [{ avatar_url: null, bio: null, chair_rental_amount_cents: null, chair_rental_frequency: null, commission_percent: "40.00", compensation_type: "commission", id: professionalId, name: "Owner Cuts", shop_id: shopId }]);
@@ -87,6 +88,7 @@ test("Minha agenda is the professional agenda: Confirmar, pop-up with WhatsApp a
   await page.getByTestId("agenda-scope-mine").click();
 
   await expect(page).toHaveURL(/\/my-professional-agenda/);
+  await expect(page.getByTestId("professional-new-booking")).toBeVisible();
   await expect(page.getByTestId("professional-appointment-appt-1")).toContainText("Ana Customer");
   await page.getByTestId("professional-confirm-appt-1").click();
   await expect.poll(() => calls.status).toEqual({ appointment_id: "appt-1", new_status: "confirmed" });
@@ -95,9 +97,25 @@ test("Minha agenda is the professional agenda: Confirmar, pop-up with WhatsApp a
   await expect(page.getByTestId("professional-sheet")).toBeVisible();
   await expect(page.getByTestId("professional-appt-whatsapp-appt-1")).toBeVisible();
   await expect(page.getByTestId("professional-appt-call-appt-1")).toBeVisible();
-  await expect(page.getByTestId("professional-move-appt-1")).toHaveCount(0);
+  await expect(page.getByTestId("professional-move-appt-1")).toBeVisible();
   await page.getByTestId("professional-appointment-customer-appt-1").click();
   await expect(page).toHaveURL(/\/customer-detail\?id=/);
+});
+
+test("Minha agenda opens the owner move route with from=mine and no customerName in URL", async ({ page }) => {
+  await signInAsOwner(page);
+  await mockOwnerRest(page, true);
+  await page.goto("/my-professional-agenda");
+  await openProfessionalCard(page);
+  await page.getByTestId("professional-move-appt-1").click();
+  await expect(page).toHaveURL(/\/owner-move-appointment/);
+  const params = new URL(page.url()).searchParams;
+  expect(params.get("appointmentId")).toBe("appt-1");
+  expect(params.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(params.get("from")).toBe("mine");
+  for (const key of ["customerName", "customerPhone", "customerEmail", "phone", "email"]) {
+    expect(params.has(key)).toBe(false);
+  }
 });
 
 test("the switch leads back to the shop agenda", async ({ page }) => {

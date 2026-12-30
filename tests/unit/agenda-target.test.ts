@@ -9,4 +9,12 @@ describe("parseAgendaTarget", () => {
     expect(parseAgendaTarget({ date: "20/11/2026", open: "" })).toEqual({ date: null, open: null });
     expect(parseAgendaTarget({})).toEqual({ date: null, open: null });
   });
+
+  it("drops dates that do not exist on the calendar", () => {
+    expect(parseAgendaTarget({ date: "2026-13-45", open: "a1" })).toEqual({ date: null, open: "a1" });
+    expect(parseAgendaTarget({ date: "2026-02-29" })).toEqual({ date: null, open: null });
+    expect(parseAgendaTarget({ date: "2026-04-31" })).toEqual({ date: null, open: null });
+    expect(parseAgendaTarget({ date: "2026-00-10" })).toEqual({ date: null, open: null });
+    expect(parseAgendaTarget({ date: "2024-02-29" })).toEqual({ date: "2024-02-29", open: null });
+  });
 });
