@@ -304,7 +304,9 @@ describe("the professional agenda and the booking flow", () => {
     expect(view.queryByTestId("professional-slots-retry")).toBeNull();
 
     failProfile = false;
+    jest.mocked(listMyProfessionalAgenda).mockResolvedValue([]);
     await fireEvent.press(within(view.getByTestId("professional-profile-retry")).getByRole("button"));
+    await fireEvent.press(within(await view.findByTestId("professional-agenda-retry")).getByRole("button"));
     await view.findByTestId("professional-day-summary");
     expect(view.queryByTestId("professional-profile-retry")).toBeNull();
   });
@@ -354,7 +356,8 @@ describe("the professional agenda and the booking flow", () => {
     await view.findByTestId("professional-pending-retry");
     await view.findByTestId("professional-slots-retry");
     expect(view.getByTestId("agenda-day-picker")).toBeTruthy();
-    expect(view.getByTestId("professional-day-summary")).toBeTruthy();
+    // Its zeros would be a wrong answer while the day did not load.
+    expect(view.queryByTestId("professional-day-summary")).toBeNull();
 
     failMonth = false;
     await fireEvent.press(within(view.getByTestId("professional-agenda-retry")).getByRole("button"));

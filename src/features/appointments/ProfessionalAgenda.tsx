@@ -290,9 +290,10 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
           </View>
           {professional.error ? null : (
             <>
-              <View className="w-full max-w-[420px]">
+              {/* Without the day's appointments its zeros would be a wrong answer, not an empty day. */}
+              {agenda.error && !agenda.data ? null : <View className="w-full max-w-[420px]">
                 <DaySummaryCard earnedCents={showEarned ? (earned.data?.days[0]?.earningsCents ?? 0) : null} summary={summary} testID="professional-day-summary" />
-              </View>
+              </View>}
               <View className="w-full max-w-[420px] gap-3">
                 <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
                   {t("professional.agenda.slotsTitle")}

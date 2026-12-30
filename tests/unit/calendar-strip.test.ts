@@ -128,6 +128,20 @@ describe("CalendarStrip", () => {
     await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, x: 11 * 64 + 28 - 160 }));
   });
 
+  it("centres the day on a phone, where the pills are narrower than on the web", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    scrollTo.mockClear();
+    const list = Array.from({ length: 28 }, (_, i) => ({ date: `2026-02-${String(i + 1).padStart(2, "0")}`, dayNumber: String(i + 1), weekdayLabel: "DAY" }));
+    const strip = (selectedDate: string) => React.createElement(CalendarStrip, { autoCenter: true, days: list, selectedDate, onSelectDate: jest.fn(), testID: "strip" });
+    const view = await render(strip("2026-02-15"));
+
+    await fireEvent(view.getByTestId("strip"), "layout", { nativeEvent: { layout: { width: 320 } } });
+    await fireEvent(view.getByTestId("strip"), "contentSizeChange", 28 * 56 - 7, 56);
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ animated: false, x: 14 * 56 + 24.5 - 160 }));
+    await view.rerender(strip("2026-02-16"));
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, x: 15 * 56 + 24.5 - 160 }));
+  });
+
   it("handles web dragScroll via window listeners: main button only, swallows click after drag, clears on setTimeout(0), ignores right button", async () => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
     jest.useFakeTimers();

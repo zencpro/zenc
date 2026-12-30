@@ -20,9 +20,9 @@ export type CalendarStripProps = {
 };
 
 const EMPTY_DATES: readonly string[] = [];
-const PILL_WIDTH = 56;
-const PILL_GAP = 8;
-const PILL_STRIDE = PILL_WIDTH + PILL_GAP;
+// `w-14` and `gap-2` are 56 and 8 px on the web but 49 and 7 on a phone (its rem is 14): only the proportion is fixed, so the size is measured.
+const WEB_STRIDE = 64;
+const GAP_SHARE = 1 / 8;
 const DRAG_THRESHOLD = 6;
 
 type ScrollHandle = ComponentRef<typeof ScrollView>;
@@ -90,7 +90,9 @@ export function CalendarStrip({
 
   const disabledSet = useMemo(() => new Set(disabledDates), [disabledDates]);
   const rangeKey = days.length > 0 ? `${days[0].date}..${days[days.length - 1].date}` : "";
-  const expectedContentWidth = days.length > 0 ? days.length * PILL_STRIDE - PILL_GAP : 0;
+  // One day and its gap, from the last list that was measured; it holds for the next list too, before that one is laid out.
+  const strideRef = useRef(WEB_STRIDE);
+  const expectedContentWidth = days.length > 0 ? (days.length - GAP_SHARE) * strideRef.current : 0;
   const selectedIndex = useMemo(() => days.findIndex((day) => day.date === selectedDate), [days, selectedDate]);
   const rangeChangedNow = lastRangeKeyRef.current !== null && lastRangeKeyRef.current !== rangeKey;
   const activeContentWidth = rangeChangedNow ? expectedContentWidth : contentWidth || expectedContentWidth;
@@ -129,7 +131,7 @@ export function CalendarStrip({
     if (!isFirst && !rangeChanged && !selectedChanged && !viewportChanged && !contentChanged) return;
 
     const animated = !isFirst && !rangeChanged && selectedChanged;
-    const rawOffset = selectedIndex * PILL_STRIDE + PILL_WIDTH / 2 - viewportWidth / 2;
+    const rawOffset = (selectedIndex + (1 - GAP_SHARE) / 2) * strideRef.current - viewportWidth / 2;
     const x = clampScrollX(rawOffset, effectiveContentWidth, viewportWidth);
 
     scrollRef.current?.scrollTo({ animated, x });
@@ -221,7 +223,10 @@ export function CalendarStrip({
     <ScrollView
       className="flex-none"
       horizontal
-      onContentSizeChange={(width) => setContentWidth(width)}
+      onContentSizeChange={(width) => {
+        if (width > 0 && days.length > 0) strideRef.current = width / (days.length - GAP_SHARE);
+        setContentWidth(width);
+      }}
       onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
       onScroll={(event) => {
         scrollXRef.current = clampScrollX(event.nativeEvent.contentOffset.x, activeContentWidth, viewportWidth);
