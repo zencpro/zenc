@@ -234,7 +234,7 @@ export default function OwnerAgendaScreen() {
               onOpenCustomer={() => {
                 const customerId = openAppointment?.customerId;
                 setOpenId(null);
-                if (customerId) router.push({ params: { id: customerId }, pathname: "/customer-form" });
+                if (customerId) router.push({ params: { id: customerId }, pathname: "/customer-detail" });
               }}
               testPrefix="owner"
             />

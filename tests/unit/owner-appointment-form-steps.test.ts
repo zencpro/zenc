@@ -9,7 +9,7 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 const mockPush = jest.fn();
 const mockCategories = jest.fn().mockResolvedValue([]);
 jest.mock("../../src/features/services/categories", () => ({ listServiceCategories: (...args: unknown[]) => mockCategories(...args) }));
-jest.mock("expo-router", () => ({ useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(callback, [callback]), useRouter: () => ({ navigate: jest.fn(), push: mockPush }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(callback, [callback]), useLocalSearchParams: () => ({}), useRouter: () => ({ navigate: jest.fn(), push: mockPush }) }));
 const mockBack = jest.fn();
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));

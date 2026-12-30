@@ -7,6 +7,7 @@ const ownerId = "55555555-5555-4555-8555-555555555555";
 const shop = "11111111-1111-4111-8111-111111111111";
 const C1 = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
 const C2 = "dddddddd-dddd-4ddd-8ddd-ddddddddddd2";
+const C_REMOVED = "dddddddd-dddd-4ddd-8ddd-ddddddddddd4";
 
 async function signInAsOwner(page: Page) {
   await page.addInitScript(({ id }) => {
@@ -19,28 +20,81 @@ async function signInAsOwner(page: Page) {
   }, { id: ownerId });
 }
 
-const customers = [
-  { active: true, archived_at: null, email: "ana@x.com", full_name: "Ana Souza", id: C1, phone: "11988887777", shop_id: shop, user_id: null },
-  { active: false, archived_at: "2026-09-01T00:00:00Z", email: null, full_name: "Caio Lima", id: C2, phone: "11977776666", shop_id: shop, user_id: null },
+type CustomerRowMock = {
+  active: boolean;
+  anonymized_at: string | null;
+  archived_at: string | null;
+  confirmed_at: string | null;
+  email: string | null;
+  full_name: string;
+  id: string;
+  phone: string | null;
+  shop_id: string;
+  user_id: string | null;
+};
+
+const customers: CustomerRowMock[] = [
+  { active: true, anonymized_at: null, archived_at: null, confirmed_at: null, email: "ana@x.com", full_name: "Ana Souza", id: C1, phone: "11988887777", shop_id: shop, user_id: null },
+  { active: false, anonymized_at: null, archived_at: "2026-09-01T00:00:00Z", confirmed_at: null, email: null, full_name: "Caio Lima", id: C2, phone: "11977776666", shop_id: shop, user_id: null },
 ];
 
-async function mockOwnerRest(page: Page, calls: Record<string, unknown>) {
+function detailPayload(row: CustomerRowMock) {
+  return {
+    customer: {
+      active: row.active,
+      anonymized_at: row.anonymized_at,
+      archived_at: row.archived_at,
+      avatar_path: null,
+      confirmed_at: row.confirmed_at,
+      email: row.email,
+      full_name: row.full_name,
+      has_account: Boolean(row.user_id),
+      id: row.id,
+      phone: row.phone,
+    },
+    history: [
+      { id: "appt-1", professional_name: "Bruno Silva", service_name: "Haircut", starts_at: "2026-10-01T14:00:00Z", status: "completed" },
+    ],
+    stats: { cancelled: 0, favorite_service: "Haircut", last_visit_at: "2026-10-01T14:00:00Z", next_visit_at: null, no_show: 0, visits: 1 },
+  };
+}
+
+async function mockOwnerRest(page: Page, calls: Record<string, unknown>, list: CustomerRowMock[] = customers) {
+  const rows = list.map((item) => ({ ...item }));
+
   await page.route("**/rest/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
 
     if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
     if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
-    if (path.endsWith("/customers") && method === "GET") return json(route, customers);
+    if (path.endsWith("/rpc/get_owner_customer")) {
+      const targetId = (route.request().postDataJSON() as { target_customer_id?: string } | null)?.target_customer_id;
+      const row = rows.find((item) => item.id === targetId);
+      if (!row) {
+        return route.fulfill({
+          body: JSON.stringify({ code: "P0007", details: null, hint: null, message: "CUSTOMER_UNAVAILABLE" }),
+          contentType: "application/json",
+          status: 400,
+        });
+      }
+      return json(route, detailPayload(row));
+    }
+    if (path.endsWith("/rpc/list_customer_packages")) return json(route, []);
+    if (path.endsWith("/customers") && method === "GET") return json(route, rows);
     if (path.endsWith("/customers") && method === "POST") {
       calls.create = route.request().postDataJSON();
 
-      return json(route, { ...customers[0], id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd3", full_name: "Dani Costa" });
+      return json(route, { ...rows[0], id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd3", full_name: "Dani Costa" });
     }
     if (path.endsWith("/customers") && method === "PATCH") {
-      calls.patch = route.request().postDataJSON();
+      const patch = route.request().postDataJSON() as Partial<CustomerRowMock>;
+      const idFilter = new URL(route.request().url()).searchParams.get("id")?.replace(/^eq\./, "");
+      const target = rows.find((item) => item.id === idFilter) ?? rows[0];
+      Object.assign(target, patch);
+      calls.patch = patch;
 
-      return json(route, { ...customers[0], ...(calls.patch as object) });
+      return json(route, target);
     }
     await route.abort();
   });
@@ -116,25 +170,72 @@ test("a name-only customer whose name exists is warned about; 'Use this customer
   expect(calls.create).toBeUndefined();
 });
 
-test("the owner edits a customer on its own screen and deactivates from the list (red button)", async ({ page }) => {
+test("the owner opens the customer record from the list, edits with from=detail, and deactivates with confirmation", async ({ page }) => {
   const calls: Record<string, unknown> = {};
 
   await signInAsOwner(page);
   await mockOwnerRest(page, calls);
 
   await page.goto("/customers");
-  await page.getByTestId(`customer-edit-${C1}`).click();
-  await expect(page).toHaveURL(new RegExp(`/customer-form\\?id=${C1}`));
+  await expect(page.getByTestId(`customer-edit-${C1}`)).toHaveCount(0);
+  await expect(page.getByTestId(`customer-toggle-${C1}`)).toHaveCount(0);
+  await page.getByTestId(`owner-customer-${C1}`).click();
+  await expect(page).toHaveURL(new RegExp(`/customer-detail\\?id=${C1}`));
+  await expect(page.getByTestId("client-note")).toHaveCount(0);
+
+  await page.getByTestId("customer-edit").click();
+  await expect(page).toHaveURL(new RegExp(`/customer-form\\?id=${C1}&from=detail`));
   await expect(page.getByTestId("customer-name")).toHaveValue("Ana Souza");
   await page.getByTestId("customer-name").fill("Ana S. Souza");
   await page.getByTestId("customer-save").click();
   await expect.poll(() => (calls.patch as { full_name?: string } | undefined)?.full_name).toBe("Ana S. Souza");
-  await expect(page).toHaveURL(/\/customers/);
+  await expect(page).toHaveURL(new RegExp(`/customer-detail\\?id=${C1}`));
+  await expect(page.getByTestId("toast-host").getByText("Customer saved.")).toBeVisible();
+  await expect(page.getByText("Ana S. Souza")).toBeVisible();
 
-  await expect(page.getByTestId(`customer-toggle-${C1}`)).toHaveCSS("background-color", "rgb(220, 59, 48)");
-  await page.getByTestId(`customer-toggle-${C1}`).click();
+  await expect(page.getByTestId("customer-toggle")).toHaveCSS("background-color", "rgb(220, 59, 48)");
+  await page.getByTestId("customer-toggle").click();
+  await expect(page.getByTestId("confirm-dialog")).toBeVisible();
+  await page.getByTestId("confirm-dialog-cancel").click();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+  expect((calls.patch as { active?: boolean } | undefined)?.active).toBeUndefined();
+
+  await page.getByTestId("customer-toggle").click();
+  await expect(page.getByTestId("confirm-dialog")).toBeVisible();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => (calls.patch as { active?: boolean } | undefined)?.active).toBe(false);
   await expect(page.getByTestId("toast-host").getByText("Customer deactivated.")).toBeVisible();
+  await expect(page.getByTestId("customer-toggle")).toContainText("Activate");
+});
+
+test("an anonymized customer shows (removed) in the list and is read-only on its record", async ({ page }) => {
+  const removed: CustomerRowMock = {
+    active: false,
+    anonymized_at: "2026-10-01T00:00:00Z",
+    archived_at: "2026-10-01T00:00:00Z",
+    confirmed_at: null,
+    email: null,
+    full_name: "Cliente removido",
+    id: C_REMOVED,
+    phone: null,
+    shop_id: shop,
+    user_id: null,
+  };
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {}, [...customers, removed]);
+
+  await page.goto("/customers");
+  await expect(page.getByTestId(`owner-customer-${C_REMOVED}`)).toContainText("(removed)");
+  await page.getByTestId(`owner-customer-${C_REMOVED}`).click();
+  await expect(page).toHaveURL(new RegExp(`/customer-detail\\?id=${C_REMOVED}`));
+  await expect(page.getByTestId("client-whatsapp")).toHaveCount(0);
+  await expect(page.getByTestId("client-call")).toHaveCount(0);
+  await expect(page.getByTestId("client-book")).toHaveCount(0);
+  await expect(page.getByTestId("client-sell-package")).toHaveCount(0);
+  await expect(page.getByTestId("customer-edit")).toHaveCount(0);
+  await expect(page.getByTestId("customer-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("client-note")).toHaveCount(0);
 });
 
 test("double-clicking customer-save without an e-mail creates one customer and confirms on the list", async ({ page }) => {
@@ -256,6 +357,8 @@ test("reactivating a customer whose number belongs to an active record shows the
 
     if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
     if (path.endsWith("/shops")) return json(route, [{ id: shop }]);
+    if (path.endsWith("/rpc/get_owner_customer")) return json(route, detailPayload(customers[1]));
+    if (path.endsWith("/rpc/list_customer_packages")) return json(route, []);
     if (path.endsWith("/customers") && method === "GET") return json(route, customers);
     if (path.endsWith("/customers") && method === "PATCH") {
       return route.fulfill({
@@ -268,7 +371,11 @@ test("reactivating a customer whose number belongs to an active record shows the
   });
 
   await page.goto("/customers");
-  await page.getByTestId(`customer-toggle-${C2}`).click();
+  await page.getByTestId(`owner-customer-${C2}`).click();
+  await expect(page).toHaveURL(new RegExp(`/customer-detail\\?id=${C2}`));
+  await page.getByTestId("customer-toggle").click();
+  await expect(page.getByTestId("confirm-dialog")).toBeVisible();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect(page.getByText("This number already belongs to Ana Souza, a customer of this business.")).toBeVisible();
 });
 

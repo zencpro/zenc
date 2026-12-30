@@ -14,10 +14,20 @@ jest.mock("expo-router", () => {
   return {
     useFocusEffect: (effect: () => (() => void) | void) => {
       react.useEffect(() => {
-        const cleanup = effect();
-        if (cleanup) blurCallbacks.push(cleanup);
-      }, []);
+        let cleanup = effect();
+        const trigger = () => {
+          cleanup?.();
+          cleanup = effect();
+        };
+        blurCallbacks.push(trigger);
+        return () => {
+          cleanup?.();
+          const index = blurCallbacks.indexOf(trigger);
+          if (index >= 0) blurCallbacks.splice(index, 1);
+        };
+      }, [effect]);
     },
+    useLocalSearchParams: () => ({}),
     useRouter: () => ({ navigate: jest.fn(), push: jest.fn() }),
   };
 });
