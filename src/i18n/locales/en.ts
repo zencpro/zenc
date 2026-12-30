@@ -1381,6 +1381,16 @@ export const en = {
     backToToday: "Back to today",
     datePickerLabel: "Agenda date",
   },
+  loadFailed: {
+    payouts: "Unable to load the payouts.",
+    payoutHistory: "Unable to load the payout history.",
+    rentPayments: "Unable to load the rent payments.",
+    previousPeriod: "Unable to load the previous period.",
+    planRequests: "Unable to load the plan requests.",
+    planCancellations: "Unable to load the cancellation requests.",
+    plans: "Unable to load the plans.",
+    services: "Unable to load the services.",
+  },
   confirm: {
     cancelAppointment: {
       title: "Cancel this appointment?",
