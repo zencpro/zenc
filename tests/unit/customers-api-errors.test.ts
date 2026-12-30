@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { createCustomer, setCustomerActive, updateCustomer } from "../../src/features/customers/api";
+import { createCustomer, customerColumns, setCustomerActive, toCustomer, updateCustomer } from "../../src/features/customers/api";
 import { PhoneOwnerError } from "../../src/lib/errors/domain-errors";
 
 const SHOP = "11111111-1111-4111-8111-111111111111";
@@ -42,5 +42,28 @@ describe("customers api error mapping", () => {
       code: "CUSTOMER_PHONE_IN_USE",
       ownerName: "Ana Souza",
     });
+  });
+});
+
+describe("customer anonymizedAt mapping", () => {
+  const baseRow = {
+    active: false,
+    archived_at: "2026-10-01T12:00:00Z",
+    email: null,
+    full_name: "Cliente removido",
+    id: CUST,
+    phone: null,
+    shop_id: SHOP,
+    user_id: null,
+  };
+
+  it("selects anonymized_at in customerColumns", () => {
+    expect(customerColumns.split(",").map((column) => column.trim())).toContain("anonymized_at");
+  });
+
+  it("maps anonymized_at when present, null, or omitted", () => {
+    expect(toCustomer({ ...baseRow, anonymized_at: "2026-10-02T12:00:00Z" }).anonymizedAt).toBe("2026-10-02T12:00:00Z");
+    expect(toCustomer({ ...baseRow, anonymized_at: null }).anonymizedAt).toBeNull();
+    expect("anonymizedAt" in toCustomer(baseRow)).toBe(false);
   });
 });

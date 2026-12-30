@@ -1,5 +1,6 @@
 export type Customer = {
   active: boolean;
+  anonymizedAt?: string | null;
   archivedAt: string | null;
   // Set once the customer booked there or a visit was completed: name, e-mail and phone are then the account's.
   // The account\'s photo; only on confirmed records.
@@ -23,6 +24,7 @@ export type CustomerInput = {
 
 export type CustomerRow = {
   active: boolean;
+  anonymized_at?: string | null;
   archived_at: string | null;
   avatar_path?: string | null;
   confirmed_at?: string | null;

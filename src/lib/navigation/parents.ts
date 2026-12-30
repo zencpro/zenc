@@ -72,6 +72,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
 
   // professional
   "/clients/[id]": "/clients",
+  "/clients/new": "/clients",
   "/move-appointment": "/my-agenda",
   "/professional-package-detail": "/clients",
   "/professional-book-type": "/my-agenda",
@@ -111,7 +112,8 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/service-form": "/services",
   "/service-categories": "/services",
   "/customers": "/manage",
-  "/customer-form": "/customers",
+  "/customer-detail": "/customers",
+  "/customer-form": (params) => (text(params.from) === "detail" && text(params.id) ? `/customer-detail?id=${text(params.id)}` : "/customers"),
   "/monthly-customers": "/manage",
   "/payouts": "/manage",
   "/recurrence-conflicts": "/monthly-customers",

@@ -17,6 +17,12 @@ export type ClientDetail = {
   stats: { cancelled: number; favoriteService: string | null; lastVisitAt: string | null; nextVisitAt: string | null; noShow: number; visits: number };
 };
 
+export type OwnerClientDetail = {
+  customer: { active: boolean; anonymizedAt: string | null; archivedAt: string | null; avatarPath?: string; confirmedAt: string | null; email: string | null; fullName: string; hasAccount: boolean; id: string; phone: string | null };
+  history: Array<{ id: string; professionalName: string; serviceName: string; startsAt: string; status: ClientDetail["history"][number]["status"] }>;
+  stats: ClientDetail["stats"];
+};
+
 export const MAX_NOTE_LENGTH = 500;
 
 function toError(error: { code?: string }) {
@@ -68,6 +74,37 @@ export async function getMyClient(supabase: Rpc, customerId: string): Promise<Cl
     customer: { ...(d.customer.avatar_path ? { avatarPath: d.customer.avatar_path } : {}), email: d.customer.email, fullName: d.customer.full_name, hasAccount: d.customer.has_account, id: d.customer.id, phone: d.customer.phone },
     history: d.history.map((h) => ({ id: h.id, serviceName: h.service_name, startsAt: h.starts_at, status: h.status })),
     note: d.note,
+    stats: {
+      cancelled: d.stats.cancelled, favoriteService: d.stats.favorite_service, lastVisitAt: d.stats.last_visit_at,
+      nextVisitAt: d.stats.next_visit_at, noShow: d.stats.no_show, visits: d.stats.visits,
+    },
+  };
+}
+
+export async function getOwnerClient(supabase: Rpc, customerId: string): Promise<OwnerClientDetail> {
+  const { data, error } = await supabase.rpc("get_owner_customer", { target_customer_id: customerId });
+  if (error) throw toError(error);
+
+  const d = data as {
+    customer: { active: boolean; anonymized_at: string | null; archived_at: string | null; avatar_path?: string | null; confirmed_at: string | null; email: string | null; full_name: string; has_account: boolean; id: string; phone: string | null };
+    history: Array<{ id: string; professional_name: string; service_name: string; starts_at: string; status: ClientDetail["history"][number]["status"] }>;
+    stats: { cancelled: number; favorite_service: string | null; last_visit_at: string | null; next_visit_at: string | null; no_show: number; visits: number };
+  };
+
+  return {
+    customer: {
+      active: d.customer.active,
+      anonymizedAt: d.customer.anonymized_at,
+      archivedAt: d.customer.archived_at,
+      ...(d.customer.avatar_path ? { avatarPath: d.customer.avatar_path } : {}),
+      confirmedAt: d.customer.confirmed_at,
+      email: d.customer.email,
+      fullName: d.customer.full_name,
+      hasAccount: d.customer.has_account,
+      id: d.customer.id,
+      phone: d.customer.phone,
+    },
+    history: d.history.map((h) => ({ id: h.id, professionalName: h.professional_name, serviceName: h.service_name, startsAt: h.starts_at, status: h.status })),
     stats: {
       cancelled: d.stats.cancelled, favoriteService: d.stats.favorite_service, lastVisitAt: d.stats.last_visit_at,
       nextVisitAt: d.stats.next_visit_at, noShow: d.stats.no_show, visits: d.stats.visits,

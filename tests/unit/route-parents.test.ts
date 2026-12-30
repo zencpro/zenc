@@ -32,6 +32,7 @@ describe("parentOf", () => {
 
   it("a client opened from anywhere goes back to the full list", () => {
     expect(parentOf("/clients/[id]")).toBe("/clients");
+    expect(parentOf("/clients/new")).toBe("/clients");
   });
 
   it("manage screens go back to Manage and their forms to their lists", () => {
@@ -39,7 +40,10 @@ describe("parentOf", () => {
     expect(parentOf("/professional-profile")).toBe("/professionals");
     expect(parentOf("/service-form")).toBe("/services");
     expect(parentOf("/service-categories")).toBe("/services");
+    expect(parentOf("/customer-detail")).toBe("/customers");
     expect(parentOf("/customer-form")).toBe("/customers");
+    expect(parentOf("/customer-form", { from: "detail", id: "x" })).toBe("/customer-detail?id=x");
+    expect(parentOf("/customer-form", { from: "detail" })).toBe("/customers");
     expect(parentOf("/recurrence-conflicts")).toBe("/monthly-customers");
   });
 
