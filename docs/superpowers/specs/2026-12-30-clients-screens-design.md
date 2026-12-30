@@ -1,7 +1,7 @@
 # Block 1 Design — Clients Screens (Owner & Professional)
 
 Date: 2026-12-30
-Status: Spec only (no code changed).
+Status: reviewed by the orchestrator, waiting for the product owner. No code changed.
 Scope: Owner and professional client list, new client, and client record screens.
 Out of scope: Moving/rescheduling appointments, reminders, other confirmations, full booking-flow refactor, agenda redesign (only minimal link/preset wiring noted below).
 
@@ -32,6 +32,10 @@ Make client management look and work the same for both staff roles:
      - `stats`: `visits`, `cancelled`, `no_show`, `last_visit_at`, `next_visit_at`, `favorite_service` across **all** professionals (`a.shop_id = cust.shop_id and a.customer_id = cust.id`).
      - `history`: latest 20 appointments (`order by a.starts_at desc, a.id desc limit 20`) with `id`, `starts_at`, `service_name` (`service_name_snapshot`), `status`, and `professional_name` (joined from `public.professionals pr on pr.id = a.professional_id and pr.shop_id = a.shop_id`).
    - Privacy guarantees: never queries `public.professional_customer_notes`; never joins `public.profiles` or `auth.users` (so an unconfirmed account's real name cannot leak — `customers.full_name` holds only what staff typed or `partial_name`, per `0117`/`0118`/`0119`); `a.shop_id = cust.shop_id` prevents cross-business reads.
+   - **Deleted professionals:** the history now shows who served, and a deleted professional is stored as `'Barbeiro removido'`, which the app
+     must never show (not every business is a barbershop). The same migration renames the stored rows to `'Profissional removido'` and
+     replaces the latest definition of the function that writes it (last defined in `0117_customer_links.sql:1536`), changing only that
+     text. `supabase/tests/084_account_deletion_both_sides.sql:47` changes with it.
    - Indexes: `appointments_customer_starts_at_idx (customer_id, starts_at)` (`0010_appointments_core.sql:64`) already covers this query. No new index needed.
    - Also add `anonymized_at` to `customerColumns` and `Customer`/`CustomerRow` in `src/features/customers/api.ts` and `types.ts` (needed by owner list and record).
 
@@ -48,6 +52,8 @@ Make client management look and work the same for both staff roles:
 5. **Where else the record opens:**
    - `app/(owner)/agenda.tsx:237`: change `onOpenCustomer` from `pathname: "/customer-form"` to `pathname: "/customer-detail"` (same `params: { id: customerId }`).
    - `app/(owner)/customers.tsx`: whole card `Pressable` opens `/customer-detail?id=...`. Remove inline `Edit` and `Deactivate` buttons from the list (they move into `customer-detail.tsx`).
+   - The owner's OWN agenda (`ProfessionalAgenda`, `mode="owner"`) has no "open customer" today (`onOpenCustomer` is undefined): it opens
+     `/customer-detail` too, so both of the owner's agendas do the same.
    - Out of scope for Block 1: `monthly-customers.tsx` and `packages.tsx` sold rows (they have no customer link today).
 
 6. **Routes, `parents.ts`, layouts, Back, hidden tabs, refresh:**
@@ -65,7 +71,8 @@ Make client management look and work the same for both staff roles:
    - Owner `customer-form.tsx` save target: create stays `/customers?saved=1` (preserves existing toast flow); edit opened with `from=detail` returns to `/customer-detail?id=...` with a success toast.
 
 7. **Anonymized/deleted accounts and archived customers:**
-   - **Professional (`is_my_client`, `0037_professional_clients.sql:23-24`):** sees only `active and anonymized_at is null`. Archived and deleted accounts stay hidden from `clients/index.tsx` and return `CUSTOMER_UNAVAILABLE` on `clients/[id].tsx` (shows `ErrorRetry` / `EmptyState`).
+   - **Professional (`is_my_client`, `0037_professional_clients.sql:23-24`):** sees only `active and anonymized_at is null`. Archived and deleted accounts stay hidden from `clients/index.tsx` and return `CUSTOMER_UNAVAILABLE` on `clients/[id].tsx`: an `EmptyState` ("not found"). Trying again cannot help, so `ErrorRetry` is only for
+     a failed request. The same on the owner's record.
    - **Owner (`listOwnerCustomers` + `get_owner_customer`):**
      - **Active:** full record and actions.
      - **Archived (`!active && !anonymizedAt`):** shown in list with `(archived)` label; record shows archived status, stats, history, packages; hides **Book** and **Sell package**; keeps **Edit** (unless `confirmedAt`) and **Activate** (with `ConfirmDialog`).
@@ -189,6 +196,8 @@ No string in this block uses `"barbearia"`, `"barber"`, or `"loja"`.
 - **Stale hidden-tab state (owner):** `customer-detail.tsx` stays mounted; keying by `id` prevents flashing the previous customer. `appointment-form.tsx` must also key on `${generation}-${customerId ?? ""}`.
 - **ConfirmDialog on owner deactivate:** accidental regression if `owner-customers.web.spec.ts` clicks only once; update the test alongside the code.
 - **Cross-block touch:** adding optional `customerId` handling to `owner/appointment-form.tsx` and `owner/package-sell.tsx` is minimal wiring only — keep changes surgical and test them.
+- **One more tap for the owner:** Edit and Deactivate leave the list for the record. Accepted: the row is the way in, as for the professional,
+  and Deactivate gains a confirmation.
 - **Search kept on return (pro):** `clients/index.tsx` stays mounted under `clients/_layout.tsx` Stack, so `useState` for `search` and `onlyLapsed` persists naturally; confirm on both native and web.
 
 ---
@@ -210,6 +219,6 @@ No string in this block uses `"barbearia"`, `"barber"`, or `"loja"`.
 10. Tap `Edit`, save: confirm you return to the record with updated data.
 11. Tap `Deactivate`: confirm `ConfirmDialog` appears; cancel leaves customer active; confirm archives customer and hides Book / Sell package.
 12. Open an anonymized (`Cliente removido`) customer: confirm it is read-only (no WhatsApp/Call, Book, Sell package, Edit, or Activate/Deactivate).
-13. Tap a customer in the Agenda sheet: confirm it opens `/customer-detail?id=...` (not the edit form).
+13. Tap a customer in the sheet of both agendas ("Loja" and "Minha agenda"): confirm it opens `/customer-detail?id=...` (not the edit form).
 14. Tap `Book` and `Sell package` from an active customer record: confirm the customer is already selected.
 15. Refresh the browser on `/customer-detail?id=...`: confirm the record reloads cleanly.
