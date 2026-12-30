@@ -100,6 +100,21 @@ Keep one brief per plan task. Big tasks time out: `--print-timeout` is 25 minute
 
 Two failed runs on the same task, or a fix of a few lines: do it myself.
 
+## Several agents at once
+
+Worth it when a plan splits into parts that share NO file. Otherwise one agent: the parts wait for each other anyway.
+
+1. **Step 0, mine or one short run:** shared contracts committed on the base branch (types, texts, routes, stubs). Also write down what only
+   shows at the seams: **query keys, test IDs, URL params, who shows the toast, which old test mocks may change**. Every bug found while joining the
+   first time came from a contract that was missing.
+2. **One worktree, branch and fresh conversation per part**, each brief with its own list of files. A fresh conversation is far faster than a long
+   resumed one. Step 0's node_modules are linked with `cp -al`.
+3. **Review by another agent**, fresh and read-only, with the diff, the author's report and a focus written for that part. Use
+   `gemini-helium-xhigh`: two reviews by `claude-opus-5-5-medium` took its whole 5-hour quota. Say in the brief that only the listed commands exist.
+4. **I rule on each finding** (accept, reject, simplify), then the author's conversation gets the fixes.
+5. **I join the parts** and run everything on the result: Jest, types, lint, pgTAP against the baseline, the whole Playwright suite, both roles on
+   screen. Agents never run Playwright, and that is where the last real bug was.
+
 ## Measured (pilots of 2026-12-22)
 
 | Task | Model | Time | Cost | Result |
@@ -108,3 +123,4 @@ Two failed runs on the same task, or a fix of a few lines: do it myself.
 | pgTAP table of name cases | gemini-helium-medium | 40 s | <1% | right, flagged 3 questionable cases |
 | One phone spec (0119) | claude-opus-5-5-medium | 12 min, 3 runs | 50% of the WEEKLY Opus quota | very good, found 2 real gaps |
 | One phone plan + code, 15 tasks | gemini-helium-high | ~1 h of runs, 8 resumes | ~10% of weekly Gemini | good; stopped on a real design flaw instead of faking it; missed 7 broken old tests until told to run everything |
+| Clients screens, 4 agents in parallel, each reviewed (2026-12-30) | gemini-helium-high, reviews xhigh | 23 min of waiting for 51 min of agent time | ~4% of weekly Gemini + 50% of the weekly Claude quota (2 reviews) | good; reviews found 2 real bugs the tests missed; 1 more only in Playwright |

@@ -9,9 +9,18 @@ import { useSupabaseSession } from "../../providers/AppProviders";
 import { listCustomerPackages } from "./api";
 import { SoldPackageCard } from "./SoldPackageCard";
 
-// The professional's view of a client's packages (client screen): the packages with their progress and the paid state (read only), a way to
-// open each one ("Agendar próximo" is there) and "Vender pacote". The professional never marks paid or ends a package.
-export function ClientPackages({ customerId }: { customerId: string }) {
+// A customer's packages on their record: progress and paid state (read only), links to open each one, and optionally "Sell package".
+export function ClientPackages({
+  canSell = true,
+  customerId,
+  detailPath = "/professional-package-detail",
+  sellPath = "/professional-package-sell",
+}: {
+  canSell?: boolean;
+  customerId: string;
+  detailPath?: string;
+  sellPath?: string;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const { supabase } = useSupabaseSession();
@@ -24,9 +33,11 @@ export function ClientPackages({ customerId }: { customerId: string }) {
       <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("packages.clientTitle")}</Text>
       {packages.data && packages.data.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("packages.clientEmpty")}</Text> : null}
       {(packages.data ?? []).map((sold) => (
-        <SoldPackageCard key={sold.id} onPress={() => router.push({ params: { id: sold.id }, pathname: "/professional-package-detail" })} sold={sold} />
+        <SoldPackageCard key={sold.id} onPress={() => router.push({ params: { id: sold.id }, pathname: detailPath } as never)} sold={sold} />
       ))}
-      <Button label={t("owner.packages.sell")} onPress={() => router.push({ params: { customerId }, pathname: "/professional-package-sell" })} testID="client-sell-package" />
+      {canSell ? (
+        <Button label={t("owner.packages.sell")} onPress={() => router.push({ params: { customerId }, pathname: sellPath } as never)} testID="client-sell-package" />
+      ) : null}
     </View>
   );
 }

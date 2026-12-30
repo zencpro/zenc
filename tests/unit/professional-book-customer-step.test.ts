@@ -12,7 +12,7 @@ jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: 
 
 // The form of "Novo cliente" (inside the picker): the behaviours of the e-mail hint, the phone digits and the same-name warning.
 const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } });
-const form = (props: { findByName?: jest.Mock; onCreate: jest.Mock; onUse: jest.Mock }) => React.createElement(QueryClientProvider, { client }, React.createElement(NewCustomerForm, { ...props, testIDPrefix: "professional-book" }));
+const form = (props: { findByName?: jest.Mock; onCreate: jest.Mock; onUse: jest.Mock; showHeading?: boolean }) => React.createElement(QueryClientProvider, { client }, React.createElement(NewCustomerForm, { ...props, testIDPrefix: "professional-book" }));
 
 describe("NewCustomerForm", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
@@ -24,13 +24,25 @@ describe("NewCustomerForm", () => {
     expect(view.getByTestId("professional-book-customer-continue").props.accessibilityState?.disabled).toBe(true);
     expect(view.queryByTestId("professional-book-no-email")).toBeNull();
     await fireEvent.changeText(view.getByTestId("professional-book-name"), "Walk In");
-    expect(view.getByTestId("professional-book-no-email")).toBeTruthy();
+    expect(view.getByTestId("professional-book-no-email").props.children).toBe(
+      "Sem e-mail, o cliente só vê os agendamentos no app se a conta dele tiver o mesmo celular.",
+    );
     await fireEvent.changeText(view.getByTestId("professional-book-email"), "walk@in.com");
     expect(view.queryByTestId("professional-book-no-email")).toBeNull();
     await fireEvent.changeText(view.getByTestId("professional-book-phone"), "(11) 99999-0000");
     await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
 
     expect(onPick).toHaveBeenCalledWith({ email: "walk@in.com", name: "Walk In", phone: "11999990000" });
+  });
+
+  it("shows its heading by default and hides it when showHeading is false", async () => {
+    const shown = await render(form({ onCreate: jest.fn(), onUse: jest.fn() }));
+    expect(shown.getAllByRole("header")).toHaveLength(1);
+    await shown.unmount();
+
+    const hidden = await render(form({ onCreate: jest.fn(), onUse: jest.fn(), showHeading: false }));
+    expect(hidden.queryAllByRole("header")).toHaveLength(0);
+    await hidden.unmount();
   });
 });
 

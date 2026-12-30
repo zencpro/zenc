@@ -96,7 +96,8 @@ test("Minha agenda is the professional agenda: Confirmar, pop-up with WhatsApp a
   await expect(page.getByTestId("professional-appt-whatsapp-appt-1")).toBeVisible();
   await expect(page.getByTestId("professional-appt-call-appt-1")).toBeVisible();
   await expect(page.getByTestId("professional-move-appt-1")).toHaveCount(0);
-  await expect(page.getByTestId("professional-appointment-customer-appt-1")).not.toHaveAttribute("role", "button");
+  await page.getByTestId("professional-appointment-customer-appt-1").click();
+  await expect(page).toHaveURL(/\/customer-detail\?id=/);
 });
 
 test("the switch leads back to the shop agenda", async ({ page }) => {

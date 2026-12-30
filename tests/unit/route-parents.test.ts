@@ -32,6 +32,7 @@ describe("parentOf", () => {
 
   it("a client opened from anywhere goes back to the full list", () => {
     expect(parentOf("/clients/[id]")).toBe("/clients");
+    expect(parentOf("/clients/new")).toBe("/clients");
   });
 
   it("manage screens go back to Manage and their forms to their lists", () => {
@@ -39,7 +40,10 @@ describe("parentOf", () => {
     expect(parentOf("/professional-profile")).toBe("/professionals");
     expect(parentOf("/service-form")).toBe("/services");
     expect(parentOf("/service-categories")).toBe("/services");
+    expect(parentOf("/customer-detail")).toBe("/customers");
     expect(parentOf("/customer-form")).toBe("/customers");
+    expect(parentOf("/customer-form", { from: "detail", id: "x" })).toBe("/customer-detail?id=x");
+    expect(parentOf("/customer-form", { from: "detail" })).toBe("/customers");
     expect(parentOf("/recurrence-conflicts")).toBe("/monthly-customers");
   });
 
@@ -97,6 +101,12 @@ describe("the booking type step", () => {
     expect(parentOf("/professional-book", {})).toBe("/my-agenda");
     expect(parentOf("/professional-package-sell", { customerId: "c1" })).toBe("/clients/c1");
     expect(parentOf("/professional-package-sell", {})).toBe("/clients");
+    expect(parentOf("/appointment-form", { customerId: "c1" })).toBe("/customer-detail?id=c1");
+    expect(parentOf("/appointment-form", {})).toBe("/agenda");
+    expect(parentOf("/appointment-form", { from: "type" })).toBe("/book-type");
+    expect(parentOf("/package-sell", { customerId: "c1" })).toBe("/customer-detail?id=c1");
+    expect(parentOf("/package-sell", {})).toBe("/packages");
+    expect(parentOf("/package-sell", { from: "type" })).toBe("/book-type");
   });
 });
 

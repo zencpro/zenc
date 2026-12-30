@@ -34,5 +34,5 @@ it("words the marks for appointments and records, the warning apart from the inf
 });
 
 it("says a phone also lets the customer see the appointments, not only an e-mail", () => {
-  expect(i18n.t("owner.customers.noEmailHint")).toBe("Sem e-mail, o cliente só vê os agendamentos no app se a conta dele tiver o mesmo celular.");
+  expect(i18n.t("customers.noEmailHint")).toBe("Sem e-mail, o cliente só vê os agendamentos no app se a conta dele tiver o mesmo celular.");
 });

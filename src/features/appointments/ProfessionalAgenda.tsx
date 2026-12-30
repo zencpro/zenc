@@ -295,10 +295,12 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
                 pathname: "/move-appointment",
               });
             }}
-            onOpenCustomer={mode === "owner" ? undefined : () => {
+            onOpenCustomer={() => {
               const customerId = openAppointment?.customerId;
               setOpenId(null);
-              if (customerId) router.push(`/clients/${customerId}` as never);
+              if (!customerId) return;
+              if (mode === "owner") router.push({ params: { id: customerId }, pathname: "/customer-detail" });
+              else router.push(`/clients/${customerId}` as never);
             }}
             remindUrl={openRemindUrl}
             testPrefix="professional"

@@ -155,7 +155,7 @@ test("the owner pop-up has the customer's WhatsApp and phone and opens the custo
   await expect(page.getByTestId("owner-appt-whatsapp-appt-1")).toHaveAttribute("href", "https://wa.me/5511988887777");
   await expect(page.getByTestId("owner-appt-call-appt-1")).toHaveAttribute("href", "tel:+5511988887777");
   await page.getByTestId("owner-appointment-customer-appt-1").click();
-  await expect(page).toHaveURL(/\/customer-form\?id=/);
+  await expect(page).toHaveURL(/\/customer-detail\?id=/);
 });
 
 test("tapping outside the appointment pop-up closes it", async ({ page }) => {
@@ -239,4 +239,40 @@ test("overlapping appointments are full-width cards, one below the other in star
   expect(Math.round(second!.width)).toBe(Math.round(first!.width));
   expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
   expect(second!.x).toBeCloseTo(first!.x, 0);
+});
+
+test("booking opened from a record, browser Back, then Agenda -> New appointment starts at the customer step", async ({ page }) => {
+  const customerId = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
+
+  await signInAsOwner(page);
+  await page.route("**/rest/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+
+    if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]);
+    if (path.endsWith("/shops")) return json(route, [{ id: "11111111-1111-4111-8111-111111111111" }]);
+    if (path.endsWith("/rpc/list_owner_agenda")) return json(route, []);
+    if (path.endsWith("/rpc/list_owner_agenda_overrides")) return json(route, []);
+    if (path.endsWith("/rpc/list_owner_professionals")) return json(route, [{ active: true, id: "p1", name: "Bruno" }]);
+    if (path.endsWith("/professional_services")) return json(route, [{ active: true, id: "ps1", professional_id: "p1", service_id: "s1" }]);
+    if (path.endsWith("/services")) return json(route, [{ active: true, duration_minutes: 30, id: "s1", name: "Haircut", price_cents: 5000, price_on_request: false }]);
+    if (path.endsWith("/service_categories")) return json(route, []);
+    if (path.endsWith("/customers")) return json(route, [{ active: true, anonymized_at: null, archived_at: null, email: "ana@x.com", full_name: "Ana Souza", id: customerId, phone: "11988887777", shop_id: "11111111-1111-4111-8111-111111111111", user_id: null }]);
+    if (path.endsWith("/rpc/search_shop_customers")) return json(route, [{ email: "ana@x.com", full_name: "Ana Souza", has_account: false, id: customerId, phone: "11988887777" }]);
+    await route.abort();
+  });
+
+  await page.goto("/agenda");
+  await expect(page.getByTestId("owner-new-appointment")).toBeVisible();
+  await page.goto(`/appointment-form?customerId=${customerId}`);
+  await expect(page.getByTestId("owner-service-list")).toBeVisible();
+  await expect(page.getByTestId("owner-customer-search")).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/agenda/);
+  await page.getByTestId("owner-new-appointment").click();
+  await expect(page).toHaveURL(/\/book-type/);
+  await page.getByTestId("booking-type-service").click();
+  await expect(page).toHaveURL(/\/appointment-form/);
+  await expect(page.getByTestId("owner-customer-search")).toBeVisible();
+  await expect(page.getByTestId("owner-service-list")).toHaveCount(0);
 });
