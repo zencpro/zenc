@@ -21,6 +21,7 @@ import i18n, { loadLanguagePreference, syncLanguage } from "../i18n";
 import type { Profile } from "../features/auth/types";
 import { getSupabaseBrowserClient } from "../lib/supabase/client";
 import { registerServiceWorker } from "../lib/pwa/register-sw";
+import { keepFieldVisible } from "../lib/web/keep-field-visible";
 import { bindQueryFocusToAppState } from "../lib/query-focus";
 
 type SessionContextValue = {
@@ -42,6 +43,7 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function AppProviders({ children }: PropsWithChildren) {
   const queryClient = useMemo(() => new QueryClient(), []);
   useEffect(() => bindQueryFocusToAppState(AppState), []);
+  useEffect(() => keepFieldVisible(), []);
   useEffect(() => {
     void registerServiceWorker();
   }, []);
