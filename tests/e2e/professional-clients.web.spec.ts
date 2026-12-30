@@ -323,9 +323,8 @@ test("a customer who is not the professional's yet: offers to book, and Back ret
   await page.getByTestId("fab-add").click();
   await page.getByTestId("client-new-name").fill("Joana Nova");
   await page.getByTestId("client-new-customer-continue").click();
+  await expect(page.getByTestId("duplicate-use-c9")).toHaveText("Book");
   await page.getByTestId("duplicate-use-c9").click();
-  await expect(page.getByTestId("confirm-dialog")).toContainText("Joana Nova is not your customer yet");
-  await page.getByTestId("confirm-dialog-confirm").click();
   await expect(page).toHaveURL(/\/professional-book\?/);
   expect(page.url().toLowerCase()).not.toContain("joana");
   await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
@@ -348,4 +347,21 @@ test("a record that does not open says so at once, asking the server only once",
   await page.goto("/clients/c9");
   await expect(page.getByTestId("client-not-found")).toBeVisible();
   expect(asked).toBe(1);
+});
+
+test("somebody who became a client meanwhile is in the list on coming back to the tab", async ({ page }) => {
+  let rows = clientRows.slice(0, 1);
+
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page, async (route, url) => {
+    if (url.pathname.endsWith("/rpc/list_my_customers")) return json(route, rows).then(() => true);
+  });
+
+  await page.goto("/clients");
+  await expect(page.getByTestId("client-row-c1")).toBeVisible();
+  await page.getByRole("tab", { name: "Agenda" }).or(page.getByRole("tab", { name: "Calendar" })).first().click();
+  await expect(page).toHaveURL(/\/my-agenda/);
+  rows = clientRows;
+  await page.getByRole("tab", { name: "Customers" }).click();
+  await expect(page.getByTestId("client-row-c2")).toBeVisible();
 });

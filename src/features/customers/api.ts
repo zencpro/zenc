@@ -139,7 +139,8 @@ export async function setCustomerActive(
   return toCustomer(data as CustomerRow);
 }
 
-export type CustomerNameMatch = { fullName: string; id: string; phone: string | null };
+// `bookOnly`: in the business, but not this professional's client yet, so the record would not open for them.
+export type CustomerNameMatch = { bookOnly?: boolean; fullName: string; id: string; phone: string | null };
 
 // The customers of the caller's own shop with the same name (case, accents and spaces apart): asked before creating one without an e-mail.
 export async function findCustomersByName(supabase: Pick<SupabaseClient, "rpc">, name: string): Promise<CustomerNameMatch[]> {

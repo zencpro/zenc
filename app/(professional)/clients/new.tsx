@@ -41,23 +41,20 @@ export default function NewClientScreen() {
 
   // The name and contact lookups cover the whole business, but a record opens only for the professional's own customers: for the others, offer to book.
   const [notMine, setNotMine] = useState<{ id: string; name: string } | null>(null);
+  // Only a clear refusal counts: when the check itself fails, the record opens and offers its own retry.
+  const isNotMine = (id: string) => getMyClient(supabase, id).then(() => false, (error: unknown) => error instanceof DomainError && error.code === "CUSTOMER_UNAVAILABLE");
   const existing = useMutation({
-    mutationFn: (customer: { id: string; name: string }) => getMyClient(supabase, customer.id),
-    onError: (error, customer) => {
-      if (error instanceof DomainError && error.code === "CUSTOMER_UNAVAILABLE") setNotMine(customer);
-      else router.push(`/clients/${customer.id}`);
-    },
-    onSuccess: (_client, customer) => router.push(`/clients/${customer.id}`),
+    mutationFn: (customer: { id: string; name: string }) => isNotMine(customer.id),
+    onSuccess: (refused, customer) => (refused ? setNotMine(customer) : router.push(`/clients/${customer.id}`)),
   });
   const openExisting = (customer: { id: string; name: string }) => {
     if (!existing.isPending) existing.mutate(customer);
   };
-  const bookNotMine = () => {
-    if (!notMine) return;
+  const book = (customer: { id: string; name: string }) => {
     // The booking cannot read the name of somebody who is not a client yet: handed over in memory, never in the address.
-    queryClient.setQueryData(["picked-customer-name", notMine.id], notMine.name);
+    queryClient.setQueryData(["picked-customer-name", customer.id], customer.name);
     setNotMine(null);
-    router.push({ params: { customerId: notMine.id, from: "new-client" }, pathname: "/professional-book" });
+    router.push({ params: { customerId: customer.id, from: "new-client" }, pathname: "/professional-book" });
   };
   const create = useMutation({
     mutationFn: (input: NewCustomer) => professionalFindOrCreateCustomer(supabase, input),
@@ -85,10 +82,10 @@ export default function NewClientScreen() {
               <View className="gap-3">
                 <NewCustomerForm
                   busy={create.isPending || existing.isPending}
-                  findByName={(name) => findCustomersByName(supabase, name)}
+                  findByName={async (name) => Promise.all((await findCustomersByName(supabase, name)).map(async (match) => ({ ...match, bookOnly: await isNotMine(match.id) })))}
                   initial={prefill ?? undefined}
                   onCreate={submit}
-                  onUse={(match) => openExisting({ id: match.id, name: match.fullName })}
+                  onUse={(match) => (match.bookOnly ? book({ id: match.id, name: match.fullName }) : router.push(`/clients/${match.id}`))}
                   onUseContact={openExisting}
                   shopId={null}
                   showHeading={false}
@@ -115,7 +112,7 @@ export default function NewClientScreen() {
         confirmLabel={t("professional.clients.book")}
         confirmVariant="dark"
         onCancel={() => setNotMine(null)}
-        onConfirm={bookNotMine}
+        onConfirm={() => { if (notMine) book(notMine); }}
         title={t("customers.notMineTitle", { name: notMine?.name ?? "" })}
         visible={notMine !== null}
       />

@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
@@ -48,6 +48,9 @@ export default function ClientsScreen() {
     queryFn: ({ pageParam }) => listMyClients(supabase, { limit: CLIENTS_PAGE_SIZE, offset: pageParam, onlyLapsed, search: debounced }),
     queryKey: ["my-clients", onlyLapsed, debounced],
   });
+  // The list stays mounted behind the other tabs: a booking made meanwhile may have added somebody or changed a visit.
+  const { refetch } = clients;
+  useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
   const rows = clients.data?.pages.flat() ?? [];
 
   const emptyTitle = debounced ? t("professional.clients.emptySearch") : onlyLapsed ? t("professional.clients.emptyLapsed") : t("professional.clients.empty");

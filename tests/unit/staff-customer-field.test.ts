@@ -425,27 +425,38 @@ describe("the professional's Clientes", () => {
     expect(calls("professional_find_or_create_customer")).toHaveLength(1);
   });
 
-  it("offers to book a customer who is not the professional's yet, instead of a record they cannot open", async () => {
-    jest.mocked(findCustomersByName).mockResolvedValueOnce([{ fullName: "Joana", id: "c9", phone: "•••• 0001" }]).mockResolvedValueOnce([{ fullName: "Joana", id: "c9", phone: "•••• 0001" }]);
+  it("a name that is not the professional's client yet: one pop-up, which books instead of opening a record", async () => {
+    jest.mocked(findCustomersByName).mockResolvedValueOnce([{ fullName: "Joana", id: "c9", phone: "•••• 0001" }]);
     mockGetMyClient.mockRejectedValue(new DomainError("CUSTOMER_UNAVAILABLE", "x"));
     const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { retry: false } } });
     const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
 
     await fireEvent.changeText(view.getByTestId("client-new-name"), "Joana");
     await fireEvent.press(view.getByTestId("client-new-customer-continue"));
-    await fireEvent.press(await view.findByTestId("duplicate-use-c9"));
-    expect(await view.findByText("Joana ainda não é seu cliente")).toBeTruthy();
-    expect(mockPush).not.toHaveBeenCalled();
-
-    await fireEvent.press(view.getByTestId("confirm-dialog-cancel"));
+    expect(await view.findByTestId("duplicate-use-c9")).toHaveTextContent("Agendar");
+    expect(view.getByText(/A ficha abre para você depois/)).toBeTruthy();
+    await fireEvent.press(view.getByTestId("duplicate-use-c9"));
     expect(view.queryByTestId("confirm-dialog")).toBeNull();
-    expect(view.getByTestId("client-new-name").props.value).toBe("Joana");
-
-    await fireEvent.press(view.getByTestId("client-new-customer-continue"));
-    await fireEvent.press(await view.findByTestId("duplicate-use-c9"));
-    await fireEvent.press(await view.findByTestId("confirm-dialog-confirm"));
     expect(mockPush).toHaveBeenCalledWith({ params: { customerId: "c9", from: "new-client" }, pathname: "/professional-book" });
     expect(client.getQueryData(["picked-customer-name", "c9"])).toBe("Joana");
+    client.clear();
+  });
+
+  it("the same by phone: tapping who was found asks once, and Cancel keeps the form", async () => {
+    mockLookup = { account_name: null, record: { has_account: false, id: "c9", name: "Joana" }, status: "record" };
+    mockGetMyClient.mockRejectedValue(new DomainError("CUSTOMER_UNAVAILABLE", "x"));
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { retry: false } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+
+    await fireEvent.changeText(view.getByTestId("client-new-phone"), "81999991234");
+    await fireEvent.press(await view.findByTestId("lookup-record", {}, { timeout: 3000 }));
+    expect(await view.findByText("Joana ainda não é seu cliente")).toBeTruthy();
+    await fireEvent.press(view.getByTestId("confirm-dialog-cancel"));
+    expect(view.queryByTestId("confirm-dialog")).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId("lookup-record"));
+    await fireEvent.press(await view.findByTestId("confirm-dialog-confirm"));
+    expect(mockPush).toHaveBeenCalledWith({ params: { customerId: "c9", from: "new-client" }, pathname: "/professional-book" });
     client.clear();
   });
 
