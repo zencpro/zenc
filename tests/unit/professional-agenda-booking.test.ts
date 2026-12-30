@@ -7,6 +7,7 @@ import OwnerProfessionalAgendaScreen from "../../app/(owner)/my-professional-age
 import ProfessionalAgendaScreen from "../../app/(professional)/my-agenda";
 import { listAgendaDates } from "../../src/features/appointments/agenda-dates";
 import { AGENDA_INVALIDATION_KEYS } from "../../src/features/appointments/agenda-query-keys";
+import { cancelAppointment } from "../../src/features/appointments/lifecycle";
 import { listMyProfessionalAgenda, setMyAppointmentStatus } from "../../src/features/appointments/professional-agenda";
 import { getAvailableSlots } from "../../src/features/availability/api";
 import { endPackage, getCustomerPackage, setPackagePaid } from "../../src/features/packages/api";
@@ -17,6 +18,7 @@ import i18n from "../../src/i18n";
 const mockPush = jest.fn();
 const mockSetParams = jest.fn();
 const mockAgendaDayPicker = jest.fn();
+const mockAppointmentSheet = jest.fn();
 let mockParams: Record<string, string> = {};
 let mockProfile: { role: "owner" | "professional"; userId: string } = { role: "professional", userId: "u1" };
 let mockShop: { bookingWindowDays?: number; name: string } = { bookingWindowDays: 30, name: "Shop" };
@@ -36,6 +38,7 @@ jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
 }));
 jest.mock("../../src/features/professionals/api", () => ({ getMyProfessionalProfile: jest.fn(), listMyProfessionalServices: jest.fn() }));
 jest.mock("../../src/features/availability/api", () => ({ getAvailableSlots: jest.fn() }));
+jest.mock("../../src/features/appointments/lifecycle", () => ({ cancelAppointment: jest.fn() }));
 jest.mock("../../src/features/appointments/agenda-dates", () => ({
   ...jest.requireActual("../../src/features/appointments/agenda-dates"),
   listAgendaDates: jest.fn(),
@@ -59,6 +62,22 @@ jest.mock("../../src/components/domain/AgendaDayPicker", () => ({
     const ReactModule = jest.requireActual<typeof import("react")>("react");
     const { View } = jest.requireActual<typeof import("react-native")>("react-native");
     return ReactModule.createElement(View, { testID: "agenda-day-picker" });
+  },
+}));
+jest.mock("../../src/components/domain/AppointmentSheet", () => ({
+  AppointmentSheet: (props: { appointment: { id: string } | null; onCancel: () => void; onMove?: () => void; remindUrl?: string | null; testPrefix: string }) => {
+    mockAppointmentSheet(props);
+    if (!props.appointment) return null;
+    const ReactModule = jest.requireActual<typeof import("react")>("react");
+    const { Pressable, View } = jest.requireActual<typeof import("react-native")>("react-native");
+    const id = props.appointment.id;
+    return ReactModule.createElement(
+      View,
+      { testID: `${props.testPrefix}-sheet` },
+      props.remindUrl ? ReactModule.createElement(View, { testID: `${props.testPrefix}-remind-${id}` }) : null,
+      props.onMove ? ReactModule.createElement(Pressable, { onPress: props.onMove, testID: `${props.testPrefix}-move-${id}` }) : null,
+      ReactModule.createElement(Pressable, { onPress: props.onCancel, testID: `${props.testPrefix}-cancel-${id}` }),
+    );
   },
 }));
 
@@ -235,16 +254,77 @@ describe("the professional agenda and the booking flow", () => {
   });
 
   it("hides dot errors without hiding the agenda or picker", async () => {
-    jest.mocked(listAgendaDates).mockRejectedValue(new Error("dots failed"));
+    let dotCalls = 0;
+    jest.mocked(listAgendaDates).mockImplementation(() => {
+      dotCalls += 1;
+      return Promise.reject(new Error("dots failed"));
+    });
     jest.mocked(listMyProfessionalAgenda).mockResolvedValue([appointmentAt("a1", future(2))] as never);
     const view = await renderAgenda();
 
     await view.findByTestId("professional-appointment-a1");
+    await waitFor(() => expect(dotCalls).toBe(2));
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(view.getByTestId("agenda-day-picker")).toBeTruthy();
     expect(lastPickerProps().markedDates).toEqual([]);
     expect(view.queryByTestId("professional-agenda-retry")).toBeNull();
     expect(view.queryByTestId("professional-pending-retry")).toBeNull();
     expect(view.queryByTestId("professional-slots-retry")).toBeNull();
+  });
+
+  it("hides free slots while the day list failed so unknown gaps are never offered", async () => {
+    jest.mocked(listMyProfessionalAgenda).mockImplementation(async (_sb, input) => {
+      if (input.rangeStart === "2099-12-01") throw new Error("month boom");
+      return [];
+    });
+    jest.mocked(getAvailableSlots).mockResolvedValue([slotAt(future(3))] as never);
+    const view = await renderAgenda();
+
+    await view.findByTestId("professional-agenda-retry");
+    await waitFor(() => expect(getAvailableSlots).toHaveBeenCalled());
+    expect(view.queryByTestId("professional-free-slot")).toBeNull();
+    expect(view.queryByTestId("professional-slots-retry")).toBeNull();
+  });
+
+  it("shows professional.error once with retry and hides dependent sections", async () => {
+    let failProfile = true;
+    jest.mocked(getMyProfessionalProfile).mockImplementation(async () => {
+      if (failProfile) throw new Error("profile boom");
+      return { id: "pro1", name: "Pro" } as never;
+    });
+    jest.mocked(listMyProfessionalAgenda).mockRejectedValue(new Error("agenda boom"));
+    const view = await renderAgenda();
+
+    await view.findByTestId("professional-profile-retry");
+    expect(view.queryByTestId("professional-day-summary")).toBeNull();
+    expect(view.queryByTestId("professional-pending-closure")).toBeNull();
+    expect(view.queryByTestId("professional-agenda-retry")).toBeNull();
+    expect(view.queryByTestId("professional-slots-retry")).toBeNull();
+
+    failProfile = false;
+    await fireEvent.press(within(view.getByTestId("professional-profile-retry")).getByRole("button"));
+    await view.findByTestId("professional-day-summary");
+    expect(view.queryByTestId("professional-profile-retry")).toBeNull();
+  });
+
+  it("shows services retry with loadFailed.services instead of empty slots when services fail", async () => {
+    let failServices = true;
+    jest.mocked(listMyProfessionalServices).mockImplementation(async () => {
+      if (failServices) throw new Error("services boom");
+      return [{ active: true, durationMinutes: 30, priceCents: 4000, professionalServiceId: "ps1", serviceId: "s1", serviceName: "Corte" }] as never;
+    });
+    const view = await renderAgenda();
+
+    await view.findByTestId("professional-services-retry");
+    expect(view.getByText("Não foi possível carregar os serviços.")).toBeTruthy();
+    expect(view.queryByText("Sem horários livres")).toBeNull();
+
+    failServices = false;
+    await fireEvent.press(within(view.getByTestId("professional-services-retry")).getByRole("button"));
+    await view.findByTestId("professional-free-slot");
+    expect(view.queryByTestId("professional-services-retry")).toBeNull();
   });
 
   it("shows independent ErrorRetry for agenda, pending, and slots without hiding the others", async () => {
@@ -360,11 +440,12 @@ describe("the professional agenda and the booking flow", () => {
   });
 
   it("advances today and selectedDate automatically after midnight when no date was picked", async () => {
+    const original = AppState.addEventListener;
     let onAppState: ((state: string) => void) | undefined;
-    const listenerSpy = jest.spyOn(AppState, "addEventListener").mockImplementation((_event, handler) => {
-      onAppState = handler as (state: string) => void;
-      return { remove: jest.fn() } as never;
-    });
+    AppState.addEventListener = ((_event: string, handler: (state: string) => void) => {
+      onAppState = handler;
+      return { remove: jest.fn() };
+    }) as typeof AppState.addEventListener;
     try {
       await renderAgenda();
       await waitFor(() => expect(lastPickerProps()?.today).toBe("2099-12-10"));
@@ -376,11 +457,117 @@ describe("the professional agenda and the booking flow", () => {
       await waitFor(() => expect(lastPickerProps()?.today).toBe("2099-12-11"));
       expect(lastPickerProps()?.selectedDate).toBe("2099-12-11");
     } finally {
-      listenerSpy.mockRestore();
+      AppState.addEventListener = original;
     }
   });
 
-  it("invalidates shared agenda keys when PackageDetailScreen marks a package paid or ends it", async () => {
+  it("keeps a manually picked date past midnight while today advances", async () => {
+    const original = AppState.addEventListener;
+    let onAppState: ((state: string) => void) | undefined;
+    AppState.addEventListener = ((_event: string, handler: (state: string) => void) => {
+      onAppState = handler;
+      return { remove: jest.fn() };
+    }) as typeof AppState.addEventListener;
+    try {
+      await renderAgenda();
+      await waitFor(() => expect(lastPickerProps()?.today).toBe("2099-12-10"));
+      await act(() => lastPickerProps().onChange("2099-12-15"));
+      await waitFor(() => expect(lastPickerProps()?.selectedDate).toBe("2099-12-15"));
+
+      await act(async () => {
+        jest.setSystemTime(new Date("2099-12-11T04:00:00Z"));
+        onAppState?.("active");
+      });
+      await waitFor(() => expect(lastPickerProps()?.today).toBe("2099-12-11"));
+      expect(lastPickerProps()?.selectedDate).toBe("2099-12-15");
+    } finally {
+      AppState.addEventListener = original;
+    }
+  });
+
+  it("invalidates shared agenda keys and customer record after cancelling from AppointmentSheet", async () => {
+    jest.mocked(listMyProfessionalAgenda).mockImplementation(async (_sb, input) => (
+      input.rangeStart === "2099-12-01" ? [appointmentAt("a1", future(2), { customerId: "cust-cancel" })] as never : []
+    ));
+    jest.mocked(cancelAppointment).mockResolvedValue({} as never);
+    const client = makeClient();
+    const invalidateSpy = jest.spyOn(client, "invalidateQueries");
+    const view = await renderAgenda(React.createElement(ProfessionalAgendaScreen), client);
+
+    await fireEvent.press(await view.findByTestId("professional-appointment-card-a1"));
+    await fireEvent.press(await view.findByTestId("professional-cancel-a1"));
+    await waitFor(() => expect(cancelAppointment).toHaveBeenCalledWith(expect.anything(), "a1"));
+    await waitFor(() => expect(view.getByText("Agendamento cancelado.")).toBeTruthy());
+
+    for (const key of AGENDA_INVALIDATION_KEYS) {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [...key] });
+    }
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-customer", "cust-cancel"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-client", "cust-cancel"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["professional-earnings"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-sold-packages"] });
+  });
+
+  it("markPaid invalidates the customer captured in askPaid, not the open sheet customer", async () => {
+    mockProfile = { role: "owner", userId: "u1" };
+    jest.mocked(listMyProfessionalAgenda).mockImplementation(async (_sb, input) => (
+      input.rangeStart === "2099-12-01"
+        ? [
+          appointmentAt("a-pack", "2099-12-10T14:00:00Z", {
+            customerId: "cust-pack",
+            customerPackageId: "pkg-1",
+            packageCompletedBefore: 0,
+            packageName: "Plano Corte",
+            packagePaid: false,
+          }),
+          appointmentAt("a-other", future(2), { customerId: "cust-other" }),
+        ] as never
+        : []
+    ));
+    jest.mocked(setMyAppointmentStatus).mockResolvedValue({} as never);
+    jest.mocked(setPackagePaid).mockResolvedValue({} as never);
+    const client = makeClient();
+    const invalidateSpy = jest.spyOn(client, "invalidateQueries");
+    const view = await renderAgenda(React.createElement(OwnerProfessionalAgendaScreen), client);
+
+    await fireEvent.press(await view.findByTestId("professional-appointment-card-a-other"));
+    await fireEvent.press(await view.findByTestId("professional-complete-a-pack"));
+    await fireEvent.press(await view.findByTestId("package-paid-yes"));
+    await waitFor(() => expect(setPackagePaid).toHaveBeenCalledWith(expect.anything(), "pkg-1", true));
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-customer", "cust-pack"] }));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-client", "cust-pack"] });
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["owner-customer", "cust-other"] });
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["my-client", "cust-other"] });
+  });
+
+  it("forgets a missing ?open= id after lists load and forgets openId when another day is picked", async () => {
+    mockParams = { open: "missing-1" };
+    let includeMissing = false;
+    jest.mocked(listMyProfessionalAgenda).mockImplementation(async (_sb, input) => (
+      input.rangeStart === "2099-12-01"
+        ? (includeMissing ? [appointmentAt("missing-1", future(2))] : [appointmentAt("a1", future(2))]) as never
+        : []
+    ));
+    const client = makeClient();
+    const view = await renderAgenda(React.createElement(ProfessionalAgendaScreen), client);
+
+    await view.findByTestId("professional-appointment-a1");
+    await waitFor(() => expect(view.queryByTestId("professional-sheet")).toBeNull());
+
+    includeMissing = true;
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ["professional-agenda"] });
+    });
+    await view.findByTestId("professional-appointment-missing-1");
+    expect(view.queryByTestId("professional-sheet")).toBeNull();
+
+    await fireEvent.press(await view.findByTestId("professional-appointment-card-missing-1"));
+    await view.findByTestId("professional-sheet");
+    await act(() => lastPickerProps().onChange("2099-12-12"));
+    await waitFor(() => expect(view.queryByTestId("professional-sheet")).toBeNull());
+  });
+
+  it("invalidates shared agenda keys and customer record when PackageDetailScreen marks paid and ends the package", async () => {
     mockParams = { id: "cp1" };
     jest.mocked(getCustomerPackage).mockResolvedValue({
       appointments: [],
@@ -398,7 +585,10 @@ describe("the professional agenda and the booking flow", () => {
       status: "active",
     } as never);
     jest.mocked(setPackagePaid).mockResolvedValue({} as never);
-    jest.mocked(endPackage).mockResolvedValue({} as never);
+    let resolveEnd: (() => void) | undefined;
+    jest.mocked(endPackage).mockImplementation(() => new Promise((resolve) => {
+      resolveEnd = () => resolve({} as never);
+    }));
 
     const client = makeClient();
     const invalidateSpy = jest.spyOn(client, "invalidateQueries");
@@ -406,7 +596,28 @@ describe("the professional agenda and the booking flow", () => {
 
     await fireEvent.press(await view.findByTestId("package-toggle-paid"));
     await waitFor(() => expect(setPackagePaid).toHaveBeenCalledWith(expect.anything(), "cp1", true));
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["agenda-dates"] }));
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-customer", "c1"] }));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-client", "c1"] });
+    for (const key of AGENDA_INVALIDATION_KEYS) {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [...key] });
+    }
+
+    invalidateSpy.mockClear();
+    await fireEvent.press(await view.findByTestId("package-end"));
+    await view.findByTestId("confirm-dialog");
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
+    expect(endPackage).toHaveBeenCalledTimes(1);
+    expect(endPackage).toHaveBeenCalledWith(expect.anything(), "cp1");
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
+    await waitFor(() => expect(view.getByTestId("confirm-dialog-confirm").props.accessibilityState?.disabled).toBe(true));
+
+    await act(async () => {
+      resolveEnd?.();
+    });
+    await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-customer", "c1"] }));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-client", "c1"] });
     for (const key of AGENDA_INVALIDATION_KEYS) {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [...key] });
     }

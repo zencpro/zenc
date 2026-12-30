@@ -48,6 +48,7 @@ import { addLocalDays } from "../../lib/dates/calendar-strip-days";
 import { formatDateNumeric } from "../../lib/i18n/format";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { useSupabaseSession } from "../../providers/AppProviders";
+import { useConfirmation } from "../../lib/use-confirmation";
 import { useNow } from "../../lib/use-now";
 import { useRefreshAll } from "../../lib/use-refresh";
 import { useLinkMarks } from "../customers/use-link-marks";
@@ -109,7 +110,8 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     queryKey: ["professional-slots", professional.data?.id, shortest?.professionalServiceId, selectedDate],
   });
 
-  const activeSlots = useMemo(() => (withinBookingWindow ? (slots.data ?? []) : []), [slots.data, withinBookingWindow]);
+  const showSlots = withinBookingWindow && agenda.isSuccess;
+  const activeSlots = useMemo(() => (showSlots ? (slots.data ?? []) : []), [showSlots, slots.data]);
   const pending = useMemo(() => pendingClosure(pendingAgenda.data ?? [], now), [now, pendingAgenda.data]);
   const grouped = useMemo(() => groupByLocalDate(agenda.data ?? []), [agenda.data]);
   const dayAppointments = useMemo(() => grouped.get(selectedDate) ?? [], [grouped, selectedDate]);
@@ -150,27 +152,38 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     router.setParams({ date: undefined, open: undefined });
   }, [date, open]);
   const openAppointment = [...pending, ...dayAppointments].find((appointment) => appointment.id === openId) ?? null;
+  // Once both lists finished loading without the linked appointment, forget it so it never opens later by surprise.
+  useEffect(() => {
+    if (!openId) return;
+    if (!agenda.isSuccess || !pendingAgenda.isSuccess) return;
+    if (agenda.isFetching || pendingAgenda.isFetching) return;
+    if (openAppointment) return;
+    setOpenId(null);
+  }, [agenda.isFetching, agenda.isSuccess, openAppointment, openId, pendingAgenda.isFetching, pendingAgenda.isSuccess]);
+  const selectDate = (next: string) => {
+    setPickedDate(next);
+    setOpenId(null);
+  };
   const openStart = openAppointment ? formatInstantInShopTime(new Date(openAppointment.startsAt)) : null;
   const openRemindUrl = openAppointment && openStart
     ? reminderWhatsappUrl(t, openAppointment, openStart, now)
     : null;
 
   // "Pacote pago?" (the owner serving as a professional only): asked once, when the first appointment of an unpaid package is completed.
-  const [askPaid, setAskPaid] = useState<{ id: string; name: string } | null>(null);
   const markPaid = useMutation({
-    mutationFn: (id: string) => setPackagePaid(supabase, id, true),
+    mutationFn: (input: { customerId: string; id: string }) => setPackagePaid(supabase, input.id, true),
     onError: (error) => fail(error, t("owner.packages.saveError")),
-    onSettled: () => setAskPaid(null),
-    onSuccess: () => {
-      invalidateAgendaEffects(queryClient, openAppointment?.customerId);
+    onSuccess: (_data, input) => {
+      invalidateAgendaEffects(queryClient, input.customerId);
       void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
     },
   });
+  const askPaid = useConfirmation<{ customerId: string; id: string; name: string }>(markPaid.isPending);
   const setStatus = useMutation({
-    mutationFn: (input: { ask?: { id: string; name: string }; customerId?: string | null; id: string; status: ProfessionalAppointmentStatus }) => setMyAppointmentStatus(supabase, input.id, input.status),
+    mutationFn: (input: { ask?: { customerId: string; id: string; name: string }; customerId?: string | null; id: string; status: ProfessionalAppointmentStatus }) => setMyAppointmentStatus(supabase, input.id, input.status),
     onError: (error) => fail(error, t("professional.agenda.updateError")),
     onSuccess: (_data, input) => {
-      if (input.ask) setAskPaid(input.ask);
+      if (input.ask) askPaid.ask(input.ask);
       setFeedback({ message: t("professional.agenda.updated"), variant: "success" });
       invalidateAgendaEffects(queryClient, input.customerId ?? openAppointment?.customerId);
       void queryClient.invalidateQueries({ queryKey: ["professional-earnings"] });
@@ -212,7 +225,9 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
         warning={marks.appointmentWarning(appointment.id)?.text}
         key={appointment.id}
         onComplete={() => setStatus.mutate({
-          ask: shouldAskPackagePaid(appointment, profile?.role === "owner" ? "owner" : "professional") && appointment.customerPackageId ? { id: appointment.customerPackageId, name: appointment.packageName ?? "" } : undefined,
+          ask: shouldAskPackagePaid(appointment, profile?.role === "owner" ? "owner" : "professional") && appointment.customerPackageId
+            ? { customerId: appointment.customerId, id: appointment.customerPackageId, name: appointment.packageName ?? "" }
+            : undefined,
           customerId: appointment.customerId,
           id: appointment.id,
           status: "completed",
@@ -237,7 +252,16 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
           <View className="w-full max-w-[420px]">
             <Button label={t("professional.agenda.book")} onPress={() => router.push((mode === "owner" ? "/book-type" : "/professional-book-type") as never)} testID="professional-new-booking" />
           </View>
-          {pending.length > 0 || pendingAgenda.error ? (
+          {professional.error ? (
+            <View className="w-full max-w-[420px]">
+              <ErrorRetry
+                message={errorMessage(professional.error, t, t("professional.agenda.loadError"))}
+                onRetry={() => void professional.refetch()}
+                testID="professional-profile-retry"
+              />
+            </View>
+          ) : null}
+          {!professional.error && (pending.length > 0 || pendingAgenda.error) ? (
             <View className="w-full max-w-[420px] gap-3" testID="professional-pending-closure">
               <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
                 {t("professional.agenda.pendingTitle")}
@@ -258,69 +282,80 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
               beyondWindowDates={beyondWindowDates}
               markedDates={dotDates}
               maxDate={windowEnd}
-              onChange={setPickedDate}
+              onChange={selectDate}
               selectedDate={selectedDate}
               testID="professional-agenda-date"
               today={today}
             />
           </View>
-          <View className="w-full max-w-[420px]">
-            <DaySummaryCard earnedCents={showEarned ? (earned.data?.days[0]?.earningsCents ?? 0) : null} summary={summary} testID="professional-day-summary" />
-          </View>
-          <View className="w-full max-w-[420px] gap-3">
-            <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
-              {t("professional.agenda.slotsTitle")}
-            </Text>
-            {isBeyondWindow ? (
-              <Text className="text-sm font-sans text-neutral-600" testID="professional-beyond-window-hint">
-                {t("professional.agenda.beyondWindowHint")}
-              </Text>
-            ) : null}
-            {agenda.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {agenda.error ? (
-              <ErrorRetry
-                message={errorMessage(agenda.error, t, t("professional.agenda.loadError"))}
-                onRetry={() => void agenda.refetch()}
-                testID="professional-agenda-retry"
-              />
-            ) : null}
-            {withinBookingWindow && slots.isLoading ? <SkeletonBlock height={48} width={320} /> : null}
-            {withinBookingWindow && slots.error ? (
-              <ErrorRetry
-                message={errorMessage(slots.error, t, t("professional.agenda.loadError"))}
-                onRetry={() => void slots.refetch()}
-                testID="professional-slots-retry"
-              />
-            ) : null}
-            {!withinBookingWindow && !agenda.isLoading && !agenda.error && dayAppointments.length === 0 ? (
-              <EmptyState title={t("professional.agenda.noAppointmentsDay")} />
-            ) : null}
-            {withinBookingWindow && !agenda.isLoading && !agenda.error && !slots.isLoading && !slots.error && timeline.length === 0 ? (
-              <EmptyState title={t("professional.agenda.noFreeSlots")} />
-            ) : null}
-            {timeline.map((entry) =>
-              entry.kind === "appointment" ? (
-                renderAppointment(entry.appointment)
-              ) : (
-                <Pressable
-                  accessibilityRole={mode === "professional" ? "button" : undefined}
-                  className="flex-row items-center justify-between rounded-xl border border-dashed border-neutral-300 p-3"
-                  disabled={mode !== "professional"}
-                  key={`free-${entry.slot.startsAt}`}
-                  onPress={() => router.push({
-                    params: presetParams({ localDate: entry.slot.localDate, localTime: entry.slot.localTime, startsAt: entry.slot.startsAt, until: nextBusyStartAfter(dayAppointments, entry.slot.startsAt) }),
-                    pathname: "/professional-book-type",
-                  } as never)}
-                  testID="professional-free-slot"
-                >
-                  <Text className="text-lg font-display-semibold text-ink" style={{ fontVariant: ["tabular-nums"] }}>
-                    {entry.time}
+          {professional.error ? null : (
+            <>
+              <View className="w-full max-w-[420px]">
+                <DaySummaryCard earnedCents={showEarned ? (earned.data?.days[0]?.earningsCents ?? 0) : null} summary={summary} testID="professional-day-summary" />
+              </View>
+              <View className="w-full max-w-[420px] gap-3">
+                <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
+                  {t("professional.agenda.slotsTitle")}
+                </Text>
+                {isBeyondWindow ? (
+                  <Text className="text-sm font-sans text-neutral-600" testID="professional-beyond-window-hint">
+                    {t("professional.agenda.beyondWindowHint")}
                   </Text>
-                  <Text className="text-sm font-sans text-neutral-600">{t("professional.agenda.freeSlot")}</Text>
-                </Pressable>
-              ),
-            )}
-          </View>
+                ) : null}
+                {agenda.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
+                {agenda.error ? (
+                  <ErrorRetry
+                    message={errorMessage(agenda.error, t, t("professional.agenda.loadError"))}
+                    onRetry={() => void agenda.refetch()}
+                    testID="professional-agenda-retry"
+                  />
+                ) : null}
+                {withinBookingWindow && services.error ? (
+                  <ErrorRetry
+                    message={t("loadFailed.services")}
+                    onRetry={() => void services.refetch()}
+                    testID="professional-services-retry"
+                  />
+                ) : null}
+                {withinBookingWindow && !services.error && slots.isLoading ? <SkeletonBlock height={48} width={320} /> : null}
+                {withinBookingWindow && !services.error && slots.error ? (
+                  <ErrorRetry
+                    message={errorMessage(slots.error, t, t("professional.agenda.loadError"))}
+                    onRetry={() => void slots.refetch()}
+                    testID="professional-slots-retry"
+                  />
+                ) : null}
+                {!withinBookingWindow && !agenda.isLoading && !agenda.error && dayAppointments.length === 0 ? (
+                  <EmptyState title={t("professional.agenda.noAppointmentsDay")} />
+                ) : null}
+                {withinBookingWindow && !agenda.isLoading && !agenda.error && !services.isLoading && !services.error && !slots.isLoading && !slots.error && timeline.length === 0 ? (
+                  <EmptyState title={t("professional.agenda.noFreeSlots")} />
+                ) : null}
+                {timeline.map((entry) =>
+                  entry.kind === "appointment" ? (
+                    renderAppointment(entry.appointment)
+                  ) : (
+                    <Pressable
+                      accessibilityRole={mode === "professional" ? "button" : undefined}
+                      className="flex-row items-center justify-between rounded-xl border border-dashed border-neutral-300 p-3"
+                      disabled={mode !== "professional"}
+                      key={`free-${entry.slot.startsAt}`}
+                      onPress={() => router.push({
+                        params: presetParams({ localDate: entry.slot.localDate, localTime: entry.slot.localTime, startsAt: entry.slot.startsAt, until: nextBusyStartAfter(dayAppointments, entry.slot.startsAt) }),
+                        pathname: "/professional-book-type",
+                      } as never)}
+                      testID="professional-free-slot"
+                    >
+                      <Text className="text-lg font-display-semibold text-ink" style={{ fontVariant: ["tabular-nums"] }}>
+                        {entry.time}
+                      </Text>
+                      <Text className="text-sm font-sans text-neutral-600">{t("professional.agenda.freeSlot")}</Text>
+                    </Pressable>
+                  ),
+                )}
+              </View>
+            </>
+          )}
 
           <OverrideDialog busy={agreement.busy} extend onCancel={agreement.dismissConfirmation} onConfirm={agreement.confirmOverride} reasons={agreement.confirmation ?? []} visible={agreement.confirmation !== null} />
           <PricePrompt appointment={agreement.target?.appointment ?? null} busy={agreement.busy} confirm={agreement.target?.confirm ?? true} error={agreement.error} onClose={agreement.close} onSubmit={agreement.submit} />
@@ -370,7 +405,13 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
             remindUrl={openRemindUrl}
             testPrefix="professional"
           />
-          <PackagePaidPrompt busy={markPaid.isPending} onLater={() => setAskPaid(null)} onYes={() => askPaid && markPaid.mutate(askPaid.id)} packageName={askPaid?.name ?? ""} visible={askPaid !== null} />
+          <PackagePaidPrompt
+            busy={markPaid.isPending}
+            onLater={askPaid.cancel}
+            onYes={() => askPaid.confirm((target) => markPaid.mutate({ customerId: target.customerId, id: target.id }))}
+            packageName={askPaid.target?.name ?? ""}
+            visible={askPaid.target !== null}
+          />
           <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
         </View>
       </RefreshableScrollView>

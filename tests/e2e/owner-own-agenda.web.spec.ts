@@ -111,8 +111,11 @@ test("Minha agenda opens the owner move route with from=mine and no customerName
   await expect(page).toHaveURL(/\/owner-move-appointment/);
   const params = new URL(page.url()).searchParams;
   expect(params.get("appointmentId")).toBe("appt-1");
+  expect(params.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(params.get("from")).toBe("mine");
-  expect(params.has("customerName")).toBe(false);
+  for (const key of ["customerName", "customerPhone", "customerEmail", "phone", "email"]) {
+    expect(params.has(key)).toBe(false);
+  }
 });
 
 test("the switch leads back to the shop agenda", async ({ page }) => {

@@ -236,7 +236,11 @@ test("a professional moves an appointment: opens the calendar, picks the day, th
 
   // Like the customer's reschedule: date, then time, then review, with the step bar on top.
   await expect(page).toHaveURL(/\/move-appointment/);
-  expect(new URL(page.url()).searchParams.has("customerName")).toBe(false);
+  const moveParams = new URL(page.url()).searchParams;
+  expect(moveParams.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  for (const key of ["customerName", "customerPhone", "customerEmail", "phone", "email"]) {
+    expect(moveParams.has(key)).toBe(false);
+  }
   await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 4 · Date");
   await expect(page.getByTestId("move-current")).toContainText("Ana Customer");
   await expect(page.getByTestId("month-calendar")).toBeVisible();
@@ -282,7 +286,11 @@ test("a failed move shows the error and goes back to the times", async ({ page }
 
   await expect(page.getByText("That time is no longer available.")).toBeVisible();
   await expect(page).toHaveURL(/\/move-appointment/);
-  expect(new URL(page.url()).searchParams.has("customerName")).toBe(false);
+  const failMoveParams = new URL(page.url()).searchParams;
+  expect(failMoveParams.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  for (const key of ["customerName", "customerPhone", "customerEmail", "phone", "email"]) {
+    expect(failMoveParams.has(key)).toBe(false);
+  }
   await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 4 · Time");
 });
 
