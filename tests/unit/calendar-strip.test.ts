@@ -14,6 +14,7 @@ describe("CalendarStrip", () => {
 
   afterEach(() => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
@@ -127,43 +128,179 @@ describe("CalendarStrip", () => {
     await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, x: 11 * 64 + 28 - 160 }));
   });
 
-  it("handles web dragScroll: pans and swallows click over 6px, allows click at 6px or less", async () => {
+  it("handles web dragScroll via window listeners: main button only, swallows click after drag, clears on setTimeout(0), ignores right button", async () => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+    jest.useFakeTimers();
+    const listeners = new Map<string, Set<(event: unknown) => void>>();
+    const hadWindow = typeof globalThis.window !== "undefined";
+    const mockWindow = {
+      addEventListener: jest.fn((type: string, handler: (event: unknown) => void) => {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(handler);
+      }),
+      removeEventListener: jest.fn((type: string, handler: (event: unknown) => void) => {
+        listeners.get(type)?.delete(handler);
+      }),
+    };
+    const emitWindow = (type: string, event: unknown) => {
+      for (const handler of [...(listeners.get(type) ?? [])]) handler(event);
+    };
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    Object.defineProperty(globalThis, "window", { configurable: true, value: mockWindow, writable: true });
+
+    try {
+      const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+      scrollTo.mockClear();
+      const onSelectDate = jest.fn();
+      const longDays = Array.from({ length: 10 }, (_, i) => ({
+        date: `2026-08-${String(i + 18).padStart(2, "0")}`,
+        dayNumber: String(i + 18).padStart(2, "0"),
+        weekdayLabel: "DAY",
+      }));
+
+      const view = await render(
+        React.createElement(CalendarStrip, {
+          days: longDays, dragScroll: true, selectedDate: "2026-08-18", onSelectDate, testID: "strip",
+        }),
+      );
+
+      const strip = view.getByTestId("strip");
+      await fireEvent(strip, "layout", { nativeEvent: { layout: { width: 320 } } });
+      await fireEvent(strip, "contentSizeChange", longDays.length * 64 - 8, 64);
+
+      // Right button does not drag or attach listeners
+      await fireEvent(strip, "pointerDown", { button: 2, clientX: 200, pointerType: "mouse" });
+      expect(mockWindow.addEventListener).not.toHaveBeenCalled();
+      emitWindow("pointermove", { clientX: 120 });
+      emitWindow("pointerup", { clientX: 120 });
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      // Main button drag followed on window (ends outside strip) pans and swallows immediate click
+      await fireEvent(strip, "pointerDown", { button: 0, clientX: 200, pointerType: "mouse" });
+      emitWindow("pointermove", { clientX: 180 });
+      emitWindow("pointerup", { clientX: 180 });
+      expect(scrollTo).toHaveBeenCalledWith({ animated: false, x: 20 });
+      expect(mockWindow.removeEventListener).toHaveBeenCalledWith("pointermove", expect.any(Function));
+      expect(mockWindow.removeEventListener).toHaveBeenCalledWith("pointerup", expect.any(Function));
+      expect(mockWindow.removeEventListener).toHaveBeenCalledWith("pointercancel", expect.any(Function));
+
+      // Drag ended outside: no click happened, setTimeout(0) clears suppression so next tap works
+      jest.runOnlyPendingTimers();
+      await fireEvent.press(view.getByTestId("calendar-strip-day-2026-08-19"));
+      expect(onSelectDate).toHaveBeenCalledWith("2026-08-19");
+      onSelectDate.mockClear();
+
+      // Drag followed by immediate click (before setTimeout(0)) swallows the click
+      await fireEvent(strip, "pointerDown", { button: 0, clientX: 200, pointerType: "mouse" });
+      emitWindow("pointermove", { clientX: 170 });
+      emitWindow("pointerup", { clientX: 170 });
+      await fireEvent.press(view.getByTestId("calendar-strip-day-2026-08-19"));
+      expect(onSelectDate).not.toHaveBeenCalled();
+
+      // Clamps drag offset to max scroll
+      scrollTo.mockClear();
+      await fireEvent(strip, "pointerDown", { button: 0, clientX: 500, pointerType: "mouse" });
+      emitWindow("pointermove", { clientX: -500 });
+      emitWindow("pointerup", { clientX: -500 });
+      expect(scrollTo).toHaveBeenCalledWith({ animated: false, x: longDays.length * 64 - 8 - 320 });
+
+      // Small jitter <= 6px still selects
+      jest.runOnlyPendingTimers();
+      await fireEvent(strip, "pointerDown", { button: 0, clientX: 200, pointerType: "mouse" });
+      emitWindow("pointermove", { clientX: 195 });
+      emitWindow("pointerup", { clientX: 195 });
+      await fireEvent.press(view.getByTestId("calendar-strip-day-2026-08-19"));
+      expect(onSelectDate).toHaveBeenCalledWith("2026-08-19");
+
+      // Touch pointer is ignored, and plain scroll never selects a day
+      scrollTo.mockClear();
+      onSelectDate.mockClear();
+      await fireEvent(strip, "pointerDown", { button: 0, clientX: 200, pointerType: "touch" });
+      emitWindow("pointermove", { clientX: 100 });
+      emitWindow("pointerup", { clientX: 100 });
+      await fireEvent.scroll(strip, { nativeEvent: { contentOffset: { x: 9999, y: 0 } } });
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(onSelectDate).not.toHaveBeenCalled();
+
+      // Clamped scrollXRef starts subsequent drag from real max, not 9999
+      await fireEvent(strip, "pointerDown", { button: 0, clientX: 200, pointerType: "mouse" });
+      emitWindow("pointermove", { clientX: 220 });
+      emitWindow("pointerup", { clientX: 220 });
+      expect(scrollTo).toHaveBeenCalledWith({ animated: false, x: longDays.length * 64 - 8 - 320 - 20 });
+
+      // Unmount while dragging cleans up window listeners
+      await fireEvent(strip, "pointerDown", { button: 0, clientX: 200, pointerType: "mouse" });
+      expect(listeners.get("pointermove")?.size).toBe(1);
+      await view.unmount();
+      expect(listeners.get("pointermove")?.size).toBe(0);
+      expect(listeners.get("pointerup")?.size).toBe(0);
+      expect(listeners.get("pointercancel")?.size).toBe(0);
+    } finally {
+      if (hadWindow) {
+        Object.defineProperty(globalThis, "window", { configurable: true, value: prevWindow, writable: true });
+      } else {
+        delete (globalThis as { window?: unknown }).window;
+      }
+    }
+  });
+
+  it("uses day count for content width when the list changes from 91 days to a clipped list", async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
     scrollTo.mockClear();
-    const onSelectDate = jest.fn();
+    const makeDays = (count: number) =>
+      Array.from({ length: count }, (_, i) => {
+        const date = new Date(Date.UTC(2026, 7, 1 + i, 12)).toISOString().slice(0, 10);
+        return { date, dayNumber: date.slice(8, 10), weekdayLabel: "DAY" };
+      });
 
+    const days91 = makeDays(91);
     const view = await render(
       React.createElement(CalendarStrip, {
-        days, dragScroll: true, selectedDate: "2026-08-18", onSelectDate, testID: "strip",
+        autoCenter: true, days: days91, selectedDate: days91[45].date, onSelectDate: jest.fn(), testID: "strip",
       }),
     );
 
     const strip = view.getByTestId("strip");
+    await fireEvent(strip, "layout", { nativeEvent: { layout: { width: 320 } } });
+    await fireEvent(strip, "contentSizeChange", 91 * 64 - 8, 64);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
 
-    // Drag > 6px swallows press
-    await fireEvent(strip, "pointerDown", { clientX: 200, pointerType: "mouse" });
-    await fireEvent(strip, "pointerMove", { clientX: 180, pointerType: "mouse" });
-    await fireEvent(strip, "pointerUp", { clientX: 180, pointerType: "mouse" });
-    await fireEvent.press(view.getByTestId("calendar-strip-day-2026-08-19"));
-    expect(scrollTo).toHaveBeenCalledWith({ animated: false, x: 20 });
-    expect(onSelectDate).not.toHaveBeenCalled();
-
-    // Small jitter <= 6px still selects
-    await fireEvent(strip, "pointerDown", { clientX: 200, pointerType: "mouse" });
-    await fireEvent(strip, "pointerMove", { clientX: 195, pointerType: "mouse" });
-    await fireEvent(strip, "pointerUp", { clientX: 195, pointerType: "mouse" });
-    await fireEvent.press(view.getByTestId("calendar-strip-day-2026-08-19"));
-    expect(onSelectDate).toHaveBeenCalledWith("2026-08-19");
-
-    // Touch pointer is ignored by mouse drag handler, and plain scroll never selects a day
     scrollTo.mockClear();
-    onSelectDate.mockClear();
-    await fireEvent(strip, "pointerDown", { clientX: 200, pointerType: "touch" });
-    await fireEvent(strip, "pointerMove", { clientX: 100, pointerType: "touch" });
-    await fireEvent(strip, "pointerUp", { clientX: 100, pointerType: "touch" });
-    await fireEvent.scroll(strip, { nativeEvent: { contentOffset: { x: 120, y: 0 } } });
+    const days30 = makeDays(30);
+    await view.rerender(
+      React.createElement(CalendarStrip, {
+        autoCenter: true, days: days30, selectedDate: days30[29].date, onSelectDate: jest.fn(), testID: "strip",
+      }),
+    );
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+    expect(scrollTo).toHaveBeenCalledWith({ animated: false, x: 30 * 64 - 8 - 320 });
+
+    // Late onContentSizeChange with matching width does not trigger a second scrollTo
+    await fireEvent(strip, "contentSizeChange", 30 * 64 - 8, 64);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for onLayout when onContentSizeChange fires first", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    scrollTo.mockClear();
+    const longDays = Array.from({ length: 20 }, (_, i) => ({
+      date: `2026-08-${String(i + 1).padStart(2, "0")}`,
+      dayNumber: String(i + 1).padStart(2, "0"),
+      weekdayLabel: "DAY",
+    }));
+
+    const view = await render(
+      React.createElement(CalendarStrip, {
+        autoCenter: true, days: longDays, selectedDate: "2026-08-10", onSelectDate: jest.fn(), testID: "strip",
+      }),
+    );
+
+    const strip = view.getByTestId("strip");
+    await fireEvent(strip, "contentSizeChange", 20 * 64 - 8, 64);
     expect(scrollTo).not.toHaveBeenCalled();
-    expect(onSelectDate).not.toHaveBeenCalled();
+
+    await fireEvent(strip, "layout", { nativeEvent: { layout: { width: 320 } } });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+    expect(scrollTo).toHaveBeenLastCalledWith({ animated: false, x: 9 * 64 + 28 - 160 });
   });
 });

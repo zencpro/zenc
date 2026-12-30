@@ -1,11 +1,12 @@
 import { ChevronRight, MessageCircle, Phone, X } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, Text, View } from "react-native";
 
 import { isOpenStatus } from "../../features/appointments/agenda-actions";
 import { telUrl, whatsappUrl } from "../../features/clients/format";
 import { useColors } from "../../lib/design/theme/ThemeProvider";
+import { useConfirmation } from "../../lib/use-confirmation";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ContactLink } from "./ContactLink";
@@ -48,35 +49,34 @@ export type AppointmentSheetProps = {
 export function AppointmentSheet({ appointment, busy, onCancel, onClose, onCorrectPrice, onMove, onOpenCustomer, priceMessageUrl, remindUrl, testPrefix }: AppointmentSheetProps) {
   const colors = useColors();
   const { t } = useTranslation();
-  const [confirmingCancel, setConfirmingCancel] = useState(false);
-  const wasBusyRef = useRef(false);
+  const confirmation = useConfirmation<string>(busy);
+  const cancelRef = useRef(confirmation.cancel);
+  cancelRef.current = confirmation.cancel;
 
   // Opening another appointment or closing the sheet resets the cancel confirmation.
   useEffect(() => {
-    setConfirmingCancel(false);
-    wasBusyRef.current = false;
+    cancelRef.current();
   }, [appointment?.id]);
-
-  // Close the confirmation dialog once the action finishes, whether it succeeded or failed.
-  useEffect(() => {
-    if (wasBusyRef.current && !busy) {
-      setConfirmingCancel(false);
-    }
-    wasBusyRef.current = busy;
-  }, [busy]);
 
   if (!appointment) return null;
   const id = appointment.id;
   const open = isOpenStatus(appointment.status);
+  const dialogVisible = open && confirmation.target === id;
   const handleClose = () => {
-    setConfirmingCancel(false);
+    confirmation.cancel();
     onClose();
   };
 
   return (
     <Modal
       animationType="fade"
-      onRequestClose={() => (confirmingCancel ? setConfirmingCancel(false) : handleClose())}
+      onRequestClose={() => {
+        if (dialogVisible) {
+          if (!busy) confirmation.cancel();
+          return;
+        }
+        handleClose();
+      }}
       transparent
       visible
     >
@@ -137,7 +137,7 @@ export function AppointmentSheet({ appointment, busy, onCancel, onClose, onCorre
             <Button
               disabled={busy}
               label={t("professional.agenda.cancelAppointment")}
-              onPress={() => setConfirmingCancel(true)}
+              onPress={() => confirmation.ask(id)}
               testID={`${testPrefix}-cancel-${id}`}
               variant="danger"
             />
@@ -150,10 +150,10 @@ export function AppointmentSheet({ appointment, busy, onCancel, onClose, onCorre
         cancelLabel={t("confirm.cancelAppointment.keep")}
         confirmLabel={t("confirm.cancelAppointment.confirm")}
         inline
-        onCancel={() => setConfirmingCancel(false)}
-        onConfirm={onCancel}
+        onCancel={() => confirmation.cancel()}
+        onConfirm={() => confirmation.confirm(() => onCancel())}
         title={t("confirm.cancelAppointment.title")}
-        visible={confirmingCancel}
+        visible={dialogVisible}
       />
     </Modal>
   );

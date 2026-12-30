@@ -335,15 +335,12 @@ describe("AgendaDayPicker", () => {
     await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ animated: true })));
   });
 
-  it("supports web mouse drag panning without selecting a day when moved more than 6px", async () => {
-    Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+  it("re-anchors on the left edge when < 7 days away, stays at exactly 7 days, and does not re-anchor at clipped minDate", async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
     scrollTo.mockClear();
-    const onChange = jest.fn();
-
     const view = await render(
       React.createElement(AgendaDayPicker, {
-        onChange,
+        onChange: jest.fn(),
         selectedDate: TODAY,
         testID: "agenda-date",
         today: TODAY,
@@ -351,12 +348,157 @@ describe("AgendaDayPicker", () => {
     );
 
     const strip = view.getByTestId("agenda-date-strip");
-    await fireEvent(strip, "pointerDown", { clientX: 200, pointerType: "mouse" });
-    await fireEvent(strip, "pointerMove", { clientX: 160, pointerType: "mouse" });
-    await fireEvent(strip, "pointerUp", { clientX: 160, pointerType: "mouse" });
-    await fireEvent.press(view.getByTestId("calendar-strip-day-2026-10-16"));
+    const initialDays = getStripDays(view);
+    await fireEvent(strip, "layout", { nativeEvent: { layout: { width: 320 } } });
+    await fireEvent(strip, "contentSizeChange", initialDays.length * 64 - 8, 64);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
 
-    expect(scrollTo).toHaveBeenCalledWith({ animated: false, x: 40 });
-    expect(onChange).not.toHaveBeenCalled();
+    // Exactly 7 days from left edge does NOT re-anchor
+    const exactlySevenLeft = addLocalDays(initialDays[0], 7);
+    await view.rerender(
+      React.createElement(AgendaDayPicker, {
+        onChange: jest.fn(),
+        selectedDate: exactlySevenLeft,
+        testID: "agenda-date",
+        today: TODAY,
+      }),
+    );
+    expect(getStripDays(view)).toEqual(initialDays);
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ animated: true })));
+
+    // Exactly 7 days from right edge does NOT re-anchor
+    const exactlySevenRight = addLocalDays(initialDays[initialDays.length - 1], -7);
+    await view.rerender(
+      React.createElement(AgendaDayPicker, {
+        onChange: jest.fn(),
+        selectedDate: exactlySevenRight,
+        testID: "agenda-date",
+        today: TODAY,
+      }),
+    );
+    expect(getStripDays(view)).toEqual(initialDays);
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ animated: true })));
+
+    // 6 days from left edge (< 7) re-anchors without animation
+    const sixLeft = addLocalDays(initialDays[0], 6);
+    await view.rerender(
+      React.createElement(AgendaDayPicker, {
+        onChange: jest.fn(),
+        selectedDate: sixLeft,
+        testID: "agenda-date",
+        today: TODAY,
+      }),
+    );
+    const reanchoredLeft = getStripDays(view);
+    expect(reanchoredLeft[0]).toBe(addLocalDays(sixLeft, -45));
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ animated: false, x: 45 * 64 + 28 - 160 }));
+
+    // Clipped minDate left edge does NOT re-anchor
+    const minDate = addLocalDays(TODAY, -10);
+    const clippedView = await render(
+      React.createElement(AgendaDayPicker, {
+        minDate,
+        onChange: jest.fn(),
+        selectedDate: TODAY,
+        testID: "agenda-date",
+        today: TODAY,
+      }),
+    );
+    const clippedInitial = getStripDays(clippedView);
+    expect(clippedInitial[0]).toBe(minDate);
+    await clippedView.rerender(
+      React.createElement(AgendaDayPicker, {
+        minDate,
+        onChange: jest.fn(),
+        selectedDate: minDate,
+        testID: "agenda-date",
+        today: TODAY,
+      }),
+    );
+    expect(getStripDays(clippedView)).toEqual(clippedInitial);
+  });
+
+  it("updates 'Back to today' visibility when today changes with selectedDate fixed", async () => {
+    const view = await render(
+      React.createElement(AgendaDayPicker, {
+        onChange: jest.fn(),
+        selectedDate: TODAY,
+        testID: "agenda-date",
+        today: TODAY,
+      }),
+    );
+    expect(view.queryByTestId("agenda-today")).toBeNull();
+
+    await view.rerender(
+      React.createElement(AgendaDayPicker, {
+        onChange: jest.fn(),
+        selectedDate: TODAY,
+        testID: "agenda-date",
+        today: addLocalDays(TODAY, 1),
+      }),
+    );
+    expect(view.getByTestId("agenda-today")).toBeTruthy();
+
+    await view.rerender(
+      React.createElement(AgendaDayPicker, {
+        onChange: jest.fn(),
+        selectedDate: TODAY,
+        testID: "agenda-date",
+        today: TODAY,
+      }),
+    );
+    expect(view.queryByTestId("agenda-today")).toBeNull();
+  });
+
+  it("supports web mouse drag panning without selecting a day when moved more than 6px", async () => {
+    Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+    jest.useFakeTimers();
+    const listeners = new Map<string, Set<(event: unknown) => void>>();
+    const hadWindow = typeof globalThis.window !== "undefined";
+    const mockWindow = {
+      addEventListener: jest.fn((type: string, handler: (event: unknown) => void) => {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(handler);
+      }),
+      removeEventListener: jest.fn((type: string, handler: (event: unknown) => void) => {
+        listeners.get(type)?.delete(handler);
+      }),
+    };
+    const emitWindow = (type: string, event: unknown) => {
+      for (const handler of [...(listeners.get(type) ?? [])]) handler(event);
+    };
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    Object.defineProperty(globalThis, "window", { configurable: true, value: mockWindow, writable: true });
+
+    try {
+      const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+      scrollTo.mockClear();
+      const onChange = jest.fn();
+
+      const view = await render(
+        React.createElement(AgendaDayPicker, {
+          onChange,
+          selectedDate: TODAY,
+          testID: "agenda-date",
+          today: TODAY,
+        }),
+      );
+
+      const strip = view.getByTestId("agenda-date-strip");
+      await fireEvent(strip, "pointerDown", { button: 0, clientX: 200, pointerType: "mouse" });
+      emitWindow("pointermove", { clientX: 160 });
+      emitWindow("pointerup", { clientX: 160 });
+      await fireEvent.press(view.getByTestId("calendar-strip-day-2026-10-16"));
+
+      expect(scrollTo).toHaveBeenCalledWith({ animated: false, x: 40 });
+      expect(onChange).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+      if (hadWindow) {
+        Object.defineProperty(globalThis, "window", { configurable: true, value: prevWindow, writable: true });
+      } else {
+        delete (globalThis as { window?: unknown }).window;
+      }
+    }
   });
 });

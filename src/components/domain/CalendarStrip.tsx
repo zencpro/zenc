@@ -19,6 +19,7 @@ export type CalendarStripProps = {
   testID?: string;
 };
 
+const EMPTY_DATES: readonly string[] = [];
 const PILL_WIDTH = 56;
 const PILL_GAP = 8;
 const PILL_STRIDE = PILL_WIDTH + PILL_GAP;
@@ -35,8 +36,9 @@ function scrollableNode(handle: ScrollHandle | null): { scrollLeft?: number } | 
 }
 
 type PointerLikeEvent = {
+  button?: number;
   clientX?: number;
-  nativeEvent?: { clientX?: number; pageX?: number; pointerType?: string };
+  nativeEvent?: { button?: number; clientX?: number; pageX?: number; pointerType?: string };
   pointerType?: string;
 };
 
@@ -45,14 +47,28 @@ function pointerClientX(event: PointerLikeEvent): number | null {
   return typeof value === "number" ? value : null;
 }
 
+function pointerButton(event: PointerLikeEvent): number {
+  const button = event.nativeEvent?.button ?? event.button;
+  return typeof button === "number" ? button : 0;
+}
+
 function isTouchPointer(event: PointerLikeEvent): boolean {
   return (event.nativeEvent?.pointerType ?? event.pointerType) === "touch";
+}
+
+function clampScrollX(x: number, contentWidth: number, viewportWidth: number): number {
+  if (viewportWidth <= 0 || contentWidth <= 0) return Math.max(0, x);
+  return Math.max(0, Math.min(x, Math.max(0, contentWidth - viewportWidth)));
+}
+
+function webWindow(): Window | null {
+  return typeof window !== "undefined" && typeof window.addEventListener === "function" ? window : null;
 }
 
 export function CalendarStrip({
   autoCenter = false,
   days,
-  disabledDates = [],
+  disabledDates = EMPTY_DATES,
   dragScroll = false,
   selectedDate,
   onSelectDate,
@@ -69,10 +85,36 @@ export function CalendarStrip({
   const scrollXRef = useRef(0);
   const dragRef = useRef({ active: false, moved: false, startScrollLeft: 0, startX: 0 });
   const suppressPressRef = useRef(false);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const windowCleanupRef = useRef<(() => void) | null>(null);
 
   const disabledSet = useMemo(() => new Set(disabledDates), [disabledDates]);
   const rangeKey = days.length > 0 ? `${days[0].date}..${days[days.length - 1].date}` : "";
+  const expectedContentWidth = days.length > 0 ? days.length * PILL_STRIDE - PILL_GAP : 0;
   const selectedIndex = useMemo(() => days.findIndex((day) => day.date === selectedDate), [days, selectedDate]);
+  const rangeChangedNow = lastRangeKeyRef.current !== null && lastRangeKeyRef.current !== rangeKey;
+  const activeContentWidth = rangeChangedNow ? expectedContentWidth : contentWidth || expectedContentWidth;
+
+  const dragBoundsRef = useRef({ contentWidth: activeContentWidth, viewportWidth });
+  dragBoundsRef.current = { contentWidth: activeContentWidth, viewportWidth };
+
+  const clearResetTimer = () => {
+    if (resetTimerRef.current !== null) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      windowCleanupRef.current?.();
+      windowCleanupRef.current = null;
+      if (resetTimerRef.current !== null) {
+        clearTimeout(resetTimerRef.current);
+        resetTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!autoCenter || selectedIndex < 0 || viewportWidth <= 0 || contentWidth <= 0) return;
@@ -81,14 +123,14 @@ export function CalendarStrip({
     const rangeChanged = lastRangeKeyRef.current !== rangeKey;
     const selectedChanged = lastSelectedRef.current !== selectedDate;
     const viewportChanged = lastViewportWidthRef.current !== viewportWidth;
-    const contentChanged = lastContentWidthRef.current !== contentWidth;
+    const effectiveContentWidth = rangeChanged && !isFirst ? expectedContentWidth : contentWidth;
+    const contentChanged = lastContentWidthRef.current !== effectiveContentWidth;
 
     if (!isFirst && !rangeChanged && !selectedChanged && !viewportChanged && !contentChanged) return;
 
     const animated = !isFirst && !rangeChanged && selectedChanged;
-    const maxOffset = Math.max(0, contentWidth - viewportWidth);
     const rawOffset = selectedIndex * PILL_STRIDE + PILL_WIDTH / 2 - viewportWidth / 2;
-    const x = Math.max(0, Math.min(rawOffset, maxOffset));
+    const x = clampScrollX(rawOffset, effectiveContentWidth, viewportWidth);
 
     scrollRef.current?.scrollTo({ animated, x });
     scrollXRef.current = x;
@@ -96,57 +138,83 @@ export function CalendarStrip({
     lastRangeKeyRef.current = rangeKey;
     lastSelectedRef.current = selectedDate;
     lastViewportWidthRef.current = viewportWidth;
-    lastContentWidthRef.current = contentWidth;
-  }, [autoCenter, contentWidth, rangeKey, selectedDate, selectedIndex, viewportWidth]);
+    lastContentWidthRef.current = effectiveContentWidth;
+  }, [autoCenter, contentWidth, expectedContentWidth, rangeKey, selectedDate, selectedIndex, viewportWidth]);
 
   const webDragEnabled = dragScroll && Platform.OS === "web";
 
   const handlePointerDown = (event: PointerLikeEvent) => {
-    if (!webDragEnabled || isTouchPointer(event)) return;
+    if (!webDragEnabled || isTouchPointer(event) || pointerButton(event) !== 0) return;
     const clientX = pointerClientX(event);
     if (clientX === null) return;
+    windowCleanupRef.current?.();
+    windowCleanupRef.current = null;
+    clearResetTimer();
     suppressPressRef.current = false;
+
     const node = scrollableNode(scrollRef.current);
-    const startScrollLeft = typeof node?.scrollLeft === "number" ? node.scrollLeft : scrollXRef.current;
+    const startScrollLeft =
+      typeof node?.scrollLeft === "number"
+        ? clampScrollX(node.scrollLeft, dragBoundsRef.current.contentWidth, dragBoundsRef.current.viewportWidth)
+        : scrollXRef.current;
     dragRef.current = { active: true, moved: false, startScrollLeft, startX: clientX };
-  };
 
-  const handlePointerMove = (event: PointerLikeEvent) => {
-    if (!webDragEnabled || !dragRef.current.active) return;
-    const clientX = pointerClientX(event);
-    if (clientX === null) return;
-    const dx = clientX - dragRef.current.startX;
-    if (Math.abs(dx) > DRAG_THRESHOLD) {
-      dragRef.current.moved = true;
-    }
-    if (!dragRef.current.moved) return;
-    const nextX = Math.max(0, dragRef.current.startScrollLeft - dx);
-    const node = scrollableNode(scrollRef.current);
-    if (node && typeof node.scrollLeft === "number") {
-      node.scrollLeft = nextX;
-    } else {
-      scrollRef.current?.scrollTo({ animated: false, x: nextX });
-    }
-    scrollXRef.current = nextX;
-  };
+    const win = webWindow();
+    if (!win) return;
 
-  const finishDrag = () => {
-    if (!dragRef.current.active) return;
-    if (dragRef.current.moved) {
-      suppressPressRef.current = true;
-    }
-    dragRef.current.active = false;
-    dragRef.current.moved = false;
+    const handleMove = (moveEvent: Event) => {
+      if (!dragRef.current.active) return;
+      const moveX = pointerClientX(moveEvent as PointerLikeEvent);
+      if (moveX === null) return;
+      const dx = moveX - dragRef.current.startX;
+      if (Math.abs(dx) > DRAG_THRESHOLD) {
+        dragRef.current.moved = true;
+      }
+      if (!dragRef.current.moved) return;
+      const nextX = clampScrollX(
+        dragRef.current.startScrollLeft - dx,
+        dragBoundsRef.current.contentWidth,
+        dragBoundsRef.current.viewportWidth,
+      );
+      const targetNode = scrollableNode(scrollRef.current);
+      if (targetNode && typeof targetNode.scrollLeft === "number") {
+        targetNode.scrollLeft = nextX;
+      } else {
+        scrollRef.current?.scrollTo({ animated: false, x: nextX });
+      }
+      scrollXRef.current = nextX;
+    };
+
+    const detach = () => {
+      win.removeEventListener("pointermove", handleMove);
+      win.removeEventListener("pointerup", handleEnd);
+      win.removeEventListener("pointercancel", handleEnd);
+      windowCleanupRef.current = null;
+    };
+
+    const handleEnd = () => {
+      detach();
+      if (!dragRef.current.active) return;
+      if (dragRef.current.moved) {
+        suppressPressRef.current = true;
+        clearResetTimer();
+        resetTimerRef.current = setTimeout(() => {
+          resetTimerRef.current = null;
+          suppressPressRef.current = false;
+        }, 0);
+      }
+      dragRef.current.active = false;
+      dragRef.current.moved = false;
+    };
+
+    win.addEventListener("pointermove", handleMove);
+    win.addEventListener("pointerup", handleEnd);
+    win.addEventListener("pointercancel", handleEnd);
+    windowCleanupRef.current = detach;
   };
 
   const dragProps = webDragEnabled
-    ? ({
-        onPointerCancel: finishDrag,
-        onPointerDown: handlePointerDown,
-        onPointerLeave: finishDrag,
-        onPointerMove: handlePointerMove,
-        onPointerUp: finishDrag,
-      } as Record<string, unknown>)
+    ? ({ onPointerDown: handlePointerDown } as Record<string, unknown>)
     : {};
 
   return (
@@ -156,7 +224,7 @@ export function CalendarStrip({
       onContentSizeChange={(width) => setContentWidth(width)}
       onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
       onScroll={(event) => {
-        scrollXRef.current = event.nativeEvent.contentOffset.x;
+        scrollXRef.current = clampScrollX(event.nativeEvent.contentOffset.x, activeContentWidth, viewportWidth);
       }}
       ref={scrollRef}
       scrollEventThrottle={16}
@@ -183,6 +251,7 @@ export function CalendarStrip({
               onPress={() => {
                 if (suppressPressRef.current) {
                   suppressPressRef.current = false;
+                  clearResetTimer();
                   return;
                 }
                 if (!disabled) onSelectDate(day.date);

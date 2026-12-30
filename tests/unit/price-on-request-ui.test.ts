@@ -182,6 +182,13 @@ describe("AppointmentSheet", () => {
       }),
     );
     expect(view.getByTestId("confirm-dialog-confirm")).toBeDisabled();
+    expect(view.getByTestId("confirm-dialog-cancel")).toBeDisabled();
+
+    // Android Back while busy cannot dismiss the dialog or sheet
+    const modal = view.getByTestId("owner-sheet-backdrop").parent;
+    expect(modal).toBeTruthy();
+    await fireEvent(modal!, "requestClose");
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
 
     await view.rerender(
       React.createElement(AppointmentSheet, {
@@ -189,6 +196,82 @@ describe("AppointmentSheet", () => {
         appointment: { ...base, priceCents: 4000, status: "confirmed" as const },
         busy: false,
         onCancel,
+      }),
+    );
+    await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
+  });
+
+  it("does not close the cancel confirmation when another action finishes while it is open", async () => {
+    const onCancel = jest.fn();
+    const view = await render(
+      React.createElement(AppointmentSheet, {
+        ...sheet,
+        appointment: { ...base, priceCents: 4000, status: "confirmed" as const },
+        busy: false,
+        onCancel,
+      }),
+    );
+
+    await fireEvent.press(view.getByTestId("owner-cancel-a1"));
+    await waitFor(() => expect(view.getByTestId("confirm-dialog")).toBeTruthy());
+
+    await view.rerender(
+      React.createElement(AppointmentSheet, {
+        ...sheet,
+        appointment: { ...base, priceCents: 4000, status: "confirmed" as const },
+        busy: true,
+        onCancel,
+      }),
+    );
+    await view.rerender(
+      React.createElement(AppointmentSheet, {
+        ...sheet,
+        appointment: { ...base, priceCents: 4000, status: "confirmed" as const },
+        busy: false,
+        onCancel,
+      }),
+    );
+
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("shows the cancel confirmation only while its target id is open and still has an open status", async () => {
+    const view = await render(
+      React.createElement(AppointmentSheet, {
+        ...sheet,
+        appointment: { ...base, id: "a1", priceCents: 4000, status: "confirmed" as const },
+      }),
+    );
+
+    await fireEvent.press(view.getByTestId("owner-cancel-a1"));
+    await waitFor(() => expect(view.getByTestId("confirm-dialog")).toBeTruthy());
+
+    // Switching to another appointment hides the confirmation
+    await view.rerender(
+      React.createElement(AppointmentSheet, {
+        ...sheet,
+        appointment: { ...base, id: "a2", priceCents: 4000, status: "confirmed" as const },
+      }),
+    );
+    await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
+
+    // Switching back does not re-open it
+    await view.rerender(
+      React.createElement(AppointmentSheet, {
+        ...sheet,
+        appointment: { ...base, id: "a1", priceCents: 4000, status: "confirmed" as const },
+      }),
+    );
+    expect(view.queryByTestId("confirm-dialog")).toBeNull();
+
+    // Open again, then appointment status becomes closed -> dialog hides
+    await fireEvent.press(view.getByTestId("owner-cancel-a1"));
+    await waitFor(() => expect(view.getByTestId("confirm-dialog")).toBeTruthy());
+    await view.rerender(
+      React.createElement(AppointmentSheet, {
+        ...sheet,
+        appointment: { ...base, id: "a1", priceCents: 4000, status: "completed" as const },
       }),
     );
     await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());

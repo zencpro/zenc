@@ -20,6 +20,7 @@ export type AgendaDayPickerProps = {
   today: string;
 };
 
+const EMPTY_DATES: readonly string[] = [];
 const WINDOW_HALF = 45;
 const EDGE_MARGIN = 7;
 const MAX_GAP_DAYS = 750;
@@ -53,8 +54,8 @@ function shouldReanchor(selectedDate: string, bounds: StripBounds): boolean {
 }
 
 export function AgendaDayPicker({
-  beyondWindowDates = [],
-  markedDates = [],
+  beyondWindowDates = EMPTY_DATES,
+  markedDates = EMPTY_DATES,
   maxDate,
   minDate,
   onChange,
