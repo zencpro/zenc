@@ -7,7 +7,7 @@ const mockSetParams = jest.fn();
 const mockNavigate = jest.fn();
 const mockRefetchShop = jest.fn();
 const mockInvalidate = jest.fn();
-let mockParams: Record<string, string | undefined> = {};
+let mockParams: Record<string, string | string[] | undefined> = {};
 let mockShopState: { data: string | null; error: Error | null; isLoading: boolean; refetch: jest.Mock } = {
   data: "shop-1",
   error: null,
@@ -214,13 +214,30 @@ describe("OwnerAgendaScreen feedback, dots, reminders, move and errors", () => {
     expect(mockListOwnerAgenda).toHaveBeenCalledTimes(2);
   });
 
-  it("shows ErrorRetry when shop fails and calls shop.refetch", async () => {
+  it("shows ErrorRetry when shop fails, calls shop.refetch, and does not show noShop alongside the error", async () => {
     mockShopState = { data: null, error: new Error("shop fail"), isLoading: false, refetch: mockRefetchShop };
     const view = await render(wrap(React.createElement(OwnerAgendaScreen)).node);
 
     await waitFor(() => expect(view.getByTestId("owner-agenda-retry")).toBeTruthy());
+    expect(view.queryByText("Nenhum estabelecimento encontrado.")).toBeNull();
     await fireEvent.press(view.getByText("Tentar de novo"));
 
+    expect(mockRefetchShop).toHaveBeenCalledTimes(1);
+  });
+
+  it("refetches both shop and agenda when both failed", async () => {
+    const client = createClient();
+    mockShopState = { data: "shop-1", error: null, isLoading: false, refetch: mockRefetchShop };
+    mockListOwnerAgenda.mockRejectedValueOnce(new Error("agenda fail")).mockResolvedValueOnce([makeAppointment()]);
+    const view = await render(wrap(React.createElement(OwnerAgendaScreen), client).node);
+
+    await waitFor(() => expect(view.getByTestId("owner-agenda-retry")).toBeTruthy());
+
+    mockShopState = { data: "shop-1", error: new Error("shop fail"), isLoading: false, refetch: mockRefetchShop };
+    await view.rerender(wrap(React.createElement(OwnerAgendaScreen), client).node);
+    await fireEvent.press(view.getByText("Tentar de novo"));
+
+    await waitFor(() => expect(mockListOwnerAgenda).toHaveBeenCalledTimes(2));
     expect(mockRefetchShop).toHaveBeenCalledTimes(1);
   });
 
@@ -270,7 +287,20 @@ describe("OwnerAgendaScreen feedback, dots, reminders, move and errors", () => {
     expect(mockSheetProps.remindUrl).toBeNull();
   });
 
-  it("keeps DateField with hidden label and range line in Semana and Mês, plus pagination", async () => {
+  it("omits remindUrl for a future cancelled appointment", async () => {
+    const futureStart = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+    const futureEnd = new Date(Date.now() + 2.5 * 60 * 60 * 1000).toISOString();
+    mockListOwnerAgenda.mockResolvedValue([makeAppointment({ endsAt: futureEnd, startsAt: futureStart, status: "cancelled" })]);
+
+    const view = await render(wrap(React.createElement(OwnerAgendaScreen)).node);
+    await waitFor(() => expect(view.getByTestId("owner-appointment-card-appt-1")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("owner-appointment-card-appt-1"));
+
+    await waitFor(() => expect(view.getByTestId("mock-appointment-sheet")).toBeTruthy());
+    expect(mockSheetProps.remindUrl).toBeNull();
+  });
+
+  it("keeps DateField with hidden label and range line in Semana and Mês, resets page on view change, and paginates", async () => {
     const page = Array.from({ length: 100 }, (_, i) => makeAppointment({ id: `appt-${i}` }));
     mockListOwnerAgenda.mockResolvedValue(page);
 
@@ -282,6 +312,7 @@ describe("OwnerAgendaScreen feedback, dots, reminders, move and errors", () => {
 
     await fireEvent.press(view.getByTestId("owner-view-week"));
     await waitFor(() => expect(view.getByTestId("owner-agenda-date")).toBeTruthy());
+    await waitFor(() => expect(mockListOwnerAgenda).toHaveBeenLastCalledWith({}, expect.objectContaining({ offset: 0 })));
     expect(view.queryByTestId("mock-agenda-day-picker")).toBeNull();
     expect(view.queryByText("Data local")).toBeNull();
     expect(view.getByText(/Semana:/)).toBeTruthy();
@@ -291,14 +322,16 @@ describe("OwnerAgendaScreen feedback, dots, reminders, move and errors", () => {
     expect(view.queryByText("Data local")).toBeNull();
   });
 
-  it("updates today and selectedDate after midnight when no day was manually picked", async () => {
+  it("updates today, selectedDate, and resets page to 0 after midnight when following today", async () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date("2026-12-31T02:59:30Z")); // 2026-12-30 23:59:30 in America/Sao_Paulo
+    mockListOwnerAgenda.mockResolvedValue(Array.from({ length: 100 }, (_, i) => makeAppointment({ id: `appt-${i}` })));
 
     try {
       const view = await render(wrap(React.createElement(OwnerAgendaScreen)).node);
-      await waitFor(() => expect(view.getByTestId("mock-picker-today").props.children).toBe("2026-12-30"));
-      expect(view.getByTestId("mock-picker-selected").props.children).toBe("2026-12-30");
+      await waitFor(() => expect(view.getByText("Próxima página")).toBeTruthy());
+      await fireEvent.press(view.getByText("Próxima página"));
+      await waitFor(() => expect(mockListOwnerAgenda).toHaveBeenCalledWith({}, expect.objectContaining({ offset: 100, rangeStart: "2026-12-30" })));
 
       await act(async () => {
         jest.advanceTimersByTime(60_000);
@@ -306,14 +339,61 @@ describe("OwnerAgendaScreen feedback, dots, reminders, move and errors", () => {
 
       await waitFor(() => expect(view.getByTestId("mock-picker-today").props.children).toBe("2026-12-31"));
       expect(view.getByTestId("mock-picker-selected").props.children).toBe("2026-12-31");
-      expect(mockPickerProps.selectedDate).toBe("2026-12-31");
+      await waitFor(() => expect(mockListOwnerAgenda).toHaveBeenCalledWith({}, expect.objectContaining({ offset: 0, rangeStart: "2026-12-31" })));
     } finally {
       jest.useRealTimers();
     }
   });
+
+  it("keeps the day from ?date=<today>&open= pinned past midnight", async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-12-31T02:59:30Z")); // 2026-12-30 23:59:30 in America/Sao_Paulo
+    mockParams = { date: "2026-12-30", open: "appt-1" };
+
+    try {
+      const view = await render(wrap(React.createElement(OwnerAgendaScreen)).node);
+      await waitFor(() => expect(view.getByTestId("mock-picker-today").props.children).toBe("2026-12-30"));
+      await waitFor(() => expect(mockSetParams).toHaveBeenCalledWith({ date: undefined, open: undefined }));
+      mockParams = {};
+
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+
+      await waitFor(() => expect(view.getByTestId("mock-picker-today").props.children).toBe("2026-12-31"));
+      expect(view.getByTestId("mock-picker-selected").props.children).toBe("2026-12-30");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("keeps a stable markedDates reference across rerenders when dots do not change", async () => {
+    mockListAgendaDates.mockImplementation((_sb: unknown, input: { year: number }) =>
+      Promise.resolve(input.year === 2026 ? ["2026-12-30"] : ["2027-01-05"]),
+    );
+    const view = await render(wrap(React.createElement(OwnerAgendaScreen)).node);
+    await waitFor(() => expect(view.getByTestId("mock-picker-dots").props.children).toBe("2026-12-30,2027-01-05"));
+    const firstRef = mockPickerProps.markedDates;
+
+    await fireEvent.press(view.getByTestId("owner-appointment-card-appt-1"));
+    await waitFor(() => expect(view.getByTestId("mock-appointment-sheet")).toBeTruthy());
+
+    expect(mockPickerProps.markedDates).toBe(firstRef);
+  });
 });
 
 describe("RecurrenceConflictsScreen ErrorRetry and no PII in URL", () => {
+  it("hides noShop on shop error and calls shop.refetch", async () => {
+    mockShopState = { data: null, error: new Error("shop fail"), isLoading: false, refetch: mockRefetchShop };
+    const view = await render(wrap(React.createElement(RecurrenceConflictsScreen)).node);
+
+    await waitFor(() => expect(view.getByTestId("recurrence-conflicts-retry")).toBeTruthy());
+    expect(view.queryByText("Nenhum estabelecimento encontrado.")).toBeNull();
+    await fireEvent.press(view.getByText("Tentar de novo"));
+
+    expect(mockRefetchShop).toHaveBeenCalledTimes(1);
+  });
+
   it("shows ErrorRetry on load error and retries on press", async () => {
     mockListOwnerRecurrenceConflicts.mockRejectedValueOnce(new Error("fail")).mockResolvedValueOnce([
       {

@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -64,6 +64,10 @@ function agendaRange(localDate: string, view: AgendaView) {
 
 const VIEW_LABEL = { day: "owner.agenda.viewDay", month: "owner.agenda.viewMonth", week: "owner.agenda.viewWeek" } as const;
 
+function single(value: string | string[] | undefined) {
+  return typeof value === "string" ? value : undefined;
+}
+
 export default function OwnerAgendaScreen() {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -79,31 +83,47 @@ export default function OwnerAgendaScreen() {
   const today = formatInstantInShopTime(now).localDate;
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   // Coming back from the new-appointment steps after a successful booking: confirm it here, once.
+  const createdParam = single(created);
   useEffect(() => {
-    if (!created) return;
+    if (!createdParam) return;
     setFeedback({ message: t("owner.appointmentForm.created"), variant: "success" });
     router.setParams({ created: undefined });
-  }, [created]);
+  }, [createdParam]);
   // Coming back from the move screen after a successful move: confirm it here, once.
+  const movedParam = single(moved);
   useEffect(() => {
-    if (!moved) return;
+    if (!movedParam) return;
     setFeedback({ message: t("professional.agenda.appointmentMoved"), variant: "success" });
     router.setParams({ moved: undefined });
-  }, [moved]);
+  }, [movedParam]);
   const [pickedDate, setPickedDate] = useState<string | null>(null);
   const localDate = pickedDate ?? today;
-  const pickDate = (value: string) => {
+  const [pagination, setPagination] = useState<{ day: string; offset: number }>({ day: today, offset: 0 });
+  const offset = pagination.day === localDate ? pagination.offset : 0;
+  const setOffset = (next: number) => setPagination({ day: localDate, offset: next });
+  const pickFromStrip = (value: string) => {
     setPickedDate(value === today ? null : value);
-    setOffset(0);
+    setPagination({ day: value, offset: 0 });
   };
-  const [offset, setOffset] = useState(0);
+  const pickManualDate = (value: string) => {
+    setPickedDate(value);
+    setPagination({ day: value, offset: 0 });
+  };
   const [view, setView] = useState<AgendaView>("day");
   const range = useMemo(() => agendaRange(localDate, view), [localDate, view]);
   const shopId = shop.data ?? null;
 
   const dotYears = useMemo(() => agendaDateYears(localDate, today), [localDate, today]);
+  const lastDots = useRef<string[]>([]);
+  const combineDots = useCallback((results: Array<{ data?: string[] }>) => {
+    const next = results.flatMap((result) => result.data ?? []);
+    const prev = lastDots.current;
+    if (prev.length === next.length && prev.every((value, index) => value === next[index])) return prev;
+    lastDots.current = next;
+    return next;
+  }, []);
   const markedDates = useQueries({
-    combine: (results) => results.flatMap((result) => result.data ?? []),
+    combine: combineDots,
     queries: dotYears.map((year) => ({
       enabled: shopId !== null,
       queryFn: () => listAgendaDates(supabase, { targetShop: shopId, year }),
@@ -168,17 +188,20 @@ export default function OwnerAgendaScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   const openAppointment = appointments.find((appointment) => appointment.id === openId) ?? null;
   // Coming from a notification: show that day and open that appointment, once.
+  const dateParam = single(date);
+  const openParam = single(open);
   useEffect(() => {
-    const target = parseAgendaTarget({ date, open });
+    const target = parseAgendaTarget({ date: dateParam, open: openParam });
 
     if (!target.date && !target.open) return;
     if (target.date) {
       setView("day");
-      pickDate(target.date);
+      setPickedDate(target.date);
+      setPagination({ day: target.date, offset: 0 });
     }
     if (target.open) setOpenId(target.open);
     router.setParams({ date: undefined, open: undefined });
-  }, [date, open]);
+  }, [dateParam, openParam]);
   const openStart = openAppointment ? formatInstantInShopTime(new Date(openAppointment.startsAt)) : null;
   const overrides = agenda.data?.overrides ?? [];
   const busy = update.isPending;
@@ -198,10 +221,10 @@ export default function OwnerAgendaScreen() {
               ))}
             </View>
             {view === "day" ? (
-              <AgendaDayPicker markedDates={markedDates} onChange={pickDate} selectedDate={localDate} testID="owner-agenda-date" today={today} />
+              <AgendaDayPicker markedDates={markedDates} onChange={pickFromStrip} selectedDate={localDate} testID="owner-agenda-date" today={today} />
             ) : (
               <>
-                <DateField hideLabel label={t("agenda.datePickerLabel")} markedDates={markedDates} onChange={pickDate} step={view} testID="owner-agenda-date" value={localDate} />
+                <DateField hideLabel label={t("agenda.datePickerLabel")} markedDates={markedDates} onChange={pickManualDate} step={view} testID="owner-agenda-date" value={localDate} />
                 {nav.range ? <Text className="text-center text-sm font-sans text-neutral-600">{t(nav.range, { date: formatDateNumeric(localDate, language) })}</Text> : null}
               </>
             )}
@@ -210,11 +233,14 @@ export default function OwnerAgendaScreen() {
             {loadError ? (
               <ErrorRetry
                 message={errorMessage(loadError, t, t("owner.agenda.loadError"))}
-                onRetry={() => void (shop.error ? shop.refetch() : agenda.refetch())}
+                onRetry={() => {
+                  if (shop.error) void shop.refetch();
+                  if (agenda.error) void agenda.refetch();
+                }}
                 testID="owner-agenda-retry"
               />
             ) : null}
-            {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
+            {!loadError && shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
             {agenda.data && appointments.length === 0 && overrides.length === 0 ? <EmptyState title={t("owner.agenda.empty")} /> : null}
 
             {appointments.map((appointment) => {

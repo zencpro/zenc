@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
@@ -9,6 +10,7 @@ import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Card } from "../../src/components/ui/Card";
 import { Screen } from "../../src/components/ui/Screen";
+import { invalidateAgendaEffects } from "../../src/features/appointments/agenda-query-keys";
 import { RescheduleFlow } from "../../src/features/appointments/RescheduleFlow";
 import { listOwnerRecurrenceConflicts, resolveRecurrenceConflict } from "../../src/features/recurrence/api";
 import type { RecurrenceConflict } from "../../src/features/recurrence/types";
@@ -20,7 +22,7 @@ import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 function param(value: string | string[] | undefined) {
-  return typeof value === "string" ? value : "";
+  return typeof value === "string" ? value.trim() : "";
 }
 
 // Reschedule one conflicted occurrence of a recurring plan; loads by id so no customer data lives in the URL.
@@ -37,17 +39,41 @@ export default function ConflictRescheduleScreen() {
   // A tab that stays mounted: every opening, for any conflict, starts at the first step with nothing chosen.
   const { generation } = useFreshOnFocus();
 
+  const canFetch = Boolean(conflictId && shopId !== null);
   const conflicts = useQuery({
-    enabled: Boolean(conflictId) && shopId !== null,
+    enabled: canFetch,
     queryFn: () => listOwnerRecurrenceConflicts(supabase, shopId ?? ""),
     queryKey: ["owner-recurrence-conflicts", shopId],
   });
 
-  const conflict = ((conflicts.data ?? []) as RecurrenceConflict[]).find((item) => item.id === conflictId) ?? null;
-  const loading = Boolean(conflictId) && (shop.isLoading || conflicts.isLoading);
-  const loadError = shop.error ?? conflicts.error;
+  const focused = useRef(true);
+  const firstFocus = useRef(true);
+  const moving = useRef<{ id: string; item: RecurrenceConflict } | null>(null);
+  const latestFetch = useRef({ canFetch, refetch: conflicts.refetch });
+  latestFetch.current = { canFetch, refetch: conflicts.refetch };
 
-  if (loading || loadError || !conflict) {
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      if (firstFocus.current) firstFocus.current = false;
+      else {
+        moving.current = null;
+        if (latestFetch.current.canFetch) void latestFetch.current.refetch();
+      }
+      return () => {
+        focused.current = false;
+      };
+    }, []),
+  );
+
+  const raw = ((conflicts.data ?? []) as RecurrenceConflict[]).find((item) => item.id === conflictId) ?? null;
+  const candidate = raw && raw.status === "open" ? raw : null;
+  const conflict = (moving.current?.id === conflictId ? moving.current.item : null) ?? candidate;
+  const loading = Boolean(conflictId) && (shop.isLoading || conflicts.isLoading);
+  const loadError = !conflict ? (shop.error ?? conflicts.error) : null;
+  const noShop = !loading && !loadError && shop.data === null;
+
+  if (loading || loadError || noShop || !conflict) {
     return (
       <Screen className="flex-1 bg-canvas" edges={["top", "bottom", "left", "right"]}>
         <View className="flex-1 items-center p-5">
@@ -57,11 +83,15 @@ export default function ConflictRescheduleScreen() {
             {loadError ? (
               <ErrorRetry
                 message={errorMessage(loadError, t, t("owner.conflicts.loadError"))}
-                onRetry={() => void (shop.error ? shop.refetch() : conflicts.refetch())}
+                onRetry={() => {
+                  if (shop.error) void shop.refetch();
+                  if (conflicts.error) void conflicts.refetch();
+                }}
                 testID="conflict-reschedule-retry"
               />
             ) : null}
-            {!loading && !loadError && !conflict ? (
+            {noShop ? <EmptyState testID="conflict-reschedule-no-shop" title={t("common.noShop")} /> : null}
+            {!loading && !loadError && !noShop && !conflict ? (
               <EmptyState testID="conflict-reschedule-empty" title={t("errors.codes.APPOINTMENT_NOT_FOUND")} />
             ) : null}
           </View>
@@ -89,10 +119,11 @@ export default function ConflictRescheduleScreen() {
       initialDate={conflict.occurrenceDate}
       keepLabel={t("owner.conflicts.flowKeep")}
       onExit={() => router.navigate("/recurrence-conflicts")}
-      onMoved={async () => {
-        void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
-        await queryClient.invalidateQueries({ queryKey: ["owner-recurrence-conflicts"] });
-        router.navigate({ params: { done: "rescheduled" }, pathname: "/recurrence-conflicts" });
+      onMoved={() => {
+        moving.current = { id: conflict.id, item: conflict };
+        invalidateAgendaEffects(queryClient);
+        void queryClient.invalidateQueries({ queryKey: ["owner-recurrence-conflicts"] });
+        if (focused.current) router.navigate({ params: { done: "rescheduled" }, pathname: "/recurrence-conflicts" });
       }}
       staff
       submit={(startsAt, override) => resolveRecurrenceConflict(supabase, { id: conflict.id, override, startsAt })}

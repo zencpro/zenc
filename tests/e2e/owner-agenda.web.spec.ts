@@ -291,29 +291,37 @@ test("booking opened from a record, browser Back, then Agenda -> New appointment
   await expect(page.getByTestId("owner-service-list")).toHaveCount(0);
 });
 
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
 test("the owner moves an appointment without PII in the URL, survives hard refresh, and sees the WhatsApp reminder", async ({ page }) => {
-  const futureStart = new Date(Date.now() + 2 * 60 * 60 * 1000);
-  const futureEnd = new Date(futureStart.getTime() + 30 * 60 * 1000);
-  const slotStart = new Date(Date.now() + 4 * 60 * 60 * 1000);
-  const slotDate = slotStart.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const targetDay = inDays(2);
+  const slotDate = inDays(3);
+  const futureStart = `${targetDay}T13:00:00Z`;
+  const futureEnd = `${targetDay}T13:30:00Z`;
+  const slotStart = `${slotDate}T18:00:00Z`;
+  const slotEnd = `${slotDate}T18:30:00Z`;
   const state = {
     calls: {} as Record<string, unknown>,
     noOverrides: true,
-    rows: [agendaRow({ customer_phone: "11988887777", ends_at: futureEnd.toISOString(), starts_at: futureStart.toISOString() })],
-    slots: [{ ends_at: new Date(slotStart.getTime() + 30 * 60 * 1000).toISOString(), local_date: slotDate, local_time: "15:00:00", starts_at: slotStart.toISOString() }],
+    rows: [agendaRow({ customer_phone: "11988887777", ends_at: futureEnd, starts_at: futureStart })],
+    slots: [{ ends_at: slotEnd, local_date: slotDate, local_time: "15:00:00", starts_at: slotStart }],
   };
 
   await signInAsOwner(page);
   await mockOwnerRest(page, state);
 
-  await page.goto("/agenda");
+  await page.goto(`/agenda?date=${targetDay}`);
   await openOwnerCard(page);
   await expect(page.getByTestId("owner-remind-appt-1")).toHaveAttribute("href", /https:\/\/wa\.me\/5511988887777\?text=/);
   await page.getByTestId("owner-move-appt-1").click();
 
   await expect(page).toHaveURL(/\/owner-move-appointment\?/);
+  const moveUrl = new URL(page.url());
   expect(page.url()).not.toContain("Ana");
   expect(page.url()).not.toContain("customerName");
+  expect(page.url()).not.toContain("11988887777");
+  expect(page.url()).not.toContain("phone");
+  expect(moveUrl.searchParams.get("date")).toBe(targetDay);
   await expect(page.getByTestId("move-current")).toContainText("Ana Customer");
 
   // Hard refresh of the move route loads the appointment by id and keeps working.
@@ -326,27 +334,28 @@ test("the owner moves an appointment without PII in the URL, survives hard refre
   await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 4 · Review");
   await page.getByTestId("move-confirm").click();
 
-  await expect.poll(() => state.calls.reschedule).toEqual({ appointment_id: "appt-1", new_starts_at: slotStart.toISOString() });
+  await expect.poll(() => state.calls.reschedule).toEqual({ appointment_id: "appt-1", new_starts_at: new Date(slotStart).toISOString() });
   await expect(page).toHaveURL(/\/agenda/);
   await expect(page.getByText("Appointment moved.")).toBeVisible();
+  await expect.poll(() => new URL(page.url()).searchParams.get("moved")).toBeNull();
 });
 
 test("owner move finds an appointment past the first 100 rows", async ({ page }) => {
-  const futureStart = new Date(Date.now() + 2 * 60 * 60 * 1000);
-  const today = futureStart.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const targetDay = inDays(2);
+  const startIso = `${targetDay}T13:00:00Z`;
   const state = {
     calls: {} as Record<string, unknown>,
     noOverrides: true,
     onAgenda: ({ page_offset = 0 }: { page_offset?: number }) =>
       page_offset === 0
-        ? Array.from({ length: 100 }, (_, i) => agendaRow({ id: `other-${i}`, starts_at: futureStart.toISOString() }))
-        : [agendaRow({ customer_name: "Dora Late", id: "appt-101", starts_at: futureStart.toISOString() })],
+        ? Array.from({ length: 100 }, (_, i) => agendaRow({ id: `other-${i}`, starts_at: startIso }))
+        : [agendaRow({ customer_name: "Dora Late", id: "appt-101", starts_at: startIso })],
     rows: [],
   };
 
   await signInAsOwner(page);
   await mockOwnerRest(page, state);
 
-  await page.goto(`/owner-move-appointment?appointmentId=appt-101&date=${today}&from=agenda`);
+  await page.goto(`/owner-move-appointment?appointmentId=appt-101&date=${targetDay}&from=agenda`);
   await expect(page.getByTestId("move-current")).toContainText("Dora Late");
 });

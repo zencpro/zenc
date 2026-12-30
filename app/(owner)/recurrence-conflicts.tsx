@@ -81,11 +81,14 @@ export default function RecurrenceConflictsScreen() {
             {loadError ? (
               <ErrorRetry
                 message={errorMessage(loadError, t, t("owner.conflicts.loadError"))}
-                onRetry={() => void (shop.error ? shop.refetch() : conflicts.refetch())}
+                onRetry={() => {
+                  if (shop.error) void shop.refetch();
+                  if (conflicts.error) void conflicts.refetch();
+                }}
                 testID="recurrence-conflicts-retry"
               />
             ) : null}
-            {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
+            {!loadError && shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
             {(conflicts.data ?? []).map((conflict: RecurrenceConflict) => {
               const open = conflict.status === "open";
 
