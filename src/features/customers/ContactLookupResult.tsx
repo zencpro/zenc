@@ -10,7 +10,7 @@ import { pickZencMatch } from "./staff-api";
 import type { ContactLookup } from "./staff-api";
 
 // The lists that may now hold a record that was just made from a Zenc match.
-const CUSTOMER_LISTS = ["my-clients", "owner-appointment-form", "owner-customers", "owner-customers-for-sale", "owner-manual-customers", "professional-customers", "staff-customers"];
+export const CUSTOMER_LISTS = ["my-clients", "owner-appointment-form", "owner-customer", "owner-customers", "owner-customers-for-sale", "owner-manual-customers", "professional-customers", "staff-customers"];
 
 // What a whole phone or e-mail found: the business's own customer (and whose number it is), or an account by its partial name.
 // `explain`: on a form that would save the number, say why it cannot be used (in a search, finding the customer is the point).

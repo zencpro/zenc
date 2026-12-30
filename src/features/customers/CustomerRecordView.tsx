@@ -39,9 +39,7 @@ function Line({ children, label }: { children: ReactNode; label: string }) {
 }
 
 function isNotFoundError(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code;
-
-  return code === "CUSTOMER_UNAVAILABLE" || code === "P0007";
+  return (error as { code?: unknown } | null)?.code === "CUSTOMER_UNAVAILABLE";
 }
 
 export type CustomerRecordViewProps = {
@@ -50,6 +48,7 @@ export type CustomerRecordViewProps = {
   error?: unknown;
   history: Array<ClientDetail["history"][number] & { professionalName?: string }>;
   isLoading: boolean;
+  notFound?: boolean;
   noteSlot?: ReactNode;
   onRetry?: () => void;
   ownerActions?: ReactNode;
@@ -64,6 +63,7 @@ export function CustomerRecordView({
   error,
   history,
   isLoading,
+  notFound: notFoundProp = false,
   noteSlot,
   onRetry,
   ownerActions,
@@ -79,7 +79,7 @@ export function CustomerRecordView({
   const marks = useLinkMarks();
 
   const date = (iso: string) => formatDateLabel(formatInstantInShopTime(new Date(iso)).localDate, language);
-  const notFound = isNotFoundError(error);
+  const notFound = notFoundProp || isNotFoundError(error);
   const hasError = Boolean(error) && !notFound;
   const anonymized = Boolean(customer?.anonymizedAt);
   const archived = customer?.active === false && !anonymized;

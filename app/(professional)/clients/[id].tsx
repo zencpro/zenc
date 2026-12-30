@@ -10,7 +10,6 @@ import { Input } from "../../../src/components/ui/Input";
 import { getMyClient, setMyClientNote } from "../../../src/features/clients/api";
 import { CustomerRecordView } from "../../../src/features/customers/CustomerRecordView";
 import { errorMessage } from "../../../src/i18n/errors";
-import { DomainError } from "../../../src/lib/errors/domain-errors";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 
 export default function ClientDetailScreen() {
@@ -44,7 +43,6 @@ function ClientDetailBody({ customerId }: { customerId: string }) {
   });
 
   const data = client.data;
-  const missingIdError = customerId ? undefined : new DomainError("CUSTOMER_UNAVAILABLE", "Customer not found.");
 
   const noteSlot = (
     <View className="gap-2">
@@ -60,9 +58,10 @@ function ClientDetailBody({ customerId }: { customerId: string }) {
       <CustomerRecordView
         bookHref={{ params: { customerId }, pathname: "/professional-book" } as never}
         customer={data?.customer ?? null}
-        error={missingIdError ?? client.error}
+        error={client.error}
         history={data?.history ?? []}
         isLoading={client.isLoading}
+        notFound={!customerId}
         noteSlot={noteSlot}
         onRetry={() => void client.refetch()}
         packageLinks={{

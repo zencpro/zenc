@@ -1,15 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { Text, View } from "react-native";
 
 const mockPush = jest.fn();
 const mockSetParams = jest.fn();
 const mockBack = jest.fn();
+let mockFocusCallback: (() => void) | null = null;
 let mockParams: Record<string, string | undefined> = {};
 const mockRpc = jest.fn();
 const mockSetCustomerActive = jest.fn();
 const mockListCustomerPackages = jest.fn();
+const mockToastShow = jest.fn();
+const mockToastHide = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }),
@@ -18,7 +21,10 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("expo-router", () => ({
   useFocusEffect: (effect: () => void) => {
     const react = jest.requireActual<typeof import("react")>("react");
-    react.useEffect(() => effect(), [effect]);
+    react.useEffect(() => {
+      mockFocusCallback = effect;
+      effect();
+    }, [effect]);
   },
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ back: mockBack, push: mockPush, replace: jest.fn(), setParams: mockSetParams }),
@@ -51,6 +57,7 @@ jest.mock("../../src/features/packages/api", () => ({
 
 import OwnerCustomerDetailScreen from "../../app/(owner)/customer-detail";
 import ClientDetailScreen from "../../app/(professional)/clients/[id]";
+import { ToastHostContext } from "../../src/components/domain/ToastHost";
 import { CustomerRecordView } from "../../src/features/customers/CustomerRecordView";
 import { ClientPackages } from "../../src/features/packages/ClientPackages";
 import i18n from "../../src/i18n";
@@ -154,6 +161,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFocusCallback = null;
   mockParams = {};
   mockListCustomerPackages.mockResolvedValue([
     {
@@ -280,15 +288,15 @@ describe("CustomerRecordView", () => {
     expect(view.getByTestId("client-packages")).toBeTruthy();
   });
 
-  it("shows empty not-found state on P0007 and CUSTOMER_UNAVAILABLE", async () => {
+  it("shows empty not-found state on CUSTOMER_UNAVAILABLE and notFound flag", async () => {
     const first = await renderWithQuery(
       React.createElement(CustomerRecordView, {
         customer: null,
-        error: { code: "P0007" },
+        error: new DomainError("CUSTOMER_UNAVAILABLE", "Unavailable"),
         history: [],
         isLoading: false,
         packageLinks: { canSell: false, detailPath: "/package-detail", sellPath: "/package-sell" },
-        role: "owner",
+        role: "professional",
         stats: null,
       }),
     );
@@ -299,11 +307,11 @@ describe("CustomerRecordView", () => {
     const second = await renderWithQuery(
       React.createElement(CustomerRecordView, {
         customer: null,
-        error: new DomainError("CUSTOMER_UNAVAILABLE", "Unavailable"),
         history: [],
         isLoading: false,
+        notFound: true,
         packageLinks: { canSell: false, detailPath: "/package-detail", sellPath: "/package-sell" },
-        role: "professional",
+        role: "owner",
         stats: null,
       }),
     );
@@ -354,9 +362,18 @@ describe("OwnerCustomerDetailScreen", () => {
     expect(mockPush).toHaveBeenCalledWith({ params: { customerId: "c1" }, pathname: "/appointment-form" });
   });
 
-  it("confirms deactivation with ConfirmDialog and invalidates owner queries", async () => {
+  it("waits for slow refetch after deactivation before closing dialog, showing toast, and updating UI, and invalidates all customer lists", async () => {
+    let calls = 0;
+    let resolveRefetch: ((value: unknown) => void) | null = null;
     mockParams = { id: "c1" };
-    mockRpc.mockResolvedValue({ data: ownerPayload(), error: null });
+    mockRpc.mockImplementation((name: string) => {
+      if (name !== "get_owner_customer") return Promise.resolve({ data: [], error: null });
+      calls += 1;
+      if (calls === 1) return Promise.resolve({ data: ownerPayload({ customer: { active: true } }), error: null });
+      return new Promise((resolve) => {
+        resolveRefetch = resolve;
+      });
+    });
     mockSetCustomerActive.mockResolvedValue({ active: false, id: "c1" });
 
     const client = makeClient();
@@ -374,9 +391,34 @@ describe("OwnerCustomerDetailScreen", () => {
     await fireEvent.press(view.getByTestId("customer-toggle"));
     await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
 
-    await waitFor(() => expect(mockSetCustomerActive).toHaveBeenCalledWith(expect.anything(), "c1", false));
+    await waitFor(() => expect(resolveRefetch).not.toBeNull());
+    expect(mockSetCustomerActive).toHaveBeenCalledWith(expect.anything(), "c1", false);
+    // While the refetch is still pending, toggle stays disabled, dialog stays open, toast is not shown yet, and Book is still there.
+    expect(view.getByTestId("customer-toggle").props.accessibilityState?.disabled).toBe(true);
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
+    expect(view.queryByText("Customer deactivated.")).toBeNull();
+    expect(view.getByTestId("client-book")).toBeTruthy();
+
+    for (const key of [
+      "my-clients",
+      "owner-appointment-form",
+      "owner-customers",
+      "owner-customers-for-sale",
+      "owner-manual-customers",
+      "professional-customers",
+      "staff-customers",
+    ]) {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [key] });
+    }
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-customer", "c1"] });
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-customers"] });
+
+    resolveRefetch!({ data: ownerPayload({ customer: { active: false, archived_at: "2026-10-01T00:00:00Z" } }), error: null });
+
+    await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
+    expect(view.getByText("Customer deactivated.")).toBeTruthy();
+    expect(view.getByTestId("customer-toggle")).toHaveTextContent("Activate");
+    expect(view.getByTestId("customer-toggle").props.accessibilityState?.disabled).toBe(false);
+    expect(view.queryByTestId("client-book")).toBeNull();
   });
 
   it("allows reactivating an archived customer and hides edit when confirmed", async () => {
@@ -421,44 +463,89 @@ describe("OwnerCustomerDetailScreen", () => {
     expect(view.queryByTestId("customer-toggle")).toBeNull();
   });
 
-  it("never flashes the first customer when switching to a second customer", async () => {
-    let resolveSecond: ((value: unknown) => void) | null = null;
+  it("closes an open confirm dialog when switching from c1 to c2", async () => {
     mockParams = { id: "c1" };
-    mockRpc.mockImplementation((name: string, args: { target_customer_id: string }) => {
-      if (name === "get_owner_customer" && args.target_customer_id === "c1") {
+    mockRpc.mockImplementation((_name: string, args: { target_customer_id: string }) => {
+      if (args.target_customer_id === "c1") {
         return Promise.resolve({ data: ownerPayload({ customer: { full_name: "First Person", id: "c1" } }), error: null });
       }
-      return new Promise((resolve) => {
-        resolveSecond = resolve;
-      });
+      return Promise.resolve({ data: ownerPayload({ customer: { full_name: "Second Person", id: "c2" } }), error: null });
     });
 
     const client = makeClient();
     const { view } = await renderWithQuery(React.createElement(OwnerCustomerDetailScreen), client);
 
-    await waitFor(() => expect(view.getByText("First Person")).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId("customer-toggle")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("customer-toggle"));
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
 
     mockParams = { id: "c2" };
     await view.rerender(React.createElement(QueryClientProvider, { client }, React.createElement(OwnerCustomerDetailScreen)));
 
-    expect(view.queryByText("First Person")).toBeNull();
-
-    resolveSecond!({ data: ownerPayload({ customer: { full_name: "Second Person", id: "c2" } }), error: null });
-    await waitFor(() => expect(view.getByText("Second Person")).toBeTruthy());
+    expect(view.queryByTestId("confirm-dialog")).toBeNull();
+    await waitFor(() => expect(view.getByRole("header", { name: "Second Person" })).toBeTruthy());
   });
 
-  it("invalidates owner customer and list queries and shows toast when returning with saved=1", async () => {
-    mockParams = { id: "c1", saved: "1" };
-    mockRpc.mockResolvedValue({ data: ownerPayload(), error: null });
+  it("shows not-found empty state on P0007 from the owner RPC with no retry", async () => {
+    mockParams = { id: "c1" };
+    mockRpc.mockResolvedValue({ data: null, error: { code: "P0007" } });
 
-    const client = makeClient();
-    const invalidateSpy = jest.spyOn(client, "invalidateQueries");
-    const { view } = await renderWithQuery(React.createElement(OwnerCustomerDetailScreen), client);
+    const { view } = await renderWithQuery(React.createElement(OwnerCustomerDetailScreen));
 
-    await waitFor(() => expect(view.getByText("Customer saved.")).toBeTruthy());
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-customer", "c1"] });
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-customers"] });
-    expect(mockSetParams).toHaveBeenCalledWith({ saved: undefined });
+    await waitFor(() => expect(view.getByTestId("client-not-found")).toBeTruthy());
+    expect(view.queryByTestId("client-retry")).toBeNull();
+  });
+
+  it("shows saved toast without extra fetch and shows exactly two toasts when returning twice with saved=1", async () => {
+    jest.useFakeTimers();
+    try {
+      mockParams = { id: "c1", saved: "1" };
+      mockRpc.mockResolvedValue({ data: ownerPayload(), error: null });
+
+      const client = makeClient();
+      const invalidateSpy = jest.spyOn(client, "invalidateQueries");
+      const host = { hide: mockToastHide, show: mockToastShow };
+      const wrap = () =>
+        React.createElement(
+          ToastHostContext.Provider,
+          { value: host },
+          React.createElement(QueryClientProvider, { client }, React.createElement(OwnerCustomerDetailScreen)),
+        );
+
+      const view = await render(wrap());
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockToastShow).toHaveBeenCalledTimes(1);
+      expect(mockToastShow).toHaveBeenLastCalledWith(expect.objectContaining({ message: "Customer saved.", variant: "success" }));
+      expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["owner-customer", "c1"] });
+      expect(mockRpc).toHaveBeenCalledTimes(1);
+      expect(mockSetParams).toHaveBeenCalledWith({ saved: undefined });
+
+      mockParams = { id: "c1", saved: undefined };
+      await view.rerender(wrap());
+      await act(async () => {
+        jest.advanceTimersByTime(3000);
+        await Promise.resolve();
+      });
+      expect(mockSetParams).toHaveBeenCalledTimes(1);
+
+      // Simulate returning a second time from edit: focus refreshes the record, saved=1 shows toast #2.
+      mockParams = { id: "c1", saved: "1" };
+      await view.rerender(wrap());
+      await act(async () => {
+        mockFocusCallback?.();
+        await Promise.resolve();
+      });
+
+      expect(mockToastShow).toHaveBeenCalledTimes(2);
+      expect(mockToastShow).toHaveBeenLastCalledWith(expect.objectContaining({ message: "Customer saved.", variant: "success" }));
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["owner-customer", "c1"] });
+      expect(mockSetParams).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 
@@ -493,6 +580,36 @@ describe("ClientDetailScreen (professional)", () => {
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("set_my_customer_note", { new_note: "Updated note", target_customer_id: "c1" }));
     await waitFor(() => expect(view.getByText("Note saved.")).toBeTruthy());
+  });
+
+  it("resets drafted note text when switching from c1 to c2", async () => {
+    mockParams = { id: "c1" };
+    mockRpc.mockImplementation((name: string, args: { target_customer_id: string }) => {
+      if (name !== "get_my_customer") return Promise.resolve({ data: [], error: null });
+      const note = args.target_customer_id === "c1" ? "Note for c1" : "Note for c2";
+      const fullName = args.target_customer_id === "c1" ? "First Client" : "Second Client";
+      return Promise.resolve({
+        data: {
+          customer: { email: null, full_name: fullName, has_account: false, id: args.target_customer_id, phone: "11988887777" },
+          history: [],
+          note,
+          stats: { cancelled: 0, favorite_service: null, last_visit_at: null, next_visit_at: null, no_show: 0, visits: 0 },
+        },
+        error: null,
+      });
+    });
+
+    const client = makeClient();
+    const { view } = await renderWithQuery(React.createElement(ClientDetailScreen), client);
+
+    await waitFor(() => expect(view.getByTestId("client-note").props.value).toBe("Note for c1"));
+    await fireEvent.changeText(view.getByTestId("client-note"), "Draft typed on c1");
+    expect(view.getByTestId("client-note").props.value).toBe("Draft typed on c1");
+
+    mockParams = { id: "c2" };
+    await view.rerender(React.createElement(QueryClientProvider, { client }, React.createElement(ClientDetailScreen)));
+
+    await waitFor(() => expect(view.getByTestId("client-note").props.value).toBe("Note for c2"));
   });
 
   it("shows not found empty state on P0007 and retry on network error", async () => {

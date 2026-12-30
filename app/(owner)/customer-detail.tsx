@@ -9,9 +9,9 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { getOwnerClient } from "../../src/features/clients/api";
 import { setCustomerActive } from "../../src/features/customers/api";
+import { CUSTOMER_LISTS } from "../../src/features/customers/ContactLookupResult";
 import { CustomerRecordView } from "../../src/features/customers/CustomerRecordView";
 import { errorMessage } from "../../src/i18n/errors";
-import { DomainError } from "../../src/lib/errors/domain-errors";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 export default function OwnerCustomerDetailScreen() {
@@ -57,16 +57,13 @@ function OwnerCustomerDetailBody({ customerId }: { customerId: string }) {
     if (handledSaved.current === saved) return;
     handledSaved.current = saved;
     setFeedback({ message: t("owner.customers.saved"), variant: "success" });
-    if (customerId) void queryClient.invalidateQueries({ queryKey: ["owner-customer", customerId] });
-    void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
     router.setParams({ saved: undefined });
-  }, [customerId, queryClient, router, saved, t]);
+  }, [router, saved, t]);
 
   const data = client.data;
   const anonymized = Boolean(data?.customer.anonymizedAt);
   const archived = data?.customer.active === false && !anonymized;
   const canEdit = Boolean(data) && !anonymized && !(archived && Boolean(data?.customer.confirmedAt));
-  const missingIdError = customerId ? undefined : new DomainError("CUSTOMER_UNAVAILABLE", "Customer not found.");
 
   const toggle = useMutation({
     mutationFn: (nextActive: boolean) => setCustomerActive(supabase, customerId, nextActive),
@@ -74,11 +71,14 @@ function OwnerCustomerDetailBody({ customerId }: { customerId: string }) {
       setConfirmOpen(false);
       setFeedback({ message: errorMessage(caught, t, t("owner.customers.updateError")), variant: "error" });
     },
-    onSuccess: (_result, nextActive) => {
+    onSuccess: async (_result, nextActive) => {
+      await Promise.all(
+        CUSTOMER_LISTS.map((key) =>
+          queryClient.invalidateQueries({ queryKey: key === "owner-customer" ? [key, customerId] : [key] }),
+        ),
+      );
       setConfirmOpen(false);
       setFeedback({ message: t(nextActive ? "owner.customers.activated" : "owner.customers.deactivated"), variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["owner-customer", customerId] });
-      void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
     },
   });
 
@@ -116,15 +116,16 @@ function OwnerCustomerDetailBody({ customerId }: { customerId: string }) {
   return (
     <>
       <CustomerRecordView
-        bookHref={data && !archived && !anonymized ? ({ params: { customerId }, pathname: "/appointment-form" } as never) : undefined}
+        bookHref={data ? ({ params: { customerId }, pathname: "/appointment-form" } as never) : undefined}
         customer={data?.customer ?? null}
-        error={missingIdError ?? client.error}
+        error={client.error}
         history={data?.history ?? []}
         isLoading={client.isLoading}
+        notFound={!customerId}
         onRetry={() => void client.refetch()}
         ownerActions={ownerActions}
         packageLinks={{
-          canSell: !archived && !anonymized,
+          canSell: true,
           detailPath: "/package-detail",
           sellPath: "/package-sell",
         }}
