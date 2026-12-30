@@ -33,4 +33,25 @@ describe("ConfirmDialog alternate action", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+
+  it("renders inline without a Modal when inline is true", async () => {
+    const onConfirm = jest.fn();
+    const onCancel = jest.fn();
+    const view = await render(React.createElement(ConfirmDialog, { ...base, inline: true, onCancel, onConfirm }));
+
+    expect(JSON.stringify(view.toJSON())).not.toContain('"type":"Modal"');
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
+    await fireEvent.press(view.getByTestId("confirm-dialog-cancel"));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables the confirm button while busy", async () => {
+    const onConfirm = jest.fn();
+    const view = await render(React.createElement(ConfirmDialog, { ...base, busy: true, inline: true, onConfirm }));
+
+    expect(view.getByTestId("confirm-dialog-confirm")).toBeDisabled();
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
 });

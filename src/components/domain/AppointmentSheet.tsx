@@ -1,12 +1,14 @@
 import { ChevronRight, MessageCircle, Phone, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, Text, View } from "react-native";
 
 import { isOpenStatus } from "../../features/appointments/agenda-actions";
 import { telUrl, whatsappUrl } from "../../features/clients/format";
 import { useColors } from "../../lib/design/theme/ThemeProvider";
+import { useConfirmation } from "../../lib/use-confirmation";
 import { Button } from "../ui/Button";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { ContactLink } from "./ContactLink";
 import { formatPriceBRL } from "./ServiceCard";
 import { StatusBadge } from "./StatusBadge";
@@ -47,18 +49,38 @@ export type AppointmentSheetProps = {
 export function AppointmentSheet({ appointment, busy, onCancel, onClose, onCorrectPrice, onMove, onOpenCustomer, priceMessageUrl, remindUrl, testPrefix }: AppointmentSheetProps) {
   const colors = useColors();
   const { t } = useTranslation();
-  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const confirmation = useConfirmation<string>(busy);
+  const cancelRef = useRef(confirmation.cancel);
+  cancelRef.current = confirmation.cancel;
 
-  // A second tap is needed to cancel; opening another appointment starts over.
-  useEffect(() => setConfirmingCancel(false), [appointment?.id]);
+  // Opening another appointment or closing the sheet resets the cancel confirmation.
+  useEffect(() => {
+    cancelRef.current();
+  }, [appointment?.id]);
 
   if (!appointment) return null;
   const id = appointment.id;
   const open = isOpenStatus(appointment.status);
+  const dialogVisible = open && confirmation.target === id;
+  const handleClose = () => {
+    confirmation.cancel();
+    onClose();
+  };
 
   return (
-    <Modal animationType="fade" onRequestClose={onClose} transparent visible>
-      <Pressable className="flex-1 items-center justify-center bg-black/40 p-5" onPress={onClose} testID={`${testPrefix}-sheet-backdrop`}>
+    <Modal
+      animationType="fade"
+      onRequestClose={() => {
+        if (dialogVisible) {
+          if (!busy) confirmation.cancel();
+          return;
+        }
+        handleClose();
+      }}
+      transparent
+      visible
+    >
+      <Pressable className="flex-1 items-center justify-center bg-black/40 p-5" onPress={handleClose} testID={`${testPrefix}-sheet-backdrop`}>
         <Pressable className="w-full max-w-[420px] gap-3 rounded-2xl bg-surface p-5" onPress={() => undefined} testID={`${testPrefix}-sheet`}>
           <View className="flex-row items-start justify-between gap-2">
             <View className="flex-1 gap-1">
@@ -67,7 +89,7 @@ export function AppointmentSheet({ appointment, busy, onCancel, onClose, onCorre
               {appointment.linkWarning ? <WarningMark testID={`${testPrefix}-sheet-refused`} text={appointment.linkWarning} /> : null}
               {appointment.linkMark ? <Text className="text-sm font-sans text-neutral-700" testID={`${testPrefix}-sheet-link-mark`}>{appointment.linkMark}</Text> : null}
             </View>
-            <Pressable accessibilityLabel={t("agendaCard.close")} accessibilityRole="button" className="h-11 w-11 items-center justify-center" hitSlop={8} onPress={onClose} testID={`${testPrefix}-sheet-close`}>
+            <Pressable accessibilityLabel={t("agendaCard.close")} accessibilityRole="button" className="h-11 w-11 items-center justify-center" hitSlop={8} onPress={handleClose} testID={`${testPrefix}-sheet-close`}>
               <X color={colors.ink} size={22} />
             </Pressable>
           </View>
@@ -114,14 +136,25 @@ export function AppointmentSheet({ appointment, busy, onCancel, onClose, onCorre
           {open ? (
             <Button
               disabled={busy}
-              label={confirmingCancel ? t("professional.agenda.cancelConfirm") : t("professional.agenda.cancelAppointment")}
-              onPress={() => (confirmingCancel ? onCancel() : setConfirmingCancel(true))}
+              label={t("professional.agenda.cancelAppointment")}
+              onPress={() => confirmation.ask(id)}
               testID={`${testPrefix}-cancel-${id}`}
               variant="danger"
             />
           ) : null}
         </Pressable>
       </Pressable>
+      <ConfirmDialog
+        body={t("confirm.cancelAppointment.bodyStaff")}
+        busy={busy}
+        cancelLabel={t("confirm.cancelAppointment.keep")}
+        confirmLabel={t("confirm.cancelAppointment.confirm")}
+        inline
+        onCancel={() => confirmation.cancel()}
+        onConfirm={() => confirmation.confirm(() => onCancel())}
+        title={t("confirm.cancelAppointment.title")}
+        visible={dialogVisible}
+      />
     </Modal>
   );
 }

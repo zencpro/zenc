@@ -114,4 +114,20 @@ describe("DateField", () => {
     expect(className).toContain("justify-center");
     expect(className).toContain("flex-1");
   });
+
+  it("hides the visible label when hideLabel is true while keeping accessibilityLabel", async () => {
+    const { view } = await show({ hideLabel: true });
+
+    expect(view.queryByText("Local date")).toBeNull();
+    expect(view.getByTestId("df").props.accessibilityLabel).toContain("Local date");
+  });
+
+  it("forwards markedDates and selectableDates to CalendarPopup", async () => {
+    const { view } = await show({ markedDates: ["2026-10-20"], max: "2026-10-18", selectableDates: ["2026-10-20"] });
+
+    await fireEvent.press(view.getByTestId("df"));
+
+    expect(view.getByTestId("date-picker-day-2026-10-20")).not.toBeDisabled();
+    expect(view.getByTestId("date-picker-day-2026-10-20-dot")).toBeTruthy();
+  });
 });
