@@ -11,8 +11,9 @@ export type RadioBlockProps = { items: RadioOption[]; multiple?: boolean; testID
 
 export function RadioBlock({ items, multiple = false, testID }: RadioBlockProps) {
   const colors = useColors();
+  // No border around nothing: it shows as a loose line.
   return (
-    <View accessibilityRole={multiple ? undefined : "radiogroup"} className="overflow-hidden rounded-[20px] border border-neutral-200 bg-surface" testID={testID}>
+    <View accessibilityRole={multiple ? undefined : "radiogroup"} className={`overflow-hidden rounded-[20px] bg-surface ${items.length > 0 ? "border border-neutral-200" : ""}`} testID={testID}>
       {items.map((item, index) => (
         <Pressable
           accessibilityRole={multiple ? "checkbox" : "radio"}

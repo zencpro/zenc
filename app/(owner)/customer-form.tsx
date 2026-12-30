@@ -23,6 +23,7 @@ import { phoneDigits, normalizeBrPhone } from "../../src/features/account/phone"
 import { createCustomer, findCustomersByName, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
 import type { CustomerNameMatch } from "../../src/features/customers/api";
 import { DuplicateCustomerDialog } from "../../src/features/customers/DuplicateCustomerDialog";
+import { clearNewCustomerPrefill, peekNewCustomerPrefill } from "../../src/features/customers/new-customer-prefill";
 import { ContactLookupResult } from "../../src/features/customers/ContactLookupResult";
 import { lookupContact } from "../../src/features/customers/staff-api";
 import { useContactLookup } from "../../src/features/customers/use-contact-lookup";
@@ -76,6 +77,21 @@ function CustomerForm() {
     setPhone(phoneDigits(customer.phone ?? ""));
     setEditRefusal(null);
   }, [customer]);
+
+  // Handed over in memory from the list; cleared on a microtask so StrictMode / useFreshOnFocus remounts still see it.
+  useEffect(() => {
+    if (id) return;
+    const prefill = peekNewCustomerPrefill();
+    if (!prefill) return;
+    let active = true;
+    setFullName(prefill.name);
+    setEmail(prefill.email);
+    setPhone(prefill.phone);
+    queueMicrotask(() => {
+      if (active) clearNewCustomerPrefill(prefill);
+    });
+    return () => { active = false; };
+  }, [id]);
 
   const save = useMutation({
     mutationFn: () => {

@@ -11,7 +11,7 @@ import { errorMessage } from "../../i18n/errors";
 import { isPhoneRefusal } from "../../lib/errors/domain-errors";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import type { CustomerNameMatch } from "./api";
-import { prefillFrom } from "./contact";
+import { fullContact, prefillFrom } from "./contact";
 import { ContactLookupResult } from "./ContactLookupResult";
 import { NewCustomerForm } from "./NewCustomerForm";
 import type { NewCustomer } from "./NewCustomerForm";
@@ -80,6 +80,8 @@ export function CustomerPicker({ adding, create, findByName, onAddingChange, onP
 
   const found = lookup && (lookup.status === "record" || lookup.status === "limited") ? lookup.record?.id : undefined;
   const customers = (list.data ?? []).filter((candidate) => candidate.id !== found);
+  // A whole number or e-mail has its own answer from the lookup.
+  const noMatch = settled !== "" && settled === term.trim() && fullContact(term) === null && list.isSuccess && !list.isFetching && customers.length === 0;
 
   return (
     <>
@@ -88,6 +90,7 @@ export function CustomerPicker({ adding, create, findByName, onAddingChange, onP
       {/* Above the list: the list can be longer than the screen. */}
       <Button key={testIDs.add} label={t("owner.appointmentForm.newCustomer")} lock={false} onPress={() => onAddingChange(true)} testID={testIDs.add} variant="outline" />
       {list.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(list.error, t, t("owner.customers.loadError"))}</Text> : null}
+      {noMatch ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDs.list}-empty`}>{t("common.noCustomerMatch")}</Text> : null}
       <RadioBlock items={customers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => choose(candidate), selected: candidate.id === selectedId }))} testID={testIDs.list} />
       <ConfirmDialog
         body={checked?.limited ? t("staffField.limitPicked") : t("staffField.previewBody")}
