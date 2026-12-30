@@ -6,10 +6,11 @@ const mockRpc = jest.fn();
 const mockPick = jest.fn();
 const mockCreate = jest.fn();
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 const mockSetParams = jest.fn();
 let mockParams: Record<string, string> = {};
 
-jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ push: mockPush, replace: jest.fn(), setParams: mockSetParams }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ push: mockPush, replace: mockReplace, setParams: mockSetParams }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", isLoading: false }) }));
@@ -20,6 +21,7 @@ jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () =>
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 
 import ClientsScreen from "../../app/(professional)/clients/index";
+import NewClientScreen from "../../app/(professional)/clients/new";
 import OwnerCustomerFormScreen from "../../app/(owner)/customer-form";
 import { createCustomer, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
 import { CustomerPicker } from "../../src/features/customers/CustomerPicker";
@@ -361,14 +363,35 @@ describe("Gerenciar > Clientes > Novo", () => {
 });
 
 describe("the professional's Clientes", () => {
-  it("has \"Novo cliente\", which opens the client it saves or finds", async () => {
+  it("opens /clients/new from fab-add, which replaces the form with the client it saves or finds", async () => {
     mockList = [];
-    const view = await render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } }) }, React.createElement(ClientsScreen)));
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const list = await render(React.createElement(QueryClientProvider, { client }, React.createElement(ClientsScreen)));
 
-    await fireEvent.press(view.getByTestId("client-new"));
+    await fireEvent.press(list.getByTestId("fab-add"));
+    expect(mockPush).toHaveBeenCalledWith("/clients/new");
+    await list.unmount();
+
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
     await fireEvent.changeText(view.getByTestId("client-new-name"), "Joana");
     await fireEvent.press(view.getByTestId("client-new-customer-continue"));
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/clients/c5"));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/clients/c5"));
     expect(calls("professional_find_or_create_customer")).toHaveLength(1);
+  });
+
+  it("shows shared-phone guidance and an error toast on phone refusal in clients/new", async () => {
+    const other = mockRpc.getMockImplementation()!;
+    mockRpc.mockImplementation((name: string, args: unknown) =>
+      name === "professional_find_or_create_customer"
+        ? Promise.resolve({ data: null, error: { code: "P0072", details: "Marina A.", message: "PHONE_ZENC_ACCOUNT" } })
+        : other(name, args),
+    );
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+
+    await fireEvent.changeText(view.getByTestId("client-new-name"), "Filha");
+    await fireEvent.press(view.getByTestId("client-new-customer-continue"));
+    await waitFor(() => expect(view.getByTestId("client-new-shared-phone")).toBeTruthy());
+    expect(view.getByText(/A conta Zenc de Marina A\. já usa este número\./)).toBeTruthy();
   });
 });

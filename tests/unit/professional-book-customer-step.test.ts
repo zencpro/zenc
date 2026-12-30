@@ -24,7 +24,9 @@ describe("NewCustomerForm", () => {
     expect(view.getByTestId("professional-book-customer-continue").props.accessibilityState?.disabled).toBe(true);
     expect(view.queryByTestId("professional-book-no-email")).toBeNull();
     await fireEvent.changeText(view.getByTestId("professional-book-name"), "Walk In");
-    expect(view.getByTestId("professional-book-no-email")).toBeTruthy();
+    expect(view.getByTestId("professional-book-no-email").props.children).toBe(
+      "Sem e-mail, o cliente só vê os agendamentos no app se a conta dele tiver o mesmo celular.",
+    );
     await fireEvent.changeText(view.getByTestId("professional-book-email"), "walk@in.com");
     expect(view.queryByTestId("professional-book-no-email")).toBeNull();
     await fireEvent.changeText(view.getByTestId("professional-book-phone"), "(11) 99999-0000");

@@ -66,7 +66,7 @@ export function NewCustomerForm({ busy = false, findByName, initial, onCreate, o
         <ContactLookupResult contact={contact} explain lookup={lookup} onPick={(customer) => onUseContact?.(customer)} shopId={shopId} />
         <Input {...field(1)} label={t("professional.agenda.bookCustomerName")} onChangeText={setName} placeholder={t("examples.fullName")} testID={`${testIDPrefix}-name`} value={name} />
         <Input {...field(2)} autoCapitalize="none" keyboardType="email-address" label={t("professional.agenda.bookEmail")} onChangeText={setEmail} placeholder={t("examples.email")} testID={`${testIDPrefix}-email`} value={email} />
-        {name.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDPrefix}-no-email`}>{t("professional.agenda.bookNoEmailHint")}</Text> : null}
+        {name.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDPrefix}-no-email`}>{t("customers.noEmailHint")}</Text> : null}
         <Button disabled={busy || blockedByLookup || name.trim() === ""} label={t("book.continue")} onPress={next} testID={`${testIDPrefix}-customer-continue`} />
       </View>
       <DuplicateCustomerDialog matches={matches} onClose={() => setMatches([])} onCreate={createNew} onUse={(match) => { setMatches([]); onUse(match); }} />
