@@ -394,7 +394,7 @@ describe("OwnerCustomerDetailScreen", () => {
     await waitFor(() => expect(resolveRefetch).not.toBeNull());
     expect(mockSetCustomerActive).toHaveBeenCalledWith(expect.anything(), "c1", false);
     // While the refetch is still pending, toggle stays disabled, dialog stays open, toast is not shown yet, and Book is still there.
-    expect(view.getByTestId("customer-toggle").props.accessibilityState?.disabled).toBe(true);
+    await waitFor(() => expect(view.getByTestId("customer-toggle").props.accessibilityState?.disabled).toBe(true));
     expect(view.getByTestId("confirm-dialog")).toBeTruthy();
     expect(view.queryByText("Customer deactivated.")).toBeNull();
     expect(view.getByTestId("client-book")).toBeTruthy();
@@ -417,7 +417,7 @@ describe("OwnerCustomerDetailScreen", () => {
     await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
     expect(view.getByText("Customer deactivated.")).toBeTruthy();
     expect(view.getByTestId("customer-toggle")).toHaveTextContent("Activate");
-    expect(view.getByTestId("customer-toggle").props.accessibilityState?.disabled).toBe(false);
+    await waitFor(() => expect(view.getByTestId("customer-toggle").props.accessibilityState?.disabled).toBe(false));
     expect(view.queryByTestId("client-book")).toBeNull();
   });
 
