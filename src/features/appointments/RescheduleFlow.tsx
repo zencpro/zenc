@@ -38,7 +38,8 @@ export type RescheduleFlowProps = {
   // Back on the first step and "keep the current time".
   onExit: () => void;
   // After a successful move: refresh the lists and leave.
-  onMoved: () => Promise<void> | void;
+  // Receives the new start (an instant).
+  onMoved: (startsAt: string) => Promise<void> | void;
   // The final action: reschedule the appointment, resolve the conflict... `override` is true when the staff confirmed a time that is not free.
   submit: (startsAt: string, override: boolean) => Promise<unknown>;
   // The owner's and the professional's flows (not the customer's): any day, occupied and off-hours times with a confirmation.
@@ -94,7 +95,7 @@ export function RescheduleFlow({ excludeAppointmentId, professionalId, professio
     },
     onSuccess: async () => {
       void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
-      await onMoved();
+      await onMoved(startsAt ?? "");
     },
   });
 

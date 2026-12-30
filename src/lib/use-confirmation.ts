@@ -14,6 +14,9 @@ export function useConfirmation<T>(busy: boolean) {
     }
     wasBusy.current = busy;
   }, [busy]);
+  // An action that ends before the screen draws it as busy never flips `busy`: close then too.
+  const quick = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (quick.current) clearTimeout(quick.current); }, []);
 
   return {
     ask: (next: T) => {
@@ -28,6 +31,12 @@ export function useConfirmation<T>(busy: boolean) {
       if (target === null || sent.current || busy) return;
       sent.current = true;
       run(target);
+      if (quick.current) clearTimeout(quick.current);
+      quick.current = setTimeout(() => {
+        if (!sent.current || wasBusy.current) return;
+        sent.current = false;
+        setTarget(null);
+      }, 300);
     },
     target,
   };

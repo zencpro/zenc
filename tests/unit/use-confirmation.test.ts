@@ -26,6 +26,15 @@ it("runs the action once and closes only when it ends", async () => {
   expect(current.target).toBeNull();
 });
 
+it("closes when the action ended too fast to be seen as busy", async () => {
+  await render(probe(false));
+  await act(async () => current.ask("a1"));
+  await act(async () => current.confirm(jest.fn()));
+  expect(current.target).toBe("a1");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+  expect(current.target).toBeNull();
+});
+
 it("stays open when another action of the same screen ends", async () => {
   const view = await render(probe(false));
 
