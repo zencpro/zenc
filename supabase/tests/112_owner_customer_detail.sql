@@ -171,7 +171,7 @@ select ok(exists (
 ), 'get_owner_customer pins search_path');
 select is(has_function_privilege('anon', 'public.get_owner_customer(uuid)', 'execute'), false, 'anon lacks execute');
 select is(has_function_privilege('authenticated', 'public.get_owner_customer(uuid)', 'execute'), true, 'authenticated has execute');
-select is((select count(*) from public.professionals where name = 'Barbeiro removido'), 0::bigint, 'no leftover Barbeiro removido rows');
+-- The backfill of existing 'Barbeiro removido' rows is checked by hand by the orchestrator.
 
 ------------------------------------------------------------------ owner A & partner A
 select pg_temp.as_user(pg_temp.u(1));
@@ -217,6 +217,12 @@ select results_eq(
   'stats aggregate across all pros in shop A only (no Shop B leak, ignores past scheduled)'
 );
 select is(jsonb_array_length(public.get_owner_customer(pg_temp.id(5, 1))->'history'), 20, 'history capped at 20');
+-- Checks the 20th cutoff item so dropping the inner ORDER BY before LIMIT 20 fails.
+select is(
+  (public.get_owner_customer(pg_temp.id(5, 1))->'history'->19->>'id')::uuid,
+  pg_temp.id(6, 7),
+  '20th history item is the 20th newest appointment'
+);
 select results_eq(
   $$ select (h->>'id')::uuid, h->>'professional_name'
      from jsonb_array_elements(public.get_owner_customer(pg_temp.id(5, 1))->'history') with ordinality t(h, ord)

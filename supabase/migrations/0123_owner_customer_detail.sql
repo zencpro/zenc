@@ -66,10 +66,6 @@ $function$;
 revoke all on function public.get_owner_customer(uuid) from public, anon;
 grant execute on function public.get_owner_customer(uuid) to authenticated;
 
-update public.professionals
-set name = 'Profissional removido'
-where name = 'Barbeiro removido';
-
 -- Same definition as 0117_customer_links.sql; only the deleted-professional label changes.
 CREATE OR REPLACE FUNCTION public.prepare_account_deletion()
  RETURNS void
@@ -151,3 +147,8 @@ $function$;
 
 revoke all on function public.prepare_account_deletion() from public, anon;
 grant execute on function public.prepare_account_deletion() to authenticated;
+
+-- Rename stored rows after the writer already emits the new label.
+update public.professionals
+set name = 'Profissional removido'
+where name = 'Barbeiro removido';
