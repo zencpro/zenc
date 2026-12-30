@@ -155,7 +155,7 @@ test("the owner pop-up has the customer's WhatsApp and phone and opens the custo
   await expect(page.getByTestId("owner-appt-whatsapp-appt-1")).toHaveAttribute("href", "https://wa.me/5511988887777");
   await expect(page.getByTestId("owner-appt-call-appt-1")).toHaveAttribute("href", "tel:+5511988887777");
   await page.getByTestId("owner-appointment-customer-appt-1").click();
-  await expect(page).toHaveURL(/\/customer-form\?id=/);
+  await expect(page).toHaveURL(/\/customer-detail\?id=/);
 });
 
 test("tapping outside the appointment pop-up closes it", async ({ page }) => {

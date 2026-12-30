@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as ExpoRouter from "expo-router";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,16 +37,28 @@ import { useLanguage } from "../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../src/lib/i18n/format";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useFreshOnFocus } from "../../src/lib/navigation/use-fresh-on-focus";
 import { useStepBack } from "../../src/lib/navigation/use-step-back";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 
 type Step = "customer" | "date" | "professional" | "review" | "service" | "time";
 const FLOW = ["customer", "service", "professional", "date", "time", "review", "confirm"] as const;
+const emptyParams = () => ({});
+const useParams: () => { customerId?: string | string[] } = ExpoRouter.useLocalSearchParams ?? emptyParams;
 
 // The owner books for a customer with the same steps as every booking: customer › category › service › professional › date › time › review ›
 // create. The category is part of the "service" step (it only exists when some service is in one), kept in `categoryId`.
 export default function OwnerAppointmentFormScreen() {
+  const { generation } = useFreshOnFocus();
+  const params = useParams();
+  const raw = params.customerId;
+  const customerId = typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined;
+
+  return <AppointmentForm customerId={customerId} key={`${generation}-${customerId ?? ""}`} />;
+}
+
+function AppointmentForm({ customerId }: { customerId?: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const router = useRouter();
@@ -56,7 +69,7 @@ export default function OwnerAppointmentFormScreen() {
   const shopId = shop.data ?? null;
   const categories = useServiceCategories(shopId);
   const today = formatInstantInShopTime(new Date()).localDate;
-  const [trail, setTrail] = useState<Step[]>(["customer"]);
+  const [trail, setTrail] = useState<Step[]>(customerId ? ["service"] : ["customer"]);
   const step = trail[trail.length - 1];
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [localDate, setLocalDate] = useState(today);
@@ -66,7 +79,7 @@ export default function OwnerAppointmentFormScreen() {
   const [addingCustomer, setAddingCustomer] = useState(false);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [selectedProfessionalServiceId, setSelectedProfessionalServiceId] = useState<string | null>(null);
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(customerId ?? null);
   const [selectedStartsAt, setSelectedStartsAt] = useState<string | null>(null);
   // The instant the staff confirmed (occupied, off hours, closed day, block): it only counts while it is still the chosen one.
   const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
@@ -76,6 +89,9 @@ export default function OwnerAppointmentFormScreen() {
   // The customer field keeps what was typed while mounted: a new key forgets it with the rest of the form.
   const [visit, setVisit] = useState(0);
   const go = (next: Step) => setTrail((existing) => [...existing, next]);
+  const clearPreset = () => {
+    if (customerId) router.setParams?.({ customerId: undefined });
+  };
 
   // The owner Tabs navigator keeps this screen mounted when the user leaves it, so the form must forget itself: every open starts at
   // step 1 with nothing chosen. The cleanup of a focus effect runs when the screen loses focus (tab switch, or leaving after booking).
@@ -87,12 +103,17 @@ export default function OwnerAppointmentFormScreen() {
         setFeedback(null);
         setLocalDate(formatInstantInShopTime(new Date()).localDate);
         setNotes("");
+        setAgreedPrice("");
+        setAgreedDuration("");
         setAddingCustomer(false);
         setCategoryId(null);
         setSelectedServiceId(null);
         setSelectedProfessionalServiceId(null);
         setSelectedCustomerId(null);
+        setPickedCustomer(null);
         setSelectedStartsAt(null);
+        setConfirmedAt(null);
+        setNeedsConfirmation(null);
       },
       [],
     ),
@@ -151,12 +172,16 @@ export default function OwnerAppointmentFormScreen() {
   const flow: readonly ((typeof FLOW)[number] | "category")[] = cards.length > 0 ? FLOW.flatMap((key) => (key === "service" ? (["category", key] as const) : [key])) : FLOW;
   // Back from a category's services returns to the cards before it leaves the step.
   const inCategory = step === "service" && cards.length > 0 && categoryId !== null;
+  const leave = () => {
+    clearPreset();
+    back();
+  };
   const goBack = () => {
     // The new-customer form is part of step 1: Back closes only it, back to the customer list.
     if (addingCustomer) setAddingCustomer(false);
     else if (inCategory) setCategoryId(null);
     else if (trail.length > 1) setTrail((existing) => existing.slice(0, -1));
-    else back();
+    else leave();
   };
   useStepBack(addingCustomer || inCategory || trail.length > 1, goBack);
   const chooseCategory = (id: string) => {
@@ -201,6 +226,7 @@ export default function OwnerAppointmentFormScreen() {
       setFeedback({ message: errorMessage(error, t, t("owner.appointmentForm.createError")), variant: "error" });
     },
     onSuccess: () => {
+      clearPreset();
       void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
       void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
       router.navigate({ params: { created: "1" }, pathname: "/agenda" });
@@ -229,7 +255,7 @@ export default function OwnerAppointmentFormScreen() {
       <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.agenda.newAppointment")} />
+            <ScreenHeader backLabel={t("common.back")} onBack={leave} title={t("owner.agenda.newAppointment")} />
             <EmptyState title={t("owner.appointmentForm.noServices")} />
             <Button label={t("owner.appointmentForm.assignServices")} onPress={() => router.push("/professionals")} testID="owner-assign-services" />
           </View>

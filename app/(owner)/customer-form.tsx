@@ -7,6 +7,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { StepError } from "../../src/components/domain/StepError";
@@ -50,7 +51,7 @@ function CustomerForm() {
   const field = useFieldChain(3);
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { from, id } = useLocalSearchParams<{ from?: string; id?: string }>();
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
   const customers = useQuery({
@@ -102,7 +103,9 @@ function CustomerForm() {
     onError: (caught) => (id && isPhoneRefusal(caught) ? setEditRefusal("taken") : setError(errorMessage(caught, t, t("owner.customers.saveError")))),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-customers"] });
-      router.navigate({ params: { saved: "1" }, pathname: "/customers" });
+      void queryClient.invalidateQueries({ queryKey: ["owner-client", id] });
+      if (id && from === "detail") router.navigate({ params: { id, saved: "1" }, pathname: "/customer-detail" });
+      else router.navigate({ params: { saved: "1" }, pathname: "/customers" });
     },
   });
 
@@ -112,6 +115,8 @@ function CustomerForm() {
   const blockedByLookup = !id && (lookup?.status === "record" || lookup?.status === "account");
   // A confirmed customer's name, e-mail and phone are their account's: the server refuses a change, so the fields only show them.
   const owned = Boolean(customer?.confirmedAt);
+  const anonymized = Boolean(customer?.anonymizedAt);
+  const readOnly = owned || anonymized;
   const marks = useLinkMarks();
   // The record being edited: its fields are name (0), e-mail (1), phone (2).
   const warning = id ? marks.recordWarning(id) : null;
@@ -171,8 +176,8 @@ function CustomerForm() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.customers.editTitle") : t("owner.customers.newTitle")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {customers.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(customers.error, t, t("owner.customers.loadError"))}</Text> : null}
-            {id && customers.data && !customer ? <EmptyState title={t("owner.customers.notFound")} /> : null}
+            {customers.error ? <ErrorRetry message={errorMessage(customers.error, t, t("owner.customers.loadError"))} onRetry={() => void customers.refetch()} testID="customer-form-retry" /> : null}
+            {id && customers.data && !customer ? <EmptyState title={t("customers.notFound")} /> : null}
             {!id || customer ? (
               <Card>
                 <View className="gap-3">
@@ -180,23 +185,24 @@ function CustomerForm() {
                   {warning ? <WarningMark action={warning.hint} onAction={() => field(warning.by === "email" ? 1 : 2).inputRef?.current?.focus()} testID="link-warning" text={warning.text} /> : null}
                   {marks.record(id) ? <Text className="text-sm font-sans text-neutral-700" testID="link-mark">{marks.record(id)}</Text> : null}
                   {owned ? <Text className="text-sm font-sans text-neutral-700" testID="customer-account-owned">{t("errors.codes.ACCOUNT_OWNED")}</Text> : null}
+                  {anonymized ? <Text className="text-sm font-sans text-neutral-700" testID="customer-removed">{t("customers.removed")}</Text> : null}
                   {id ? null : (
                     <>
                       <PhoneInput {...field(0)} label={t("common.phoneOptional")} onChangeValue={setPhone} testID="customer-phone" value={phone} />
                       <ContactLookupResult contact={contact} explain lookup={lookup} onPick={(found) => router.setParams({ id: found.id })} shopId={shopId ?? undefined} />
                     </>
                   )}
-                  <Input {...field(id ? 0 : 1)} editable={!owned} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
-                  <Input {...field(id ? 1 : 2)} autoCapitalize="none" autoComplete="email" editable={!owned} keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
+                  <Input {...field(id ? 0 : 1)} editable={!readOnly} label={t("owner.customers.nameLabel")} onChangeText={setFullName} placeholder={t("examples.fullName")} testID="customer-name" value={fullName} />
+                  <Input {...field(id ? 1 : 2)} autoCapitalize="none" autoComplete="email" editable={!readOnly} keyboardType="email-address" label={t("owner.customers.emailLabel")} onChangeText={setEmail} placeholder={t("examples.email")} testID="customer-email" value={email} />
                   {id ? (
                     <>
-                      <PhoneInput {...field(2)} editable={!owned} label={t("common.phoneOptional")} onChangeValue={(value) => { setPhone(value); setEditRefusal(null); }} testID="customer-phone" value={phone} />
+                      <PhoneInput {...field(2)} editable={!readOnly} label={t("common.phoneOptional")} onChangeValue={(value) => { setPhone(value); setEditRefusal(null); }} testID="customer-phone" value={phone} />
                       <StepError message={editRefusal ? t(editRefusal === "taken" ? "staffField.numberTaken" : "staffField.limit") : null} testID="customer-phone-refused" />
                     </>
                   ) : null}
-                  {owned ? null : (
+                  {readOnly ? null : (
                     <>
-                  {fullName.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID="customer-no-email">{t("owner.customers.noEmailHint")}</Text> : null}
+                  {fullName.trim() !== "" && email.trim() === "" ? <Text className="text-sm font-sans text-neutral-600" testID="customer-no-email">{t("customers.noEmailHint")}</Text> : null}
                   <Button
                     disabled={blockedByLookup || !canSubmitCustomerForm({ fullName, isLoading: loading, isSaving: save.isPending, shopId })}
                     label={id ? t("owner.customers.save") : t("owner.customers.add")}
