@@ -20,7 +20,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const { notice } = useLocalSearchParams<{ notice?: string }>();
   const { t } = useTranslation();
-  const { isLoading, supabase } = useSupabaseSession();
+  const { isLoading, sessionEnded, supabase } = useSupabaseSession();
   const { shop } = useCurrentShop();
   const openHub = useOpenHub();
   // No account can be created at a business that is not open yet; on the bare domain accounts are Zenc-wide.
@@ -62,6 +62,7 @@ export default function LoginScreen() {
             {shop?.ready && shop.selfBooking === false ? <SelfBookingOffBusiness /> : null}
             <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{t("auth.login.title")}</Text>
             <Text className="text-base font-sans text-neutral-600">{closedShop ? `${t("shopGate.bareTitle")}. ${t("shopGate.staffLoginHint")}` : t("auth.login.subtitle")}</Text>
+            {sessionEnded ? <Text accessibilityLiveRegion="polite" className="text-base font-sans-medium text-ink" testID="login-session-ended">{t("auth.login.sessionEnded")}</Text> : null}
             <Input {...field(0)} autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" label={t("common.email")} onChangeText={setEmail} placeholder={t("examples.email")} testID="login-email" value={email} />
             <Input {...field(1)} autoComplete="current-password" label={t("common.password")} onChangeText={setPassword} onSubmitEditing={submitFromKeyboard} returnKeyType="go" textContentType="password" secureTextEntry testID="login-password" value={password} />
             <Toast message={t("auth.login.passwordReset")} onDismiss={() => setNoticeDismissed(true)} variant="success" visible={notice === "password-reset" && !noticeDismissed} />

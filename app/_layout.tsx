@@ -33,6 +33,8 @@ import { initMonitoring, withMonitoring } from "../src/lib/monitoring/sentry";
 import { AppProviders } from "../src/providers/AppProviders";
 import { useSupabaseSession } from "../src/providers/AppProviders";
 
+let loginOpened = false;
+
 export function RootNavigator() {
   const router = useRouter();
   const colors = useColors();
@@ -42,7 +44,7 @@ export function RootNavigator() {
     [colors.canvas],
   );
   const segments = useSegments();
-  const { isLoading, profile, session } = useSupabaseSession();
+  const { isLoading, profile, session, sessionEnded } = useSupabaseSession();
   const { status: shopStatus } = useCurrentShop();
   const setupPending = useSetupPending();
   // An owner accepts the business agreement in the setup checklist the first time; the gate asks for it only after opening.
@@ -89,6 +91,15 @@ export function RootNavigator() {
       router.replace(redirect as never);
     }
   }, [isLoading, legal.isLoading, redirect, router]);
+
+  // Signed out from another device: the login explains it. Once only: opening it remounts this navigator.
+  useEffect(() => {
+    if (!sessionEnded) loginOpened = false;
+    else if (!loginOpened && !isLoading && !legal.isLoading) {
+      loginOpened = true;
+      router.replace("/login");
+    }
+  }, [isLoading, legal.isLoading, router, sessionEnded]);
 
   if (isLoading || legal.isLoading || !fontsLoaded) {
     return (
