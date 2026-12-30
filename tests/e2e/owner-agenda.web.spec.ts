@@ -252,7 +252,7 @@ test("booking opened from a record, browser Back, then Agenda -> New appointment
     if (path.endsWith("/shops")) return json(route, [{ id: "11111111-1111-4111-8111-111111111111" }]);
     if (path.endsWith("/rpc/list_owner_agenda")) return json(route, []);
     if (path.endsWith("/rpc/list_owner_agenda_overrides")) return json(route, []);
-    if (path.endsWith("/professionals")) return json(route, [{ active: true, id: "p1", name: "Bruno" }]);
+    if (path.endsWith("/rpc/list_owner_professionals")) return json(route, [{ active: true, id: "p1", name: "Bruno" }]);
     if (path.endsWith("/professional_services")) return json(route, [{ active: true, id: "ps1", professional_id: "p1", service_id: "s1" }]);
     if (path.endsWith("/services")) return json(route, [{ active: true, duration_minutes: 30, id: "s1", name: "Haircut", price_cents: 5000, price_on_request: false }]);
     if (path.endsWith("/service_categories")) return json(route, []);

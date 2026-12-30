@@ -5,6 +5,8 @@ import { BackHandler, Platform } from "react-native";
 import { useOptionalCurrentShop } from "../../features/shops/CurrentShopProvider";
 import { HISTORY_ROUTES, parentOf, routePattern } from "./parents";
 
+const STACK_FOLDERS = new Set(["clients", "my-profile", "owner-profile"]);
+
 export function useParentHref() {
   const segments = useSegments();
   const params = useGlobalSearchParams();
@@ -12,19 +14,24 @@ export function useParentHref() {
   const shopCtx = useOptionalCurrentShop();
   const hasShop = shopCtx ? shopCtx.status !== "no-slug" : true;
 
-  return { group: segments[0] as string | undefined, href: parentOf(pattern, params, { hasShop }), pattern };
+  const href = parentOf(pattern, params, { hasShop });
+  const folder = (segments as string[])[1] ?? "";
+  const sameStack = STACK_FOLDERS.has(folder) && href?.split(/[/?]/)[1] === folder;
+
+  return { group: segments[0] as string | undefined, href, pattern, sameStack };
 }
 
 // Back always goes to the screen's fixed parent, never through the history: after a notification or a tab hop the
 // history is not the user's mental model. Customer screens sit in a root Stack (pop back to the parent), owner and
-// professional screens are hidden tab screens (switch to the parent), auth screens replace.
+// professional screens are hidden tab screens (switch to the parent), auth screens replace. Inside a folder with its own Stack (clients,
+// my-profile, owner-profile) `navigate` would open a second copy of the parent, so those pop back to the one already there.
 export function useBack() {
   const router = useRouter();
-  const { group, href, pattern } = useParentHref();
+  const { group, href, pattern, sameStack } = useParentHref();
 
   return () => {
     if (href) {
-      if (group === "(customer)") router.dismissTo(href as never);
+      if (group === "(customer)" || sameStack) router.dismissTo(href as never);
       else if (group === "(auth)") router.replace(href as never);
       else router.navigate(href as never);
 

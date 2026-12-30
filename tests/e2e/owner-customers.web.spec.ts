@@ -184,14 +184,14 @@ test("the owner opens the customer record from the list, edits with from=detail,
   await expect(page.getByTestId("client-note")).toHaveCount(0);
 
   await page.getByTestId("customer-edit").click();
-  await expect(page).toHaveURL(new RegExp(`/customer-form\\?id=${C1}&from=detail`));
+  await expect(page).toHaveURL(new RegExp(`/customer-form\\?from=detail&id=${C1}`));
   await expect(page.getByTestId("customer-name")).toHaveValue("Ana Souza");
   await page.getByTestId("customer-name").fill("Ana S. Souza");
   await page.getByTestId("customer-save").click();
   await expect.poll(() => (calls.patch as { full_name?: string } | undefined)?.full_name).toBe("Ana S. Souza");
   await expect(page).toHaveURL(new RegExp(`/customer-detail\\?id=${C1}`));
   await expect(page.getByTestId("toast-host").getByText("Customer saved.")).toBeVisible();
-  await expect(page.getByText("Ana S. Souza")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ana S. Souza" })).toBeVisible();
 
   await expect(page.getByTestId("customer-toggle")).toHaveCSS("background-color", "rgb(220, 59, 48)");
   await page.getByTestId("customer-toggle").click();
