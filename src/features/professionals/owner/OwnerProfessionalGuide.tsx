@@ -22,7 +22,7 @@ export function OwnerProfessionalGuide({ professionalId }: { professionalId: str
   return (
     <View className="gap-3">
       {hasHours ? null : row("owner-guide-hours", t("owner.profile.guideHours"), t("owner.profile.guideHoursAction"), "guide-hours-action", () => router.push({ params: { professional: professionalId }, pathname: "/schedule" }))}
-      {hasServices ? null : row("owner-guide-services", t("owner.profile.guideServices"), t("owner.profile.guideServicesAction"), "guide-services-action", () => router.push({ params: { id: professionalId }, pathname: "/professional-profile" }))}
+      {hasServices ? null : row("owner-guide-services", t("owner.profile.guideServices"), t("owner.profile.guideServicesAction"), "guide-services-action", () => router.push({ params: { id: professionalId, section: "services" }, pathname: "/professional-profile" }))}
     </View>
   );
 }

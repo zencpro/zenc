@@ -36,7 +36,7 @@ describe("OwnerProfessionalGuide", () => {
     expect(view.queryByTestId("owner-guide-hours")).toBeNull();
     await fireEvent.press(view.getByTestId("guide-services-action"));
 
-    expect(mockPush).toHaveBeenCalledWith({ params: { id: "p1" }, pathname: "/professional-profile" });
+    expect(mockPush).toHaveBeenCalledWith({ params: { id: "p1", section: "services" }, pathname: "/professional-profile" });
   });
 
   it("shows both rows when both are missing", async () => {

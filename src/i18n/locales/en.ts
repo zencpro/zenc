@@ -1418,6 +1418,7 @@ export const en = {
       ACCOUNT_DELETION_BLOCKED:
         "Cancel your upcoming appointments (or contact the shop about your recurring schedule) before deleting your account.",
       ACCOUNT_REQUEST_FAILED: "Something went wrong. Please try again.",
+      SESSION_ENDED: "Your session has ended. Sign out and sign in again.",
       AGENDA_INVALID_RANGE: "Choose a valid agenda range.",
       APPOINTMENT_FORBIDDEN: "You cannot change this appointment.",
       APPOINTMENT_LIFECYCLE_LOCKED: "Appointments can only be changed at least 90 minutes before they start.",

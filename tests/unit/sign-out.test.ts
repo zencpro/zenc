@@ -16,6 +16,14 @@ describe("signOut", () => {
     expect(order).toEqual(["unsubscribe", "signOut"]);
   });
 
+  it("ends only this device's session: the phone signing out must not sign the computer out", async () => {
+    const supabase = { auth: { signOut: jest.fn().mockResolvedValue({ error: null }) }, rpc: jest.fn() };
+
+    await signOut(supabase as never);
+
+    expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
   it("still signs out when the unsubscribe fails", async () => {
     jest.mocked(unsubscribeWebPush).mockRejectedValue(new Error("offline"));
     const supabase = { auth: { signOut: jest.fn().mockResolvedValue({ error: null }) }, rpc: jest.fn() };

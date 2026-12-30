@@ -1417,6 +1417,7 @@ export const pt: DeepStringRecord<typeof en> = {
       ACCOUNT_DELETION_BLOCKED:
         "Cancele seus agendamentos futuros (ou fale com o estabelecimento sobre sua agenda recorrente) antes de excluir sua conta.",
       ACCOUNT_REQUEST_FAILED: "Algo deu errado. Tente novamente.",
+      SESSION_ENDED: "Sua sessão terminou. Saia da conta e entre de novo.",
       AGENDA_INVALID_RANGE: "Escolha um período válido para a agenda.",
       APPOINTMENT_FORBIDDEN: "Você não pode alterar este agendamento.",
       APPOINTMENT_LIFECYCLE_LOCKED: "Agendamentos só podem ser alterados com pelo menos 90 minutos de antecedência.",

@@ -42,6 +42,13 @@ describe("SetupTeamStep", () => {
     expect(mockPush).toHaveBeenCalledWith({ params: { from: "setup" }, pathname: "/professional-new" });
   });
 
+  it("opens the professional's services, not the top of a long profile", async () => {
+    const view = await render(createElement(SetupTeamStep, { done: false, onChanged: jest.fn(), professionals: [{ hasHours: true, hasServices: false, id: "p3", name: "Caio" }] }));
+
+    await fireEvent.press(view.getByText("Choose services"));
+    expect(mockPush).toHaveBeenCalledWith({ params: { from: "setup", id: "p3", section: "services" }, pathname: "/professional-profile" });
+  });
+
   it("the serve-myself switch turns the owner's professional on and refreshes the checklist", async () => {
     const onChanged = jest.fn();
     const view = await render(createElement(SetupTeamStep, { done: false, onChanged, professionals: [] }));

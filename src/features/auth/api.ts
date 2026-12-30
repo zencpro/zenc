@@ -124,7 +124,9 @@ export async function signOut(supabase: Pick<AuthSupabaseClient, "auth" | "rpc">
   // Web only and best effort: this browser stops receiving the signed-out user's notifications, and a failure must not keep them signed in.
   await unsubscribeWebPush(supabase).catch(() => undefined);
 
-  const { error } = await supabase.auth.signOut();
+  // This device only: the default ends the account's session everywhere, and the other devices still look signed in for up to an hour.
+  // A forgotten password still signs out everywhere (completePasswordReset).
+  const { error } = await supabase.auth.signOut({ scope: "local" });
   throwIfError(error);
 }
 
