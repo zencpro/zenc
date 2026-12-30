@@ -203,7 +203,7 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
     });
 
-    it("checks all agenda pages for conflicts before adding a block, warns like availability, resets on change, and skips opening", async () => {
+    it("checks all agenda pages for conflicts before adding a block, warns like availability with live region, resets on change, and skips opening", async () => {
       const page1 = Array.from({ length: 100 }, (_, i) => ({
         endsAt: "2026-08-24T13:30:00Z",
         id: `other-${i}`,
@@ -227,6 +227,7 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       await fireEvent.press(view.getByTestId("override-add"));
       await waitFor(() => expect(view.getByTestId("owner-override-conflict")).toBeTruthy());
       expect(view.getByTestId("owner-override-conflict")).toHaveTextContent(i18n.t("professional.availability.absenceConflict", { count: 1 }));
+      expect(view.getByTestId("owner-override-conflict").props.accessibilityLiveRegion).toBe("polite");
       expect(view.getByTestId("owner-override-confirm")).toHaveTextContent(i18n.t("professional.availability.absenceConfirm"));
       expect(createScheduleOverride).not.toHaveBeenCalled();
 
@@ -249,16 +250,143 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       expect(listOwnerAgenda).not.toHaveBeenCalled();
     });
 
-    it("shows ErrorRetry for schedule and lunch load failures", async () => {
+    it("validates inputs before calling listOwnerAgenda, handles failed check, ignores closed statuses, checks timed overlap, and blocks double tap", async () => {
+      const view = await renderScreen(OwnerScheduleScreen);
+      await waitFor(() => expect(view.getByTestId("override-add")).toBeTruthy());
+
+      // Incomplete date never calls listOwnerAgenda.
+      await fireEvent.changeText(view.getByTestId("override-date"), "24/08");
+      await fireEvent.press(view.getByTestId("override-add"));
+      await waitFor(() => expect(view.getByText(i18n.t("owner.schedule.addOverrideError"))).toBeTruthy());
+      expect(listOwnerAgenda).not.toHaveBeenCalled();
+
+      // Reversed times on timed block never call listOwnerAgenda.
+      await fireEvent.changeText(view.getByTestId("override-date"), "24/08/2026");
+      await fireEvent.press(view.getByTestId("override-timed"));
+      await fireEvent.changeText(view.getByTestId("override-start"), "18:00");
+      await fireEvent.changeText(view.getByTestId("override-end"), "16:00");
+      await fireEvent.press(view.getByTestId("override-add"));
+      await waitFor(() => expect(listOwnerAgenda).not.toHaveBeenCalled());
+
+      // Network failure on conflict check creates nothing and can be retried.
+      await fireEvent.press(view.getByTestId("override-allday"));
+      jest.mocked(listOwnerAgenda).mockRejectedValueOnce(new Error("network"));
+      await fireEvent.press(view.getByTestId("override-add"));
+      await waitFor(() => expect(listOwnerAgenda).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(view.getByTestId("override-add")).not.toBeDisabled());
+      expect(createScheduleOverride).not.toHaveBeenCalled();
+
+      // Cancelled, completed and no_show appointments do not count as conflicts.
+      jest.mocked(listOwnerAgenda).mockResolvedValueOnce([
+        { endsAt: "2026-08-24T13:30:00Z", id: "c1", professionalId: PRO_ID, startsAt: "2026-08-24T13:00:00Z", status: "cancelled" },
+        { endsAt: "2026-08-24T14:30:00Z", id: "c2", professionalId: PRO_ID, startsAt: "2026-08-24T14:00:00Z", status: "completed" },
+        { endsAt: "2026-08-24T15:30:00Z", id: "c3", professionalId: PRO_ID, startsAt: "2026-08-24T15:00:00Z", status: "no_show" },
+      ] as never);
+      await fireEvent.press(view.getByTestId("override-add"));
+      await waitFor(() => expect(createScheduleOverride).toHaveBeenCalledTimes(1));
+
+      // Timed block non-overlapping passes directly; overlapping warns.
+      // 13:00Z–13:30Z is 10:00–10:30 in America/Sao_Paulo.
+      jest.mocked(listOwnerAgenda).mockResolvedValue([
+        { endsAt: "2026-08-24T13:30:00Z", id: "m1", professionalId: PRO_ID, startsAt: "2026-08-24T13:00:00Z", status: "confirmed" },
+      ] as never);
+      await fireEvent.press(view.getByTestId("override-timed"));
+      await fireEvent.changeText(view.getByTestId("override-start"), "11:00");
+      await fireEvent.changeText(view.getByTestId("override-end"), "12:00");
+      await fireEvent.press(view.getByTestId("override-add"));
+      await waitFor(() => expect(createScheduleOverride).toHaveBeenCalledTimes(2));
+
+      await fireEvent.changeText(view.getByTestId("override-start"), "09:30");
+      await fireEvent.changeText(view.getByTestId("override-end"), "10:15");
+      await fireEvent.press(view.getByTestId("override-add"));
+      await waitFor(() => expect(view.getByTestId("owner-override-conflict")).toBeTruthy());
+
+      // Double tap while check is pending sends only one request and disables inputs.
+      const pending = deferred<never>();
+      jest.mocked(listOwnerAgenda).mockClear();
+      jest.mocked(listOwnerAgenda).mockReturnValueOnce(pending.promise);
+      await fireEvent.changeText(view.getByTestId("override-date"), "26/08/2026");
+      await fireEvent.press(view.getByTestId("override-add"));
+      await waitFor(() => expect(view.getByTestId("override-add")).toBeDisabled());
+      expect(view.getByTestId("override-date").props.editable).toBe(false);
+      await fireEvent.press(view.getByTestId("override-add"));
+      expect(listOwnerAgenda).toHaveBeenCalledTimes(1);
+      pending.resolve([] as never);
+      await waitFor(() => expect(createScheduleOverride).toHaveBeenCalledTimes(3));
+    });
+
+    it("disables inputs while checking, ignores late responses when the professional list refreshes underneath, and clears warning if professional disappears", async () => {
+      const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+      jest.mocked(listOwnerProfessionals).mockResolvedValue([
+        { active: true, id: PRO_ID, name: "Ana" },
+        { active: true, id: OTHER_PRO_ID, name: "Bia" },
+      ] as never);
+      const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(OwnerScheduleScreen)));
+      await waitFor(() => expect(view.getByTestId(`schedule-professional-${OTHER_PRO_ID}`)).toBeTruthy());
+
+      // While checking for Ana, inputs and professional chips are disabled.
+      const pending = deferred<never>();
+      jest.mocked(listOwnerAgenda).mockReturnValueOnce(pending.promise);
+      await fireEvent.changeText(view.getByTestId("override-date"), "24/08/2026");
+      await fireEvent.press(view.getByTestId("override-add"));
+      await waitFor(() => expect(view.getByTestId("override-add")).toBeDisabled());
+      expect(view.getByTestId("override-date").props.editable).toBe(false);
+      expect(view.getByTestId(`schedule-professional-${OTHER_PRO_ID}`)).toBeDisabled();
+
+      // If Ana disappears from the refreshed professional list while checking, the late warning for Ana is ignored.
+      jest.mocked(listOwnerProfessionals).mockResolvedValue([{ active: true, id: OTHER_PRO_ID, name: "Bia" }] as never);
+      await client.invalidateQueries({ queryKey: ["owner-schedule"] });
+      await waitFor(() => expect(view.queryByTestId(`schedule-professional-${PRO_ID}`)).toBeNull());
+      pending.resolve([{ endsAt: "2026-08-24T13:30:00Z", id: "m1", professionalId: PRO_ID, startsAt: "2026-08-24T13:00:00Z", status: "confirmed" }] as never);
+      await waitFor(() => expect(view.getByTestId("override-add")).not.toBeDisabled());
+      expect(view.queryByTestId("owner-override-conflict")).toBeNull();
+
+      // A confirmed warning for Bia also clears if Bia disappears on a list refresh underneath.
+      jest.mocked(listOwnerAgenda).mockResolvedValueOnce([{ endsAt: "2026-08-24T13:30:00Z", id: "m2", professionalId: OTHER_PRO_ID, startsAt: "2026-08-24T13:00:00Z", status: "confirmed" }] as never);
+      await fireEvent.press(view.getByTestId("override-add"));
+      await waitFor(() => expect(view.getByTestId("owner-override-confirm")).toBeTruthy());
+
+      jest.mocked(listOwnerProfessionals).mockResolvedValue([{ active: true, id: PRO_ID, name: "Ana" }] as never);
+      await client.invalidateQueries({ queryKey: ["owner-schedule"] });
+      await waitFor(() => expect(view.queryByTestId(`schedule-professional-${OTHER_PRO_ID}`)).toBeNull());
+      await waitFor(() => expect(view.queryByTestId("owner-override-conflict")).toBeNull());
+      expect(view.getByTestId("override-add")).toBeTruthy();
+    });
+
+    it("shows ErrorRetry for schedule and lunch load failures, retries all failed queries, and never shows empty with error", async () => {
+      mockShopState.error = new Error("shop fail");
       jest.mocked(listOwnerWorkingPeriods).mockRejectedValueOnce(new Error("fail"));
       jest.mocked(listShopLunchBreaks).mockRejectedValueOnce(new Error("lunch fail"));
       const view = await renderScreen(OwnerScheduleScreen);
 
       await waitFor(() => expect(view.getByTestId("owner-schedule-retry")).toBeTruthy());
-      expect(view.getByTestId("owner-schedule-lunch-retry")).toBeTruthy();
+      await waitFor(() => expect(view.getByTestId("owner-schedule-lunch-retry")).toBeTruthy());
 
       await fireEvent.press(within(view.getByTestId("owner-schedule-retry")).getByRole("button"));
+      expect(mockShopState.refetch).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(listOwnerWorkingPeriods).toHaveBeenCalledTimes(2));
+
+      await fireEvent.press(within(view.getByTestId("owner-schedule-lunch-retry")).getByRole("button"));
+      await waitFor(() => expect(listShopLunchBreaks).toHaveBeenCalledTimes(2));
+      await view.unmount();
+
+      // Empty professional list, then refetch fails: empty message hides when error shows.
+      mockShopState.error = null;
+      const scheduleClient = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+      jest.mocked(listOwnerProfessionals).mockResolvedValueOnce([]);
+      const emptyThenFail = await render(React.createElement(QueryClientProvider, { client: scheduleClient }, React.createElement(OwnerScheduleScreen)));
+      await waitFor(() => expect(emptyThenFail.getByText(i18n.t("owner.schedule.noProfessional"))).toBeTruthy());
+      jest.mocked(listOwnerProfessionals).mockRejectedValueOnce(new Error("boom"));
+      await scheduleClient.invalidateQueries({ queryKey: ["owner-schedule"] });
+      await waitFor(() => expect(emptyThenFail.getByTestId("owner-schedule-retry")).toBeTruthy());
+      expect(emptyThenFail.queryByText(i18n.t("owner.schedule.noProfessional"))).toBeNull();
+      await emptyThenFail.unmount();
+
+      mockShopState.data = null;
+      mockShopState.error = new Error("shop err");
+      const noShopErr = await renderScreen(OwnerScheduleScreen);
+      await waitFor(() => expect(noShopErr.getByTestId("owner-schedule-retry")).toBeTruthy());
+      expect(noShopErr.queryByText(i18n.t("common.noShop"))).toBeNull();
     });
   });
 
@@ -291,7 +419,7 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
     });
 
-    it("shows separate ErrorRetry blocks for periods, professional, lunch and absences", async () => {
+    it("shows separate ErrorRetry blocks for periods, professional, lunch and absences, presses each, and sets polite live region on conflict warning", async () => {
       jest.mocked(listMyWorkingPeriods).mockRejectedValueOnce(new Error("p"));
       jest.mocked(getMyLunchBreak).mockRejectedValueOnce(new Error("l"));
       jest.mocked(listMyScheduleOverrides).mockRejectedValueOnce(new Error("a"));
@@ -300,39 +428,97 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       await waitFor(() => expect(view.getByTestId("availability-periods-retry")).toBeTruthy());
       expect(view.getByTestId("availability-lunch-retry")).toBeTruthy();
       expect(view.getByTestId("availability-absences-retry")).toBeTruthy();
+      expect(view.queryByText(i18n.t("professional.availability.absencesNone"))).toBeNull();
 
       await fireEvent.press(within(view.getByTestId("availability-periods-retry")).getByRole("button"));
       await waitFor(() => expect(listMyWorkingPeriods).toHaveBeenCalledTimes(2));
 
+      await fireEvent.press(within(view.getByTestId("availability-lunch-retry")).getByRole("button"));
+      await waitFor(() => expect(getMyLunchBreak).toHaveBeenCalledTimes(2));
+
+      await fireEvent.press(within(view.getByTestId("availability-absences-retry")).getByRole("button"));
+      await waitFor(() => expect(listMyScheduleOverrides).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(view.getByTestId("absence-ab1")).toBeTruthy());
+
       await view.unmount();
+      jest.mocked(getMyProfessionalProfile).mockClear();
       jest.mocked(getMyProfessionalProfile).mockRejectedValueOnce(new Error("prof"));
       const view2 = await renderScreen(ProfessionalAvailabilityScreen);
       await waitFor(() => expect(view2.getByTestId("availability-professional-retry")).toBeTruthy());
+      await fireEvent.press(within(view2.getByTestId("availability-professional-retry")).getByRole("button"));
+      await waitFor(() => expect(getMyProfessionalProfile).toHaveBeenCalledTimes(2));
+      await view2.unmount();
+
+      // Empty absences list, then refetch fails: empty message hides when error shows.
+      const absencesClient = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+      jest.mocked(listMyScheduleOverrides).mockResolvedValueOnce([]);
+      const emptyAbsences = await render(React.createElement(QueryClientProvider, { client: absencesClient }, React.createElement(ProfessionalAvailabilityScreen)));
+      await waitFor(() => expect(emptyAbsences.getByText(i18n.t("professional.availability.absencesNone"))).toBeTruthy());
+      jest.mocked(listMyScheduleOverrides).mockRejectedValueOnce(new Error("abs fail"));
+      await absencesClient.invalidateQueries({ queryKey: ["professional-blocks"] });
+      await waitFor(() => expect(emptyAbsences.getByTestId("availability-absences-retry")).toBeTruthy());
+      expect(emptyAbsences.queryByText(i18n.t("professional.availability.absencesNone"))).toBeNull();
+      await emptyAbsences.unmount();
+
+      // Conflict warning has accessibilityLiveRegion="polite".
+      jest.mocked(listMyScheduleOverrides).mockResolvedValue([]);
+      const { listMyProfessionalAgenda } = jest.requireMock("../../src/features/appointments/professional-agenda") as { listMyProfessionalAgenda: jest.Mock };
+      listMyProfessionalAgenda.mockResolvedValueOnce([{ endsAt: "2099-12-25T13:30:00Z", id: "ap1", startsAt: "2099-12-25T13:00:00Z", status: "confirmed" }]);
+      const conflictView = await renderScreen(ProfessionalAvailabilityScreen);
+      await waitFor(() => expect(conflictView.getByTestId("absence-add")).toBeTruthy());
+      await fireEvent.changeText(conflictView.getByTestId("absence-from"), "25/12/2099");
+      await fireEvent.press(conflictView.getByTestId("absence-add"));
+      await waitFor(() => expect(conflictView.getByTestId("absence-conflict")).toBeTruthy());
+      expect(conflictView.getByTestId("absence-conflict").props.accessibilityLiveRegion).toBe("polite");
     });
   });
 
   describe("services ErrorRetry and EmptyState", () => {
-    it("owner/services.tsx shows ErrorRetry on error and EmptyState when no services", async () => {
-      mockCatalogState.error = new Error("load failed");
-      mockCatalogState.data = null;
+    it("owner/services.tsx retries every failed query and never shows empty with error or two empties", async () => {
+      mockShopState.error = new Error("shop failed");
+      mockCatalogState.error = new Error("catalog failed");
+      mockCatalogState.data = { professionalServices: [], professionals: [], services: [] };
       const errView = await renderScreen(OwnerServicesScreen);
       await waitFor(() => expect(errView.getByTestId("services-retry")).toBeTruthy());
+      expect(errView.queryByText(i18n.t("owner.services.empty"))).toBeNull();
       await fireEvent.press(within(errView.getByTestId("services-retry")).getByRole("button"));
+      expect(mockShopState.refetch).toHaveBeenCalledTimes(1);
       expect(mockCatalogState.refetch).toHaveBeenCalledTimes(1);
       await errView.unmount();
 
+      // When shop is null, only noShop shows (never owner.services.empty).
+      mockShopState.error = null;
+      mockShopState.data = null;
+      mockCatalogState.error = null;
+      mockCatalogState.data = { professionalServices: [], professionals: [], services: [] };
+      const noShopView = await renderScreen(OwnerServicesScreen);
+      await waitFor(() => expect(noShopView.getByText(i18n.t("common.noShop"))).toBeTruthy());
+      expect(noShopView.queryByText(i18n.t("owner.services.empty"))).toBeNull();
+      await noShopView.unmount();
+
+      // Loaded shop with empty services shows owner.services.empty.
+      mockShopState.data = SHOP_ID;
       mockCatalogState.error = null;
       mockCatalogState.data = { professionalServices: [], professionals: [], services: [] };
       const emptyView = await renderScreen(OwnerServicesScreen);
       await waitFor(() => expect(emptyView.getByText(i18n.t("owner.services.empty"))).toBeTruthy());
     });
 
-    it("professional/my-profile/services.tsx shows ErrorRetry on error", async () => {
+    it("professional/my-profile/services.tsx shows ErrorRetry on failed refetch without empty state", async () => {
+      const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+      jest.mocked(listMyServiceOptions).mockResolvedValueOnce([]);
+      const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(ProfessionalServicesScreen)));
+      await waitFor(() => expect(view.getByText(i18n.t("professional.myServices.empty"))).toBeTruthy());
+
       jest.mocked(listMyServiceOptions).mockRejectedValueOnce(new Error("load failed"));
-      const view = await renderScreen(ProfessionalServicesScreen);
+      await client.invalidateQueries({ queryKey: ["my-service-options"] });
       await waitFor(() => expect(view.getByTestId("my-services-retry")).toBeTruthy());
+      expect(view.queryByText(i18n.t("professional.myServices.empty"))).toBeNull();
+
+      jest.mocked(listMyServiceOptions).mockResolvedValueOnce([]);
       await fireEvent.press(within(view.getByTestId("my-services-retry")).getByRole("button"));
-      await waitFor(() => expect(listMyServiceOptions).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(listMyServiceOptions).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(view.getByText(i18n.t("professional.myServices.empty"))).toBeTruthy());
     });
   });
 
@@ -393,11 +579,16 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       await waitFor(() => expect(setPackageActive).toHaveBeenCalledWith(expect.anything(), "pk1", true));
     });
 
-    it("recurrence-plan-form confirms deactivate and activates directly", async () => {
+    it("recurrence-plan-form confirms deactivate sending SAVED plan fields (ignoring unsaved edits), and activates directly", async () => {
       mockParams = { id: "pl1" };
       jest.mocked(listRecurrencePlans).mockResolvedValue([{ active: true, id: "pl1", name: "Mensal", priceCents: 4000, serviceId: "s1", weeks: 1 }] as never);
       const view = await renderScreen(OwnerRecurrencePlanFormScreen);
       await waitFor(() => expect(view.getByTestId("plan-toggle")).toBeTruthy());
+
+      // Edit fields without saving, then deactivate.
+      await fireEvent.changeText(view.getByTestId("plan-name"), "Editado");
+      await fireEvent.changeText(view.getByTestId("plan-price"), "99,00");
+      await fireEvent.changeText(view.getByTestId("plan-weeks"), "4");
 
       await fireEvent.press(view.getByTestId("plan-toggle"));
       expect(view.getByTestId("confirm-dialog")).toBeTruthy();
@@ -407,7 +598,16 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
 
       await fireEvent.press(view.getByTestId("plan-toggle"));
       await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
-      await waitFor(() => expect(saveRecurrencePlan).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ active: false, id: "pl1" })));
+      await waitFor(() =>
+        expect(saveRecurrencePlan).toHaveBeenCalledWith(expect.anything(), {
+          active: false,
+          id: "pl1",
+          name: "Mensal",
+          priceCents: 4000,
+          serviceId: "s1",
+          weeks: 1,
+        }),
+      );
       await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
       await view.unmount();
 

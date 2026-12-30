@@ -24,6 +24,7 @@ import { errorMessage } from "../../src/i18n/errors";
 import { useFromSetup } from "../../src/features/setup/from-setup";
 import { TeamAccess } from "../../src/features/team/TeamAccess";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useConfirmation } from "../../src/lib/use-confirmation";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 export default function OwnerProfessionalProfileScreen() {
@@ -42,7 +43,6 @@ export default function OwnerProfessionalProfileScreen() {
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const [name, setName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
-  const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const notify = (message: string, variant: "error" | "success") => setFeedback({ message, variant });
   // The services load after the screen: it keeps scrolling to them as the page grows, until the first touch.
   const [pageHeight, setPageHeight] = useState(0);
@@ -80,15 +80,15 @@ export default function OwnerProfessionalProfileScreen() {
   });
 
   const toggle = useMutation({
-    mutationFn: (active: boolean) => setProfessionalActive(supabase, id, active),
+    mutationFn: (target: { active: boolean; id: string }) => setProfessionalActive(supabase, target.id, target.active),
     onError: (error) => notify(errorMessage(error, t, t("owner.professionals.updateError")), "error"),
-    onSettled: () => setConfirmingDeactivate(false),
-    onSuccess: (_result, active) => {
+    onSuccess: (_result, variables) => {
       void refresh();
-      if (active) notify(t("owner.professionals.saved"), "success");
+      if (variables.active) notify(t("owner.professionals.saved"), "success");
       else back();
     },
   });
+  const deactivateConfirm = useConfirmation<string>(toggle.isPending);
 
   const status = !professional?.userId ? "owner.professionals.statusNone" : signedIn ? "owner.professionals.statusActive" : "owner.professionals.statusInvited";
 
@@ -146,7 +146,7 @@ export default function OwnerProfessionalProfileScreen() {
                 <Button
                   disabled={toggle.isPending}
                   label={professional.active ? t("common.deactivate") : t("common.activate")}
-                  onPress={() => (professional.active ? setConfirmingDeactivate(true) : toggle.mutate(true))}
+                  onPress={() => (professional.active ? deactivateConfirm.ask(professional.id) : toggle.mutate({ active: true, id: professional.id }))}
                   testID="professional-toggle"
                   variant={professional.active ? "danger" : "primary"}
                 />
@@ -158,10 +158,10 @@ export default function OwnerProfessionalProfileScreen() {
               busy={toggle.isPending}
               cancelLabel={t("common.cancel")}
               confirmLabel={t("common.deactivate")}
-              onCancel={() => setConfirmingDeactivate(false)}
-              onConfirm={() => { if (!toggle.isPending) toggle.mutate(false); }}
+              onCancel={deactivateConfirm.cancel}
+              onConfirm={() => deactivateConfirm.confirm((professionalId) => toggle.mutate({ active: false, id: professionalId }, { onSettled: deactivateConfirm.cancel }))}
               title={t("confirm.deactivateProfessional.title")}
-              visible={confirmingDeactivate}
+              visible={deactivateConfirm.target !== null}
             />
           </View>
         </View>

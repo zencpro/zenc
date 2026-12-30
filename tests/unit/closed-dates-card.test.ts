@@ -25,6 +25,9 @@ describe("ClosedDatesCard", () => {
     await fireEvent.press(view.getByTestId("shop-reopen-2026-12-25"));
     await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
     expect(base.onReopen).toHaveBeenCalledWith("2026-12-25");
+    await view.rerender(React.createElement(ClosedDatesCard, { ...base, busy: true }));
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
+    await view.rerender(React.createElement(ClosedDatesCard, { ...base, busy: false }));
     expect(view.queryByTestId("confirm-dialog")).toBeNull();
   });
 
@@ -56,6 +59,9 @@ describe("ClosedDatesCard", () => {
     await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
 
     expect(base.onClose).toHaveBeenCalledWith("2026-11-25");
+    await view.rerender(React.createElement(ClosedDatesCard, { ...base, busy: true, dates: [] }));
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
+    await view.rerender(React.createElement(ClosedDatesCard, { ...base, busy: false, dates: [] }));
     expect(view.queryByTestId("confirm-dialog")).toBeNull();
   });
 

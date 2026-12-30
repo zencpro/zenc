@@ -22,6 +22,7 @@ import { useLanguage } from "../../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../../src/lib/i18n/format";
 import { useBack } from "../../../src/lib/navigation/use-back";
+import { useConfirmation } from "../../../src/lib/use-confirmation";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 
 const WEEKDAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
@@ -43,7 +44,6 @@ export default function ProfessionalAvailabilityScreen() {
   const [absenceEnd, setAbsenceEnd] = useState("");
   const [conflictCount, setConflictCount] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
-  const [pendingRemove, setPendingRemove] = useState<{ body: string; kind: "lunch"; title: string } | { body: string; id: string; kind: "absence"; title: string } | null>(null);
 
   const periods = useQuery({ queryFn: () => listMyWorkingPeriods(supabase), queryKey: ["my-working-periods", profile?.userId] });
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
@@ -70,7 +70,6 @@ export default function ProfessionalAvailabilityScreen() {
   const saveLunch = useMutation({
     mutationFn: (value: { end: string; start: string } | null) => setMyLunchBreak(supabase, value),
     onError: (caught) => fail(caught, t("professional.availability.lunchError")),
-    onSettled: () => setPendingRemove(null),
     onSuccess: () => {
       setFeedback({ message: t("professional.availability.lunchSaved"), variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["my-lunch"] });
@@ -130,9 +129,10 @@ export default function ProfessionalAvailabilityScreen() {
   const removeAbsence = useMutation({
     mutationFn: (id: string) => deleteScheduleOverride(supabase, id),
     onError: (caught) => fail(caught, t("professional.availability.absenceError")),
-    onSettled: () => setPendingRemove(null),
     onSuccess: refreshSchedule,
   });
+  const lunchConfirm = useConfirmation<true>(saveLunch.isPending);
+  const absenceConfirm = useConfirmation<{ body: string; id: string }>(removeAbsence.isPending);
 
   const busy = saveLunch.isPending || addAbsence.isPending || removeAbsence.isPending;
 
@@ -177,13 +177,13 @@ export default function ProfessionalAvailabilityScreen() {
                   <View className="flex-1"><TimeInput label={t("common.endTime")} onChangeValue={setLunchEnd} testID="lunch-end" value={lunchEnd} /></View>
                 </View>
                 <Button disabled={busy || !lunchValid} label={t("professional.availability.lunchSave")} onPress={() => saveLunch.mutate({ end: lunchEnd, start: lunchStart })} testID="lunch-save" />
-                {lunch.data ? <Button disabled={busy} label={t("professional.availability.lunchRemove")} onPress={() => setPendingRemove({ body: t("confirm.removeLunch.body"), kind: "lunch", title: t("confirm.removeLunch.title") })} testID="lunch-remove" variant="outline" /> : null}
+                {lunch.data ? <Button disabled={busy} label={t("professional.availability.lunchRemove")} onPress={() => lunchConfirm.ask(true)} testID="lunch-remove" variant="outline" /> : null}
               </View>
             </Card>
 
             <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("professional.availability.absencesTitle")}</Text>
             {absences.error ? <ErrorRetry message={errorMessage(absences.error, t, t("professional.availability.loadError"))} onRetry={() => void absences.refetch()} testID="availability-absences-retry" /> : null}
-            {absences.data && absences.data.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("professional.availability.absencesNone")}</Text> : null}
+            {!absences.error && absences.data && absences.data.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("professional.availability.absencesNone")}</Text> : null}
             {(absences.data ?? []).map((absence) => (
               <Card key={absence.id} testID={`absence-${absence.id}`} variant="outlined">
                 <View className="flex-row items-center justify-between gap-2">
@@ -194,14 +194,12 @@ export default function ProfessionalAvailabilityScreen() {
                     disabled={busy}
                     label={t("professional.availability.absenceRemove")}
                     onPress={() =>
-                      setPendingRemove({
+                      absenceConfirm.ask({
                         body: t("confirm.removeAbsence.body", {
                           date: formatDateNumeric(absence.localDate, language),
                           time: absence.startTime ? `${absence.startTime.slice(0, 5)}–${absence.endTime?.slice(0, 5)}` : t("professional.availability.absenceAllDay"),
                         }),
                         id: absence.id,
-                        kind: "absence",
-                        title: t("confirm.removeAbsence.title"),
                       })
                     }
                     size="sm"
@@ -219,7 +217,7 @@ export default function ProfessionalAvailabilityScreen() {
                   <View className="flex-1"><TimeInput label={t("common.startTime")} onChangeValue={(value) => { setAbsenceStart(value); resetWarning(); }} testID="absence-start" value={absenceStart} /></View>
                   <View className="flex-1"><TimeInput label={t("common.endTime")} onChangeValue={(value) => { setAbsenceEnd(value); resetWarning(); }} testID="absence-end" value={absenceEnd} /></View>
                 </View>
-                {conflictCount > 0 ? <Text className="text-sm font-sans text-danger-500" testID="absence-conflict">{t("professional.availability.absenceConflict", { count: conflictCount })}</Text> : null}
+                {conflictCount > 0 ? <Text accessibilityLiveRegion="polite" className="text-sm font-sans text-danger-500" testID="absence-conflict">{t("professional.availability.absenceConflict", { count: conflictCount })}</Text> : null}
                 <Button
                   disabled={busy || !professional.data || !absenceValid}
                   label={conflictCount > 0 ? t("professional.availability.absenceConfirm") : t("professional.availability.absenceAdd")}
@@ -230,18 +228,24 @@ export default function ProfessionalAvailabilityScreen() {
             </Card>
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
             <ConfirmDialog
-              body={pendingRemove?.body ?? ""}
-              busy={saveLunch.isPending || removeAbsence.isPending}
+              body={t("confirm.removeLunch.body")}
+              busy={saveLunch.isPending}
               cancelLabel={t("common.cancel")}
               confirmLabel={t("common.remove")}
-              onCancel={() => setPendingRemove(null)}
-              onConfirm={() => {
-                if (!pendingRemove || busy) return;
-                if (pendingRemove.kind === "lunch") saveLunch.mutate(null);
-                else removeAbsence.mutate(pendingRemove.id);
-              }}
-              title={pendingRemove?.title ?? ""}
-              visible={pendingRemove !== null}
+              onCancel={lunchConfirm.cancel}
+              onConfirm={() => lunchConfirm.confirm(() => saveLunch.mutate(null, { onSettled: lunchConfirm.cancel }))}
+              title={t("confirm.removeLunch.title")}
+              visible={lunchConfirm.target !== null}
+            />
+            <ConfirmDialog
+              body={absenceConfirm.target?.body ?? ""}
+              busy={removeAbsence.isPending}
+              cancelLabel={t("common.cancel")}
+              confirmLabel={t("common.remove")}
+              onCancel={absenceConfirm.cancel}
+              onConfirm={() => absenceConfirm.confirm((target) => removeAbsence.mutate(target.id, { onSettled: absenceConfirm.cancel }))}
+              title={t("confirm.removeAbsence.title")}
+              visible={absenceConfirm.target !== null}
             />
           </View>
         </View>

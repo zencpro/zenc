@@ -27,6 +27,7 @@ import { errorMessage } from "../../src/i18n/errors";
 import { centsToReaisInput, parseReaisToCents } from "../../src/lib/money";
 import { useFromSetup } from "../../src/features/setup/from-setup";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useConfirmation } from "../../src/lib/use-confirmation";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 // Create (no `id`) or edit (`?id=`) a service; editing also manages the standard flag, activation and which professionals offer it.
@@ -52,7 +53,6 @@ export default function OwnerServiceFormScreen() {
   const [durationMinutes, setDurationMinutes] = useState("30");
   const [price, setPrice] = useState("25,00");
   const [priceOnRequest, setPriceOnRequest] = useState(false);
-  const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const notify = (message: string, variant: "error" | "success") => setFeedback({ message, variant });
   // The categories carry their services' ids, so saving a service changes them too.
   const refresh = () => Promise.all([["owner-services"], ["service-categories"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
@@ -106,12 +106,12 @@ export default function OwnerServiceFormScreen() {
   const change = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),
     onError: (error) => notify(errorMessage(error, t, t("owner.services.updateError")), "error"),
-    onSettled: () => setConfirmingDeactivate(false),
     onSuccess: () => {
       notify(t("owner.services.saved"), "success");
       void refresh();
     },
   });
+  const deactivateConfirm = useConfirmation<string>(change.isPending);
 
   const loading = shop.isLoading || catalog.isLoading;
   const busy = save.isPending || change.isPending;
@@ -150,7 +150,7 @@ export default function OwnerServiceFormScreen() {
                 <Button disabled={busy} label={service.isStandard ? t("owner.services.removeStandard") : t("owner.services.makeStandard")} onPress={() => change.mutate(() => setServiceStandard(supabase, service.id, !service.isStandard))} testID={`service-standard-${service.id}`} variant="outline" />
                 <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("owner.services.professionals")}</Text>
                 <ServiceAssignments professionalServices={catalog.data.professionalServices} professionals={catalog.data.professionals} onFeedback={notify} service={service} shopId={shopId} />
-                <Button disabled={busy} label={service.active ? t("common.deactivate") : t("common.activate")} onPress={() => (service.active ? setConfirmingDeactivate(true) : change.mutate(() => setServiceActive(supabase, service.id, true)))} testID={`service-toggle-${service.id}`} variant={service.active ? "danger" : "primary"} />
+                <Button disabled={busy} label={service.active ? t("common.deactivate") : t("common.activate")} onPress={() => (service.active ? deactivateConfirm.ask(service.id) : change.mutate(() => setServiceActive(supabase, service.id, true)))} testID={`service-toggle-${service.id}`} variant={service.active ? "danger" : "primary"} />
               </>
             ) : null}
             <ConfirmDialog
@@ -158,10 +158,10 @@ export default function OwnerServiceFormScreen() {
               busy={change.isPending}
               cancelLabel={t("common.cancel")}
               confirmLabel={t("common.deactivate")}
-              onCancel={() => setConfirmingDeactivate(false)}
-              onConfirm={() => { if (service && !change.isPending) change.mutate(() => setServiceActive(supabase, service.id, false)); }}
+              onCancel={deactivateConfirm.cancel}
+              onConfirm={() => deactivateConfirm.confirm((serviceId) => change.mutate(() => setServiceActive(supabase, serviceId, false), { onSettled: deactivateConfirm.cancel }))}
               title={t("confirm.deactivateService.title")}
-              visible={confirmingDeactivate}
+              visible={deactivateConfirm.target !== null}
             />
           </View>
         </View>

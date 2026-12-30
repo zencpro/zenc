@@ -52,7 +52,7 @@ export default function ProfessionalServicesScreen() {
             {options.error ? (
               <ErrorRetry message={errorMessage(options.error, t, t("professional.myServices.loadError"))} onRetry={() => void options.refetch()} testID="my-services-retry" />
             ) : null}
-            {options.data?.length === 0 ? <EmptyState title={t("professional.myServices.empty")} /> : null}
+            {!options.error && options.data?.length === 0 ? <EmptyState title={t("professional.myServices.empty")} /> : null}
             <CategorySections groups={groupByCategory(options.data ?? [], (service) => service.serviceId, categories.data ?? [], t("categories.other"))}>
               {(services) =>
                 services.map((service) => (
