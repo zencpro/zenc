@@ -71,7 +71,7 @@ describe("reminderWhatsappUrl", () => {
     expect(
       reminderWhatsappUrl(
         t,
-        { customerName: "Ana", customerPhone: "11999990000", serviceNameSnapshot: "Cut", startsAt: "2026-10-15T12:00:00Z" },
+        { customerName: "Ana", customerPhone: "11999990000", serviceNameSnapshot: "Cut", startsAt: "2026-10-15T12:00:00Z", status: "scheduled" },
         { localDate: "2026-10-15", localTime: "09:00" },
         now,
       ),
@@ -82,17 +82,31 @@ describe("reminderWhatsappUrl", () => {
     expect(
       reminderWhatsappUrl(
         t,
-        { customerName: "Ana", customerPhone: null, serviceNameSnapshot: "Cut", startsAt: "2026-10-16T12:00:00Z" },
+        { customerName: "Ana", customerPhone: null, serviceNameSnapshot: "Cut", startsAt: "2026-10-16T12:00:00Z", status: "scheduled" },
         { localDate: "2026-10-16", localTime: "09:00" },
         now,
       ),
     ).toBeNull();
   });
 
+  it("does not remind of an appointment that is not going to happen", () => {
+    for (const status of ["cancelled", "completed", "no_show"]) {
+      expect(reminderWhatsappUrl(t, { customerName: "Ana", customerPhone: "11999990000", serviceNameSnapshot: "Cut", startsAt: "2026-10-16T12:00:00Z", status }, { localDate: "2026-10-16", localTime: "09:00" }, now)).toBeNull();
+    }
+  });
+
+  it("writes the date the way people read it", async () => {
+    const before = i18n.language;
+    await i18n.changeLanguage("pt");
+    const url = reminderWhatsappUrl(t, { customerName: "Ana", customerPhone: "11999990000", serviceNameSnapshot: "Cut", startsAt: "2026-10-16T12:00:00Z", status: "scheduled" }, { localDate: "2026-10-16", localTime: "09:00" }, now);
+    expect(decodeURIComponent(url ?? "")).toContain("16/10/2026");
+    await i18n.changeLanguage(before);
+  });
+
   it("builds a WhatsApp link for future appointments with phone", () => {
     const url = reminderWhatsappUrl(
       t,
-      { customerName: "Ana", customerPhone: "11999990000", serviceNameSnapshot: "Cut", startsAt: "2026-10-16T12:00:00Z" },
+      { customerName: "Ana", customerPhone: "11999990000", serviceNameSnapshot: "Cut", startsAt: "2026-10-16T12:00:00Z", status: "scheduled" },
       { localDate: "2026-10-16", localTime: "09:00" },
       now,
     );
