@@ -31,6 +31,7 @@ async function mockStaffRest(page: Page, role: "professional" | "owner") {
     if (path.endsWith("/shops")) return json(route, [{ id: shopId }]);
     if (path.endsWith("/rpc/list_recurrence_requests")) return json(route, []);
     if (path.endsWith("/rpc/list_recurrence_cancellations")) return json(route, cancellations);
+    if (path.endsWith("/rpc/list_my_recurrence_series")) return json(route, []);
     if (path.endsWith("/rpc/decide_series_cancellation")) {
       calls.decide = route.request().postDataJSON();
       cancellations = [];

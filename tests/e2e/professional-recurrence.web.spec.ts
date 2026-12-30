@@ -40,6 +40,8 @@ async function mockProfessionalRest(page: Page, handler?: RestHandler) {
     }
     if (path.endsWith("/schedule_overrides") && route.request().method() === "GET") return json(route, []);
     if (path.endsWith("/rpc/list_my_professional_agenda")) return json(route, []);
+    if (path.endsWith("/rpc/list_my_recurrence_series")) return json(route, []);
+    if (path.endsWith("/rpc/list_recurrence_cancellations")) return json(route, []);
     await route.abort();
   });
 }

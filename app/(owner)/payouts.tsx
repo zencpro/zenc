@@ -67,12 +67,12 @@ export default function OwnerPayoutsScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("payouts.title")} />
             {overview.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
-            {overview.error ? <ErrorRetry message={errorMessage(overview.error, t, t("payouts.empty"))} onRetry={() => void overview.refetch()} testID="payouts-retry" /> : null}
-            {overview.data?.length === 0 ? <EmptyState title={t("payouts.empty")} /> : null}
+            {overview.error ? <ErrorRetry message={errorMessage(overview.error, t, t("loadFailed.payouts"))} onRetry={() => void overview.refetch()} testID="payouts-retry" /> : null}
+            {!overview.error && overview.data?.length === 0 ? <EmptyState title={t("payouts.empty")} /> : null}
             {overview.data?.map((item) => <PayoutCard item={item} key={item.professionalId} onPay={() => setPaying(item)} />)}
             <PayoutSheet busy={record.isPending} item={paying} onClose={() => setPaying(null)} onSubmit={(input) => paying && record.mutate({ ...input, professionalId: paying.professionalId })} today={today} />
             <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("payouts.history")}</Text>
-            {history.error ? <ErrorRetry message={errorMessage(history.error, t, t("payouts.historyEmpty"))} onRetry={() => void history.refetch()} testID="payouts-history-retry" /> : <PayoutHistory busy={remove.isPending} items={history.data ?? []} onDelete={(id) => remove.mutate(id)} />}
+            {history.error ? <ErrorRetry message={errorMessage(history.error, t, t("loadFailed.payoutHistory"))} onRetry={() => void history.refetch()} testID="payouts-history-retry" /> : history.data ? <PayoutHistory busy={remove.isPending} items={history.data} onDelete={(id) => remove.mutate(id)} /> : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>

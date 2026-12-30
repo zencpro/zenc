@@ -1,5 +1,4 @@
 import { MessageCircle } from "lucide-react-native";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
@@ -10,6 +9,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { useLanguage } from "../../i18n/use-language";
 import { formatDateNumeric } from "../../lib/i18n/format";
+import { useConfirmation } from "../../lib/use-confirmation";
 import { whatsappUrl } from "../clients/format";
 import { recurrenceLabel } from "./pricing";
 import { PlanSummary } from "./PlanSummary";
@@ -20,7 +20,7 @@ import type { StaffRecurrenceRequest } from "./requests-api";
 export function RequestCard({ busy, onDecide, request }: { busy: boolean; onDecide: (accept: boolean) => void; request: StaffRecurrenceRequest }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const [confirmingReject, setConfirmingReject] = useState(false);
+  const rejecting = useConfirmation<string>(busy);
   const special = request.recurrenceCents;
   // A special price shows the plan's value for 4 weeks; without one the regular price stands in, labelled as such.
   const price = special !== null
@@ -36,7 +36,7 @@ export function RequestCard({ busy, onDecide, request }: { busy: boolean; onDeci
         <Text className="text-sm font-sans text-neutral-700" style={{ fontVariant: ["tabular-nums"] }}>{formatDateNumeric(request.startDate, language)} {request.startTime}</Text>
         <View className="flex-row flex-wrap items-center gap-2">
           <Button disabled={busy} label={t("recurrence.accept")} onPress={() => onDecide(true)} size="sm" testID={`request-accept-${request.id}`} />
-          <Button disabled={busy} label={t("recurrence.reject")} onPress={() => setConfirmingReject(true)} size="sm" testID={`request-reject-${request.id}`} variant="danger" />
+          <Button disabled={busy} label={t("recurrence.reject")} onPress={() => rejecting.ask(request.id)} size="sm" testID={`request-reject-${request.id}`} variant="danger" />
           {request.customerPhone ? (
             <ContactLink fill={false} icon={MessageCircle} testID={`request-whatsapp-${request.id}`} url={whatsappUrl(request.customerPhone)}>{t("professional.clients.whatsapp")}</ContactLink>
           ) : null}
@@ -47,13 +47,10 @@ export function RequestCard({ busy, onDecide, request }: { busy: boolean; onDeci
         busy={busy}
         cancelLabel={t("common.cancel")}
         confirmLabel={t("recurrence.reject")}
-        onCancel={() => setConfirmingReject(false)}
-        onConfirm={() => {
-          setConfirmingReject(false);
-          onDecide(false);
-        }}
+        onCancel={rejecting.cancel}
+        onConfirm={() => rejecting.confirm(() => onDecide(false))}
         title={t("confirm.rejectRequest.title")}
-        visible={confirmingReject}
+        visible={rejecting.target !== null}
       />
     </Card>
   );

@@ -40,6 +40,7 @@ async function mockOwnerRest(page: Page, calls: Record<string, unknown>) {
     if (path.endsWith("/services") && method === "GET") return json(route, [{ active: true, archived_at: null, description: null, duration_minutes: 30, id: S1, is_standard: true, name: "Cut", price_cents: 4000, shop_id: shop }]);
     if (path.endsWith("/professional_services") && method === "GET") return json(route, [{ active: true, archived_at: null, professional_id: B1, duration_override_minutes: null, id: BS1, price_override_cents: null, service_id: S1, shop_id: shop }]);
     if (path.endsWith("/rpc/list_owner_recurrence_series")) return json(route, series);
+    if (path.endsWith("/rpc/list_recurrence_cancellations")) return json(route, []);
     if (path.endsWith("/rpc/list_recurrence_requests")) {
       return json(route, [{
         professional_id: B1, professional_name: "Bruno Professional", customer_name: "Dani Costa", customer_phone: "11912345678", id: "rq1", interval_weeks: 1,

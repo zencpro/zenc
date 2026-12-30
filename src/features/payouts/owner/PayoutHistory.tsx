@@ -1,16 +1,16 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
 import { ConfirmDialog } from "../../../components/domain/ConfirmDialog";
 import { formatPriceBRL } from "../../../components/domain/ServiceCard";
 import { Button } from "../../../components/ui/Button";
+import { useConfirmation } from "../../../lib/use-confirmation";
 import { formatDayMonth } from "../format";
 import type { PayoutListItem } from "../types";
 
 export function PayoutHistory({ busy = false, items, onDelete }: { busy?: boolean; items: PayoutListItem[]; onDelete: (id: string) => void }) {
   const { t } = useTranslation();
-  const [removing, setRemoving] = useState<PayoutListItem | null>(null);
+  const removing = useConfirmation<PayoutListItem>(busy);
 
   if (items.length === 0) return <Text className="text-sm font-sans text-neutral-600">{t("payouts.historyEmpty")}</Text>;
 
@@ -22,7 +22,7 @@ export function PayoutHistory({ busy = false, items, onDelete }: { busy?: boolea
           <Button
             disabled={busy}
             label={t("payouts.delete")}
-            onPress={() => setRemoving(item)}
+            onPress={() => removing.ask(item)}
             size="sm"
             testID={`payout-delete-${item.id}`}
             variant="outline"
@@ -34,15 +34,10 @@ export function PayoutHistory({ busy = false, items, onDelete }: { busy?: boolea
         busy={busy}
         cancelLabel={t("common.cancel")}
         confirmLabel={t("payouts.delete")}
-        onCancel={() => setRemoving(null)}
-        onConfirm={() => {
-          if (!removing) return;
-          const id = removing.id;
-          setRemoving(null);
-          onDelete(id);
-        }}
+        onCancel={removing.cancel}
+        onConfirm={() => removing.confirm((item) => onDelete(item.id))}
         title={t("confirm.deletePayout.title")}
-        visible={removing !== null}
+        visible={removing.target !== null}
       />
     </View>
   );

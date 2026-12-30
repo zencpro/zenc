@@ -36,6 +36,7 @@ async function mockOwnerRest(page: Page, requests: Array<Record<string, unknown>
       return json(report);
     }
     if (path.endsWith("/rpc/list_rent_payments")) return json([]);
+    if (path.endsWith("/rpc/list_professional_payouts") || path.endsWith("/rpc/get_payout_overview")) return json([]);
     await route.abort();
   });
 }
@@ -89,6 +90,7 @@ test("the owner records and removes a chair rent payment", async ({ page }) => {
       return json({ ...report, professionals: report.professionals.map((b) => (b.professional_id === "b2" ? { ...b, rent_paid_cents: paid } : { ...b, rent_paid_cents: 0 })) });
     }
     if (path.endsWith("/rpc/list_rent_payments")) return json(payments);
+    if (path.endsWith("/rpc/list_professional_payouts") || path.endsWith("/rpc/get_payout_overview")) return json([]);
     if (path.endsWith("/rpc/record_rent_payment")) {
       calls.record = route.request().postDataJSON();
       const body = calls.record as { payment_amount_cents: number; payment_paid_on: string };
@@ -134,6 +136,7 @@ test("an invalid amount is rejected before calling the database", async ({ page 
     if (path.endsWith("/rpc/get_current_profile")) return json([{ full_name: "Owner", role: "owner", user_id: ownerId }]);
     if (path.endsWith("/rpc/get_shop_report")) return json(report);
     if (path.endsWith("/rpc/list_rent_payments")) return json([]);
+    if (path.endsWith("/rpc/list_professional_payouts") || path.endsWith("/rpc/get_payout_overview")) return json([]);
     if (path.endsWith("/rpc/record_rent_payment")) calls.push("record");
     await route.abort();
   });
@@ -185,6 +188,7 @@ test("each professional and service shows the change versus the previous period"
       });
     }
     if (path.endsWith("/rpc/list_rent_payments")) return json([]);
+    if (path.endsWith("/rpc/list_professional_payouts") || path.endsWith("/rpc/get_payout_overview")) return json([]);
     await route.abort();
   });
 

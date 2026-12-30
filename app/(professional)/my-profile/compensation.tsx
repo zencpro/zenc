@@ -31,7 +31,7 @@ export default function ProfessionalCompensationScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.hub.menu.compensation")} />
             {professional.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {professional.error ? <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} /> : null}
+            {professional.error ? <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} testID="compensation-retry" /> : null}
             {compensation ? (
               <Card variant="outlined">
                 <View className="gap-2">
