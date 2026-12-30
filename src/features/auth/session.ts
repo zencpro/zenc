@@ -16,6 +16,10 @@ type ResolveAuthRedirectInput = {
   profileRole: AppRole | null;
   segments: string[];
   session: Session | null;
+  // Signed out from another device: every private or visitor screen leaves for the login, which says why, until someone signs in or the
+  // page is loaded again (the login's way to the hub does that on the web).
+  // ponytail: in the native app that way out comes back here; clear the flag there when the app is published.
+  sessionEnded?: boolean;
 };
 
 // Readable without a session (and by anyone signed in): the legal documents and the password-reset landing.
@@ -59,6 +63,7 @@ export function resolveAuthRedirect({
   profileRole,
   segments,
   session,
+  sessionEnded = false,
 }: ResolveAuthRedirectInput) {
   if (segments[0] && PUBLIC_SEGMENTS.has(segments[0])) {
     return null;
@@ -67,6 +72,8 @@ export function resolveAuthRedirect({
   const group = getTopLevelGroup(segments);
 
   if (!session) {
+    if (sessionEnded) return group === "(auth)" ? null : LOGIN_ROUTE;
+
     // On a shop host "/" redirects to the visitor profile (/home). On the bare domain (hasShop === false) "/" renders the public hub.
     if (segments.length === 0 || (segments.length === 1 && segments[0] === "index")) {
       return hasShop ? VISITOR_HOME_ROUTE : null;

@@ -49,6 +49,20 @@ test("coming back to the app after the session was ended elsewhere opens the log
   await expect(page.getByTestId("login-session-ended")).toBeVisible();
 });
 
+test("an owner signed out from another device lands on the login too, not on the business's page", async ({ page }) => {
+  const ownerId = "66666666-6666-4666-8666-666666666666";
+  let ended = false;
+  await page.route("**/auth/v1/user", (route) => (ended ? route.fulfill({ body: JSON.stringify({ code: 403, error_code: "session_not_found", msg: "x" }), contentType: "application/json", status: 403 }) : json(route, { id: ownerId })));
+  await page.route("**/rest/v1/rpc/get_current_profile", (route) => json(route, [{ full_name: "Owner", role: "owner", user_id: ownerId }]));
+  await page.goto("/agenda");
+  await expect(page.getByTestId("owner-new-appointment")).toBeVisible();
+
+  ended = true;
+  await comeBack(page);
+  await expect(page.getByTestId("login-session-ended")).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("coming back without a network changes nothing", async ({ page }) => {
   await page.route("**/auth/v1/user", (route) => route.abort());
   await page.goto("/me/security");

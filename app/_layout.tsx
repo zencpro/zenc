@@ -33,8 +33,6 @@ import { initMonitoring, withMonitoring } from "../src/lib/monitoring/sentry";
 import { AppProviders } from "../src/providers/AppProviders";
 import { useSupabaseSession } from "../src/providers/AppProviders";
 
-let loginOpened = false;
-
 export function RootNavigator() {
   const router = useRouter();
   const colors = useColors();
@@ -71,8 +69,9 @@ export function RootNavigator() {
         profileRole: profile?.role ?? null,
         segments,
         session,
+        sessionEnded,
       }),
-    [pendingLegal, profile?.role, segments, session, setupPending, shopStatus],
+    [pendingLegal, profile?.role, segments, session, sessionEnded, setupPending, shopStatus],
   );
 
   // Staff accounts ignore and clear any stored customer booking choice.
@@ -91,15 +90,6 @@ export function RootNavigator() {
       router.replace(redirect as never);
     }
   }, [isLoading, legal.isLoading, redirect, router]);
-
-  // Signed out from another device: the login explains it. Once only: opening it remounts this navigator.
-  useEffect(() => {
-    if (!sessionEnded) loginOpened = false;
-    else if (!loginOpened && !isLoading && !legal.isLoading) {
-      loginOpened = true;
-      router.replace("/login");
-    }
-  }, [isLoading, legal.isLoading, router, sessionEnded]);
 
   if (isLoading || legal.isLoading || !fontsLoaded) {
     return (
