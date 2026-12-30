@@ -114,6 +114,11 @@ export function isPhoneRefusal(error: unknown): boolean {
   return typeof code === "string" && PHONE_REFUSAL_CODES.has(code);
 }
 
+// React Query's default is 3 more tries over ~7 s: right for a bad connection, a blank wait when the server already said no such customer.
+export function retryQuery(failures: number, error: unknown): boolean {
+  return failures < 3 && !(error instanceof DomainError && error.code === "CUSTOMER_UNAVAILABLE");
+}
+
 export function toDomainError(error: { code?: string; details?: string | null; message?: string }): DomainError {
   switch (error.code) {
     case "P0065":

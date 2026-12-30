@@ -19,6 +19,7 @@ import { getCurrentProfile, isSessionOver } from "../features/auth/api";
 import { inviteTokenFromUrl, markRecovery, promoteInvite, rememberInviteToken } from "../features/auth/recovery";
 import i18n, { loadLanguagePreference, syncLanguage } from "../i18n";
 import type { Profile } from "../features/auth/types";
+import { retryQuery } from "../lib/errors/domain-errors";
 import { getSupabaseBrowserClient } from "../lib/supabase/client";
 import { registerServiceWorker } from "../lib/pwa/register-sw";
 import { keepFieldVisible } from "../lib/web/keep-field-visible";
@@ -41,7 +42,7 @@ let endedElsewhere = false;
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function AppProviders({ children }: PropsWithChildren) {
-  const queryClient = useMemo(() => new QueryClient(), []);
+  const queryClient = useMemo(() => new QueryClient({ defaultOptions: { queries: { retry: retryQuery } } }), []);
   useEffect(() => bindQueryFocusToAppState(AppState), []);
   useEffect(() => keepFieldVisible(), []);
   useEffect(() => {

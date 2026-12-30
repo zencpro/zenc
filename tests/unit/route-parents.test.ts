@@ -98,6 +98,7 @@ describe("the booking type step", () => {
 
   it("a flow opened from a client goes back to that client; from nowhere, to the agenda or the list", () => {
     expect(parentOf("/professional-book", { customerId: "c1" })).toBe("/clients/c1");
+    expect(parentOf("/professional-book", { customerId: "c1", from: "new-client" })).toBe("/clients/new");
     expect(parentOf("/professional-book", {})).toBe("/my-agenda");
     expect(parentOf("/professional-package-sell", { customerId: "c1" })).toBe("/clients/c1");
     expect(parentOf("/professional-package-sell", {})).toBe("/clients");

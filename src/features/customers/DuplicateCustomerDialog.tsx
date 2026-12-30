@@ -32,7 +32,8 @@ export function DuplicateCustomerDialog({ matches, onClose, onCreate, onUse }: {
                 {single ? null : <Text className="text-base font-sans-semibold text-ink">{match.fullName}</Text>}
                 {/* A professional gets only the end of a stranger's phone ("•••• 0001"): that is shown as it came. */}
                 {match.phone ? <Text className="text-sm font-sans text-neutral-600">{/^\d+$/.test(match.phone) ? formatPhone(match.phone) : match.phone}</Text> : null}
-                <Button label={t(single ? "duplicateCustomer.use" : "duplicateCustomer.useThis")} onPress={() => onUse(match)} testID={`duplicate-use-${match.id}`} />
+                {match.bookOnly ? <Text className="text-sm font-sans text-neutral-600">{t("customers.notMineBody")}</Text> : null}
+                <Button label={t(match.bookOnly ? "professional.clients.book" : single ? "duplicateCustomer.use" : "duplicateCustomer.useThis")} onPress={() => onUse(match)} testID={`duplicate-use-${match.id}`} />
               </View>
             ))}
           </ScrollView>

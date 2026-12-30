@@ -39,6 +39,8 @@ export const pt: DeepStringRecord<typeof en> = {
     activateTitle: "Reativar cliente?",
     add: "Novo cliente",
     deactivateBody: "Ele deixa de aparecer para novos agendamentos. O histórico fica salvo.",
+    notMineTitle: "{{name}} ainda não é seu cliente",
+    notMineBody: "Já está cadastrado no estabelecimento. A ficha abre para você depois do primeiro agendamento.",
     deactivateTitle: "Desativar cliente?",
     empty: "Nenhum cliente cadastrado ainda.",
     noEmailHint: "Sem e-mail, o cliente só vê os agendamentos no app se a conta dele tiver o mesmo celular.",

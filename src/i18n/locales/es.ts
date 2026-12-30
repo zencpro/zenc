@@ -39,6 +39,8 @@ export const es: DeepStringRecord<typeof en> = {
     activateTitle: "¿Reactivar cliente?",
     add: "Nuevo cliente",
     deactivateBody: "Dejará de aparecer para nuevas citas. El historial se conserva.",
+    notMineTitle: "{{name}} todavía no es tu cliente",
+    notMineBody: "Ya está registrado en el establecimiento. Podrás abrir su ficha después de la primera cita contigo.",
     deactivateTitle: "¿Desactivar cliente?",
     empty: "Aún no hay clientes.",
     noEmailHint: "Sin correo electrónico, el cliente solo ve las citas en la app si su cuenta tiene el mismo teléfono.",

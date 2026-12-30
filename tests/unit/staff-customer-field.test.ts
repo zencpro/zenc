@@ -16,7 +16,8 @@ jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: 
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", isLoading: false }) }));
 jest.mock("../../src/features/customers/api", () => ({ createCustomer: jest.fn(), findCustomersByName: jest.fn().mockResolvedValue([]), listOwnerCustomers: jest.fn(), updateCustomer: jest.fn() }));
-jest.mock("../../src/features/clients/api", () => ({ CLIENTS_PAGE_SIZE: 50, listMyClients: jest.fn().mockResolvedValue([]) }));
+const mockGetMyClient = jest.fn();
+jest.mock("../../src/features/clients/api", () => ({ CLIENTS_PAGE_SIZE: 50, getMyClient: (...args: unknown[]) => mockGetMyClient(...args), listMyClients: jest.fn().mockResolvedValue([]) }));
 
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "owner", userId: "o1" }, supabase: { rpc: (...args: unknown[]) => mockRpc(...args), storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://x/${path}` } }) }) } } }) }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
@@ -28,7 +29,7 @@ import { createCustomer, findCustomersByName, listOwnerCustomers, updateCustomer
 import { CustomerPicker } from "../../src/features/customers/CustomerPicker";
 import { fullContact } from "../../src/features/customers/contact";
 import i18n from "../../src/i18n";
-import { PhoneOwnerError } from "../../src/lib/errors/domain-errors";
+import { DomainError, PhoneOwnerError } from "../../src/lib/errors/domain-errors";
 
 const walkIn = { email: null, full_name: "Mario", has_account: false, id: "c1", phone: "81911110000" };
 const linked = { email: null, full_name: "Ana Lima", has_account: true, id: "c2", phone: "81922220000" };
@@ -54,6 +55,7 @@ beforeEach(() => {
   mockList = [walkIn, linked];
   mockLookup = { status: "none" };
   mockPreview = {};
+  mockGetMyClient.mockResolvedValue({ customer: { id: "c9" } });
   mockRpc.mockImplementation((name: string) => Promise.resolve({ data: name === "search_shop_customers" ? mockList : name === "lookup_contact" ? mockLookup : name === "preview_record" ? mockPreview : name === "pick_zenc_match" ? { id: "c9", name: "Samuel N." } : name === "professional_find_or_create_customer" ? [{ full_name: "Joana", has_account: false, id: "c5" }] : [], error: null }));
 });
 
@@ -423,6 +425,53 @@ describe("the professional's Clientes", () => {
     expect(calls("professional_find_or_create_customer")).toHaveLength(1);
   });
 
+  it("a name that is not the professional's client yet: one pop-up, which books instead of opening a record", async () => {
+    jest.mocked(findCustomersByName).mockResolvedValueOnce([{ fullName: "Joana", id: "c9", phone: "•••• 0001" }]);
+    mockGetMyClient.mockRejectedValue(new DomainError("CUSTOMER_UNAVAILABLE", "x"));
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { retry: false } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+
+    await fireEvent.changeText(view.getByTestId("client-new-name"), "Joana");
+    await fireEvent.press(view.getByTestId("client-new-customer-continue"));
+    expect(await view.findByTestId("duplicate-use-c9")).toHaveTextContent("Agendar");
+    expect(view.getByText(/A ficha abre para você depois/)).toBeTruthy();
+    await fireEvent.press(view.getByTestId("duplicate-use-c9"));
+    expect(view.queryByTestId("confirm-dialog")).toBeNull();
+    expect(mockPush).toHaveBeenCalledWith({ params: { customerId: "c9", from: "new-client" }, pathname: "/professional-book" });
+    expect(client.getQueryData(["picked-customer-name", "c9"])).toBe("Joana");
+    client.clear();
+  });
+
+  it("the same by phone: tapping who was found asks once, and Cancel keeps the form", async () => {
+    mockLookup = { account_name: null, record: { has_account: false, id: "c9", name: "Joana" }, status: "record" };
+    mockGetMyClient.mockRejectedValue(new DomainError("CUSTOMER_UNAVAILABLE", "x"));
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { retry: false } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+
+    await fireEvent.changeText(view.getByTestId("client-new-phone"), "81999991234");
+    await fireEvent.press(await view.findByTestId("lookup-record", {}, { timeout: 3000 }));
+    expect(await view.findByText("Joana ainda não é seu cliente")).toBeTruthy();
+    await fireEvent.press(view.getByTestId("confirm-dialog-cancel"));
+    expect(view.queryByTestId("confirm-dialog")).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId("lookup-record"));
+    await fireEvent.press(await view.findByTestId("confirm-dialog-confirm"));
+    expect(mockPush).toHaveBeenCalledWith({ params: { customerId: "c9", from: "new-client" }, pathname: "/professional-book" });
+    client.clear();
+  });
+
+  it("opens the record when the check itself fails (the record has its own retry)", async () => {
+    jest.mocked(findCustomersByName).mockResolvedValueOnce([{ fullName: "Joana", id: "c9", phone: null }]);
+    mockGetMyClient.mockRejectedValue(new Error("offline"));
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+
+    await fireEvent.changeText(view.getByTestId("client-new-name"), "Joana");
+    await fireEvent.press(view.getByTestId("client-new-customer-continue"));
+    await fireEvent.press(await view.findByTestId("duplicate-use-c9"));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/clients/c9"));
+  });
+
   it("opens an existing customer with push (not replace) for duplicate name and found contact", async () => {
     const other = mockRpc.getMockImplementation()!;
     jest.mocked(findCustomersByName).mockResolvedValueOnce([{ fullName: "Joana", id: "c9", phone: "11999990001" }]);
@@ -432,7 +481,7 @@ describe("the professional's Clientes", () => {
     await fireEvent.changeText(dup.getByTestId("client-new-name"), "Joana");
     await fireEvent.press(dup.getByTestId("client-new-customer-continue"));
     await fireEvent.press(await dup.findByTestId("duplicate-use-c9"));
-    expect(mockPush).toHaveBeenCalledWith("/clients/c9");
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/clients/c9"));
     expect(mockReplace).not.toHaveBeenCalled();
     await dup.unmount();
 
