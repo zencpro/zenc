@@ -250,10 +250,14 @@ test("searching an unknown number prefills /clients/new with no PII in URL and B
   await expect(page.getByTestId("client-row-c2")).toBeVisible();
 });
 
-test("saving on /clients/new replaces the form with the client record, and direct open starts empty", async ({ page }) => {
+test("saving on /clients/new replaces the form with the record, Back keeps list search and filter, and no PII goes in the URL", async ({ page }) => {
   await signIn(page, professionalUserId);
   await mockProfessionalRest(page, async (route, url) => {
-    if (url.pathname.endsWith("/rpc/list_my_customers")) return json(route, []).then(() => true);
+    if (url.pathname.endsWith("/rpc/list_my_customers")) {
+      const body = route.request().postDataJSON() as { only_lapsed?: boolean; search?: string };
+      if (body.search === "Joana Nova" || body.search === "joana@example.com") return json(route, []).then(() => true);
+      return json(route, body.only_lapsed ? clientRows.filter((r) => r.is_lapsed) : clientRows).then(() => true);
+    }
     if (url.pathname.endsWith("/rpc/lookup_contact")) return json(route, { status: "none" }).then(() => true);
     if (url.pathname.endsWith("/rpc/find_customers_by_name")) return json(route, []).then(() => true);
     if (url.pathname.endsWith("/rpc/professional_find_or_create_customer")) {
@@ -268,13 +272,40 @@ test("saving on /clients/new replaces the form with the client record, and direc
     }
   });
 
+  // Direct open starts empty.
   await page.goto("/clients/new");
   await expect(page.getByTestId("client-new-phone")).toHaveValue("");
   await expect(page.getByTestId("client-new-name")).toHaveValue("");
   await expect(page.getByTestId("client-new-email")).toHaveValue("");
 
-  await page.getByTestId("client-new-name").fill("Joana Nova");
+  // Email never appears in URL.
+  await page.goto("/clients");
+  await page.getByTestId("clients-filter-lapsed").click();
+  await page.getByTestId("client-search").fill("joana@example.com");
+  await expect(page.getByText("No customer matches your search.")).toBeVisible();
+  await page.getByTestId("fab-add").click();
+  await expect(page).toHaveURL(/\/clients\/new$/);
+  expect(page.url()).not.toContain("joana");
+  expect(page.url()).not.toContain("@");
+  await expect(page.getByTestId("client-new-email")).toHaveValue("joana@example.com");
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
+
+  // Name never appears in URL; saving replaces /clients/new with /clients/c5.
+  await page.getByTestId("client-search").fill("Joana Nova");
+  await expect(page.getByText("No customer matches your search.")).toBeVisible();
+  await page.getByTestId("fab-add").click();
+  await expect(page).toHaveURL(/\/clients\/new$/);
+  expect(page.url().toLowerCase()).not.toContain("joana");
+  await expect(page.getByTestId("client-new-name")).toHaveValue("Joana Nova");
   await page.getByTestId("client-new-customer-continue").click();
   await expect(page).toHaveURL(/\/clients\/c5$/);
   await expect(page.getByRole("heading", { name: "Joana Nova" })).toBeVisible();
+
+  // Back returns to the list (not the form) with search and lapsed filter kept.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/clients$/);
+  await expect(page.getByTestId("client-search")).toHaveValue("Joana Nova");
+  await page.getByTestId("client-search-clear").click();
+  await expect(page.getByTestId("client-row-c1")).toHaveCount(0);
+  await expect(page.getByTestId("client-row-c2")).toBeVisible();
 });

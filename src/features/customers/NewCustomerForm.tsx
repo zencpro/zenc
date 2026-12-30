@@ -13,13 +13,14 @@ import { useContactLookup } from "./use-contact-lookup";
 export type NewCustomer = { email: string; name: string; phone: string };
 
 // "Novo cliente" typed right inside a booking (only the name is required), with the warning about a second customer of the same name.
-export function NewCustomerForm({ busy = false, findByName, initial, onCreate, onUse, onUseContact, shopId, testIDPrefix }: {
+export function NewCustomerForm({ busy = false, findByName, initial, onCreate, onUse, onUseContact, shopId, showHeading = true, testIDPrefix }: {
   busy?: boolean;
   // What was typed in the search.
   initial?: NewCustomer;
   // "Use this one" on what the typed number or e-mail found, and the business whose customers are looked up (see CustomerPicker).
   onUseContact?: (customer: { id: string; name: string }) => void;
   shopId?: string | null;
+  showHeading?: boolean;
   // Customers of the shop with the same name: asked before creating one without an e-mail.
   findByName?: (name: string) => Promise<CustomerNameMatch[]>;
   onCreate: (customer: NewCustomer) => void;
@@ -60,7 +61,7 @@ export function NewCustomerForm({ busy = false, findByName, initial, onCreate, o
 
   return (
     <>
-      <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("professionalBook.newCustomer")}</Text>
+      {showHeading ? <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("professionalBook.newCustomer")}</Text> : null}
       <View className="gap-3">
         <PhoneInput {...field(0)} label={t("professional.agenda.bookPhone")} onChangeValue={setPhone} testID={`${testIDPrefix}-phone`} value={phone} />
         <ContactLookupResult contact={contact} explain lookup={lookup} onPick={(customer) => onUseContact?.(customer)} shopId={shopId} />

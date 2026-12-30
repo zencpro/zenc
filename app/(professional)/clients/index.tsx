@@ -102,7 +102,7 @@ export default function ClientsScreen() {
         label={t("customers.add")}
         onPress={() => {
           setNewCustomerPrefill(search.trim() ? prefillFrom(search) : null);
-          router.push("/clients/new");
+          router.navigate("/clients/new");
         }}
       />
     </Screen>

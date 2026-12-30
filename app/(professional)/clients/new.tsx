@@ -1,12 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
-import { Toast } from "../../../src/components/domain/Toast";
 import { Card } from "../../../src/components/ui/Card";
 import { Screen } from "../../../src/components/ui/Screen";
 import { professionalFindOrCreateCustomer } from "../../../src/features/appointments/professional-booking";
@@ -26,7 +25,7 @@ export default function NewClientScreen() {
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
   const [prefill] = useState<NewCustomer | null>(() => peekNewCustomerPrefill());
-  const [error, setError] = useState<string | null>(null);
+  const submitting = useRef(false);
 
   // Handed over in memory from the list; cleared on a microtask so StrictMode double render still sees it.
   useEffect(() => {
@@ -38,15 +37,22 @@ export default function NewClientScreen() {
     return () => { active = false; };
   }, [prefill]);
 
-  const open = (customer: { id: string }) => router.replace(`/clients/${customer.id}`);
+  const openExisting = (customer: { id: string }) => router.push(`/clients/${customer.id}`);
   const create = useMutation({
     mutationFn: (input: NewCustomer) => professionalFindOrCreateCustomer(supabase, input),
-    onError: (caught) => setError(errorMessage(caught, t, t("owner.appointmentForm.newCustomerError"))),
+    onError: () => {
+      submitting.current = false;
+    },
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ["my-clients"] });
-      open(created);
+      router.replace(`/clients/${created.id}`);
     },
   });
+  const submit = (input: NewCustomer) => {
+    if (submitting.current) return;
+    submitting.current = true;
+    create.mutate(input);
+  };
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -60,18 +66,25 @@ export default function NewClientScreen() {
                   busy={create.isPending}
                   findByName={(name) => findCustomersByName(supabase, name)}
                   initial={prefill ?? undefined}
-                  onCreate={(input) => { setError(null); create.mutate(input); }}
-                  onUse={open}
-                  onUseContact={open}
+                  onCreate={submit}
+                  onUse={openExisting}
+                  onUseContact={openExisting}
                   shopId={null}
+                  showHeading={false}
                   testIDPrefix="client-new"
                 />
-                {isPhoneRefusal(create.error) ? (
-                  <Text className="text-sm font-sans text-neutral-600" testID="client-new-shared-phone">{t("staffField.sharedPhone")}</Text>
+                {create.error ? (
+                  <>
+                    <Text className="text-sm font-sans text-danger-500" testID="client-new-error">
+                      {errorMessage(create.error, t, t("owner.appointmentForm.newCustomerError"))}
+                    </Text>
+                    {isPhoneRefusal(create.error) ? (
+                      <Text className="text-sm font-sans text-neutral-600" testID="client-new-shared-phone">{t("staffField.sharedPhone")}</Text>
+                    ) : null}
+                  </>
                 ) : null}
               </View>
             </Card>
-            <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
           </View>
         </View>
       </KeyboardAwareScrollView>

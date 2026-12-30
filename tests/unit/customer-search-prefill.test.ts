@@ -110,7 +110,7 @@ describe("professional clients list prefill", () => {
 
     await fireEvent.changeText(list.getByTestId("client-search"), "81999991234");
     await fireEvent.press(list.getByTestId("fab-add"));
-    expect(mockPush).toHaveBeenCalledWith("/clients/new");
+    expect(mockNavigate).toHaveBeenCalledWith("/clients/new");
     await list.unmount();
 
     const view = await render(wrap(React.createElement(NewClientScreen)));
@@ -128,7 +128,7 @@ describe("professional clients list prefill", () => {
 
     await fireEvent.changeText(list.getByTestId("client-search"), "joana@example.com");
     await fireEvent.press(list.getByTestId("fab-add"));
-    expect(mockPush).toHaveBeenCalledWith("/clients/new");
+    expect(mockNavigate).toHaveBeenCalledWith("/clients/new");
     await list.unmount();
 
     const view = await render(wrap(React.createElement(NewClientScreen)));
@@ -143,7 +143,7 @@ describe("professional clients list prefill", () => {
 
     await fireEvent.changeText(list.getByTestId("client-search"), "Joana Silva");
     await fireEvent.press(list.getByTestId("fab-add"));
-    expect(mockPush).toHaveBeenCalledWith("/clients/new");
+    expect(mockNavigate).toHaveBeenCalledWith("/clients/new");
     await list.unmount();
 
     const view = await render(wrap(React.createElement(NewClientScreen)));
@@ -153,13 +153,37 @@ describe("professional clients list prefill", () => {
     const list2 = await render(wrap(React.createElement(ClientsScreen)));
     await fireEvent.changeText(list2.getByTestId("client-search"), "");
     await fireEvent.press(list2.getByTestId("fab-add"));
-    expect(mockPush).toHaveBeenLastCalledWith("/clients/new");
+    expect(mockNavigate).toHaveBeenLastCalledWith("/clients/new");
     await list2.unmount();
 
     const view2 = await render(wrap(React.createElement(NewClientScreen)));
     expect(view2.getByTestId("client-new-name").props.value).toBe("");
     expect(view2.getByTestId("client-new-email").props.value).toBe("");
     expect(view2.getByTestId("client-new-phone").props.value).toBe("");
+  });
+
+  it("Back then + with a different search (phone, then name) shows the new one only", async () => {
+    const list = await render(wrap(React.createElement(ClientsScreen)));
+
+    await fireEvent.changeText(list.getByTestId("client-search"), "81999991234");
+    await fireEvent.press(list.getByTestId("fab-add"));
+    await list.unmount();
+
+    const first = await render(wrap(React.createElement(NewClientScreen)));
+    expect(first.getByTestId("client-new-phone").props.value).toBe("(81) 99999-1234");
+    expect(first.getByTestId("client-new-name").props.value).toBe("");
+    await first.unmount();
+
+    const list2 = await render(wrap(React.createElement(ClientsScreen)));
+    await fireEvent.changeText(list2.getByTestId("client-search"), "Joana Silva");
+    await fireEvent.press(list2.getByTestId("fab-add"));
+    await list2.unmount();
+
+    const second = await render(wrap(React.createElement(NewClientScreen)));
+    expect(second.getByTestId("client-new-name").props.value).toBe("Joana Silva");
+    expect(second.getByTestId("client-new-phone").props.value).toBe("");
+    expect(second.getByTestId("client-new-email").props.value).toBe("");
+    await second.unmount();
   });
 
   it("survives StrictMode double render and clears prefill so a direct open starts empty", async () => {

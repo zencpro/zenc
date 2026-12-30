@@ -5,12 +5,13 @@ import React from "react";
 const mockRpc = jest.fn();
 const mockPick = jest.fn();
 const mockCreate = jest.fn();
+const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockSetParams = jest.fn();
 let mockParams: Record<string, string> = {};
 
-jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ push: mockPush, replace: mockReplace, setParams: mockSetParams }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: mockReplace, setParams: mockSetParams }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", isLoading: false }) }));
@@ -23,7 +24,7 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 import ClientsScreen from "../../app/(professional)/clients/index";
 import NewClientScreen from "../../app/(professional)/clients/new";
 import OwnerCustomerFormScreen from "../../app/(owner)/customer-form";
-import { createCustomer, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
+import { createCustomer, findCustomersByName, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
 import { CustomerPicker } from "../../src/features/customers/CustomerPicker";
 import { fullContact } from "../../src/features/customers/contact";
 import i18n from "../../src/i18n";
@@ -363,23 +364,91 @@ describe("Gerenciar > Clientes > Novo", () => {
 });
 
 describe("the professional's Clientes", () => {
-  it("opens /clients/new from fab-add, which replaces the form with the client it saves or finds", async () => {
+  it("opens /clients/new via navigate, shows one heading, invalidates my-clients and replaces on save", async () => {
     mockList = [];
     const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
     const list = await render(React.createElement(QueryClientProvider, { client }, React.createElement(ClientsScreen)));
 
     await fireEvent.press(list.getByTestId("fab-add"));
-    expect(mockPush).toHaveBeenCalledWith("/clients/new");
+    expect(mockNavigate).toHaveBeenCalledWith("/clients/new");
     await list.unmount();
 
     const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+    expect(view.getAllByRole("header")).toHaveLength(1);
     await fireEvent.changeText(view.getByTestId("client-new-name"), "Joana");
     await fireEvent.press(view.getByTestId("client-new-customer-continue"));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/clients/c5"));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-clients"] });
     expect(calls("professional_find_or_create_customer")).toHaveLength(1);
   });
 
-  it("shows shared-phone guidance and an error toast on phone refusal in clients/new", async () => {
+  it("submits once on two fast taps and ignores taps after success", async () => {
+    let resolveCreate!: (value: { data: unknown; error: null }) => void;
+    const other = mockRpc.getMockImplementation()!;
+    mockRpc.mockImplementation((name: string, args: unknown) =>
+      name === "professional_find_or_create_customer"
+        ? new Promise((resolve) => { resolveCreate = resolve; })
+        : other(name, args),
+    );
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+
+    await fireEvent.changeText(view.getByTestId("client-new-name"), "Joana");
+    await fireEvent.changeText(view.getByTestId("client-new-email"), "joana@x.com");
+    const continueBtn = view.getByTestId("client-new-customer-continue") as { props?: Record<string, unknown>; unstable_fiber?: unknown };
+    let fiber = continueBtn.unstable_fiber as { memoizedProps?: Record<string, unknown>; return?: unknown } | null | undefined;
+    let onPress: (() => unknown) | undefined;
+    while (fiber) {
+      if (typeof fiber.memoizedProps?.onPress === "function") {
+        onPress = fiber.memoizedProps.onPress as () => unknown;
+        break;
+      }
+      fiber = fiber.return as typeof fiber;
+    }
+    expect(onPress).toBeDefined();
+    await act(async () => {
+      onPress?.();
+      onPress?.();
+    });
+    expect(calls("professional_find_or_create_customer")).toHaveLength(1);
+
+    await act(async () => {
+      resolveCreate({ data: [{ full_name: "Joana", has_account: false, id: "c5" }], error: null });
+    });
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/clients/c5"));
+
+    // Screen is leaving: another tap must not create a second row.
+    await fireEvent.press(view.getByTestId("client-new-customer-continue"));
+    expect(calls("professional_find_or_create_customer")).toHaveLength(1);
+  });
+
+  it("opens an existing customer with push (not replace) for duplicate name and found contact", async () => {
+    const other = mockRpc.getMockImplementation()!;
+    jest.mocked(findCustomersByName).mockResolvedValueOnce([{ fullName: "Joana", id: "c9", phone: "11999990001" }]);
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const dup = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+
+    await fireEvent.changeText(dup.getByTestId("client-new-name"), "Joana");
+    await fireEvent.press(dup.getByTestId("client-new-customer-continue"));
+    await fireEvent.press(await dup.findByTestId("duplicate-use-c9"));
+    expect(mockPush).toHaveBeenCalledWith("/clients/c9");
+    expect(mockReplace).not.toHaveBeenCalled();
+    await dup.unmount();
+
+    jest.clearAllMocks();
+    mockLookup = { account_name: "Samuel N.", status: "account" };
+    mockRpc.mockImplementation(other);
+    const lookup = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+
+    await fireEvent.changeText(lookup.getByTestId("client-new-phone"), "81999991234");
+    await fireEvent.press(await lookup.findByTestId("lookup-account", {}, { timeout: 3000 }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/clients/c9"));
+    expect(mockReplace).not.toHaveBeenCalled();
+    await lookup.unmount();
+  });
+
+  it("shows shared-phone guidance and inline error (no replace) on phone refusal", async () => {
     const other = mockRpc.getMockImplementation()!;
     mockRpc.mockImplementation((name: string, args: unknown) =>
       name === "professional_find_or_create_customer"
@@ -391,7 +460,39 @@ describe("the professional's Clientes", () => {
 
     await fireEvent.changeText(view.getByTestId("client-new-name"), "Filha");
     await fireEvent.press(view.getByTestId("client-new-customer-continue"));
-    await waitFor(() => expect(view.getByTestId("client-new-shared-phone")).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId("client-new-error")).toBeTruthy());
+    expect(view.getByTestId("client-new-shared-phone")).toBeTruthy();
     expect(view.getByText(/A conta Zenc de Marina A\. já usa este número\./)).toBeTruthy();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("shows a non-phone error inline, clears it on the next attempt, and allows retrying after error", async () => {
+    const other = mockRpc.getMockImplementation()!;
+    let attempts = 0;
+    mockRpc.mockImplementation((name: string, args: unknown) => {
+      if (name === "professional_find_or_create_customer") {
+        attempts += 1;
+        return attempts === 1
+          ? Promise.resolve({ data: null, error: { code: "P0025", message: "CUSTOMER_EMAIL_INVALID" } })
+          : Promise.resolve({ data: [{ full_name: "Joana", has_account: false, id: "c5" }], error: null });
+      }
+      return other(name, args);
+    });
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+
+    await fireEvent.changeText(view.getByTestId("client-new-name"), "Joana");
+    await fireEvent.changeText(view.getByTestId("client-new-email"), "j@x.com");
+    await fireEvent.press(view.getByTestId("client-new-customer-continue"));
+    await waitFor(() => expect(view.getByTestId("client-new-error")).toBeTruthy());
+    expect(view.getByText("Informe um e-mail válido ou deixe em branco.")).toBeTruthy();
+    expect(view.queryByTestId("client-new-shared-phone")).toBeNull();
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // Retry works after error and replaces with the newly created customer.
+    await fireEvent.press(view.getByTestId("client-new-customer-continue"));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/clients/c5"));
+    expect(view.queryByTestId("client-new-error")).toBeNull();
+    expect(attempts).toBe(2);
   });
 });
