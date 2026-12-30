@@ -109,6 +109,7 @@ test("pending requests show the customer, frequency and special price; the owner
   await page.getByTestId("request-accept-rq1").click();
   await expect.poll(() => calls.decide).toEqual({ accept: true, target_request_id: "rq1" });
   await page.getByTestId("request-reject-rq1").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => calls.decide).toEqual({ accept: false, target_request_id: "rq1" });
 });
 
@@ -146,9 +147,11 @@ test("the owner cancels one occurrence and ends a series", async ({ page }) => {
   await page.getByTestId("recurrence-occurrence-date").fill("");
   await page.getByTestId("recurrence-occurrence-date").pressSequentially("20261012");
   await page.getByTestId(`series-cancel-${R1}`).click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => calls.cancelOccurrence).toEqual({ target_occurrence_date: "2026-10-12", target_series_id: R1 });
 
   await page.getByTestId(`series-end-${R1}`).click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => calls.end).toEqual({ target_series_id: R1 });
 });
 

@@ -5,7 +5,9 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -57,6 +59,7 @@ export default function MonthlyCustomersScreen() {
     router.setParams({ created: undefined });
   }, [created]);
   const [occurrenceDate, setOccurrenceDate] = useState(today);
+  const [confirming, setConfirming] = useState<{ action: "cancelOccurrence" | "deactivate" | "end"; item: RecurrenceSeries } | null>(null);
 
   const data = useQuery({
     enabled: shopId !== null,
@@ -113,6 +116,7 @@ export default function MonthlyCustomersScreen() {
   const change = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),
     onError: (error) => fail(error, t("owner.recurring.updateError")),
+    onSettled: () => setConfirming(null),
     onSuccess: refresh,
   });
 
@@ -138,12 +142,20 @@ export default function MonthlyCustomersScreen() {
             </View>
 
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.recurring.loadError"))}</Text> : null}
+            {loadError ? (
+              <ErrorRetry
+                message={errorMessage(loadError, t, t("owner.recurring.loadError"))}
+                onRetry={() => void (shop.error ? shop.refetch() : data.refetch())}
+                testID="recurring-retry"
+              />
+            ) : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
 
             {tab === "requests" ? (
               <>
-                {requests.data && requests.data.length === 0 && (cancellations.data ?? []).length === 0 ? <EmptyState title={t("recurrence.noRequests")} /> : null}
+                {requests.error ? <ErrorRetry message={errorMessage(requests.error, t, t("recurrence.decideError"))} onRetry={() => void requests.refetch()} /> : null}
+                {cancellations.error ? <ErrorRetry message={errorMessage(cancellations.error, t, t("recurrence.decideError"))} onRetry={() => void cancellations.refetch()} /> : null}
+                {!requests.error && !cancellations.error && requests.data && requests.data.length === 0 && (cancellations.data ?? []).length === 0 ? <EmptyState title={t("recurrence.noRequests")} /> : null}
                 {(requests.data ?? []).map((request) => (
                   <RequestCard busy={busy} key={request.id} onDecide={(accept) => decide.mutate({ accept, id: request.id })} request={request} />
                 ))}
@@ -162,6 +174,7 @@ export default function MonthlyCustomersScreen() {
               <>
                 <Button label={t("recurrence.addManual")} onPress={() => router.push("/recurrence-manual")} size="sm" testID="recurring-manual" variant="outline" />
                 <DateInput label={t("owner.recurring.occurrenceLabel")} onChangeValue={setOccurrenceDate} testID="recurrence-occurrence-date" value={occurrenceDate} />
+                {!loadError && data.data && activeSeries.length === 0 && endedSeries.length === 0 ? <EmptyState title={t("owner.recurring.emptyActive")} /> : null}
                 {[
                   { items: activeSeries, key: "active", title: t("owner.recurring.activeSection") },
                   { items: endedSeries, key: "ended", title: t("owner.recurring.endedSection") },
@@ -198,9 +211,9 @@ export default function MonthlyCustomersScreen() {
                               />
                             ) : (
                               <>
-                                {item.active ? <Button disabled={busy} label={t("common.deactivate")} onPress={() => change.mutate(() => setRecurrenceSeriesActive(supabase, item.id, false))} size="sm" testID={`series-deactivate-${item.id}`} variant="outline" /> : null}
-                                <Button disabled={busy} label={t("owner.recurring.cancelOccurrence")} onPress={() => change.mutate(() => cancelRecurrenceOccurrence(supabase, item.id, occurrenceDate))} size="sm" testID={`series-cancel-${item.id}`} variant="outline" />
-                                <Button disabled={busy || !item.active} label={t("owner.recurring.endSeries")} onPress={() => change.mutate(() => endRecurrenceSeries(supabase, item.id))} size="sm" testID={`series-end-${item.id}`} variant="danger" />
+                                {item.active ? <Button disabled={busy} label={t("common.deactivate")} onPress={() => setConfirming({ action: "deactivate", item })} size="sm" testID={`series-deactivate-${item.id}`} variant="outline" /> : null}
+                                <Button disabled={busy} label={t("owner.recurring.cancelOccurrence")} onPress={() => setConfirming({ action: "cancelOccurrence", item })} size="sm" testID={`series-cancel-${item.id}`} variant="outline" />
+                                <Button disabled={busy || !item.active} label={t("owner.recurring.endSeries")} onPress={() => setConfirming({ action: "end", item })} size="sm" testID={`series-end-${item.id}`} variant="danger" />
                               </>
                             )}
                           </View>
@@ -213,6 +226,21 @@ export default function MonthlyCustomersScreen() {
                 ))}
               </>
             ) : null}
+            <ConfirmDialog
+              body={confirming?.action === "deactivate" ? t("confirm.deactivateSeries.body") : confirming?.action === "cancelOccurrence" ? t("confirm.cancelOccurrence.body", { date: formatDateNumeric(occurrenceDate, language) }) : t("recurrence.endPlanBody")}
+              busy={change.isPending}
+              cancelLabel={confirming?.action === "cancelOccurrence" ? t("common.back") : t("common.cancel")}
+              confirmLabel={confirming?.action === "deactivate" ? t("common.deactivate") : confirming?.action === "cancelOccurrence" ? t("confirm.cancelOccurrence.confirm") : t("recurrence.endPlan")}
+              onCancel={() => setConfirming(null)}
+              onConfirm={() => {
+                if (!confirming || change.isPending) return;
+                if (confirming.action === "deactivate") change.mutate(() => setRecurrenceSeriesActive(supabase, confirming.item.id, false));
+                else if (confirming.action === "cancelOccurrence") change.mutate(() => cancelRecurrenceOccurrence(supabase, confirming.item.id, occurrenceDate));
+                else change.mutate(() => endRecurrenceSeries(supabase, confirming.item.id));
+              }}
+              title={confirming?.action === "deactivate" ? t("confirm.deactivateSeries.title") : confirming?.action === "cancelOccurrence" ? t("confirm.cancelOccurrence.title") : t("recurrence.endPlanTitle")}
+              visible={confirming !== null}
+            />
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>

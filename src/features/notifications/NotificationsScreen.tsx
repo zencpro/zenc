@@ -7,6 +7,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { EmptyState } from "../../components/domain/EmptyState";
+import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { NotificationActionSheet } from "../../components/domain/NotificationActionSheet";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
@@ -97,7 +98,7 @@ export default function NotificationsScreen() {
               <Button disabled={read.isPending} label={t("notifications.markAllRead")} onPress={() => read.mutate(undefined)} size="sm" testID="notifications-read-all" variant="outline" />
             ) : null}
             {items.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
-            {items.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(items.error, t, t("notifications.loadError"))}</Text> : null}
+            {items.error ? <ErrorRetry message={errorMessage(items.error, t, t("notifications.loadError"))} onRetry={() => void items.refetch()} testID="notifications-retry" /> : null}
             {items.data && items.data.length === 0 ? <EmptyState title={t("notifications.empty")} /> : null}
             {(items.data ?? []).map((item) => {
               const text = inboxText(item.kind, item.params.priceOnRequest);

@@ -69,6 +69,7 @@ for (const role of ["owner", "professional"] as const) {
     await expect(page.getByText("No pending requests.")).toHaveCount(0);
 
     await page.getByTestId("cancellation-accept-series-1").click();
+    await page.getByTestId("confirm-dialog-confirm").click();
     await expect.poll(() => calls.decide).toEqual({ accept: true, target_series_id: "series-1" });
     await expect(page.getByTestId("cancellation-series-1")).toHaveCount(0);
     await expect(page.getByText("Plan cancelled.")).toBeVisible();

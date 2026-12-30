@@ -7,6 +7,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ConfirmDialog } from "../../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../../src/components/domain/Toast";
@@ -96,9 +97,12 @@ export default function ProfessionalRecurrenceScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.hub.menu.recurrence")} />
+            {professional.error ? <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} /> : null}
             {requests.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {requests.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(requests.error, t, t("recurrence.decideError"))}</Text> : null}
-            {requests.data && requests.data.length === 0 && (cancellations.data ?? []).length === 0 ? <EmptyState title={t("recurrence.noRequests")} /> : null}
+            {requests.error ? <ErrorRetry message={errorMessage(requests.error, t, t("recurrence.decideError"))} onRetry={() => void requests.refetch()} /> : null}
+            {cancellations.error ? <ErrorRetry message={errorMessage(cancellations.error, t, t("recurrence.decideError"))} onRetry={() => void cancellations.refetch()} /> : null}
+            {plans.error ? <ErrorRetry message={errorMessage(plans.error, t, t("recurrence.decideError"))} onRetry={() => void plans.refetch()} /> : null}
+            {!professional.error && !requests.error && !cancellations.error && !plans.error && !plans.isLoading && requests.data && requests.data.length === 0 && (cancellations.data ?? []).length === 0 && activePlans.length === 0 ? <EmptyState title={t("recurrence.noRequests")} /> : null}
             {(requests.data ?? []).map((request) => (
               <RequestCard busy={decide.isPending} key={request.id} onDecide={(accept) => decide.mutate({ accept, id: request.id })} request={request} />
             ))}
@@ -137,7 +141,7 @@ export default function ProfessionalRecurrenceScreen() {
               cancelLabel={t("common.cancel")}
               confirmLabel={t("recurrence.endPlan")}
               onCancel={() => setEnding(null)}
-              onConfirm={() => ending && endPlan.mutate(ending.id)}
+              onConfirm={() => ending && !endPlan.isPending && endPlan.mutate(ending.id)}
               title={t("recurrence.endPlanTitle")}
               visible={ending !== null}
             />

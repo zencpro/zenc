@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { Toast } from "../../src/components/domain/Toast";
 import { Input } from "../../src/components/ui/Input";
 import { DateInput, MoneyInput } from "../../src/components/ui/MaskedInputs";
@@ -72,7 +74,7 @@ export default function OwnerRevenueScreen() {
   const payouts = useQuery({ queryFn: () => listProfessionalPayouts(supabase, range.start, range.end), queryKey: ["payout-history", "revenue", range.start, range.end] });
   const payoutOverview = useQuery({ queryFn: () => getPayoutOverview(supabase), queryKey: ["payout-overview"] });
   const paidOut = useMemo(() => payoutsPaidByProfessional(payouts.data ?? []), [payouts.data]);
-  // Rent payment form: one professional at a time; remove needs a second tap on the same payment.
+  // Rent payment form: one professional at a time; remove opens ConfirmDialog.
   const [payingFor, setPayingFor] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [paidOn, setPaidOn] = useState(today);
@@ -111,7 +113,7 @@ export default function OwnerRevenueScreen() {
     const cents = parseReaisToCents(amount);
 
     if (cents === null) return setFeedback({ message: t("owner.revenue.invalidAmount"), variant: "error" });
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) return setFeedback({ message: t("owner.revenue.invalidDate"), variant: "error" });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) return setFeedback({ message: t("payouts.form.dateInvalid"), variant: "error" });
     savePayment.mutate({ amountCents: cents, professionalId });
   };
 
@@ -207,13 +209,14 @@ export default function OwnerRevenueScreen() {
           <View className="w-full max-w-[420px] gap-3">
             {report ? <Button label={t("csv.export")} onPress={() => void exportCsv()} size="sm" testID="report-export" variant="outline" /> : null}
             {current.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {current.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(current.error, t, t("owner.revenue.loadError"))}</Text> : null}
+            {current.error ? <ErrorRetry message={errorMessage(current.error, t, t("owner.revenue.loadError"))} onRetry={() => void current.refetch()} testID="revenue-retry" /> : null}
             {report && totals ? (
               <>
                 <View className="flex-row flex-wrap gap-3">
                   <StatTile label={t("owner.revenue.revenue")} sublabel={delta(totals.grossCents, previousTotals?.grossCents)} testID="stat-revenue" value={money(totals.grossCents)} />
                 </View>
                 <BreakdownCard packagesCount={report.packages.count} rows={breakdown(totals, previousTotals)} />
+                {before.error ? <ErrorRetry message={errorMessage(before.error, t, t("owner.revenue.loadError"))} onRetry={() => void before.refetch()} /> : null}
                 <View className="flex-row flex-wrap gap-3">
                   <StatTile
                     corner={<InfoHint accessibilityLabel={t("owner.revenue.averageTicketInfo")} body={t("owner.revenue.averageTicketBody")} corner testID="ticket-hint" title={t("owner.revenue.averageTicket")} />}
@@ -294,6 +297,8 @@ export default function OwnerRevenueScreen() {
                 ) : null}
 
                 <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("owner.revenue.professionalsTable")}</Text>
+                {payouts.error ? <ErrorRetry message={errorMessage(payouts.error, t, t("owner.revenue.loadError"))} onRetry={() => void payouts.refetch()} /> : null}
+                {payoutOverview.error ? <ErrorRetry message={errorMessage(payoutOverview.error, t, t("owner.revenue.loadError"))} onRetry={() => void payoutOverview.refetch()} /> : null}
                 {rows.map((row) => (
                   <Card
                     corner={row.rentEstimateCents > 0 ? <InfoHint accessibilityLabel={t("owner.revenue.rentInfo")} body={t("owner.revenue.rentBody")} corner testID={`rent-hint-${row.professionalId}`} title={t("owner.revenue.rentTitle")} /> : undefined}
@@ -361,10 +366,11 @@ export default function OwnerRevenueScreen() {
                     </View>
                   </Card>
                 ))}
-                {totals.rentEstimateCents > 0 || (payments.data?.length ?? 0) > 0 ? (
+                {totals.rentEstimateCents > 0 || (payments.data?.length ?? 0) > 0 || Boolean(payments.error) ? (
                   <View className="gap-2" testID="rent-payments">
                     <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("owner.revenue.paymentsTitle")}</Text>
-                    {payments.data?.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.noPayments")}</Text> : null}
+                    {payments.error ? <ErrorRetry message={errorMessage(payments.error, t, t("owner.revenue.loadError"))} onRetry={() => void payments.refetch()} testID="revenue-payments-retry" /> : null}
+                    {!payments.error && payments.data?.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.noPayments")}</Text> : null}
                     {(payments.data ?? []).map((payment) => (
                       <Card key={payment.id} testID={`rent-payment-${payment.id}`} variant="outlined">
                         <View className="flex-row items-center justify-between gap-2">
@@ -377,8 +383,8 @@ export default function OwnerRevenueScreen() {
                           </View>
                           <Button
                             disabled={removePayment.isPending}
-                            label={confirmRemoveId === payment.id ? t("owner.revenue.removeConfirm") : t("owner.revenue.removePayment")}
-                            onPress={() => (confirmRemoveId === payment.id ? removePayment.mutate(payment.id) : setConfirmRemoveId(payment.id))}
+                            label={t("owner.revenue.removePayment")}
+                            onPress={() => setConfirmRemoveId(payment.id)}
                             size="sm"
                             testID={`rent-remove-${payment.id}`}
                             variant="danger"
@@ -392,6 +398,16 @@ export default function OwnerRevenueScreen() {
             ) : null}
           </View>
         </View>
+        <ConfirmDialog
+          body={t("confirm.removeRent.body")}
+          busy={removePayment.isPending}
+          cancelLabel={t("common.cancel")}
+          confirmLabel={t("common.remove")}
+          onCancel={() => setConfirmRemoveId(null)}
+          onConfirm={() => confirmRemoveId && !removePayment.isPending && removePayment.mutate(confirmRemoveId)}
+          title={t("confirm.removeRent.title")}
+          visible={confirmRemoveId !== null}
+        />
         <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
       </RefreshableScrollView>
     </Screen>

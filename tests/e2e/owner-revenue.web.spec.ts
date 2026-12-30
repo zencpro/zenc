@@ -118,7 +118,7 @@ test("the owner records and removes a chair rent payment", async ({ page }) => {
 
   await page.getByTestId("rent-remove-pay-1").click();
   expect(calls.remove).toBeUndefined();
-  await page.getByTestId("rent-remove-pay-1").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect(page.getByTestId("rent-payment-pay-1")).toHaveCount(0);
   expect(calls.remove).toEqual({ payment_id: "pay-1" });
 });

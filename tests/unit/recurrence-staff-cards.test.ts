@@ -1,5 +1,5 @@
 import React from "react";
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
 import { CancellationCard } from "../../src/features/recurrence/CancellationCard";
 import { RequestCard } from "../../src/features/recurrence/RequestCard";
@@ -26,6 +26,20 @@ describe("RequestCard", () => {
     expect(view.getByText("Regular price")).toBeTruthy();
     expect(view.queryByText(/per session/)).toBeNull();
   });
+
+  it("confirms before rejecting a request and does not call onDecide on cancel", async () => {
+    const onDecide = jest.fn();
+    const view = await render(React.createElement(RequestCard, { busy: false, onDecide, request }));
+
+    await fireEvent.press(view.getByTestId("request-reject-rq1"));
+    expect(onDecide).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId("confirm-dialog-cancel"));
+    expect(onDecide).not.toHaveBeenCalled();
+
+    await fireEvent.press(view.getByTestId("request-reject-rq1"));
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
+    expect(onDecide).toHaveBeenCalledWith(false);
+  });
 });
 
 describe("CancellationCard", () => {
@@ -36,5 +50,19 @@ describe("CancellationCard", () => {
     expect(view.getByText("Ana Souza")).toBeTruthy();
     expect(view.getByText("Rafael Souza")).toBeTruthy();
     expect(view.queryByTestId("plan-amount")).toBeNull();
+  });
+
+  it("confirms before accepting a cancellation and does not call onDecide on cancel", async () => {
+    const onDecide = jest.fn();
+    const view = await render(React.createElement(CancellationCard, { busy: false, onDecide, request: { professionalName: "Rafael Souza", customerName: "Ana Souza", customerPhone: null, requestedAt: "2026-10-20T10:00:00Z", seriesId: "s1", serviceName: "Corte masculino", weeks: 1 } }));
+
+    await fireEvent.press(view.getByTestId("cancellation-accept-s1"));
+    expect(onDecide).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId("confirm-dialog-cancel"));
+    expect(onDecide).not.toHaveBeenCalled();
+
+    await fireEvent.press(view.getByTestId("cancellation-accept-s1"));
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
+    expect(onDecide).toHaveBeenCalledWith(true);
   });
 });
