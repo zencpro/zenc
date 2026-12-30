@@ -33,6 +33,7 @@ const KEEP = [
   "app/(owner)/packages.tsx",
   "app/(owner)/recurrence-conflicts.tsx",
   "app/(professional)/earnings.tsx",
+  "app/(professional)/my-profile/compensation.tsx",
   "app/(professional)/clients/index.tsx",
   "src/features/packages/PackageDetailScreen.tsx",
   "src/features/packages/customer/CustomerPackageScreen.tsx",
@@ -50,7 +51,6 @@ const REMOVED = [
   "app/(professional)/my-profile/availability.tsx",
   "app/(professional)/my-profile/recurrence.tsx",
   "app/(professional)/my-profile/services.tsx",
-  "app/(professional)/my-profile/compensation.tsx",
   "app/(professional)/clients/[id].tsx",
 ];
 

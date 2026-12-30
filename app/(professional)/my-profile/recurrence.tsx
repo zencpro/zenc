@@ -7,12 +7,14 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ConfirmDialog } from "../../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../../src/components/domain/Toast";
 import { Button } from "../../../src/components/ui/Button";
 import { Card } from "../../../src/components/ui/Card";
 import { Screen } from "../../../src/components/ui/Screen";
+import { invalidateAgendaEffects } from "../../../src/features/appointments/agenda-query-keys";
 import { getMyProfessionalProfile } from "../../../src/features/professionals/api";
 import { endRecurrenceSeries, listMyRecurrenceSeries } from "../../../src/features/recurrence/api";
 import type { MyRecurrenceSeries } from "../../../src/features/recurrence/api";
@@ -25,6 +27,7 @@ import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
 import { formatDateNumeric } from "../../../src/lib/i18n/format";
 import { useBack } from "../../../src/lib/navigation/use-back";
+import { useConfirmation } from "../../../src/lib/use-confirmation";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 
 export default function ProfessionalRecurrenceScreen() {
@@ -34,7 +37,6 @@ export default function ProfessionalRecurrenceScreen() {
   const { profile, supabase } = useSupabaseSession();
   const router = useRouter();
   const language = useLanguage();
-  const [ending, setEnding] = useState<MyRecurrenceSeries | null>(null);
   const { created } = useLocalSearchParams<{ created?: string }>();
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   // Coming back from the manual recurrence steps after creating the plan: confirm it here, once.
@@ -61,7 +63,7 @@ export default function ProfessionalRecurrenceScreen() {
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("recurrence.decideError")), variant: "error" }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["professional-recurrence-requests"] });
-      void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
+      invalidateAgendaEffects(queryClient);
     },
   });
 
@@ -71,14 +73,14 @@ export default function ProfessionalRecurrenceScreen() {
   const endPlan = useMutation({
     mutationFn: (seriesId: string) => endRecurrenceSeries(supabase, seriesId),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("recurrence.decideError")), variant: "error" }),
-    onSettled: () => setEnding(null),
     onSuccess: () => {
       setFeedback({ message: t("recurrence.planEnded"), variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["professional-recurrence-series"] });
       void queryClient.invalidateQueries({ queryKey: ["professional-recurrence-cancellations"] });
-      void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
+      invalidateAgendaEffects(queryClient);
     },
   });
+  const ending = useConfirmation<MyRecurrenceSeries>(endPlan.isPending);
 
   const decideCancel = useMutation({
     mutationFn: (input: { accept: boolean; seriesId: string }) => decideSeriesCancellation(supabase, input.seriesId, input.accept),
@@ -86,7 +88,7 @@ export default function ProfessionalRecurrenceScreen() {
     onSuccess: (_data, input) => {
       setFeedback({ message: t(input.accept ? "recurrence.cancellationAccepted" : "recurrence.cancellationDeclined"), variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["professional-recurrence-cancellations"] });
-      void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
+      invalidateAgendaEffects(queryClient);
     },
   });
 
@@ -96,25 +98,28 @@ export default function ProfessionalRecurrenceScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.hub.menu.recurrence")} />
+            {professional.error ? <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} testID="recurrence-profile-retry" /> : null}
             {requests.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {requests.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(requests.error, t, t("recurrence.decideError"))}</Text> : null}
-            {requests.data && requests.data.length === 0 && (cancellations.data ?? []).length === 0 ? <EmptyState title={t("recurrence.noRequests")} /> : null}
+            {requests.error ? <ErrorRetry message={errorMessage(requests.error, t, t("loadFailed.planRequests"))} onRetry={() => void requests.refetch()} testID="recurrence-requests-retry" /> : null}
+            {!professional.error && !requests.error && !cancellations.error && !plans.error && requests.data && cancellations.data && plans.data && requests.data.length === 0 && cancellations.data.length === 0 && activePlans.length === 0 ? <EmptyState title={t("recurrence.noRequests")} /> : null}
             {(requests.data ?? []).map((request) => (
               <RequestCard busy={decide.isPending} key={request.id} onDecide={(accept) => decide.mutate({ accept, id: request.id })} request={request} />
             ))}
-            {(cancellations.data ?? []).length > 0 ? (
+            {(cancellations.data ?? []).length > 0 || Boolean(cancellations.error) ? (
               <View className="gap-3">
                 <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.cancellationTitle")}</Text>
+                {cancellations.error ? <ErrorRetry message={errorMessage(cancellations.error, t, t("loadFailed.planCancellations"))} onRetry={() => void cancellations.refetch()} testID="recurrence-cancellations-retry" /> : null}
                 {(cancellations.data ?? []).map((request) => (
                   <CancellationCard busy={decideCancel.isPending} key={request.seriesId} onDecide={(accept) => decideCancel.mutate({ accept, seriesId: request.seriesId })} request={request} />
                 ))}
               </View>
             ) : null}
 
-            {activePlans.length > 0 ? (
+            {activePlans.length > 0 || Boolean(plans.error) ? (
               <View className="gap-3">
                 <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.myPlansTitle")}</Text>
-                <Text className="text-sm font-sans text-neutral-600">{t("recurrence.noEnd")}</Text>
+                {plans.error ? <ErrorRetry message={errorMessage(plans.error, t, t("loadFailed.plans"))} onRetry={() => void plans.refetch()} testID="recurrence-plans-retry" /> : null}
+                {activePlans.length > 0 ? <Text className="text-sm font-sans text-neutral-600">{t("recurrence.noEnd")}</Text> : null}
                 {activePlans.map((plan) => (
                   <Card key={plan.id} testID={`my-series-${plan.id}`} variant="outlined">
                     <View className="gap-2">
@@ -122,7 +127,7 @@ export default function ProfessionalRecurrenceScreen() {
                       <Text className="text-sm font-sans text-neutral-700">{plan.customerName}</Text>
                       <Text className="text-sm font-sans text-neutral-700" style={{ fontVariant: ["tabular-nums"] }}>{t("recurrence.startsOn", { date: formatDateNumeric(plan.localStartDate, language) })} · {plan.localStartTime}</Text>
                       <View className="flex-row">
-                        <Button disabled={endPlan.isPending} label={t("recurrence.endPlan")} onPress={() => setEnding(plan)} size="sm" testID={`my-series-end-${plan.id}`} variant="outline" />
+                        <Button disabled={endPlan.isPending} label={t("recurrence.endPlan")} onPress={() => ending.ask(plan)} size="sm" testID={`my-series-end-${plan.id}`} variant="outline" />
                       </View>
                     </View>
                   </Card>
@@ -136,10 +141,10 @@ export default function ProfessionalRecurrenceScreen() {
               busy={endPlan.isPending}
               cancelLabel={t("common.cancel")}
               confirmLabel={t("recurrence.endPlan")}
-              onCancel={() => setEnding(null)}
-              onConfirm={() => ending && endPlan.mutate(ending.id)}
+              onCancel={ending.cancel}
+              onConfirm={() => ending.confirm((plan) => endPlan.mutate(plan.id))}
               title={t("recurrence.endPlanTitle")}
-              visible={ending !== null}
+              visible={ending.target !== null}
             />
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>

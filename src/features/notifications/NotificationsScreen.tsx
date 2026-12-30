@@ -7,6 +7,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { EmptyState } from "../../components/domain/EmptyState";
+import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { NotificationActionSheet } from "../../components/domain/NotificationActionSheet";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
@@ -23,6 +24,7 @@ import { formatDateNumeric } from "../../lib/i18n/format";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { formatDayMonth } from "../payouts/format";
 import { useBack } from "../../lib/navigation/use-back";
+import { useConfirmation } from "../../lib/use-confirmation";
 import { useRefreshAll } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { useCurrentShop } from "../shops/CurrentShopProvider";
@@ -52,18 +54,15 @@ export default function NotificationsScreen() {
   };
   // Specific ids need no shop; "all" is the staff's current business, or everything for a customer.
   const read = useMutation({ mutationFn: (ids?: string[]) => markRead(supabase, ids, ids ? undefined : shopId ?? undefined), onSuccess: refresh });
-  const [confirmAll, setConfirmAll] = useState(false);
   const [target, setTarget] = useState<InboxItem | null>(null);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const remove = useMutation({
     mutationFn: (ids?: string[]) => deleteNotifications(supabase, ids, ids ? undefined : shopId ?? undefined),
     onError: () => setDeleteFailed(true),
-    onSettled: () => {
-      setConfirmAll(false);
-      setTarget(null);
-    },
+    onSettled: () => setTarget(null),
     onSuccess: refresh,
   });
+  const clearing = useConfirmation<true>(remove.isPending);
   const unread = (items.data ?? []).filter((item) => !item.readAt);
 
   const open = (item: InboxItem) => {
@@ -87,7 +86,7 @@ export default function NotificationsScreen() {
               backLabel={t("common.back")}
               onBack={back}
               right={items.data && items.data.length > 0 ? (
-                <Pressable accessibilityLabel={t("notifications.clearAll")} accessibilityRole="button" className="h-11 w-11 items-center justify-center" hitSlop={8} onPress={() => setConfirmAll(true)} testID="notifications-clear">
+                <Pressable accessibilityLabel={t("notifications.clearAll")} accessibilityRole="button" className="h-11 w-11 items-center justify-center" hitSlop={8} onPress={() => clearing.ask(true)} testID="notifications-clear">
                   <X color={colors.ink} size={24} />
                 </Pressable>
               ) : null}
@@ -97,8 +96,8 @@ export default function NotificationsScreen() {
               <Button disabled={read.isPending} label={t("notifications.markAllRead")} onPress={() => read.mutate(undefined)} size="sm" testID="notifications-read-all" variant="outline" />
             ) : null}
             {items.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
-            {items.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(items.error, t, t("notifications.loadError"))}</Text> : null}
-            {items.data && items.data.length === 0 ? <EmptyState title={t("notifications.empty")} /> : null}
+            {items.error ? <ErrorRetry message={errorMessage(items.error, t, t("notifications.loadError"))} onRetry={() => void items.refetch()} testID="notifications-retry" /> : null}
+            {!items.error && items.data && items.data.length === 0 ? <EmptyState title={t("notifications.empty")} /> : null}
             {(items.data ?? []).map((item) => {
               const text = inboxText(item.kind, item.params.priceOnRequest);
 
@@ -134,10 +133,10 @@ export default function NotificationsScreen() {
               busy={remove.isPending}
               cancelLabel={t("common.cancel")}
               confirmLabel={t("notifications.clearAllConfirm")}
-              onCancel={() => setConfirmAll(false)}
-              onConfirm={() => remove.mutate(undefined)}
+              onCancel={clearing.cancel}
+              onConfirm={() => clearing.confirm(() => remove.mutate(undefined))}
               title={t("notifications.clearAll")}
-              visible={confirmAll}
+              visible={clearing.target !== null}
             />
             <NotificationActionSheet busy={remove.isPending} deleteLabel={t("notifications.deleteOne")} onClose={() => setTarget(null)} onDelete={() => target && remove.mutate([target.id])} visible={target !== null} />
             <Toast message={t("notifications.deleteError")} onDismiss={() => setDeleteFailed(false)} variant="error" visible={deleteFailed} />

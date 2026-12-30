@@ -3,8 +3,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { EmptyState } from "../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { Toast } from "../../src/components/domain/Toast";
 import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { deleteProfessionalPayout, getPayoutOverview, listProfessionalPayouts, recordProfessionalPayout } from "../../src/features/payouts/api";
@@ -63,14 +66,14 @@ export default function OwnerPayoutsScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("payouts.title")} />
-            {feedback ? <Text className={`text-sm font-sans ${feedback.variant === "error" ? "text-danger-500" : "text-success-500"}`} testID="payouts-feedback">{feedback.message}</Text> : null}
             {overview.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
-            {overview.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(overview.error, t, t("payouts.empty"))}</Text> : null}
-            {overview.data?.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("payouts.empty")}</Text> : null}
+            {overview.error ? <ErrorRetry message={errorMessage(overview.error, t, t("loadFailed.payouts"))} onRetry={() => void overview.refetch()} testID="payouts-retry" /> : null}
+            {!overview.error && overview.data?.length === 0 ? <EmptyState title={t("payouts.empty")} /> : null}
             {overview.data?.map((item) => <PayoutCard item={item} key={item.professionalId} onPay={() => setPaying(item)} />)}
             <PayoutSheet busy={record.isPending} item={paying} onClose={() => setPaying(null)} onSubmit={(input) => paying && record.mutate({ ...input, professionalId: paying.professionalId })} today={today} />
             <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("payouts.history")}</Text>
-            <PayoutHistory items={history.data ?? []} onDelete={(id) => remove.mutate(id)} />
+            {history.error ? <ErrorRetry message={errorMessage(history.error, t, t("loadFailed.payoutHistory"))} onRetry={() => void history.refetch()} testID="payouts-history-retry" /> : history.data ? <PayoutHistory busy={remove.isPending} items={history.data} onDelete={(id) => remove.mutate(id)} /> : null}
+            <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>
       </RefreshableScrollView>

@@ -31,6 +31,7 @@ async function mockStaffRest(page: Page, role: "professional" | "owner") {
     if (path.endsWith("/shops")) return json(route, [{ id: shopId }]);
     if (path.endsWith("/rpc/list_recurrence_requests")) return json(route, []);
     if (path.endsWith("/rpc/list_recurrence_cancellations")) return json(route, cancellations);
+    if (path.endsWith("/rpc/list_my_recurrence_series")) return json(route, []);
     if (path.endsWith("/rpc/decide_series_cancellation")) {
       calls.decide = route.request().postDataJSON();
       cancellations = [];
@@ -69,6 +70,7 @@ for (const role of ["owner", "professional"] as const) {
     await expect(page.getByText("No pending requests.")).toHaveCount(0);
 
     await page.getByTestId("cancellation-accept-series-1").click();
+    await page.getByTestId("confirm-dialog-confirm").click();
     await expect.poll(() => calls.decide).toEqual({ accept: true, target_series_id: "series-1" });
     await expect(page.getByTestId("cancellation-series-1")).toHaveCount(0);
     await expect(page.getByText("Plan cancelled.")).toBeVisible();
