@@ -41,7 +41,7 @@ export function SetupTeamStep({ done, onChanged, professionals }: { done: boolea
             {lacks.includes("hours") ? <Text className="text-xs font-sans text-neutral-600">{t("setup.team.lacksHours")}</Text> : null}
             {lacks.includes("services") ? <Text className="text-xs font-sans text-neutral-600">{t("setup.team.lacksServices")}</Text> : null}
             {lacks.includes("hours") ? <Button label={t("setup.team.addHours")} onPress={() => router.push({ params: { ...FROM_SETUP, professional: professional.id }, pathname: "/schedule" })} size="sm" variant="outline" /> : null}
-            {lacks.includes("services") ? <Button label={t("setup.team.addServices")} onPress={() => router.push({ params: { ...FROM_SETUP, id: professional.id }, pathname: "/professional-profile" })} size="sm" variant="outline" /> : null}
+            {lacks.includes("services") ? <Button label={t("setup.team.addServices")} onPress={() => router.push({ params: { ...FROM_SETUP, id: professional.id, section: "services" }, pathname: "/professional-profile" })} size="sm" variant="outline" /> : null}
           </View>
         );
       })}

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -29,7 +30,11 @@ export default function OwnerProfessionalProfileScreen() {
   const back = useBack();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `section=services`: opened by a "Choose services" button, so the long profile starts at the services.
+  const { id, section } = useLocalSearchParams<{ id: string; section?: string }>();
+  const scrollRef = useRef<ComponentRef<typeof KeyboardAwareScrollView>>(null);
+  const [services, setServices] = useState<{ id: string; y: number } | null>(null);
+  const servicesY = services?.id === id ? services.y : null;
   const { professionals } = useOwnerProfessionals();
   const professional = professionals.data?.list.find((candidate) => candidate.id === id) ?? null;
   const signedIn = professional ? Boolean(professionals.data?.signedIn[professional.id]) : false;
@@ -37,6 +42,12 @@ export default function OwnerProfessionalProfileScreen() {
   const [name, setName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const notify = (message: string, variant: "error" | "success") => setFeedback({ message, variant });
+  // The services load after the screen: it keeps scrolling to them as the page grows, until the first touch.
+  const [pageHeight, setPageHeight] = useState(0);
+  const touched = useRef<string | null>(null);
+  useEffect(() => {
+    if (section === "services" && servicesY !== null && touched.current !== id) scrollRef.current?.scrollTo({ animated: false, y: servicesY });
+  }, [id, pageHeight, section, servicesY]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
 
   useEffect(() => setName(professional?.name ?? ""), [professional?.name]);
@@ -80,8 +91,8 @@ export default function OwnerProfessionalProfileScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
-        <View className="items-center p-5">
+      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled" onContentSizeChange={(_, height) => setPageHeight(height)} ref={scrollRef}>
+        <View className="items-center p-5" onStartShouldSetResponderCapture={() => { touched.current = id; return false; }}>
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.professionals.profileTitle")} />
             {professionals.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
@@ -124,7 +135,10 @@ export default function OwnerProfessionalProfileScreen() {
                 {professional.userId && signedIn && professional.active ? <TeamAccess onRemoved={back} professionalId={professional.id} userId={professional.userId} /> : null}
 
                 <CompensationEditor professional={professional} onFeedback={notify} />
-                <ProfessionalServicesEditor professional={professional} onFeedback={notify} />
+                {/* Only the first position counts: opening an editor above must not move the screen. */}
+                <View onLayout={({ nativeEvent }) => { const { y } = nativeEvent.layout; setServices((at) => (at?.id === id ? at : { id, y })); }}>
+                  <ProfessionalServicesEditor professional={professional} onFeedback={notify} />
+                </View>
 
                 <Button
                   disabled={toggle.isPending}

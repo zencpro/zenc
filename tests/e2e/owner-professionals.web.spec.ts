@@ -329,3 +329,33 @@ test("the owner puts a professional on a fixed salary with a percent on top", as
   });
   await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
 });
+
+test("a \"Choose services\" button opens the profile at the services; opened normally it starts at the top", async ({ page }) => {
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await page.setViewportSize({ height: 700, width: 390 });
+
+  await page.goto("/professional-profile?id=b2");
+  await expect(page.getByText("Bruno Chair").last()).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Services and prices" })).not.toBeInViewport();
+
+  // The list arrives late, as on a real network: the page is too short to reach the services at first.
+  await page.route("**/rest/v1/services*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await json(route, Array.from({ length: 6 }, (_, index) => ({ active: true, archived_at: null, category_id: null, description: null, duration_minutes: 30, id: `s${index}`, name: `Service ${index}`, price_cents: 5000, price_on_request: false, shop_id: shop })));
+  });
+  await page.route("**/rest/v1/professional_services*", (route) => json(route, []));
+  await page.goto("/professional-profile?id=b2&section=services");
+  await expect(page.getByText("Service 5")).toBeAttached();
+  await expect.poll(async () => (await page.getByRole("heading", { name: "Services and prices" }).boundingBox())!.y).toBeLessThan(80);
+
+  // Opening the pay editor above, by hand, does not pull the screen back to the services.
+  const edit = page.getByTestId("professional-comp-edit");
+  await edit.scrollIntoViewIfNeeded();
+  const pay = page.getByRole("heading", { name: "Compensation" });
+  const before = (await pay.boundingBox())!.y;
+  await edit.click();
+  await expect(edit).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(Math.abs((await pay.boundingBox())!.y - before)).toBeLessThan(5);
+});

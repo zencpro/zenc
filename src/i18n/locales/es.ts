@@ -1417,6 +1417,7 @@ export const es: DeepStringRecord<typeof en> = {
       ACCOUNT_DELETION_BLOCKED:
         "Cancela tus citas futuras (o habla con el establecimiento sobre tu agenda recurrente) antes de eliminar tu cuenta.",
       ACCOUNT_REQUEST_FAILED: "Algo salió mal. Inténtalo de nuevo.",
+      SESSION_ENDED: "Tu sesión terminó. Cierra sesión y vuelve a entrar.",
       AGENDA_INVALID_RANGE: "Elige un rango de agenda válido.",
       APPOINTMENT_FORBIDDEN: "No puedes cambiar esta cita.",
       APPOINTMENT_LIFECYCLE_LOCKED: "Las citas solo se pueden cambiar con al menos 90 minutos de antelación.",

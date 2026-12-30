@@ -75,7 +75,8 @@ export async function deleteMyAccount(supabase: Pick<SupabaseClient, "functions"
     return;
   }
 
-  const context = (error as { context?: { json?: () => Promise<{ code?: string }> } }).context;
+  const context = (error as { context?: { json?: () => Promise<{ code?: string }>; status?: number } }).context;
+  if (context?.status === 401) throw new DomainError("SESSION_ENDED", "Your session has ended.");
   const body = await context?.json?.().catch(() => null);
 
   throw body?.code === "ACCOUNT_DELETION_BLOCKED"

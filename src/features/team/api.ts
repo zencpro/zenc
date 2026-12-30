@@ -59,6 +59,7 @@ export async function inviteError(error: unknown): Promise<DomainError> {
   const code = (await context?.json?.().catch(() => null))?.code;
 
   if (code?.startsWith("TEAM_")) return new DomainError(code as DomainErrorCode, code);
+  if (context?.status === 401) return new DomainError("SESSION_ENDED", "Your session has ended.");
   if (context?.status === 409) return new DomainError("PROFESSIONAL_INVITE_CONFLICT", "This professional already has an account or the email is in use.");
   if (context?.status === 403) return new DomainError("BOOKING_FORBIDDEN", "You cannot create this appointment.");
   if (context?.status === 429) return new DomainError("PROFESSIONAL_INVITE_RATE_LIMITED", "Too many e-mails sent right now. Try again in a few minutes.");

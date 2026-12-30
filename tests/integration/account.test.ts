@@ -88,6 +88,13 @@ describe("account api", () => {
       .rejects.toMatchObject({ code: "ACCOUNT_DELETION_BLOCKED" });
   });
 
+  it("deleteMyAccount says the session ended when the function no longer knows the caller", async () => {
+    const error = { context: { json: async () => ({ code: "UNAUTHENTICATED" }), status: 401 } };
+    const invoke = jest.fn().mockResolvedValue({ data: null, error });
+
+    await expect(deleteMyAccount({ functions: { invoke } } as never)).rejects.toMatchObject({ code: "SESSION_ENDED" });
+  });
+
   it("deleteMyAccount maps unknown failures to ACCOUNT_REQUEST_FAILED", async () => {
     const invoke = jest.fn().mockResolvedValue({ data: null, error: new Error("boom") });
 

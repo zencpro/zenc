@@ -218,6 +218,7 @@ describe("invite-professional client", () => {
   });
 
   it.each([
+    [401, "SESSION_ENDED"],
     [409, "PROFESSIONAL_INVITE_CONFLICT"],
     [403, "BOOKING_FORBIDDEN"],
     [429, "PROFESSIONAL_INVITE_RATE_LIMITED"],
