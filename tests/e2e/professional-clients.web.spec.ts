@@ -334,3 +334,18 @@ test("a customer who is not the professional's yet: offers to book, and Back ret
   await expect(page).toHaveURL(/\/clients\/new$/);
   await expect(page.getByTestId("client-new-name")).toHaveValue("Joana Nova");
 });
+
+test("a record that does not open says so at once, asking the server only once", async ({ page }) => {
+  let asked = 0;
+
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page, async (route, url) => {
+    if (!url.pathname.endsWith("/rpc/get_my_customer")) return;
+    asked += 1;
+    return route.fulfill({ body: JSON.stringify({ code: "P0007", message: "CUSTOMER_UNAVAILABLE" }), contentType: "application/json", status: 500 }).then(() => true);
+  });
+
+  await page.goto("/clients/c9");
+  await expect(page.getByTestId("client-not-found")).toBeVisible();
+  expect(asked).toBe(1);
+});
