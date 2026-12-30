@@ -1,7 +1,7 @@
 # Block 2 Design — Actions, Warnings, Feedback & Agenda Day Picker
 
 Date: 2026-12-30
-Status: reviewed by the orchestrator, waiting for the product owner. No code changed.
+Status: APPROVED by the product owner on 2026-12-30. Section 0 wins.
 Model: `docs/superpowers/specs/2026-12-30-clients-screens-design.md`
 Audit findings covered: P10, P11, P12, P13, P14, P15, P16, P17, P18, P31, P33, P34 (errors only), P36, P39 (empty states only), P41, P45, P46, P48, P50 (rent removal + invalid date note), P51, P52a, C1, C6, C7, C8.
 
@@ -27,6 +27,11 @@ Audit findings covered: P10, P11, P12, P13, P14, P15, P16, P17, P18, P31, P33, P
    id. Both files, and `recurrence-conflicts.tsx`, are in scope.
 6. The latest `reschedule_appointment` is in `0117_customer_links.sql:638`, not 0111. It accepts the owner (checked in the database).
 7. Settled: Q2 yes (the rule was already decided); Q4 as recommended (no dialog for one notification; yes for reopening a date); Q5 yes.
+9. **Product owner's decisions (2026-12-30), after an interactive mock-up.** Order on both agendas: "Agendar", (owner: Dia / Semana / Mês), the STRIP of
+   days, and BELOW it the date box, exactly today's `DateField` box with the arrows inside. No "Hoje" beside the box: a small centred text button
+   "Voltar para hoje" below the box, only when another day is selected (en "Back to today", es "Volver a hoy"). The selected day is always scrolled to
+   the middle of the strip, smoothly; scrolling the strip alone does not change the day; with a mouse the strip can be dragged. This replaces the
+   drawings and the "Hoje" pill in section 6. "Minha agenda" of the owner shows "Agendar" (Q1 yes).
 8. A failed load of the dots never hides the agenda: the strip stays, without dots, and nothing red appears; only a failed LIST shows `ErrorRetry`.
 
 ## 1. Goal & Out of Scope
