@@ -8,9 +8,9 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { Screen } from "../../src/components/ui/Screen";
-import { Wordmark } from "../../src/components/domain/Wordmark";
 import { signInWithPassword } from "../../src/features/auth/api";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
+import { HubLogo } from "../../src/features/shops/HubLogo";
 import { SelfBookingOffBusiness } from "../../src/features/shops/SelfBookingOff";
 import { useOpenHub } from "../../src/features/shops/use-open-hub";
 import { errorMessage } from "../../src/i18n/errors";
@@ -58,7 +58,7 @@ export default function LoginScreen() {
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <Wordmark />
+            <HubLogo className="self-center" />
             {shop?.ready && shop.selfBooking === false ? <SelfBookingOffBusiness /> : null}
             <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{t("auth.login.title")}</Text>
             <Text className="text-base font-sans text-neutral-600">{closedShop ? `${t("shopGate.bareTitle")}. ${t("shopGate.staffLoginHint")}` : t("auth.login.subtitle")}</Text>
