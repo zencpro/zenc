@@ -309,3 +309,28 @@ test("saving on /clients/new replaces the form with the record, Back keeps list 
   await expect(page.getByTestId("client-row-c1")).toHaveCount(0);
   await expect(page.getByTestId("client-row-c2")).toBeVisible();
 });
+
+test("a customer who is not the professional's yet: offers to book, and Back returns to the filled form", async ({ page }) => {
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page, async (route, url) => {
+    if (url.pathname.endsWith("/rpc/list_my_customers")) return json(route, clientRows).then(() => true);
+    if (url.pathname.endsWith("/rpc/lookup_contact")) return json(route, { status: "none" }).then(() => true);
+    if (url.pathname.endsWith("/rpc/find_customers_by_name")) return json(route, [{ full_name: "Joana Nova", id: "c9", phone: "•••• 0001" }]).then(() => true);
+    if (url.pathname.endsWith("/rpc/get_my_customer")) return route.fulfill({ body: JSON.stringify({ code: "P0007", message: "CUSTOMER_UNAVAILABLE" }), contentType: "application/json", status: 400 }).then(() => true);
+  });
+
+  await page.goto("/clients");
+  await page.getByTestId("fab-add").click();
+  await page.getByTestId("client-new-name").fill("Joana Nova");
+  await page.getByTestId("client-new-customer-continue").click();
+  await page.getByTestId("duplicate-use-c9").click();
+  await expect(page.getByTestId("confirm-dialog")).toContainText("Joana Nova is not your customer yet");
+  await page.getByTestId("confirm-dialog-confirm").click();
+  await expect(page).toHaveURL(/\/professional-book\?/);
+  expect(page.url().toLowerCase()).not.toContain("joana");
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
+  await expect(page).toHaveURL(/\/clients\/new$/);
+  await expect(page.getByTestId("client-new-name")).toHaveValue("Joana Nova");
+});

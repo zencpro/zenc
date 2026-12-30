@@ -40,6 +40,8 @@ export const en = {
     activateTitle: "Reactivate customer?",
     add: "New customer",
     deactivateBody: "They will no longer appear for new bookings. History is kept.",
+    notMineTitle: "{{name}} is not your customer yet",
+    notMineBody: "They are already registered at the business. You can open their record after the first booking with you.",
     deactivateTitle: "Deactivate customer?",
     empty: "No customers yet.",
     noEmailHint: "Without an email, the customer only sees the appointments in the app if their account has the same phone number.",

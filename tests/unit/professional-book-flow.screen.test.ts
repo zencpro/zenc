@@ -4,6 +4,7 @@ import React from "react";
 
 import ProfessionalBookScreen from "../../app/(professional)/professional-book";
 import { bookAsProfessional, professionalFindOrCreateCustomer } from "../../src/features/appointments/professional-booking";
+import { getMyClient } from "../../src/features/clients/api";
 import { findCustomersByName } from "../../src/features/customers/api";
 import { getMyProfessionalProfile, listMyProfessionalServices } from "../../src/features/professionals/api";
 import i18n from "../../src/i18n";
@@ -340,6 +341,22 @@ describe("the professional's stepped booking", () => {
       await fireEvent.press(view.getByTestId("professional-book-confirm"));
 
       await waitFor(() => expect(bookAsProfessional).toHaveBeenCalledWith({}, expect.objectContaining({ customer: { id: "c9" } })));
+    });
+
+    it("somebody who is not a client yet: the review shows the name handed over in memory, without asking for the record", async () => {
+      mockParams = { customerId: "c8", from: "new-client" };
+      jest.mocked(getMyClient).mockClear();
+      const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { retry: false } } });
+      client.setQueryData(["picked-customer-name", "c8"], "Joana Colega");
+      const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(ProfessionalBookScreen)));
+
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      await fireEvent.press(view.getByTestId("stub-date"));
+      await fireEvent.press(view.getByTestId("stub-time"));
+      await waitFor(() => expect(view.getByText("Joana Colega")).toBeTruthy());
+      expect(getMyClient).not.toHaveBeenCalled();
+      client.clear();
     });
 
     it("a conflict on the tapped slot shows why and opens the date step", async () => {

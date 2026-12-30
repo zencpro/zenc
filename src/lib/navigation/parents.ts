@@ -76,7 +76,7 @@ export const ROUTE_PARENTS: Record<string, Parent> = {
   "/move-appointment": "/my-agenda",
   "/professional-package-detail": "/clients",
   "/professional-book-type": "/my-agenda",
-  "/professional-book": fromType(professionalTypeHref, (params) => (text(params.customerId) ? `/clients/${text(params.customerId)}` : "/my-agenda")),
+  "/professional-book": fromType(professionalTypeHref, (params) => (params.from === "new-client" ? "/clients/new" : text(params.customerId) ? `/clients/${text(params.customerId)}` : "/my-agenda")),
   "/professional-package-sell": fromType(professionalTypeHref, (params) => (text(params.customerId) ? `/clients/${text(params.customerId)}` : "/clients")),
   "/professional-package-book": (params) => (text(params.id) ? `/professional-package-detail?id=${text(params.id)}` : "/professional-package-detail"),
   "/professional-notifications": "/my-agenda",

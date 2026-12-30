@@ -64,7 +64,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const step = trail[trail.length - 1];
   const today = formatInstantInShopTime(new Date()).localDate;
   const [addingCustomer, setAddingCustomer] = useState(false);
-  const [customer, setCustomer] = useState<PickedCustomer | null>(presets.customerId ? { id: presets.customerId, name: "" } : null);
+  const [customer, setCustomer] = useState<PickedCustomer | null>(presets.customerId ? { id: presets.customerId, name: queryClient.getQueryData<string>(["picked-customer-name", presets.customerId]) ?? "" } : null);
   const [professionalServiceId, setProfessionalServiceId] = useState<string | null>(null);
   const [localDate, setLocalDate] = useState(presets.localDate ?? today);
   const [startsAt, setStartsAt] = useState<string | null>(presets.startsAt);
@@ -82,7 +82,7 @@ function BookSteps({ onDone }: { onDone: () => void }) {
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
   const services = useQuery({ queryFn: () => listMyProfessionalServices(supabase), queryKey: ["my-professional-services"] });
   const categories = useServiceCategories(professional.data?.shopId);
-  const client = useQuery({ enabled: presets.customerId !== null, queryFn: () => getMyClient(supabase, presets.customerId ?? ""), queryKey: ["my-client", presets.customerId] });
+  const client = useQuery({ enabled: presets.customerId !== null && !customer?.name, queryFn: () => getMyClient(supabase, presets.customerId ?? ""), queryKey: ["my-client", presets.customerId] });
   // At a tapped slot only the services that end before the next appointment are offered.
   const assigned = (services.data ?? []).filter((service) => service.active);
   const activeServices = assigned.filter((service) => !slotPreset || !presets.startsAt || fitsBefore(presets.startsAt, presets.until, service.durationMinutes));

@@ -5,16 +5,18 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ConfirmDialog } from "../../../src/components/domain/ConfirmDialog";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { Card } from "../../../src/components/ui/Card";
 import { Screen } from "../../../src/components/ui/Screen";
 import { professionalFindOrCreateCustomer } from "../../../src/features/appointments/professional-booking";
+import { getMyClient } from "../../../src/features/clients/api";
 import { findCustomersByName } from "../../../src/features/customers/api";
 import { clearNewCustomerPrefill, peekNewCustomerPrefill } from "../../../src/features/customers/new-customer-prefill";
 import { NewCustomerForm } from "../../../src/features/customers/NewCustomerForm";
 import type { NewCustomer } from "../../../src/features/customers/NewCustomerForm";
 import { errorMessage } from "../../../src/i18n/errors";
-import { isPhoneRefusal } from "../../../src/lib/errors/domain-errors";
+import { DomainError, isPhoneRefusal } from "../../../src/lib/errors/domain-errors";
 import { useBack } from "../../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 
@@ -37,7 +39,26 @@ export default function NewClientScreen() {
     return () => { active = false; };
   }, [prefill]);
 
-  const openExisting = (customer: { id: string }) => router.push(`/clients/${customer.id}`);
+  // The name and contact lookups cover the whole business, but a record opens only for the professional's own customers: for the others, offer to book.
+  const [notMine, setNotMine] = useState<{ id: string; name: string } | null>(null);
+  const existing = useMutation({
+    mutationFn: (customer: { id: string; name: string }) => getMyClient(supabase, customer.id),
+    onError: (error, customer) => {
+      if (error instanceof DomainError && error.code === "CUSTOMER_UNAVAILABLE") setNotMine(customer);
+      else router.push(`/clients/${customer.id}`);
+    },
+    onSuccess: (_client, customer) => router.push(`/clients/${customer.id}`),
+  });
+  const openExisting = (customer: { id: string; name: string }) => {
+    if (!existing.isPending) existing.mutate(customer);
+  };
+  const bookNotMine = () => {
+    if (!notMine) return;
+    // The booking cannot read the name of somebody who is not a client yet: handed over in memory, never in the address.
+    queryClient.setQueryData(["picked-customer-name", notMine.id], notMine.name);
+    setNotMine(null);
+    router.push({ params: { customerId: notMine.id, from: "new-client" }, pathname: "/professional-book" });
+  };
   const create = useMutation({
     mutationFn: (input: NewCustomer) => professionalFindOrCreateCustomer(supabase, input),
     onError: () => {
@@ -63,11 +84,11 @@ export default function NewClientScreen() {
             <Card>
               <View className="gap-3">
                 <NewCustomerForm
-                  busy={create.isPending}
+                  busy={create.isPending || existing.isPending}
                   findByName={(name) => findCustomersByName(supabase, name)}
                   initial={prefill ?? undefined}
                   onCreate={submit}
-                  onUse={openExisting}
+                  onUse={(match) => openExisting({ id: match.id, name: match.fullName })}
                   onUseContact={openExisting}
                   shopId={null}
                   showHeading={false}
@@ -88,6 +109,16 @@ export default function NewClientScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
+      <ConfirmDialog
+        body={t("customers.notMineBody")}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("professional.clients.book")}
+        confirmVariant="dark"
+        onCancel={() => setNotMine(null)}
+        onConfirm={bookNotMine}
+        title={t("customers.notMineTitle", { name: notMine?.name ?? "" })}
+        visible={notMine !== null}
+      />
     </Screen>
   );
 }
