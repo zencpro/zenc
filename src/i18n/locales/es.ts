@@ -45,6 +45,7 @@ export const es: DeepStringRecord<typeof en> = {
     moreInfo: "Más información",
     priceOnRequest: "A convenir",
     searchPeople: "Nombre, teléfono o correo",
+    noCustomerMatch: "Ningún cliente coincide.",
     activate: "Activar",
     allDay: "todo el día",
     appName: "Zenc",

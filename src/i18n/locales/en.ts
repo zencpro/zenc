@@ -46,6 +46,7 @@ export const en = {
     moreInfo: "More information",
     priceOnRequest: "On request",
     searchPeople: "Name, phone or email",
+    noCustomerMatch: "No customer matches your search.",
     activate: "Activate",
     allDay: "all day",
     appName: "Zenc",

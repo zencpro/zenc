@@ -220,3 +220,18 @@ test("the recent history is a fixed-height scroll area, not a long list", async 
   expect(client).toBeLessThanOrEqual(260);
   expect(content).toBeGreaterThan(client);
 });
+
+test("searching an unknown number prefills the phone in the new client form", async ({ page }) => {
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page, async (route, url) => {
+    if (url.pathname.endsWith("/rpc/list_my_customers")) return json(route, []).then(() => true);
+    if (url.pathname.endsWith("/rpc/lookup_contact")) return json(route, { status: "none" }).then(() => true);
+  });
+
+  await page.goto("/clients");
+  await page.getByTestId("client-search").fill("11999990001");
+  await expect(page.getByText("No client matches your search.")).toBeVisible();
+
+  await page.getByTestId("client-new").click();
+  await expect(page.getByTestId("client-new-phone")).toHaveValue("(11) 99999-0001");
+});

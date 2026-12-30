@@ -17,7 +17,9 @@ import { SearchInput } from "../../src/components/ui/SearchInput";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { formatPhone } from "../../src/features/account/phone";
 import { listOwnerCustomers, setCustomerActive } from "../../src/features/customers/api";
+import { prefillFrom } from "../../src/features/customers/contact";
 import { matchesCustomerQuery } from "../../src/features/customers/match-customer";
+import { setNewCustomerPrefill } from "../../src/features/customers/new-customer-prefill";
 import type { Customer } from "../../src/features/customers/types";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
@@ -65,6 +67,7 @@ export default function OwnerCustomersScreen() {
     () => (customers.data ?? []).filter((customer: Customer) => matchesCustomerQuery(customer, search)),
     [customers.data, search],
   );
+  const noMatch = !loading && !loadError && shop.data !== null && customers.data !== undefined && search.trim() !== "" && shown.length === 0;
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -76,6 +79,7 @@ export default function OwnerCustomersScreen() {
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.customers.loadError"))}</Text> : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
+            {noMatch ? <EmptyState testID="customer-search-empty" title={t("common.noCustomerMatch")} /> : null}
 
             {shown.map((customer: Customer) => (
               <Card key={customer.id} testID={`owner-customer-${customer.id}`} variant="outlined">
@@ -98,7 +102,13 @@ export default function OwnerCustomersScreen() {
           </View>
         </View>
       </RefreshableScrollView>
-      <FabAdd label={t("owner.customers.add")} onPress={() => router.push("/customer-form")} />
+      <FabAdd
+        label={t("owner.customers.add")}
+        onPress={() => {
+          setNewCustomerPrefill(search.trim() ? prefillFrom(search) : null);
+          router.push("/customer-form");
+        }}
+      />
     </Screen>
   );
 }

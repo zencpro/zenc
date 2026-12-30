@@ -298,3 +298,18 @@ test("search ignores accents and word order, includes archived customers, and ke
   const clear = await page.getByTestId("customer-search-clear").boundingBox();
   expect(bar!.x + bar!.width - (clear!.x + clear!.width)).toBeGreaterThanOrEqual(12);
 });
+
+test("searching an unknown number shows nobody found and prefills the form without putting digits in the URL", async ({ page }) => {
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await page.route("**/rest/v1/rpc/lookup_contact", (route) => json(route, { status: "none" }));
+
+  await page.goto("/customers");
+  await page.getByTestId("customer-search").fill("11999990001");
+  await expect(page.getByTestId("customer-search-empty")).toBeVisible();
+
+  await page.getByTestId("fab-add").click();
+  await expect(page).toHaveURL(/\/customer-form/);
+  expect(page.url()).not.toMatch(/11999990001|99999|0001/);
+  await expect(page.getByTestId("customer-phone")).toHaveValue("(11) 99999-0001");
+});

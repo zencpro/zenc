@@ -22,6 +22,7 @@ import { useSupabaseSession } from "../../../src/providers/AppProviders";
 import { useRefreshAll } from "../../../src/lib/use-refresh";
 import { professionalFindOrCreateCustomer } from "../../../src/features/appointments/professional-booking";
 import { findCustomersByName } from "../../../src/features/customers/api";
+import { prefillFrom } from "../../../src/features/customers/contact";
 import { NewCustomerForm } from "../../../src/features/customers/NewCustomerForm";
 import type { NewCustomer } from "../../../src/features/customers/NewCustomerForm";
 
@@ -74,7 +75,7 @@ export default function ClientsScreen() {
           <View className="w-full max-w-[420px] gap-3">
             {adding ? (
               <>
-                <NewCustomerForm busy={create.isPending} findByName={(name) => findCustomersByName(supabase, name)} onCreate={(input) => create.mutate(input)} onUse={open} onUseContact={open} shopId={null} testIDPrefix="client-new" />
+                <NewCustomerForm busy={create.isPending} findByName={(name) => findCustomersByName(supabase, name)} initial={prefillFrom(search)} onCreate={(input) => create.mutate(input)} onUse={open} onUseContact={open} shopId={null} testIDPrefix="client-new" />
                 {create.error ? (
                   <>
                     <Text className="text-sm font-sans text-danger-500">{errorMessage(create.error, t, t("owner.appointmentForm.newCustomerError"))}</Text>
