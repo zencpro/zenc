@@ -88,7 +88,7 @@ test("a wrong current password is reported and nothing is changed", async ({ pag
   await page.route("**/auth/v1/token**", (route) =>
     json(route, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }, 400));
   await page.route("**/auth/v1/user", (route) => {
-    updated = true;
+    if (route.request().method() !== "GET") updated = true; // A GET only asks whether the session still exists.
     return json(route, authUser);
   });
 

@@ -4,7 +4,7 @@ import React from "react";
 import { AppState, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
-jest.mock("../../src/features/auth/api", () => ({ getCurrentProfile: jest.fn() }));
+jest.mock("../../src/features/auth/api", () => ({ getCurrentProfile: jest.fn(), isSessionOver: async () => false }));
 
 const mockStartAutoRefresh = jest.fn();
 const mockStopAutoRefresh = jest.fn();

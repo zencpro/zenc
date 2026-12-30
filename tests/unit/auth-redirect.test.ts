@@ -119,3 +119,19 @@ describe("pending booking return after login", () => {
     expect(resolveAuthRedirect({ pendingBookingHref: reviewHref, profileRole: "professional", segments: ["(auth)", "login"], session: sessionStub })).toBe("/");
   });
 });
+
+describe("resolveAuthRedirect after the session was ended from another device", () => {
+  it.each([
+    ["an owner's screen", ["(owner)", "agenda"]],
+    ["the root", []],
+    ["a page visitors may see", ["(customer)", "(tabs)", "home"]],
+  ])("%s leaves for the login, which says why", (_label, segments) => {
+    expect(resolveAuthRedirect({ profileRole: null, segments, session: null, sessionEnded: true })).toBe("/login");
+  });
+
+  it("the sign-in screens and the public pages stay open", () => {
+    expect(resolveAuthRedirect({ profileRole: null, segments: ["(auth)", "login"], session: null, sessionEnded: true })).toBeNull();
+    expect(resolveAuthRedirect({ profileRole: null, segments: ["(auth)", "forgot-password"], session: null, sessionEnded: true })).toBeNull();
+    expect(resolveAuthRedirect({ profileRole: null, segments: ["privacidade"], session: null, sessionEnded: true })).toBeNull();
+  });
+});

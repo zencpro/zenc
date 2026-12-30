@@ -120,14 +120,30 @@ export async function signUpCustomer(
   return { needsEmailConfirmation: !data.session };
 }
 
-export async function signOut(supabase: Pick<AuthSupabaseClient, "auth" | "rpc">) {
+// "local": this device only (the library's own default ends the session everywhere). "global": every device, this one included.
+export async function signOut(supabase: Pick<AuthSupabaseClient, "auth" | "rpc">, scope: "global" | "local" = "local") {
   // Web only and best effort: this browser stops receiving the signed-out user's notifications, and a failure must not keep them signed in.
   await unsubscribeWebPush(supabase).catch(() => undefined);
 
-  // This device only: the default ends the account's session everywhere, and the other devices still look signed in for up to an hour.
-  // A forgotten password still signs out everywhere (completePasswordReset).
-  const { error } = await supabase.auth.signOut({ scope: "local" });
+  const { error } = await supabase.auth.signOut({ scope });
   throwIfError(error);
+}
+
+export async function endOtherSessions(supabase: Pick<AuthSupabaseClient, "auth">) {
+  const { error } = await supabase.auth.signOut({ scope: "others" });
+  throwIfError(error);
+}
+
+// Asks the server whether this device's session was ended from another one: the access it already holds keeps working for up to an hour,
+// so the app would look signed in. Only a clear "no" counts (offline or a failing server: false). The stored session is then gone:
+// the library drops it by itself, except when the whole account was deleted.
+export async function isSessionOver(supabase: Pick<AuthSupabaseClient, "auth">) {
+  if (!(await supabase.auth.getSession()).data.session) return false;
+
+  const { error } = await supabase.auth.getUser();
+  if (error?.code === "user_not_found") await supabase.auth.signOut({ scope: "local" });
+
+  return error?.code === "user_not_found" || error?.name === "AuthSessionMissingError";
 }
 
 export async function requestPasswordReset(

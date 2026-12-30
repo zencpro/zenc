@@ -6,6 +6,7 @@ import { Text } from "react-native";
 
 jest.mock("../../src/features/auth/api", () => ({
   getCurrentProfile: jest.fn(),
+  isSessionOver: async () => false,
 }));
 
 jest.mock("../../src/lib/supabase/client", () => ({

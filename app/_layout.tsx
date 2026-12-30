@@ -42,7 +42,7 @@ export function RootNavigator() {
     [colors.canvas],
   );
   const segments = useSegments();
-  const { isLoading, profile, session } = useSupabaseSession();
+  const { isLoading, profile, session, sessionEnded } = useSupabaseSession();
   const { status: shopStatus } = useCurrentShop();
   const setupPending = useSetupPending();
   // An owner accepts the business agreement in the setup checklist the first time; the gate asks for it only after opening.
@@ -69,8 +69,9 @@ export function RootNavigator() {
         profileRole: profile?.role ?? null,
         segments,
         session,
+        sessionEnded,
       }),
-    [pendingLegal, profile?.role, segments, session, setupPending, shopStatus],
+    [pendingLegal, profile?.role, segments, session, sessionEnded, setupPending, shopStatus],
   );
 
   // Staff accounts ignore and clear any stored customer booking choice.

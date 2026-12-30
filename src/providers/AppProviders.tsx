@@ -15,7 +15,7 @@ import { AppState, Platform } from "react-native";
 import { I18nextProvider } from "react-i18next";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
-import { getCurrentProfile } from "../features/auth/api";
+import { getCurrentProfile, isSessionOver } from "../features/auth/api";
 import { inviteTokenFromUrl, markRecovery, promoteInvite, rememberInviteToken } from "../features/auth/recovery";
 import i18n, { loadLanguagePreference, syncLanguage } from "../i18n";
 import type { Profile } from "../features/auth/types";
@@ -30,8 +30,13 @@ type SessionContextValue = {
   // After something changed the account's role (a team invite accepted, leaving a business).
   refreshProfile: () => Promise<void>;
   session: Session | null;
+  // This device was signed out from another one: the login says so.
+  sessionEnded: boolean;
   supabase: SupabaseClient;
 };
+
+// Kept at module level: leaving the private screens remounts this provider, and the login must still know why.
+let endedElsewhere = false;
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
@@ -54,6 +59,11 @@ export function AppProviders({ children }: PropsWithChildren) {
   const [languageReady, setLanguageReady] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [sessionEnded, setSessionEnded] = useState(endedElsewhere);
+  const markSessionEnded = useCallback((ended: boolean) => {
+    endedElsewhere = ended;
+    setSessionEnded(ended);
+  }, []);
   const syncSequence = useRef(0);
   const syncedUserId = useRef<string | null>(null);
   const refreshProfile = useCallback(async () => {
@@ -74,6 +84,7 @@ export function AppProviders({ children }: PropsWithChildren) {
       // Query keys carry no user id, so a shared device would show the previous user's data to the next login.
       const nextUserId = nextSession?.user.id ?? null;
       if (nextUserId !== syncedUserId.current) queryClient.clear();
+      if (nextUserId) markSessionEnded(false);
 
       syncedUserId.current = nextUserId;
       setIsLoading(true);
@@ -133,7 +144,7 @@ export function AppProviders({ children }: PropsWithChildren) {
       active = false;
       subscription.unsubscribe();
     };
-  }, [queryClient, supabase]);
+  }, [markSessionEnded, queryClient, supabase]);
 
   // The saved language is applied before the first screen, so the app never flashes the device language.
   useEffect(() => {
@@ -151,8 +162,11 @@ export function AppProviders({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
+    const checkSession = () => void isSessionOver(supabase).then((over) => { if (over) markSessionEnded(true); }, () => undefined);
+    checkSession();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
+        checkSession();
         void syncLanguage();
         void supabase.auth.startAutoRefresh();
       } else {
@@ -161,13 +175,13 @@ export function AppProviders({ children }: PropsWithChildren) {
     });
 
     return () => subscription.remove();
-  }, [supabase]);
+  }, [markSessionEnded, supabase]);
 
   return (
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
         <SessionContext.Provider
-          value={{ isLoading: isLoading || !languageReady, profile, refreshProfile, session, supabase }}
+          value={{ isLoading: isLoading || !languageReady, profile, refreshProfile, session, sessionEnded, supabase }}
         >
           <KeyboardProvider>{children}</KeyboardProvider>
         </SessionContext.Provider>
