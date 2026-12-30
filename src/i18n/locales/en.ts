@@ -45,6 +45,7 @@ export const en = {
   common: {
     moreInfo: "More information",
     priceOnRequest: "On request",
+    searchPeople: "Name, phone or email",
     activate: "Activate",
     allDay: "all day",
     appName: "Zenc",
@@ -614,7 +615,7 @@ export const en = {
   },
   hub: {
     all: "All",
-    backToHub: "Zenc",
+    backToHub: "See businesses on Zenc",
     businessLink: "Own a business? Talk to Zenc",
     categories: "Categories",
     corrected: "Showing results for {{term}}",

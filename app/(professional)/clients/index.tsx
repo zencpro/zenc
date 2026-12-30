@@ -86,7 +86,7 @@ export default function ClientsScreen() {
             ) : (
               <Button label={t("owner.appointmentForm.newCustomer")} onPress={() => setAdding(true)} testID="client-new" variant="outline" />
             )}
-            <SearchInput label={t("professional.clients.searchLabel")} onChangeText={setSearch} placeholder={t("examples.search")} testID="client-search" value={search} />
+            <SearchInput label={t("professional.clients.searchLabel")} onChangeText={setSearch} placeholder={t("common.searchPeople")} testID="client-search" value={search} />
             <View className="flex-row gap-2">
               <Button label={t("professional.clients.filterAll")} onPress={() => setOnlyLapsed(false)} size="sm" testID="clients-filter-all" variant={onlyLapsed ? "outline" : "dark"} />
               <Button label={t("professional.clients.filterLapsed")} onPress={() => setOnlyLapsed(true)} size="sm" testID="clients-filter-lapsed" variant={onlyLapsed ? "dark" : "outline"} />

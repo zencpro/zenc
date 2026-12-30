@@ -6,7 +6,7 @@ import { Text } from "react-native";
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { RadioBlock } from "../../components/domain/RadioBlock";
 import { Button } from "../../components/ui/Button";
-import { Input } from "../../components/ui/Input";
+import { SearchInput } from "../../components/ui/SearchInput";
 import { errorMessage } from "../../i18n/errors";
 import { isPhoneRefusal } from "../../lib/errors/domain-errors";
 import { useSupabaseSession } from "../../providers/AppProviders";
@@ -83,7 +83,7 @@ export function CustomerPicker({ adding, create, findByName, onAddingChange, onP
 
   return (
     <>
-      <Input label={t("staffField.label")} onChangeText={setTerm} placeholder={t("staffField.placeholder")} testID={testIDs.search} value={term} />
+      <SearchInput label={t("staffField.label")} onChangeText={setTerm} placeholder={t("staffField.placeholder")} showLabel testID={testIDs.search} value={term} />
       <ContactLookupResult contact={contact} lookup={lookup} onPick={pick} shopId={shopId} />
       {/* Above the list: the list can be longer than the screen. */}
       <Button key={testIDs.add} label={t("owner.appointmentForm.newCustomer")} lock={false} onPress={() => onAddingChange(true)} testID={testIDs.add} variant="outline" />

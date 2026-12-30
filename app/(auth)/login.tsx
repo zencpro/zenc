@@ -8,10 +8,11 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { Screen } from "../../src/components/ui/Screen";
-import { Wordmark } from "../../src/components/domain/Wordmark";
 import { signInWithPassword } from "../../src/features/auth/api";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
+import { HubLogo } from "../../src/features/shops/HubLogo";
 import { SelfBookingOffBusiness } from "../../src/features/shops/SelfBookingOff";
+import { useOpenHub } from "../../src/features/shops/use-open-hub";
 import { errorMessage } from "../../src/i18n/errors";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
@@ -21,6 +22,7 @@ export default function LoginScreen() {
   const { t } = useTranslation();
   const { isLoading, supabase } = useSupabaseSession();
   const { shop } = useCurrentShop();
+  const openHub = useOpenHub();
   // No account can be created at a business that is not open yet; on the bare domain accounts are Zenc-wide.
   const closedShop = shop?.ready === false;
   const field = useFieldChain(2);
@@ -56,7 +58,7 @@ export default function LoginScreen() {
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <Wordmark />
+            <HubLogo className="self-center" />
             {shop?.ready && shop.selfBooking === false ? <SelfBookingOffBusiness /> : null}
             <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{t("auth.login.title")}</Text>
             <Text className="text-base font-sans text-neutral-600">{closedShop ? `${t("shopGate.bareTitle")}. ${t("shopGate.staffLoginHint")}` : t("auth.login.subtitle")}</Text>
@@ -72,6 +74,7 @@ export default function LoginScreen() {
             />
             <Button label={t("auth.login.forgot")} onPress={() => router.push("/forgot-password")} variant="ghost" />
             {closedShop ? null : <Button label={t("auth.login.createAccount")} onPress={() => router.push("/signup")} variant="outline" />}
+            <Button label={t("hub.backToHub")} onPress={openHub} testID="login-back-to-hub" variant="ghost" />
           </View>
         </View>
       </KeyboardAwareScrollView>
