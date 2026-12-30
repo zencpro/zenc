@@ -112,6 +112,8 @@ Worth it when a plan splits into parts that share NO file. Otherwise one agent: 
 3. **Review by another agent**, fresh and read-only, with the diff, the author's report and a focus written for that part. Use
    `gemini-helium-xhigh`: two reviews by `claude-opus-5-5-medium` took its whole 5-hour quota. Say in the brief that only the listed commands exist.
 4. **I rule on each finding** (accept, reject, simplify), then the author's conversation gets the fixes.
+   When the same finding comes back in several parts, fix it once in the shared base and merge the base into every part.
+   A refused grep pattern (`|`, parentheses) or a test that never ends (mocks that return a new object on each render) can stop a run: say both in the brief.
 5. **I join the parts** and run everything on the result: Jest, types, lint, pgTAP against the baseline, the whole Playwright suite, both roles on
    screen. Agents never run Playwright, and that is where the last real bug was.
 
@@ -124,3 +126,4 @@ Worth it when a plan splits into parts that share NO file. Otherwise one agent: 
 | One phone spec (0119) | claude-opus-5-5-medium | 12 min, 3 runs | 50% of the WEEKLY Opus quota | very good, found 2 real gaps |
 | One phone plan + code, 15 tasks | gemini-helium-high | ~1 h of runs, 8 resumes | ~10% of weekly Gemini | good; stopped on a real design flaw instead of faking it; missed 7 broken old tests until told to run everything |
 | Clients screens, 4 agents in parallel, each reviewed (2026-12-30) | gemini-helium-high, reviews xhigh | 23 min of waiting for 51 min of agent time | ~4% of weekly Gemini + 50% of the weekly Claude quota (2 reviews) | good; reviews found 2 real bugs the tests missed; 1 more only in Playwright |
+| Actions, warnings and day picker, 6 agents in parallel, each reviewed (2026-12-30) | gemini-helium-high, reviews xhigh | spec 4 min, plan 5, base 4, parts 7, reviews 3, fixes 7; one part lost 25 min to an endless test | ~7% of weekly Gemini up to the first reviews | good; reviews found ~25 real problems no test caught; joining gave no conflict, 3 of 465 browser tests to adjust |

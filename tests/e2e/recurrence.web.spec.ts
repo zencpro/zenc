@@ -118,10 +118,12 @@ test("an owner can cancel an occurrence and end a recurring booking", async ({ p
   await page.getByTestId("recurrence-occurrence-date").fill("");
   await page.getByTestId("recurrence-occurrence-date").pressSequentially("20260824");
   await page.getByRole("button", { name: "Cancel occurrence" }).click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect(page.getByText("Unable to update recurring booking.")).not.toBeVisible();
-  expect(cancelOccurrencePayload).toEqual({ target_occurrence_date: "2026-08-24", target_series_id: currentSeries.id });
+  await expect.poll(() => cancelOccurrencePayload).toEqual({ target_occurrence_date: "2026-08-24", target_series_id: currentSeries.id });
 
   await page.getByRole("button", { name: "End series" }).click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect(page.getByRole("heading", { name: "Ended" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Reactivate" })).toBeVisible();
   expect(endPayload).toEqual({ target_series_id: currentSeries.id });

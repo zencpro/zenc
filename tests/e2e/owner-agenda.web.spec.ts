@@ -21,7 +21,7 @@ async function signInAsOwner(page: Page) {
 // Starts "now" so the shop-local date is today's, the agenda's default day.
 const agendaRow = (overrides: Record<string, unknown> = {}) => ({
   ...appointmentRow({ id: "appt-1", starts_at: new Date().toISOString(), ...overrides }),
-  professional_name: "Bruno Professional", customer_name: "Ana Customer",
+  professional_name: "Bruno Professional", customer_name: "Ana Customer", ...overrides,
 });
 
 async function mockOwnerRest(page: Page, state: { agendaDates?: string[]; calls: Record<string, unknown>; noOverrides?: boolean; onAgenda?: (body: { page_offset?: number; range_start: string }) => unknown[] | null; rows: unknown[]; slots?: unknown[] }) {
@@ -334,7 +334,7 @@ test("the owner moves an appointment without PII in the URL, survives hard refre
   await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 4 · Review");
   await page.getByTestId("move-confirm").click();
 
-  await expect.poll(() => state.calls.reschedule).toEqual({ appointment_id: "appt-1", new_starts_at: new Date(slotStart).toISOString() });
+  await expect.poll(() => state.calls.reschedule).toEqual({ appointment_id: "appt-1", new_starts_at: slotStart });
   await expect(page).toHaveURL(/\/agenda/);
   await expect(page.getByText("Appointment moved.")).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get("moved")).toBeNull();

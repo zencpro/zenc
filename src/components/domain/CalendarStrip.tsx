@@ -267,12 +267,15 @@ export function CalendarStrip({
               >
                 {day.dayNumber}
               </Text>
+              {/* A day without appointments keeps the dot's room, so every number sits on the same line. */}
               {!disabled && day.hasAppointment ? (
                 <View
                   className="h-1.5 w-1.5 rounded-full bg-primary-400"
                   testID={`calendar-strip-day-${day.date}-dot`}
                 />
-              ) : null}
+              ) : (
+                <View className="h-1.5 w-1.5" />
+              )}
             </Pressable>
           );
         })}
