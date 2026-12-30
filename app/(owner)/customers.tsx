@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
@@ -17,6 +17,7 @@ import { SearchInput } from "../../src/components/ui/SearchInput";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { formatPhone } from "../../src/features/account/phone";
 import { listOwnerCustomers, setCustomerActive } from "../../src/features/customers/api";
+import { matchesCustomerQuery } from "../../src/features/customers/match-customer";
 import type { Customer } from "../../src/features/customers/types";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
@@ -60,11 +61,9 @@ export default function OwnerCustomersScreen() {
 
   const loading = shop.isLoading || customers.isLoading;
   const loadError = shop.error ?? customers.error;
-  const term = search.trim().toLowerCase();
-  // The phone is stored as digits: a search typed with the mask ("(11) 9...") still matches.
-  const termDigits = term.replace(/\D/g, "");
-  const shown = (customers.data ?? []).filter(
-    (customer: Customer) => !term || customer.fullName.toLowerCase().includes(term) || (customer.email ?? "").toLowerCase().includes(term) || (customer.phone ?? "").includes(term) || (termDigits !== "" && (customer.phone ?? "").replace(/\D/g, "").includes(termDigits)),
+  const shown = useMemo(
+    () => (customers.data ?? []).filter((customer: Customer) => matchesCustomerQuery(customer, search)),
+    [customers.data, search],
   );
 
   return (
@@ -73,7 +72,7 @@ export default function OwnerCustomersScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.customers.title")} />
-            <SearchInput label={t("owner.appointmentForm.searchCustomer")} onChangeText={setSearch} placeholder={t("examples.search")} testID="customer-search" value={search} />
+            <SearchInput label={t("owner.appointmentForm.searchCustomer")} onChangeText={setSearch} placeholder={t("common.searchPeople")} testID="customer-search" value={search} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.customers.loadError"))}</Text> : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}

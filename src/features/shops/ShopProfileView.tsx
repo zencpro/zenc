@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import type { ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Image, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Linking, ScrollView, Text, View } from "react-native";
 
 import { ProfessionalCard } from "../../components/domain/ProfessionalCard";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
@@ -11,7 +11,6 @@ import { ScreenTopBar } from "../../components/domain/ScreenTopBar";
 import { formatPriceBRL, ServiceCard } from "../../components/domain/ServiceCard";
 import { ShopInfoCard } from "../../components/domain/ShopInfoCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
-import { Wordmark } from "../../components/domain/Wordmark";
 import { Button } from "../../components/ui/Button";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { Screen } from "../../components/ui/Screen";
@@ -24,8 +23,7 @@ import { listShopServiceOfferings, summarizeServicePrice } from "../services/ser
 import { useBack } from "../../lib/navigation/use-back";
 import { useRefresh } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
-import { shopBaseDomain } from "./host";
-import { hubUrl } from "./hub-url";
+import { HubLogo } from "./HubLogo";
 import { SelfBookingOffNotice } from "./SelfBookingOff";
 import { shopPhotoUrl } from "./shop-photos";
 import { useShopInfo } from "./use-shop-info";
@@ -58,14 +56,6 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
   useEffect(() => {
     if (highlightServiceId) tryScrollToService();
   });
-
-  const openHub = () => {
-    if (Platform.OS === "web" && typeof window !== "undefined") {
-      window.location.assign(hubUrl(shopBaseDomain(), window.location));
-    } else {
-      router.replace("/");
-    }
-  };
 
   const services = useQuery({
     enabled: Boolean(shopId),
@@ -113,18 +103,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
             </View>
           ) : (
             <ScreenTopBar
-              left={
-                <Pressable
-                  accessibilityLabel={t("common.appName")}
-                  accessibilityRole="link"
-                  className="min-h-[44px] justify-center pr-2"
-                  hitSlop={8}
-                  onPress={openHub}
-                  testID="back-to-hub"
-                >
-                  <Wordmark scheme="light" size={24} />
-                </Pressable>
-              }
+              left={<HubLogo className="pr-2" scheme="light" size={24} />}
               right={
                 <Button
                   label={t("visitor.signIn")}

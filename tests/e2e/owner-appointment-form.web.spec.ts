@@ -85,10 +85,17 @@ test("the owner books with the booking steps: customer, service, date, time, rev
   await expect(page.getByTestId("owner-appointment-date")).toHaveCount(0);
   await expect(page.getByTestId("owner-form-load-times")).toHaveCount(0);
 
-  // The customer list filters as the owner types; tapping a customer moves on.
+  // The customer list filters as the owner types; X stays inside on 320px phones and clears the field.
+  await page.setViewportSize({ height: 640, width: 320 });
   await page.getByTestId("owner-customer-search").fill("caio");
   await expect(page.getByTestId("option-c1")).toHaveCount(0);
-  await page.getByTestId("owner-customer-search").fill("");
+  await expect(page.getByTestId("owner-customer-search-clear")).toBeVisible();
+  const bar = await page.getByTestId("owner-customer-search-box").boundingBox();
+  const clear = await page.getByTestId("owner-customer-search-clear").boundingBox();
+  expect(bar!.x + bar!.width - (clear!.x + clear!.width)).toBeGreaterThanOrEqual(12);
+  await page.getByTestId("owner-customer-search-clear").click();
+  await expect(page.getByTestId("owner-customer-search")).toHaveValue("");
+  await page.setViewportSize({ height: 844, width: 390 });
   await page.getByTestId("option-c1").click();
 
   await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 7 · Service");
