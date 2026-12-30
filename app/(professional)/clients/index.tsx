@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,25 +6,23 @@ import { Pressable, Text, View } from "react-native";
 
 import { Avatar } from "../../../src/components/domain/Avatar";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { Button } from "../../../src/components/ui/Button";
 import { Card } from "../../../src/components/ui/Card";
+import { FabAdd } from "../../../src/components/ui/FabAdd";
 import { SearchInput } from "../../../src/components/ui/SearchInput";
 import { Screen } from "../../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
 import { listMyClients, type MyClient } from "../../../src/features/clients/api";
+import { prefillFrom } from "../../../src/features/customers/contact";
+import { setNewCustomerPrefill } from "../../../src/features/customers/new-customer-prefill";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
-import { isPhoneRefusal } from "../../../src/lib/errors/domain-errors";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
 import { formatDateLabel } from "../../../src/lib/i18n/format";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 import { useRefreshAll } from "../../../src/lib/use-refresh";
-import { professionalFindOrCreateCustomer } from "../../../src/features/appointments/professional-booking";
-import { findCustomersByName } from "../../../src/features/customers/api";
-import { prefillFrom } from "../../../src/features/customers/contact";
-import { NewCustomerForm } from "../../../src/features/customers/NewCustomerForm";
-import type { NewCustomer } from "../../../src/features/customers/NewCustomerForm";
 
 const CLIENTS_PAGE_SIZE = 50;
 
@@ -37,19 +35,6 @@ export default function ClientsScreen() {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [onlyLapsed, setOnlyLapsed] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const queryClient = useQueryClient();
-  const open = (customer: { id: string }) => {
-    setAdding(false);
-    router.push(`/clients/${customer.id}`);
-  };
-  const create = useMutation({
-    mutationFn: (input: NewCustomer) => professionalFindOrCreateCustomer(supabase, input),
-    onSuccess: (created) => {
-      void queryClient.invalidateQueries({ queryKey: ["my-clients"] });
-      open(created);
-    },
-  });
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), 300);
@@ -69,31 +54,17 @@ export default function ClientsScreen() {
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-      <RefreshableScrollView className="flex-1" keyboardShouldPersistTaps="handled" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
+      <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} keyboardShouldPersistTaps="handled" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center gap-4 p-5">
-          <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("professional.clients.title")}</Text>
+          <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("customers.title")}</Text>
           <View className="w-full max-w-[420px] gap-3">
-            {adding ? (
-              <>
-                <NewCustomerForm busy={create.isPending} findByName={(name) => findCustomersByName(supabase, name)} initial={prefillFrom(search)} onCreate={(input) => create.mutate(input)} onUse={open} onUseContact={open} shopId={null} testIDPrefix="client-new" />
-                {create.error ? (
-                  <>
-                    <Text className="text-sm font-sans text-danger-500">{errorMessage(create.error, t, t("owner.appointmentForm.newCustomerError"))}</Text>
-                    {isPhoneRefusal(create.error) ? <Text className="text-sm font-sans text-neutral-600" testID="client-new-shared-phone">{t("staffField.sharedPhone")}</Text> : null}
-                  </>
-                ) : null}
-                <Button label={t("common.cancel")} onPress={() => { create.reset(); setAdding(false); }} testID="client-new-back" variant="ghost" />
-              </>
-            ) : (
-              <Button label={t("owner.appointmentForm.newCustomer")} onPress={() => setAdding(true)} testID="client-new" variant="outline" />
-            )}
-            <SearchInput label={t("professional.clients.searchLabel")} onChangeText={setSearch} placeholder={t("common.searchPeople")} testID="client-search" value={search} />
+            <SearchInput label={t("customers.searchLabel")} onChangeText={setSearch} placeholder={t("common.searchPeople")} testID="client-search" value={search} />
             <View className="flex-row gap-2">
               <Button label={t("professional.clients.filterAll")} onPress={() => setOnlyLapsed(false)} size="sm" testID="clients-filter-all" variant={onlyLapsed ? "outline" : "dark"} />
               <Button label={t("professional.clients.filterLapsed")} onPress={() => setOnlyLapsed(true)} size="sm" testID="clients-filter-lapsed" variant={onlyLapsed ? "dark" : "outline"} />
             </View>
             {clients.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
-            {clients.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(clients.error, t, t("professional.clients.loadError"))}</Text> : null}
+            {clients.error ? <ErrorRetry message={errorMessage(clients.error, t, t("professional.clients.loadError"))} onRetry={() => void clients.refetch()} testID="clients-retry" /> : null}
             {!clients.isLoading && !clients.error && rows.length === 0 ? <EmptyState title={emptyTitle} /> : null}
             {rows.map((client) => (
               <Pressable accessibilityRole="button" key={client.customerId} onPress={() => router.push(`/clients/${client.customerId}`)} testID={`client-row-${client.customerId}`}>
@@ -127,6 +98,13 @@ export default function ClientsScreen() {
           </View>
         </View>
       </RefreshableScrollView>
+      <FabAdd
+        label={t("customers.add")}
+        onPress={() => {
+          setNewCustomerPrefill(search.trim() ? prefillFrom(search) : null);
+          router.navigate("/clients/new");
+        }}
+      />
     </Screen>
   );
 }

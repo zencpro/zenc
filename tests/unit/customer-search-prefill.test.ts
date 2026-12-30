@@ -4,6 +4,7 @@ import React from "react";
 
 const mockRpc = jest.fn();
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 const mockNavigate = jest.fn();
 const mockSetParams = jest.fn();
 const mockFocus: Array<() => void> = [];
@@ -19,7 +20,7 @@ jest.mock("expo-router", () => ({
     }, [callback]);
   },
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: jest.fn(), setParams: mockSetParams }),
+  useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: mockReplace, setParams: mockSetParams }),
 }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
@@ -43,6 +44,8 @@ jest.mock("../../src/providers/AppProviders", () => ({
 import OwnerCustomerFormScreen from "../../app/(owner)/customer-form";
 import OwnerCustomersScreen from "../../app/(owner)/customers";
 import ClientsScreen from "../../app/(professional)/clients/index";
+import NewClientScreen from "../../app/(professional)/clients/new";
+import { listMyClients } from "../../src/features/clients/api";
 import { listOwnerCustomers } from "../../src/features/customers/api";
 import { CustomerPicker } from "../../src/features/customers/CustomerPicker";
 import i18n from "../../src/i18n";
@@ -101,13 +104,16 @@ beforeEach(() => {
 });
 
 describe("professional clients list prefill", () => {
-  it("prefills phone from search, looks up whole numbers, and blocks when taken", async () => {
+  it("prefills phone from search via in-memory handover, looks up whole numbers, and blocks when taken", async () => {
     mockLookup = { account_name: "Samuel N.", status: "account" };
-    const view = await render(wrap(React.createElement(ClientsScreen)));
+    const list = await render(wrap(React.createElement(ClientsScreen)));
 
-    await fireEvent.changeText(view.getByTestId("client-search"), "81999991234");
-    await fireEvent.press(view.getByTestId("client-new"));
+    await fireEvent.changeText(list.getByTestId("client-search"), "81999991234");
+    await fireEvent.press(list.getByTestId("fab-add"));
+    expect(mockNavigate).toHaveBeenCalledWith("/clients/new");
+    await list.unmount();
 
+    const view = await render(wrap(React.createElement(NewClientScreen)));
     expect(view.getByTestId("client-new-phone").props.value).toBe("(81) 99999-1234");
     expect(view.getByTestId("client-new-name").props.value).toBe("");
     expect(view.getByTestId("client-new-email").props.value).toBe("");
@@ -118,11 +124,14 @@ describe("professional clients list prefill", () => {
   });
 
   it("prefills email from search", async () => {
-    const view = await render(wrap(React.createElement(ClientsScreen)));
+    const list = await render(wrap(React.createElement(ClientsScreen)));
 
-    await fireEvent.changeText(view.getByTestId("client-search"), "joana@example.com");
-    await fireEvent.press(view.getByTestId("client-new"));
+    await fireEvent.changeText(list.getByTestId("client-search"), "joana@example.com");
+    await fireEvent.press(list.getByTestId("fab-add"));
+    expect(mockNavigate).toHaveBeenCalledWith("/clients/new");
+    await list.unmount();
 
+    const view = await render(wrap(React.createElement(NewClientScreen)));
     expect(view.getByTestId("client-new-email").props.value).toBe("joana@example.com");
     expect(view.getByTestId("client-new-name").props.value).toBe("");
     expect(view.getByTestId("client-new-phone").props.value).toBe("");
@@ -130,18 +139,83 @@ describe("professional clients list prefill", () => {
   });
 
   it("prefills name from search and opens empty when search is cleared", async () => {
+    const list = await render(wrap(React.createElement(ClientsScreen)));
+
+    await fireEvent.changeText(list.getByTestId("client-search"), "Joana Silva");
+    await fireEvent.press(list.getByTestId("fab-add"));
+    expect(mockNavigate).toHaveBeenCalledWith("/clients/new");
+    await list.unmount();
+
+    const view = await render(wrap(React.createElement(NewClientScreen)));
+    expect(view.getByTestId("client-new-name").props.value).toBe("Joana Silva");
+    await view.unmount();
+
+    const list2 = await render(wrap(React.createElement(ClientsScreen)));
+    await fireEvent.changeText(list2.getByTestId("client-search"), "");
+    await fireEvent.press(list2.getByTestId("fab-add"));
+    expect(mockNavigate).toHaveBeenLastCalledWith("/clients/new");
+    await list2.unmount();
+
+    const view2 = await render(wrap(React.createElement(NewClientScreen)));
+    expect(view2.getByTestId("client-new-name").props.value).toBe("");
+    expect(view2.getByTestId("client-new-email").props.value).toBe("");
+    expect(view2.getByTestId("client-new-phone").props.value).toBe("");
+  });
+
+  it("Back then + with a different search (phone, then name) shows the new one only", async () => {
+    const list = await render(wrap(React.createElement(ClientsScreen)));
+
+    await fireEvent.changeText(list.getByTestId("client-search"), "81999991234");
+    await fireEvent.press(list.getByTestId("fab-add"));
+    await list.unmount();
+
+    const first = await render(wrap(React.createElement(NewClientScreen)));
+    expect(first.getByTestId("client-new-phone").props.value).toBe("(81) 99999-1234");
+    expect(first.getByTestId("client-new-name").props.value).toBe("");
+    await first.unmount();
+
+    const list2 = await render(wrap(React.createElement(ClientsScreen)));
+    await fireEvent.changeText(list2.getByTestId("client-search"), "Joana Silva");
+    await fireEvent.press(list2.getByTestId("fab-add"));
+    await list2.unmount();
+
+    const second = await render(wrap(React.createElement(NewClientScreen)));
+    expect(second.getByTestId("client-new-name").props.value).toBe("Joana Silva");
+    expect(second.getByTestId("client-new-phone").props.value).toBe("");
+    expect(second.getByTestId("client-new-email").props.value).toBe("");
+    await second.unmount();
+  });
+
+  it("survives StrictMode double render and clears prefill so a direct open starts empty", async () => {
+    const list = await render(wrap(React.createElement(ClientsScreen)));
+
+    await fireEvent.changeText(list.getByTestId("client-search"), "81999991234");
+    await fireEvent.press(list.getByTestId("fab-add"));
+    await list.unmount();
+
+    const form = await render(wrap(React.createElement(NewClientScreen), true));
+    await waitFor(() => expect(form.getByTestId("client-new-phone").props.value).toBe("(81) 99999-1234"));
+    await form.unmount();
+
+    const direct = await render(wrap(React.createElement(NewClientScreen)));
+    expect(direct.getByTestId("client-new-phone").props.value).toBe("");
+    expect(direct.getByTestId("client-new-name").props.value).toBe("");
+    expect(direct.getByTestId("client-new-email").props.value).toBe("");
+  });
+
+  it("shows ErrorRetry on load error and refetches on retry", async () => {
+    jest.mocked(listMyClients).mockRejectedValueOnce(new Error("offline"));
     const view = await render(wrap(React.createElement(ClientsScreen)));
 
-    await fireEvent.changeText(view.getByTestId("client-search"), "Joana Silva");
-    await fireEvent.press(view.getByTestId("client-new"));
-    expect(view.getByTestId("client-new-name").props.value).toBe("Joana Silva");
+    await waitFor(() => expect(view.getByTestId("clients-retry")).toBeTruthy());
+    expect(view.getByText("Não foi possível carregar seus clientes.")).toBeTruthy();
 
-    await fireEvent.press(view.getByTestId("client-new-back"));
-    await fireEvent.changeText(view.getByTestId("client-search"), "");
-    await fireEvent.press(view.getByTestId("client-new"));
-    expect(view.getByTestId("client-new-name").props.value).toBe("");
-    expect(view.getByTestId("client-new-email").props.value).toBe("");
-    expect(view.getByTestId("client-new-phone").props.value).toBe("");
+    jest.mocked(listMyClients).mockResolvedValueOnce([
+      { customerId: "c1", email: null, fullName: "Ana Souza", hasAccount: false, isLapsed: false, lastVisitAt: null, nextVisitAt: null, phone: null, visits: 1 },
+    ]);
+    await fireEvent.press(view.getByText("Tentar de novo"));
+    await waitFor(() => expect(view.getByTestId("client-row-c1")).toBeTruthy());
+    expect(view.queryByTestId("clients-retry")).toBeNull();
   });
 });
 

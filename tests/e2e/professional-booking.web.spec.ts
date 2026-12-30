@@ -89,7 +89,9 @@ test("a professional books a name-only customer from a free slot on the agenda",
   await page.getByTestId("professional-book-new-customer").click();
   await expect(page.getByTestId("professional-book-customer-continue")).toBeDisabled();
   await page.getByTestId("professional-book-name").fill("Walk In");
-  await expect(page.getByTestId("professional-book-no-email")).toBeVisible();
+  await expect(page.getByTestId("professional-book-no-email")).toHaveText(
+    "Without an email, the customer only sees the appointments in the app if their account has the same phone number.",
+  );
   await page.getByTestId("professional-book-customer-continue").click();
   await page.getByTestId("option-bs1").click();
   // A tapped slot fixes the date and the time: the next step is the review.
