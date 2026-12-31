@@ -46,12 +46,21 @@ export function resolveCurrentSlug({ baseDomain, devSlug, host, remembered, sear
   return validShopSlug(new URLSearchParams(search).get("shop")) ?? validShopSlug(remembered) ?? validShopSlug(devSlug);
 }
 
-// Where a staff member lands after being sent to their own shop: the shop's subdomain on the same protocol and port, or, on a host that
-// is not under the base domain, the same origin with `?shop=<slug>`.
-export function shopUrl(slug: string, baseDomain: string, location: { hostname: string; port: string; protocol: string }) {
+// A path of the app with its query, without the `?shop=` of the business it was opened at.
+export function withShopPath(pathname: string, search: string): string {
+  const params = new URLSearchParams(search);
+  params.delete("shop");
+  const query = params.toString();
+
+  return `${pathname || "/"}${query ? `?${query}` : ""}`;
+}
+
+// The address of a business, at `path`: its subdomain on the same protocol and port, or, on a host that is not under the base domain, the
+// same origin with `?shop=<slug>`.
+export function shopUrl(slug: string, baseDomain: string, location: { hostname: string; port: string; protocol: string }, path = "/") {
   const port = location.port ? `:${location.port}` : "";
 
   return isUnderBaseDomain(location.hostname, baseDomain)
-    ? `${location.protocol}//${slug}.${baseDomain}${port}/`
-    : `${location.protocol}//${location.hostname}${port}/?shop=${slug}`;
+    ? `${location.protocol}//${slug}.${baseDomain}${port}${path}`
+    : `${location.protocol}//${location.hostname}${port}${path}${path.includes("?") ? "&" : "?"}shop=${slug}`;
 }
