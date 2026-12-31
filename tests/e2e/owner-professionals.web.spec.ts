@@ -348,7 +348,7 @@ test("a \"Choose services\" button opens the profile at the services; opened nor
   await page.route("**/rest/v1/professional_services*", (route) => json(route, []));
   await page.goto("/professional-profile?id=b2&section=services");
   await expect(page.getByText("Service 5")).toBeAttached();
-  await expect.poll(async () => (await page.getByRole("heading", { name: "Services and prices" }).boundingBox())!.y).toBeLessThan(80);
+  await expect.poll(async () => (await page.getByRole("heading", { name: "Services and prices" }).boundingBox())!.y).toBeLessThan(136);
 
   // Opening the pay editor above, by hand, does not pull the screen back to the services.
   const edit = page.getByTestId("professional-comp-edit");

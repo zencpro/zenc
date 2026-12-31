@@ -116,7 +116,7 @@ export default function ConflictRescheduleScreen() {
       )}
       currentLabel={t("owner.conflicts.flowCurrent")}
       currentTitle={t("owner.conflicts.flowTitle")}
-      edges={["top", "left", "right"]}
+      bottomInset={false}
       initialDate={conflict.occurrenceDate}
       keepLabel={t("owner.conflicts.flowKeep")}
       onExit={() => router.navigate("/recurrence-conflicts")}

@@ -43,6 +43,16 @@ const PRO_PROFILE = {
 const active = (page: Page, testId: string) => page.locator(`[data-testid="${testId}"]:not([aria-hidden="true"] *)`);
 const activeHeading = (page: Page) => page.locator('[role="heading"]:not([aria-hidden="true"] *)').first();
 
+async function assertInnerBand(page: Page) {
+  await expect(active(page, "shop-hub-band")).toBeVisible();
+  await expect(active(page, "back")).toBeVisible();
+  await expect(active(page, "notification-bell")).toHaveCount(1);
+  const band = await active(page, "shop-hub-band").boundingBox();
+  const title = await activeHeading(page).boundingBox();
+  expect(band && title).toBeTruthy();
+  expect(Math.abs(title!.y - (band!.y + band!.height) - 20)).toBeLessThanOrEqual(2);
+}
+
 async function signInAs(page: Page, userId: string, email: string) {
   await page.addInitScript(({ addr, id }) => {
     const now = Math.floor(Date.now() / 1000);
@@ -130,7 +140,7 @@ test.describe("app band across all roles", () => {
     }
   });
 
-  test("signed-in customer sees one bell in band on all four main tabs, none on /me or business", async ({ page }) => {
+  test("signed-in customer sees one bell in band on all four main tabs and inner screens /me and business", async ({ page }) => {
     await signInAsCustomer(page);
     await mockCustomerRest(page, (route, url) => answerCustomerTabs(route, url, 1));
     await page.setViewportSize({ height: 844, width: 390 });
@@ -143,12 +153,10 @@ test.describe("app band across all roles", () => {
     }
 
     await page.goto(`${SHOP_URL}me`);
-    await expect(active(page, "back")).toBeVisible();
-    await expect(active(page, "shop-hub-band")).toHaveCount(0);
+    await assertInnerBand(page);
 
     await page.goto(`${SHOP_URL}business`);
-    await expect(active(page, "back")).toBeVisible();
-    await expect(active(page, "shop-hub-band")).toHaveCount(0);
+    await assertInnerBand(page);
   });
 
   test("owner sees band with bell and no hub arrow/link on all main tabs; agenda title starts 20 px below band", async ({ page }) => {
@@ -197,30 +205,27 @@ test.describe("app band across all roles", () => {
     }
   });
 
-  test("inner customer screen (book/service) shows no band", async ({ page }) => {
+  test("inner customer screen (book/service) shows band with back and bell", async ({ page }) => {
     await page.setViewportSize({ height: 844, width: 390 });
     await signInAsCustomer(page);
     await mockCustomerRest(page, (route, url) => answerCustomerTabs(route, url, 0));
     await page.goto(`${SHOP_URL}book/service?shopId=${shopId}&professionalId=${professionalId}`);
-    await expect(active(page, "back")).toBeVisible();
-    await expect(active(page, "shop-hub-band")).toHaveCount(0);
+    await assertInnerBand(page);
   });
 
-  test("inner professional screen (clients/new) shows no band", async ({ page }) => {
+  test("inner professional screen (clients/new) shows band with back and bell", async ({ page }) => {
     await page.setViewportSize({ height: 844, width: 390 });
     await signInAs(page, PRO_USER_ID, "pro@example.com");
     await mockProRest(page);
     await page.goto(`${SHOP_URL}clients/new`);
-    await expect(active(page, "back")).toBeVisible();
-    await expect(active(page, "shop-hub-band")).toHaveCount(0);
+    await assertInnerBand(page);
   });
 
-  test("inner owner screen (shop-profile) shows no band", async ({ page }) => {
+  test("inner owner screen (shop-profile) shows band with back and bell", async ({ page }) => {
     await page.setViewportSize({ height: 844, width: 390 });
     await signInAs(page, OWNER_ID, "owner@example.com");
     await mockOwnerRest(page);
     await page.goto(`${SHOP_URL}shop-profile`);
-    await expect(active(page, "back")).toBeVisible();
-    await expect(active(page, "shop-hub-band")).toHaveCount(0);
+    await assertInnerBand(page);
   });
 });

@@ -174,9 +174,9 @@ describe("RescheduleFlow edges, keyboard scroll, and summary card", () => {
     expect(rootStyle(view)).not.toHaveProperty("paddingTop");
   });
 
-  it("omits the bottom safe-area inset when passed top, left, and right", async () => {
+  it("omits the bottom safe-area inset when bottomInset is false", async () => {
     const view = await render(wrap(React.createElement(RescheduleFlow, {
-      current: null, currentCard: null, edges: ["top", "left", "right"], onExit: jest.fn(), onMoved: jest.fn(), professionalId: "p1", professionalServiceId: "ps1", submit: jest.fn(), summaryRows: [["Service", "Haircut"]], testPrefix: "move",
+      bottomInset: false, current: null, currentCard: null, onExit: jest.fn(), onMoved: jest.fn(), professionalId: "p1", professionalServiceId: "ps1", submit: jest.fn(), summaryRows: [["Service", "Haircut"]], testPrefix: "move",
     })));
 
     expect(view.getByTestId("shop-hub-band")).toBeTruthy();

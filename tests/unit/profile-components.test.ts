@@ -93,15 +93,4 @@ describe("ScreenHeader", () => {
     expect(view.queryByTestId("back")).toBeNull();
     expect(view.getByTestId("right-slot")).toBeTruthy();
   });
-
-  it("keeps the transitional back button when onBack is given (P1)", async () => {
-    const onBack = jest.fn();
-    const view = await render(React.createElement(ScreenHeader, { backLabel: "Back", onBack, title: "Security" }));
-
-    const header = view.getByRole("header");
-    expect(header.props.className).toContain("text-3xl");
-    expect(header.props.className).toContain("leading-[44px]");
-    fireEvent.press(view.getByLabelText("Back"));
-    expect(onBack).toHaveBeenCalledTimes(1);
-  });
 });
