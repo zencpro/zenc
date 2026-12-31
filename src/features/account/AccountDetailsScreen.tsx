@@ -5,6 +5,7 @@ import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Avatar } from "../../components/domain/Avatar";
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { SkeletonBlock, SkeletonCircle } from "../../components/domain/SkeletonLoader";
@@ -13,7 +14,6 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Input, useFieldChain } from "../../components/ui/Input";
 import { PhoneInput } from "../../components/ui/MaskedInputs";
-import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
 import { useSupabaseSession } from "../../providers/AppProviders";
@@ -183,11 +183,11 @@ export function AccountDetailsScreen({
   const saveDisabled = isLoading || save.isPending || !ready || (role === "owner" && fullName.trim().length === 0);
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back} signIn={false}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("profile.account.title")} />
+            <ScreenHeader title={t("profile.account.title")} />
 
             <View className="items-center gap-2 py-2">
               {isLoading ? (
@@ -259,6 +259,6 @@ export function AccountDetailsScreen({
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

@@ -13,7 +13,9 @@ const NEXT_SECRET = "new-secret-2";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
+jest.mock("expo-router", () => jest.requireActual("./band-mocks").createBandRouterMock());
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/lib/supabase/client", () => ({ createPasswordCheckClient: () => ({}) }));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({ session: { user: { email: "ana@example.com", id: "u1" } }, supabase: {} }),
