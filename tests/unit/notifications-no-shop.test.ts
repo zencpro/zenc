@@ -31,12 +31,12 @@ jest.mock("../../src/features/notifications/inbox-api", () => ({
 import NotificationsScreen from "../../src/features/notifications/NotificationsScreen";
 import i18n from "../../src/i18n";
 
-const show = () =>
+const show = (props: { audience?: "personal" | "work"; role?: "customer" | "owner" | "professional" } = {}) =>
   render(
     React.createElement(
       QueryClientProvider,
       { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) },
-      React.createElement(NotificationsScreen),
+      React.createElement(NotificationsScreen, props),
     ),
   );
 
@@ -51,7 +51,7 @@ describe("NotificationsScreen without a business", () => {
 
   it.each(["owner", "professional"] as const)("shows common.noShop for %s without a business", async (role) => {
     mockRole = role;
-    const view = await show();
+    const view = await show({ audience: "work", role });
 
     expect(view.getByText(i18n.t("common.noShop"))).toBeTruthy();
     expect(mockListNotifications).not.toHaveBeenCalled();
@@ -60,14 +60,14 @@ describe("NotificationsScreen without a business", () => {
   it("says nothing while the business is still loading", async () => {
     mockRole = "owner";
     mockStatus = "loading";
-    const view = await show();
+    const view = await show({ audience: "work", role: "owner" });
 
     expect(view.queryByText(i18n.t("common.noShop"))).toBeNull();
   });
 
   it("does not show common.noShop for a customer without a current business", async () => {
     mockRole = "customer";
-    const view = await show();
+    const view = await show({ audience: "personal", role: "customer" });
 
     await waitFor(() => expect(view.getByText(i18n.t("notifications.empty"))).toBeTruthy());
     expect(view.queryByText(i18n.t("common.noShop"))).toBeNull();

@@ -32,12 +32,17 @@ import { useRefreshAll } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { useCurrentShop } from "../shops/CurrentShopProvider";
 import { deleteNotifications, listNotifications, markRead } from "./inbox-api";
-import type { InboxItem } from "./inbox-api";
+import type { InboxItem, NotificationAudience } from "./inbox-api";
 import { recurrenceLabel } from "../recurrence/pricing";
 import { inboxRoute } from "./inbox-route";
 import { inboxText } from "./inbox-text";
 
-export default function NotificationsScreen() {
+type NotificationsScreenProps = {
+  audience?: NotificationAudience;
+  role?: "customer" | "owner" | "professional";
+};
+
+export default function NotificationsScreen({ audience = "personal", role = "customer" }: NotificationsScreenProps) {
   const colors = useColors();
   const { t } = useTranslation();
   const language = useLanguage();
@@ -46,7 +51,6 @@ export default function NotificationsScreen() {
   const params = useLocalSearchParams<{ from?: string | string[] }>();
   const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
-  const role = profile?.role ?? "customer";
   const back = useBack();
   const origin = safeInternalHref(typeof params.from === "string" ? params.from : undefined, NOTIFICATION_PATHS);
   const goBack = () => {
@@ -81,22 +85,27 @@ export default function NotificationsScreen() {
       return () => subscription.remove();
     }, []),
   );
-  // A customer's inbox spans businesses; staff see their own.
+  // Personal notifications span every business; work notifications belong to the current one (plus unscoped rows).
   const { shop: currentShop, status: shopStatus } = useCurrentShop();
   const current = currentShop?.id ?? "";
-  const shopId = role === "customer" ? null : current;
-  const noShop = role !== "customer" && !current && shopStatus !== "loading";
-  const items = useQuery({ enabled: role === "customer" || Boolean(current), queryFn: () => listNotifications(supabase, shopId), queryKey: ["notifications", profile?.userId, shopId] });
+  const isWork = audience === "work";
+  const shopId = isWork ? current : null;
+  const noShop = isWork && !current && shopStatus !== "loading";
+  const items = useQuery({
+    enabled: !isWork || Boolean(current),
+    queryFn: () => listNotifications(supabase, shopId, 50, audience),
+    queryKey: ["notifications", profile?.userId, audience, shopId],
+  });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["notifications"] });
     void queryClient.invalidateQueries({ queryKey: ["notifications-unread"] });
   };
-  // Specific ids need no shop; "all" is the staff's current business, or everything for a customer.
-  const read = useMutation({ mutationFn: (ids?: string[]) => markRead(supabase, ids, ids ? undefined : shopId ?? undefined), onSuccess: refresh });
+  // Specific ids need no shop; "all" scopes work to the current business and personal to everything.
+  const read = useMutation({ mutationFn: (ids?: string[]) => markRead(supabase, ids, ids ? undefined : shopId ?? undefined, audience), onSuccess: refresh });
   const [target, setTarget] = useState<InboxItem | null>(null);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const remove = useMutation({
-    mutationFn: (ids?: string[]) => deleteNotifications(supabase, ids, ids ? undefined : shopId ?? undefined),
+    mutationFn: (ids?: string[]) => deleteNotifications(supabase, ids, ids ? undefined : shopId ?? undefined, audience),
     onError: () => setDeleteFailed(true),
     onSettled: () => setTarget(null),
     onSuccess: refresh,
