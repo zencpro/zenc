@@ -237,6 +237,13 @@ describe("ShopHubBand", () => {
     expect(view.getByTestId("visitor-sign-in")).toBeTruthy();
   });
 
+  // Expo Go on Android keeps the app below the status bar (all insets 0): the strip there is the system's, white, and white icons vanish.
+  it("keeps dark icons when the band does not reach behind the status bar", async () => {
+    mockInsets.top = 0;
+    await show("visitor");
+    expect(mockStatusBar.mock.calls.at(-1)?.[0]).toEqual({ style: "dark" });
+  });
+
   it("uses light status bar when focused and non-demo, dark on blur, and dark in demo env", async () => {
     await show("visitor");
     expect(mockStatusBar.mock.calls.at(-1)?.[0]).toEqual({ style: "light" });
