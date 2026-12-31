@@ -159,7 +159,7 @@ test.describe("app band across all roles", () => {
     await assertInnerBand(page);
   });
 
-  test("owner sees band with bell and no hub arrow/link on all main tabs; agenda title starts 20 px below band", async ({ page }) => {
+  test("owner sees band with bell, hub logo link, and no hub arrow on all main tabs; agenda title starts 20 px below band", async ({ page }) => {
     await signInAs(page, OWNER_ID, "owner@example.com");
     await mockOwnerRest(page);
     await page.setViewportSize({ height: 844, width: 390 });
@@ -169,7 +169,7 @@ test.describe("app band across all roles", () => {
       await expect(active(page, "shop-hub-band")).toBeVisible();
       await expect(active(page, "notification-bell")).toHaveCount(1);
       await expect(active(page, "hub-band-back")).toHaveCount(0);
-      await expect(active(page, "back-to-hub")).toHaveCount(0);
+      await expect(active(page, "back-to-hub")).toBeVisible();
 
       if (path === "agenda" || path === "my-professional-agenda") {
         const band = await active(page, "shop-hub-band").boundingBox();
@@ -180,7 +180,7 @@ test.describe("app band across all roles", () => {
     }
   });
 
-  test("professional sees band with bell and no hub arrow/link on all main tabs and keeps FAB pinned on clients", async ({ page }) => {
+  test("professional sees band with bell, hub logo link, and no hub arrow on all main tabs and keeps FAB pinned on clients", async ({ page }) => {
     await signInAs(page, PRO_USER_ID, "pro@example.com");
     await mockProRest(page);
     await page.setViewportSize({ height: 844, width: 390 });
@@ -190,7 +190,7 @@ test.describe("app band across all roles", () => {
       await expect(active(page, "shop-hub-band")).toBeVisible();
       await expect(active(page, "notification-bell")).toHaveCount(1);
       await expect(active(page, "hub-band-back")).toHaveCount(0);
-      await expect(active(page, "back-to-hub")).toHaveCount(0);
+      await expect(active(page, "back-to-hub")).toBeVisible();
 
       if (path === "clients") {
         const fab = active(page, "fab-add");

@@ -27,6 +27,7 @@ async function mockClosedShop(page: Page, calls: Record<string, unknown>) {
     const method = route.request().method();
 
     if (path.endsWith("/shops") && method === "GET" && (url.searchParams.get("slug") ?? "").startsWith("eq.")) return json(route, [{ ...defaultShop, setup_completed_at: null }]);
+    if (path.endsWith("/rpc/get_my_work_place")) return json(route, [{ professional_id: null, role: "owner", shop_id: shopId, shop_name: defaultShop.name, slug: "shop-a" }]);
     if (path.endsWith("/rpc/get_my_shop")) return json(route, [{ shop_id: shopId, slug: "shop-a" }]);
     if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Olivia Owner", role: "owner", user_id: ownerId }]);
     if (path.endsWith("/rpc/shop_setup_status")) return json(route, { completed: false, missing: ["details", "hours", "services", "team"], professionals: [] });
