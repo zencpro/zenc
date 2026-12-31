@@ -14,6 +14,7 @@ import { SearchInput } from "../../components/ui/SearchInput";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { PhoneTakenNotice } from "../account/PhoneTakenNotice";
 import { useMyProfile } from "../account/use-my-profile";
+import { clearPendingBooking } from "../booking/pending-booking";
 import { SHOP_CATEGORIES } from "../directory/categories";
 import type { ShopCategoryKey } from "../directory/categories";
 import { RecordsFoundNotice } from "../notifications/RecordsFoundNotice";
@@ -169,7 +170,7 @@ export function HubScreen() {
               <Avatar name={myProfile.data?.nickname || myProfile.data?.fullName || ""} size={40} uri={myProfile.data?.avatarUrl} />
             </Pressable>
           ) : (
-            <HubSignInButton onPress={() => router.navigate("/login")} testID="hub-sign-in" />
+            <HubSignInButton onPress={() => { clearPendingBooking(); router.navigate("/login"); }} testID="hub-sign-in" />
           )}
         </View>
         <Text accessibilityRole="header" className="text-3xl font-display-bold text-white">{t("hub.headline")}</Text>

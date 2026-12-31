@@ -6,12 +6,12 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Platform, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { PhoneInput } from "../../src/components/ui/MaskedInputs";
-import { Screen } from "../../src/components/ui/Screen";
 import { signUpCustomer, signupPhoneAvailable } from "../../src/features/auth/api";
 import { parseSignupInput } from "../../src/features/auth/validation";
 import { buildSignupRedirectUrl } from "../../src/features/booking/pending-booking";
@@ -72,22 +72,24 @@ export default function SignupScreen() {
     }
   };
 
+  const backToLogin = () => router.dismissTo("/login");
+
   if (confirmationSent) {
     return (
-      <Screen className="flex-1 bg-canvas">
+      <BandScreen bell={false} bottomInset left="back" onBack={backToLogin} signIn={false}>
         <View className="flex-1 items-center justify-center gap-4 p-5">
           <EmptyState title={t("auth.signup.checkEmailTitle")} />
           <Text className="max-w-[420px] text-center text-base font-sans text-neutral-600">
             {t("auth.signup.checkEmailBody", { email: form.email.trim().toLowerCase() })}
           </Text>
-          <Button label={t("auth.signup.backToSignIn")} onPress={() => router.replace("/login")} />
+          <Button label={t("auth.signup.backToSignIn")} onPress={backToLogin} />
         </View>
-      </Screen>
+      </BandScreen>
     );
   }
 
   return (
-    <Screen className="flex-1 bg-canvas">
+    <BandScreen bell={false} bottomInset left="back" onBack={backToLogin} signIn={false}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
@@ -118,10 +120,10 @@ export default function SignupScreen() {
             </View>
             <Toast message={serverError ?? ""} onDismiss={() => setServerError(null)} variant="error" visible={serverError !== null} />
             <Button disabled={isSubmitting} label={t("auth.signup.submit")} onPress={submit} size="lg" testID="signup-submit" />
-            <Button label={t("auth.signup.haveAccount")} onPress={() => router.replace("/login")} variant="ghost" />
+            <Button label={t("auth.signup.haveAccount")} onPress={backToLogin} variant="ghost" />
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

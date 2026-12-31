@@ -7,20 +7,24 @@ const mockReplace = jest.fn();
 const mockPush = jest.fn();
 const mockRefreshProfile = jest.fn();
 let mockSession: object | null = {};
+let mockProfile: { role: string; userId: string } | null = null;
 const mockBack = jest.fn();
 const mockFocus: Array<() => void> = [];
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "s1" }, status: "ready" }) }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]),
   useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
 jest.mock("../../src/providers/AppProviders", () => ({
-  useSupabaseSession: () => ({ refreshProfile: mockRefreshProfile, session: mockSession, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }),
+  useSupabaseSession: () => ({ profile: mockProfile, refreshProfile: mockRefreshProfile, session: mockSession, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }),
 }));
 
-import InviteScreen from "../../app/invite";
 import { resolveAuthRedirect } from "../../src/features/auth/session";
+import InviteScreen from "../../app/invite";
+import { clearPendingBooking, readPendingBooking, savePendingBooking } from "../../src/features/booking/pending-booking";
+import { LegalDocumentScreen } from "../../src/features/legal/LegalDocumentScreen";
 import { inboxRoute } from "../../src/features/notifications/inbox-route";
 import { closedShopAllows } from "../../src/features/shops/shop-route";
 import { InviteCard } from "../../src/features/team/InviteCard";
@@ -40,6 +44,7 @@ beforeEach(() => {
   clearInviteEntry();
   mockFocus.length = 0;
   mockSession = {};
+  mockProfile = null;
   mockRefreshProfile.mockResolvedValue(undefined);
   answer([invite]);
 });
@@ -132,15 +137,48 @@ describe("the invite screen", () => {
     await waitFor(() => expect(view.getByTestId("invite-none")).toBeTruthy());
   });
 
-  it("signed out: asks to sign in and remembers to come back", async () => {
+  it("signed out: asks to sign in, hides Entrar in band, clears pending booking and remembers to come back", async () => {
+    savePendingBooking({
+      localDate: "2099-08-17",
+      professionalId: "22222222-2222-4222-8222-222222222222",
+      professionalServiceId: "33333333-3333-4333-8333-333333333333",
+      shopId: "11111111-1111-4111-8111-111111111111",
+      startsAt: "2099-08-17T12:00:00Z",
+    });
     mockSession = null;
     const view = await show(React.createElement(InviteScreen));
 
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("back")).toBeTruthy();
+    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
+
     await fireEvent.press(view.getByTestId("invite-sign-in"));
 
+    expect(readPendingBooking()).toBeNull();
     expect(mockPush).toHaveBeenCalledWith("/login");
     expect(hasInviteEntry()).toBe(true);
     expect(mockRpc).not.toHaveBeenCalled();
+    clearPendingBooking();
+  });
+
+  it("legal document shows the band with back and no Entrar for visitors", async () => {
+    mockSession = null;
+    const view = await show(React.createElement(LegalDocumentScreen, { kind: "privacy" }));
+
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("back")).toBeTruthy();
+    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
+  });
+
+  it("shows the notification bell on invite and legal documents when signed in", async () => {
+    mockSession = { user: { id: "u1" } };
+    mockProfile = { role: "customer", userId: "u1" };
+    const inviteView = await show(React.createElement(InviteScreen));
+    await inviteView.findByTestId("invite-i1");
+    expect(inviteView.getByTestId("notification-bell")).toBeTruthy();
+
+    const legalView = await show(React.createElement(LegalDocumentScreen, { kind: "privacy" }));
+    expect(legalView.getByTestId("notification-bell")).toBeTruthy();
   });
 });
 

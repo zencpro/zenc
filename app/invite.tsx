@@ -4,13 +4,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../src/components/domain/BandScreen";
 import { ErrorRetry } from "../src/components/domain/ErrorRetry";
 import { ConfirmDialog } from "../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../src/components/domain/EmptyState";
 import { ScreenHeader } from "../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../src/components/domain/SkeletonLoader";
 import { Button } from "../src/components/ui/Button";
-import { Screen } from "../src/components/ui/Screen";
+import { clearPendingBooking } from "../src/features/booking/pending-booking";
 import { acceptTeamInvite, declineTeamInvite, getMyTeamInvites } from "../src/features/team/api";
 import type { MyInvite } from "../src/features/team/api";
 import { rememberInviteEntry } from "../src/features/team/invite-entry";
@@ -59,15 +60,15 @@ export default function InviteScreen() {
     ].filter(Boolean);
 
   return (
-    <Screen className="flex-1 bg-canvas">
+    <BandScreen bottomInset left="back" onBack={back} signIn={false}>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("team.invite.title")} />
+            <ScreenHeader title={t("team.invite.title")} />
             {session === null ? (
               <>
                 <Text className="text-base font-sans text-neutral-700">{t("team.invite.signInBody")}</Text>
-                <Button label={t("team.invite.signIn")} onPress={() => { rememberInviteEntry(); router.push("/login" as never); }} testID="invite-sign-in" />
+                <Button label={t("team.invite.signIn")} onPress={() => { clearPendingBooking(); rememberInviteEntry(); router.push("/login" as never); }} testID="invite-sign-in" />
               </>
             ) : null}
             {invites.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
@@ -110,6 +111,6 @@ export default function InviteScreen() {
         title={t(asking?.accept ? "team.invite.acceptTitle" : "team.invite.declineTitle")}
         visible={asking !== null}
       />
-    </Screen>
+    </BandScreen>
   );
 }

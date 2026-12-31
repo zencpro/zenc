@@ -4,10 +4,10 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { Toast } from "../../src/components/domain/Toast";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { Button } from "../../src/components/ui/Button";
-import { Screen } from "../../src/components/ui/Screen";
 import { SignOutButton } from "../../src/features/account/SignOutButton";
 import { completeShopSetup } from "../../src/features/setup/api";
 import { SetupAgreementStep } from "../../src/features/setup/SetupAgreementStep";
@@ -45,13 +45,13 @@ export default function OwnerSetupScreen() {
 
   if (status.isError && !status.data) {
     return (
-      <Screen className="flex-1 bg-canvas">
+      <BandScreen bell={false} bottomInset left="none" logoLink={false} signIn={false}>
         <View className="flex-1 items-center justify-center p-5">
           <View className="w-full max-w-[420px]">
             <ErrorRetry message={t("setup.loadError")} onRetry={() => void refetch()} testID="setup-retry" />
           </View>
         </View>
-      </Screen>
+      </BandScreen>
     );
   }
   const data = status.data;
@@ -59,7 +59,7 @@ export default function OwnerSetupScreen() {
   const counted = data ? progress(data) : { done: 0, total: 5 };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right", "bottom"]}>
+    <BandScreen bell={false} bottomInset left="none" logoLink={false} signIn={false}>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
@@ -90,6 +90,6 @@ export default function OwnerSetupScreen() {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

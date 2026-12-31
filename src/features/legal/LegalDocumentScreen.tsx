@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
-import { Screen } from "../../components/ui/Screen";
 import { useBack } from "../../lib/navigation/use-back";
 import { LEGAL_DOCUMENTS } from "./index";
 import type { LegalKind } from "./types";
@@ -14,11 +14,11 @@ export function LegalDocumentScreen({ kind }: { kind: LegalKind }) {
   const doc = LEGAL_DOCUMENTS[kind];
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back} signIn={false}>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[560px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={doc.title} />
+            <ScreenHeader title={doc.title} />
             <Text className="text-sm font-sans text-neutral-500">{t("legal.version", { version: doc.version })}</Text>
             {i18n.language.startsWith("pt") ? null : <Text className="text-sm font-sans text-neutral-600" testID="legal-pt-note">{t("legal.ptOnlyNote")}</Text>}
             {doc.sections.map((section) => (
@@ -32,6 +32,6 @@ export function LegalDocumentScreen({ kind }: { kind: LegalKind }) {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

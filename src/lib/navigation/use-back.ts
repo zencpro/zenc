@@ -22,17 +22,17 @@ export function useParentHref() {
 }
 
 // Back always goes to the screen's fixed parent, never through the history: after a notification or a tab hop the
-// history is not the user's mental model. Customer screens sit in a root Stack (pop back to the parent), owner and
-// professional screens are hidden tab screens (switch to the parent), auth screens replace. Inside a folder with its own Stack (clients,
-// my-profile, owner-profile) `navigate` would open a second copy of the parent, so those pop back to the one already there.
+// history is not the user's mental model. Customer and auth screens pop back to the parent already in the stack (so
+// only one login stays in history), owner and professional screens are hidden tab screens (switch to the parent). Inside
+// a folder with its own Stack (clients, my-profile, owner-profile) `navigate` would open a second copy of the parent,
+// so those pop back to the one already there.
 export function useBack() {
   const router = useRouter();
   const { group, href, pattern, sameStack } = useParentHref();
 
   return () => {
     if (href) {
-      if (group === "(customer)" || sameStack) router.dismissTo(href as never);
-      else if (group === "(auth)") router.replace(href as never);
+      if (group === "(customer)" || group === "(auth)" || sameStack) router.dismissTo(href as never);
       else router.navigate(href as never);
 
       return;

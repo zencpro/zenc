@@ -5,19 +5,21 @@ import { useTranslation } from "react-i18next";
 import { Platform, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../src/components/domain/BandScreen";
 import { SkeletonBlock } from "../src/components/domain/SkeletonLoader";
 import { Toast } from "../src/components/domain/Toast";
 import { Button } from "../src/components/ui/Button";
 import { Input, useFieldChain } from "../src/components/ui/Input";
-import { Screen } from "../src/components/ui/Screen";
 import { validateNewPassword } from "../src/features/account/security";
 import { completePasswordSetup, startRecoverySession } from "../src/features/auth/api";
 import { hasRecovery, isInvite, parseRecoveryUrl, resolveRecoveryStatus, type RecoveryStatus } from "../src/features/auth/recovery";
 import { errorMessage } from "../src/i18n/errors";
+import { useBack } from "../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../src/providers/AppProviders";
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
+  const back = useBack();
   const { t } = useTranslation();
   const field = useFieldChain(2);
   const { isLoading, session, supabase } = useSupabaseSession();
@@ -84,7 +86,7 @@ export default function ResetPasswordScreen() {
   const canSave = !saving && Boolean(next) && validateNewPassword(next, confirm) === null;
 
   return (
-    <Screen className="flex-1 bg-canvas">
+    <BandScreen bell={false} bottomInset left="back" onBack={back} signIn={false}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
@@ -121,6 +123,6 @@ export default function ResetPasswordScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

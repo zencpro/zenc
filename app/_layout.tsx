@@ -19,7 +19,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { resolveAuthRedirect } from "../src/features/auth/session";
-import { clearPendingBooking, readPendingBookingHref } from "../src/features/booking/pending-booking";
+import { clearPendingBooking, hasPendingBooking, readPendingBookingHref } from "../src/features/booking/pending-booking";
 import { useSetupPending } from "../src/features/setup/use-setup-pending";
 import { usePendingLegal } from "../src/features/legal/use-pending-legal";
 import { clearInviteEntry, hasInviteEntry } from "../src/features/team/invite-entry";
@@ -45,7 +45,8 @@ export function RootNavigator() {
   );
   const segments = useSegments();
   const { isLoading, profile, session, sessionEnded } = useSupabaseSession();
-  const { status: shopStatus } = useCurrentShop();
+  const { shop, status: shopStatus } = useCurrentShop();
+  const role = profile?.role ?? null;
   const setupPending = useSetupPending();
   // An owner accepts the business agreement in the setup checklist the first time; the gate asks for it only after opening.
   const legal = usePendingLegal(!setupPending);
@@ -59,6 +60,7 @@ export function RootNavigator() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
+  const waitingForShop = shopStatus === "loading" && (!role || role === "customer") && hasPendingBooking();
   const redirect = useMemo(
     () =>
       resolveAuthRedirect({
@@ -66,14 +68,19 @@ export function RootNavigator() {
         inviteEntry: hasInviteEntry(),
         ownerSetupPending: setupPending,
         // Read before the profile loads too: right after login it is not there yet. Staff accounts clear it (below).
-        pendingBookingHref: !profile || profile.role === "customer" ? readPendingBookingHref() : null,
+        pendingBookingHref:
+          !role || role === "customer"
+            ? shopStatus === "loading"
+              ? null
+              : readPendingBookingHref(Date.now(), shopStatus === "ready" ? shop?.id : null)
+            : null,
         pendingLegal,
-        profileRole: profile?.role ?? null,
+        profileRole: role,
         segments,
         session,
         sessionEnded,
       }),
-    [pendingLegal, profile?.role, segments, session, sessionEnded, setupPending, shopStatus],
+    [pendingLegal, role, segments, session, sessionEnded, setupPending, shop?.id, shopStatus],
   );
 
   // Staff accounts ignore and clear any stored customer booking choice.
@@ -88,10 +95,11 @@ export function RootNavigator() {
 
   useEffect(() => {
     // While the consents are loading `pending` is empty: redirecting then would bounce a blocked user off /accept-terms.
-    if (!isLoading && !legal.isLoading && redirect) {
+    // While the shop is loading with a pending booking, wait so pending.shopId is checked against the loaded shop.
+    if (!isLoading && !legal.isLoading && !waitingForShop && redirect) {
       router.replace(redirect as never);
     }
-  }, [isLoading, legal.isLoading, redirect, router]);
+  }, [isLoading, legal.isLoading, redirect, router, waitingForShop]);
 
   if (isLoading || legal.isLoading || !fontsLoaded) {
     return (
