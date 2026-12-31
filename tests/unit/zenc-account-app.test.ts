@@ -22,6 +22,7 @@ jest.mock("expo-router", () => {
 jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock("expo-image-manipulator", () => ({ manipulateAsync: jest.fn(), SaveFormat: { JPEG: "jpeg" } }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn(), useHardwareBack: () => undefined }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, session: mockSession, supabase: mockSupabase }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop, status: "ready" }) }));
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: mockProfile }) }));

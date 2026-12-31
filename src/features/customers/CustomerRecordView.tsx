@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Avatar } from "../../components/domain/Avatar";
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ContactLink } from "../../components/domain/ContactLink";
 import { EmptyState } from "../../components/domain/EmptyState";
 import { ErrorRetry } from "../../components/domain/ErrorRetry";
@@ -16,7 +17,6 @@ import { StatusBadge } from "../../components/domain/StatusBadge";
 import { WarningMark } from "../../components/domain/WarningMark";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
@@ -87,11 +87,11 @@ export function CustomerRecordView({
   const recordMark = customer && !anonymized ? marks.record(customer.id) : null;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={customer?.fullName ?? t("customers.title")} />
+            <ScreenHeader title={customer?.fullName ?? t("customers.title")} />
             {isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {notFound ? <EmptyState testID="client-not-found" title={t("customers.notFound")} /> : null}
             {hasError ? (
@@ -180,6 +180,6 @@ export function CustomerRecordView({
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

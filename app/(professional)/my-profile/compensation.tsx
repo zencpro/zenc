@@ -2,13 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { BandScreen } from "../../../src/components/domain/BandScreen";
 import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { formatPriceBRL } from "../../../src/components/domain/ServiceCard";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { Card } from "../../../src/components/ui/Card";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
-import { Screen } from "../../../src/components/ui/Screen";
 import { getMyProfessionalProfile } from "../../../src/features/professionals/api";
 import { MyPayoutSection } from "../../../src/features/payouts/professional/MyPayoutSection";
 import { errorMessage } from "../../../src/i18n/errors";
@@ -25,11 +25,11 @@ export default function ProfessionalCompensationScreen() {
   const compensation = professional.data?.compensation;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.hub.menu.compensation")} />
+            <ScreenHeader title={t("professional.hub.menu.compensation")} />
             {professional.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
             {professional.error ? <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} testID="compensation-retry" /> : null}
             {compensation ? (
@@ -59,6 +59,6 @@ export default function ProfessionalCompensationScreen() {
           </View>
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

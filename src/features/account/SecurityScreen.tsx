@@ -6,11 +6,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { MenuBlock } from "../../components/domain/MenuBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { Toast } from "../../components/domain/Toast";
-import { Screen } from "../../components/ui/Screen";
 import { useBack } from "../../lib/navigation/use-back";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { endOtherSessions, signOut } from "../auth/api";
@@ -32,11 +32,11 @@ export function SecurityScreen({ passwordHref }: { passwordHref: Href }) {
   });
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back} signIn={false}>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("profile.security.title")} />
+            <ScreenHeader title={t("profile.security.title")} />
             <MenuBlock items={[{ icon: KeyRound, key: "password", label: t("profile.security.passwordItem"), onPress: () => router.push(passwordHref) }]} />
             <MenuBlock
               items={[
@@ -58,6 +58,6 @@ export function SecurityScreen({ passwordHref }: { passwordHref: Href }) {
         title={t(asking === "all" ? "profile.security.endAll" : "profile.security.endOthers")}
         visible={asking !== null}
       />
-    </Screen>
+    </BandScreen>
   );
 }

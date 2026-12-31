@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 import { Text, View } from "react-native";
 
@@ -54,6 +54,7 @@ jest.mock("../../src/features/customers/api", () => ({
 jest.mock("../../src/features/packages/api", () => ({
   listCustomerPackages: (...args: unknown[]) => mockListCustomerPackages(...args),
 }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 
 import OwnerCustomerDetailScreen from "../../app/(owner)/customer-detail";
 import ClientDetailScreen from "../../app/(professional)/clients/[id]";
@@ -339,6 +340,24 @@ describe("CustomerRecordView", () => {
     expect(view.queryByTestId("client-not-found")).toBeNull();
     await fireEvent.press(view.getByText("Try again"));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders the dark band with a single back button", async () => {
+    const { view } = await renderWithQuery(
+      React.createElement(CustomerRecordView, {
+        customer: baseCustomer,
+        history: baseHistory,
+        isLoading: false,
+        packageLinks: { canSell: false, detailPath: "/package-detail", sellPath: "/package-sell" },
+        role: "professional",
+        stats: baseStats,
+      }),
+    );
+
+    const band = view.getByTestId("shop-hub-band");
+    expect(view.getAllByTestId("back")).toHaveLength(1);
+    await fireEvent.press(within(band).getByTestId("back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });
 

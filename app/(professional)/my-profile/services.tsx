@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../../../src/components/domain/BandScreen";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { priceText } from "../../../src/features/services/price-text";
@@ -10,7 +11,6 @@ import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../../src/components/domain/Toast";
 import { Card } from "../../../src/components/ui/Card";
-import { Screen } from "../../../src/components/ui/Screen";
 import { Toggle } from "../../../src/components/ui/Toggle";
 import { getMyProfessionalProfile, listMyServiceOptions, setMyServiceEnabled } from "../../../src/features/professionals/api";
 import { CategorySections } from "../../../src/features/services/CategorySections";
@@ -43,11 +43,11 @@ export default function ProfessionalServicesScreen() {
   });
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-3">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.myServices.title")} />
+            <ScreenHeader title={t("professional.myServices.title")} />
             {options.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
             {options.error ? (
               <ErrorRetry message={errorMessage(options.error, t, t("professional.myServices.loadError"))} onRetry={() => void options.refetch()} testID="my-services-retry" />
@@ -91,6 +91,6 @@ export default function ProfessionalServicesScreen() {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </BandScreen>
   );
 }
