@@ -5,6 +5,8 @@ import React from "react";
 import { Avatar } from "../../src/components/domain/Avatar";
 import { MenuBlock } from "../../src/components/domain/MenuBlock";
 import { RadioBlock } from "../../src/components/domain/RadioBlock";
+import { Text } from "react-native";
+
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 
 describe("Avatar", () => {
@@ -78,11 +80,27 @@ describe("RadioBlock", () => {
 });
 
 describe("ScreenHeader", () => {
-  it("renders the title as a header and a back button", async () => {
+  it("renders title as header at text-3xl leading-[44px] with no back button and preserves right slot", async () => {
+    const view = await render(
+      React.createElement(ScreenHeader, { right: React.createElement(Text, { testID: "right-slot" }, "Info"), title: "Security" }),
+    );
+
+    const header = view.getByRole("header");
+    expect(header.props.className).toContain("text-3xl");
+    expect(header.props.className).toContain("leading-[44px]");
+    expect(header.props.className).toContain("font-display-bold");
+    expect(header.props.className).toContain("flex-1");
+    expect(view.queryByTestId("back")).toBeNull();
+    expect(view.getByTestId("right-slot")).toBeTruthy();
+  });
+
+  it("keeps the transitional back button when onBack is given (P1)", async () => {
     const onBack = jest.fn();
     const view = await render(React.createElement(ScreenHeader, { backLabel: "Back", onBack, title: "Security" }));
 
-    expect(view.getByRole("header")).toBeTruthy();
+    const header = view.getByRole("header");
+    expect(header.props.className).toContain("text-3xl");
+    expect(header.props.className).toContain("leading-[44px]");
     fireEvent.press(view.getByLabelText("Back"));
     expect(onBack).toHaveBeenCalledTimes(1);
   });

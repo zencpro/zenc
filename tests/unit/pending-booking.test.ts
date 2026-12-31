@@ -1,12 +1,17 @@
 import {
   buildEmailConfirmReviewUrl,
+  buildEmailConfirmStepUrl,
+  buildPendingBookingHref,
   buildReviewHref,
+  buildSignupRedirectUrl,
   clearPendingBooking,
+  hasPendingBooking,
   PENDING_BOOKING_KEY,
   PENDING_BOOKING_TTL_MS,
   readPendingBooking,
   readPendingBookingHref,
   savePendingBooking,
+  validatePendingBooking,
   validateReviewChoice,
 } from "../../src/features/booking/pending-booking";
 
@@ -107,5 +112,150 @@ describe("pending booking storage and validation", () => {
   it("buildReviewHref encodes every parameter and never puts notes in the URL", () => {
     const href = buildReviewHref({ shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE, startsAt: START, categoryId: "other" });
     expect(href).toBe(`/book/review?shopId=${SHOP}&professionalId=${PRO}&professionalServiceId=${PS}&localDate=${DATE}&startsAt=${encodeURIComponent(START)}&categoryId=other`);
+  });
+
+  it("validates and builds href for every booking step", () => {
+    expect(validatePendingBooking({ step: "professional", shopId: SHOP, serviceId: SVC })).toEqual({
+      step: "professional",
+      shopId: SHOP,
+      serviceId: SVC,
+    });
+    expect(buildPendingBookingHref({ step: "professional", shopId: SHOP, serviceId: SVC })).toBe(
+      `/book/professional?shopId=${SHOP}&serviceId=${SVC}`,
+    );
+
+    expect(validatePendingBooking({ step: "category", shopId: SHOP, professionalId: PRO })).toEqual({
+      step: "category",
+      shopId: SHOP,
+      professionalId: PRO,
+    });
+    expect(buildPendingBookingHref({ step: "category", shopId: SHOP, professionalId: PRO })).toBe(
+      `/book/category?shopId=${SHOP}&professionalId=${PRO}`,
+    );
+
+    expect(validatePendingBooking({ step: "service", shopId: SHOP, professionalId: PRO, categoryId: CAT })).toEqual({
+      step: "service",
+      shopId: SHOP,
+      professionalId: PRO,
+      categoryId: CAT,
+    });
+    expect(buildPendingBookingHref({ step: "service", shopId: SHOP, professionalId: PRO, categoryId: CAT })).toBe(
+      `/book/service?shopId=${SHOP}&professionalId=${PRO}&categoryId=${CAT}`,
+    );
+
+    expect(validatePendingBooking({ step: "date", shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE })).toEqual({
+      step: "date",
+      shopId: SHOP,
+      professionalId: PRO,
+      professionalServiceId: PS,
+      localDate: DATE,
+    });
+    expect(buildPendingBookingHref({ step: "date", shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE })).toBe(
+      `/book/date?shopId=${SHOP}&professionalId=${PRO}&professionalServiceId=${PS}&localDate=${DATE}`,
+    );
+
+    expect(validatePendingBooking({ step: "time", shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE, startsAt: START })).toEqual({
+      step: "time",
+      shopId: SHOP,
+      professionalId: PRO,
+      professionalServiceId: PS,
+      localDate: DATE,
+      startsAt: START,
+    });
+    expect(buildPendingBookingHref({ step: "time", shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE, startsAt: START })).toBe(
+      `/book/time?shopId=${SHOP}&professionalId=${PRO}&professionalServiceId=${PS}&localDate=${DATE}&startsAt=${encodeURIComponent(START)}`,
+    );
+
+    expect(validatePendingBooking({ step: "review", shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE, startsAt: START })).toEqual({
+      step: "review",
+      shopId: SHOP,
+      professionalId: PRO,
+      professionalServiceId: PS,
+      localDate: DATE,
+      startsAt: START,
+    });
+    expect(validatePendingBooking({ step: "time", shopId: SHOP, professionalId: PRO, professionalServiceId: PS })).toBeNull();
+    expect(validatePendingBooking({ step: "unknown" as never, shopId: SHOP })).toBeNull();
+  });
+
+  it("never includes notes in buildPendingBookingHref or buildEmailConfirmStepUrl", () => {
+    const draft = {
+      step: "review" as const,
+      shopId: SHOP,
+      professionalId: PRO,
+      professionalServiceId: PS,
+      localDate: DATE,
+      startsAt: START,
+      notes: "secret note",
+    };
+    const href = buildPendingBookingHref(draft);
+    expect(href).not.toContain("notes");
+    expect(href).not.toContain("secret");
+
+    const url = buildEmailConfirmStepUrl("https://alfa.zencpro.app/", draft, "alfa");
+    expect(url).toBe(
+      `https://alfa.zencpro.app/book/review?shopId=${SHOP}&professionalId=${PRO}&professionalServiceId=${PS}&localDate=${DATE}&startsAt=${encodeURIComponent(START)}&shop=alfa`,
+    );
+    expect(url).not.toContain("notes");
+    expect(url).not.toContain("secret");
+  });
+
+  it("treats legacy entry without step as review", () => {
+    globalThis.localStorage?.setItem(
+      PENDING_BOOKING_KEY,
+      JSON.stringify({ shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE, startsAt: START, savedAt: NOW }),
+    );
+    expect(readPendingBookingHref(NOW + 100)).toBe(
+      `/book/review?shopId=${SHOP}&professionalId=${PRO}&professionalServiceId=${PS}&localDate=${DATE}&startsAt=${encodeURIComponent(START)}`,
+    );
+  });
+
+  it("clears and returns null when currentShopId mismatches pending.shopId", () => {
+    savePendingBooking({ step: "date", shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE }, NOW);
+
+    expect(readPendingBookingHref(NOW + 100, "99999999-9999-4999-8999-999999999999")).toBeNull();
+    expect(readPendingBooking(NOW + 100)).toBeNull();
+  });
+
+  it("does not clear when currentShopId is null or undefined", () => {
+    savePendingBooking({ step: "date", shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE }, NOW);
+
+    expect(readPendingBookingHref(NOW + 100, null)).toContain("/book/date?");
+    expect(readPendingBookingHref(NOW + 100, undefined)).toContain("/book/date?");
+    expect(readPendingBooking(NOW + 100)).not.toBeNull();
+  });
+
+  it("hasPendingBooking returns true for valid entry and false for expired or missing", () => {
+    expect(hasPendingBooking(NOW)).toBe(false);
+    savePendingBooking({ step: "professional", shopId: SHOP }, NOW);
+    expect(hasPendingBooking(NOW + 100)).toBe(true);
+    expect(hasPendingBooking(NOW + PENDING_BOOKING_TTL_MS + 1)).toBe(false);
+  });
+
+  it("buildSignupRedirectUrl builds step URL with and without shop query param", () => {
+    savePendingBooking({ step: "date", shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE }, Date.now());
+    const withSubdomain = buildSignupRedirectUrl({
+      baseDomain: "zencpro.app",
+      defaultUrl: "https://alfa.zencpro.app/",
+      hostname: "alfa.zencpro.app",
+      isWeb: true,
+      origin: "https://alfa.zencpro.app",
+      shopSlug: "alfa",
+    });
+    expect(withSubdomain).toBe(
+      `https://alfa.zencpro.app/book/date?shopId=${SHOP}&professionalId=${PRO}&professionalServiceId=${PS}&localDate=${DATE}`,
+    );
+
+    const externalHost = buildSignupRedirectUrl({
+      baseDomain: "zencpro.app",
+      defaultUrl: "https://zenc-web-dev.zenc.workers.dev/",
+      hostname: "zenc-web-dev.zenc.workers.dev",
+      isWeb: true,
+      origin: "https://zenc-web-dev.zenc.workers.dev",
+      shopSlug: "alfa",
+    });
+    expect(externalHost).toBe(
+      `https://zenc-web-dev.zenc.workers.dev/book/date?shopId=${SHOP}&professionalId=${PRO}&professionalServiceId=${PS}&localDate=${DATE}&shop=alfa`,
+    );
   });
 });

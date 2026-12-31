@@ -1,15 +1,13 @@
 import type { PropsWithChildren } from "react";
 
-import { Screen } from "../ui/Screen";
-import { AppBand } from "./AppBand";
+import { BandScreen } from "./BandScreen";
 
-export type TabScreenProps = PropsWithChildren<{ bell?: boolean; testID?: string }>;
+export type TabScreenProps = PropsWithChildren<{ bell?: boolean; onSignIn?: () => void; testID?: string }>;
 
-export function TabScreen({ bell = true, children, testID }: TabScreenProps) {
+export function TabScreen({ bell = true, children, onSignIn, testID }: TabScreenProps) {
   return (
-    <Screen className="flex-1 bg-canvas" edges={["left", "right"]} testID={testID}>
-      <AppBand bell={bell} />
+    <BandScreen bell={bell} onSignIn={onSignIn} testID={testID}>
       {children}
-    </Screen>
+    </BandScreen>
   );
 }

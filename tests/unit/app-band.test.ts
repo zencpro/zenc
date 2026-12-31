@@ -54,8 +54,10 @@ jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
   useCurrentShop: () => ({ shop: { id: "shop-1" }, status: "ready" }),
 }));
 
-import { AppBand } from "../../src/components/domain/AppBand";
+import { AppBand, AppBandFrame } from "../../src/components/domain/AppBand";
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { TabScreen } from "../../src/components/domain/TabScreen";
+import { clearPendingBooking, readPendingBooking, savePendingBooking } from "../../src/features/booking/pending-booking";
 import { useBandStatusLight } from "../../src/components/domain/band-status-bar";
 import { WORDMARK_COLOR } from "../../src/lib/design/brand";
 import { DEFAULT_COLORS } from "../../src/lib/design/colors";
@@ -408,5 +410,140 @@ describe("AppBand and TabScreen", () => {
     expect(view.queryByTestId("notification-bell")).toBeNull();
     expect(view.getByText("Gate")).toBeTruthy();
     expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("renders left='back' with testID='back', custom backLabel, and calls onBack", async () => {
+    const onBack = jest.fn();
+    const view = await show(
+      React.createElement(AppBand, { backLabel: "Back to agenda", left: "back", onBack }),
+    );
+
+    expect(view.queryByTestId("hub-band-back")).toBeNull();
+    const back = view.getByTestId("back");
+    expect(back.props.accessibilityRole).toBe("button");
+    expect(back.props.accessibilityLabel).toBe("Back to agenda");
+    await fireEvent.press(back);
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders left='none' without arrow", async () => {
+    const view = await show(React.createElement(AppBand, { left: "none" }));
+
+    expect(view.queryByTestId("hub-band-back")).toBeNull();
+    expect(view.queryByTestId("back")).toBeNull();
+  });
+
+  it("hides centered logo when logo={false}", async () => {
+    const view = await show(React.createElement(AppBand, { left: "back", logo: false, onBack: jest.fn() }));
+
+    expect(view.queryByTestId("back-to-hub")).toBeNull();
+    expect(view.queryByTestId("wordmark", { includeHiddenElements: true })).toBeNull();
+  });
+
+  it("renders non-pressable Wordmark when logoLink={false}", async () => {
+    const view = await show(React.createElement(AppBand, { logoLink: false }));
+
+    expect(view.queryByTestId("back-to-hub")).toBeNull();
+    const wordmark = view.getByTestId("wordmark");
+    expect(wordmark.props.accessibilityRole).toBe("image");
+    expect(wordmark.props.onPress).toBeUndefined();
+  });
+
+  it("hides Entrar when signIn={false} for visitors", async () => {
+    const view = await show(React.createElement(AppBand, { signIn: false }));
+
+    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
+  });
+
+  it("calls onSignIn instead of clearing pending booking when onSignIn is provided", async () => {
+    const saved = {
+      localDate: "2099-08-17",
+      professionalId: "22222222-2222-4222-8222-222222222222",
+      professionalServiceId: "33333333-3333-4333-8333-333333333333",
+      shopId: "11111111-1111-4111-8111-111111111111",
+      startsAt: "2099-08-17T12:00:00Z",
+    };
+    savePendingBooking(saved);
+    const onSignIn = jest.fn();
+    const view = await show(React.createElement(AppBand, { onSignIn }));
+
+    await fireEvent.press(view.getByTestId("visitor-sign-in"));
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+    expect(readPendingBooking()).not.toBeNull();
+    expect(mockNavigate).toHaveBeenCalledWith("/login");
+    clearPendingBooking();
+  });
+
+  it("clears pending booking when visitor taps Entrar without onSignIn", async () => {
+    savePendingBooking({
+      localDate: "2099-08-17",
+      professionalId: "22222222-2222-4222-8222-222222222222",
+      professionalServiceId: "33333333-3333-4333-8333-333333333333",
+      shopId: "11111111-1111-4111-8111-111111111111",
+      startsAt: "2099-08-17T12:00:00Z",
+    });
+    const view = await show(React.createElement(AppBand));
+
+    await fireEvent.press(view.getByTestId("visitor-sign-in"));
+    expect(readPendingBooking()).toBeNull();
+    expect(mockNavigate).toHaveBeenCalledWith("/login");
+  });
+
+  it("clears pending booking when leaving to hub", async () => {
+    savePendingBooking({
+      localDate: "2099-08-17",
+      professionalId: "22222222-2222-4222-8222-222222222222",
+      professionalServiceId: "33333333-3333-4333-8333-333333333333",
+      shopId: "11111111-1111-4111-8111-111111111111",
+      startsAt: "2099-08-17T12:00:00Z",
+    });
+    const view = await show(React.createElement(AppBand));
+
+    await fireEvent.press(view.getByTestId("hub-band-back"));
+    expect(readPendingBooking()).toBeNull();
+    expect(mockAssign).toHaveBeenCalledWith("https://zencpro.app/");
+  });
+
+  it("AppBandFrame renders standalone without focus effect and registers status bar via useEffect", async () => {
+    mockRunFocusEffect = false;
+    const view = await render(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(StatusProbe),
+        React.createElement(AppBandFrame, { center: React.createElement(Text, null, "Logo"), standalone: true }),
+      ),
+    );
+
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByText("Logo")).toBeTruthy();
+    expect(view.getByTestId("status-probe").props.children).toBe("light");
+
+    await view.unmount();
+    await act(async () => {
+      await flushMicrotasks();
+    });
+    const probe = await render(React.createElement(StatusProbe));
+    expect(probe.getByTestId("status-probe").props.children).toBe("dark");
+  });
+
+  it("BandScreen omits top edge and includes bottom edge only when bottomInset={true}", async () => {
+    mockInsets = { bottom: 18, left: 12, right: 14, top: 24 };
+    const withoutBottom = await show(
+      React.createElement(BandScreen, { left: "back", onBack: jest.fn(), testID: "band-root" }, React.createElement(Text, null, "Body")),
+    );
+    const styleA = StyleSheet.flatten(withoutBottom.getByTestId("band-root").props.style);
+    expect(styleA.paddingTop).toBeUndefined();
+    expect(styleA.paddingBottom).toBeUndefined();
+    expect(styleA.paddingLeft).toBe(12);
+    expect(styleA.paddingRight).toBe(14);
+    await withoutBottom.unmount();
+
+    const withBottom = await show(
+      React.createElement(BandScreen, { bottomInset: true, left: "back", onBack: jest.fn(), testID: "band-root" }, React.createElement(Text, null, "Body")),
+    );
+    const styleB = StyleSheet.flatten(withBottom.getByTestId("band-root").props.style);
+    expect(styleB.paddingTop).toBeUndefined();
+    expect(styleB.paddingBottom).toBe(18);
   });
 });
