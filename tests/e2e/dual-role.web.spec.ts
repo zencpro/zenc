@@ -544,7 +544,8 @@ test.describe("dual-role staff at another business", () => {
 });
 
 test.describe("dual-role cross-business conflict warning", () => {
-  test.use({ locale: "pt-BR", myWorkPlace: OWN_PRO_WP, shop: OTHER_SHOP });
+  // The warning shows the hour of the device, and the CI runner is on UTC.
+  test.use({ locale: "pt-BR", myWorkPlace: OWN_PRO_WP, shop: OTHER_SHOP, timezoneId: "America/Sao_Paulo" });
   test.beforeEach(({ page }) => page.clock.setFixedTime(PINNED));
 
   test("conflict warning shows on review and confirming still books as customer", async ({ page }) => {
