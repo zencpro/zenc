@@ -22,7 +22,10 @@ jest.mock("../../src/providers/AppProviders", () => ({
     supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) },
   }),
 }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "s1" } }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: { id: "s1" } });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
 jest.mock("../../src/features/owner-reports/api", () => ({ getShopReport: jest.fn() }));
 jest.mock("../../src/features/owner-reports/rent", () => ({ deleteRentPayment: jest.fn(), listRentPayments: jest.fn().mockResolvedValue([]), recordRentPayment: jest.fn() }));
 jest.mock("../../src/features/payouts/api", () => ({ getPayoutOverview: jest.fn().mockResolvedValue([]), listProfessionalPayouts: jest.fn().mockResolvedValue([]) }));

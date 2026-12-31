@@ -34,7 +34,7 @@ jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
   useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
-  usePathname: () => "/",
+  usePathname: () => "/agenda",
   useRouter: () => ({ navigate: mockNavigate, push: mockPush, setParams: mockSetParams }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
@@ -58,7 +58,10 @@ jest.mock("../../src/features/shops/use-owner-shop-id", () => ({
     return mockShopQueryEnabled ? real : mockShopState;
   },
 }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop-1", name: "Studio Lua" } }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: { id: "shop-1", name: "Studio Lua" } });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
 jest.mock("../../src/features/customers/use-link-marks", () => ({ useLinkMarks: () => ({ appointment: () => null, appointmentWarning: () => null }) }));
 jest.mock("../../src/features/appointments/agenda-query", () => ({
   listOwnerAgenda: (...args: unknown[]) => mockListOwnerAgenda(...args),

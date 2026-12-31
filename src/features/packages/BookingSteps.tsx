@@ -50,7 +50,7 @@ export function PackageBookingSteps({ notice, bottomInset = false, choices, conf
   presetStartsAt?: string;
   reviewNote?: string;
   reviewTitle?: string;
-  reviewWarning?: ReactNode;
+  reviewWarning?: ReactNode | ((booking: { durationMinutes: number | null; startsAt: string | null }) => ReactNode);
   signIn?: boolean;
   // The owner's and the professional's flows: any day, occupied and off-hours times with a confirmation (never the customer's).
   staff?: boolean;
@@ -187,7 +187,7 @@ export function PackageBookingSteps({ notice, bottomInset = false, choices, conf
           </Card>
           {reviewNote ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDPrefix}-review-note`}>{reviewNote}</Text> : null}
           <Input label={t("book.notes")} multiline onChangeText={setNotes} placeholder={t("examples.notes")} testID={`${testIDPrefix}-notes`} value={notes} />
-          {!staff ? reviewWarning : null}
+          {!staff ? (typeof reviewWarning === "function" ? reviewWarning({ durationMinutes: choice?.durationMinutes ?? null, startsAt }) : reviewWarning) : null}
           <Button disabled={!startsAt || busy} label={confirmLabel} onPress={() => confirm()} size="lg" testID={`${testIDPrefix}-confirm`} />
         </>
       ) : null}

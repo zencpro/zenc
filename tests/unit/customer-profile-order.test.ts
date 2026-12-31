@@ -10,7 +10,10 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ session: { user: { email: "a@b.c", id: "u1" } }, supabase: {} }) }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "s1" } }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: { id: "s1" } });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: { avatarUrl: null, fullName: "Ana", nickname: "" } }) }));
 jest.mock("../../src/features/customers/api", () => ({ listMyCustomers: jest.fn().mockResolvedValue([]) }));
 jest.mock("../../src/features/shops/my-shop", () => ({ useMyWorkPlace: () => ({ data: null }) }));

@@ -19,7 +19,10 @@ jest.mock("../../src/providers/AppProviders", () => ({
     supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) },
   }),
 }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: mockShop });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
 
 import OwnerManageScreen from "../../app/(owner)/manage";
 import i18n from "../../src/i18n";

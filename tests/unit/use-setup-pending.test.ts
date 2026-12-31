@@ -7,7 +7,10 @@ const mockShop = jest.fn();
 const mockWorkPlace = jest.fn();
 
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => mockSession() }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => mockShop() }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
+  useCurrentShop: () => mockShop(),
+  useOptionalCurrentShop: () => mockShop(),
+}));
 jest.mock("../../src/features/shops/my-shop", () => ({ useMyWorkPlace: () => mockWorkPlace() }));
 
 const run = async (role: string | null, shop: { ready: boolean } | null, currentSlug: string | null = "alfa", mySlug: string | null = "alfa") => {

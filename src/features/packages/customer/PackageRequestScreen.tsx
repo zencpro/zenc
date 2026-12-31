@@ -10,6 +10,7 @@ import { EmptyState } from "../../../components/domain/EmptyState";
 import { ScreenHeader } from "../../../components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../../components/domain/ServiceCard";
 import { SkeletonBlock } from "../../../components/domain/SkeletonLoader";
+import { WorkConflictBanner } from "../../../components/domain/WorkConflictNotice";
 import { errorMessage } from "../../../i18n/errors";
 import { useBack } from "../../../lib/navigation/use-back";
 import { useSupabaseSession } from "../../../providers/AppProviders";
@@ -55,6 +56,7 @@ export function PackageRequestScreen() {
         onExit={back}
         reviewNote={t("packages.customer.reviewNote")}
         reviewTitle={t("packages.customer.reviewTitleRequest")}
+        reviewWarning={({ durationMinutes, startsAt }) => <WorkConflictBanner durationMinutes={durationMinutes} startsAt={startsAt} />}
         signIn={false}
         summary={[[t("packages.summaryPackage"), pkg.name], [t("packages.customer.total"), formatPriceBRL(pkg.priceCents)]]}
         testIDPrefix="package-request"

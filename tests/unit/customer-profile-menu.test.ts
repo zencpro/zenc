@@ -24,7 +24,10 @@ jest.mock("../../src/features/account/use-my-profile", () => ({
   useMyProfile: () => ({ data: { avatarUrl: null, fullName: "Ana Zenc", nickname: "" }, isSuccess: true }),
 }));
 jest.mock("../../src/features/customers/api", () => ({ listMyCustomers: (...args: unknown[]) => mockListCustomers(...args) }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: mockShop });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
 jest.mock("../../src/features/shops/my-shop", () => ({ useMyWorkPlace: () => ({ data: mockWorkPlace }) }));
 jest.mock("../../src/features/install/InstallPrompt", () => ({ InstallPrompt: () => null }));
 

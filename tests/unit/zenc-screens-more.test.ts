@@ -96,10 +96,12 @@ describe("notifications across businesses", () => {
     const mine = await listNotifications(mockSupabase as never, null);
 
     expect(calls.some(([method]) => method === "or")).toBe(false);
+    expect(calls).toContainEqual(["eq", ["audience", "personal"]]);
     expect(mine[0].businessName).toBe("Loja 2");
     expect(mine[0].businessTimezone).toBe("America/Manaus");
     calls.length = 0;
-    await listNotifications(mockSupabase as never, "shop1");
+    await listNotifications(mockSupabase as never, "shop1", 50, "work");
+    expect(calls).toContainEqual(["eq", ["audience", "work"]]);
     expect(calls).toContainEqual(["or", ["shop_id.eq.shop1,shop_id.is.null"]]);
   });
 
@@ -111,7 +113,7 @@ describe("notifications across businesses", () => {
     }
     await show(Probe);
 
-    await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("count_unread_notifications", { p_shop_id: null }));
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("count_unread_notifications", { p_audience: "personal", p_shop_id: null }));
   });
 });
 

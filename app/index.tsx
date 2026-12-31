@@ -11,18 +11,19 @@ import { readPendingBookingHref } from "../src/features/booking/pending-booking"
 import { HubScreen } from "../src/features/hub/HubScreen";
 import { useCurrentShop } from "../src/features/shops/CurrentShopProvider";
 import { toWorkPlaceState, useMyWorkPlace } from "../src/features/shops/my-shop";
+import { useAtOwnShop } from "../src/features/shops/use-at-own-shop";
 import { errorMessage } from "../src/i18n/errors";
 import { useSupabaseSession } from "../src/providers/AppProviders";
 
 export default function HomeScreen() {
   const { t } = useTranslation();
   const { profile, session, supabase } = useSupabaseSession();
-  const { shop, slug, status } = useCurrentShop();
+  const { shop, status } = useCurrentShop();
   const mine = useMyWorkPlace();
   const [feedback, setFeedback] = useState<string | null>(null);
   const staff = session !== null && (profile?.role === "owner" || profile?.role === "professional");
   const workPlaceState = toWorkPlaceState(staff, mine);
-  const atOwnShop = Boolean(mine.data?.slug && slug && mine.data.slug === slug);
+  const atOwnShop = useAtOwnShop();
   const isPanelShop = atOwnShop || workPlaceState === "error";
 
   // Bare domain: render the public hub for everyone (visitors, customers, and staff).

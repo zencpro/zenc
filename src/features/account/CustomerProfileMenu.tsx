@@ -16,6 +16,7 @@ import { InstallPrompt } from "../install/InstallPrompt";
 import { canLeaveBusiness } from "../shops/can-leave-business";
 import { useCurrentShop } from "../shops/CurrentShopProvider";
 import { useMyWorkPlace } from "../shops/my-shop";
+import { useAtOwnShop } from "../shops/use-at-own-shop";
 import { useOpenHub } from "../shops/use-open-hub";
 import { useMyProfile } from "./use-my-profile";
 
@@ -31,9 +32,7 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
   const userId = session?.user.id ?? "";
   const customers = useQuery({ enabled: Boolean(shopId && userId), queryFn: () => listMyCustomers(supabase, shopId, userId), queryKey: ["my-customers", userId, shopId] });
   const name = profile.data?.nickname || profile.data?.fullName || customers.data?.[0]?.fullName || "";
-  const atOwnShop = Boolean(
-    workPlace.data && currentShop && (currentShop.slug ? currentShop.slug === workPlace.data.slug : currentShop.id === workPlace.data.shopId),
-  );
+  const atOwnShop = useAtOwnShop();
   const showMyWork = Boolean(workPlace.data && (atOwnShop || canLeaveBusiness()));
   const openMyWork = () => {
     if (!workPlace.data || !atOwnShop) return;

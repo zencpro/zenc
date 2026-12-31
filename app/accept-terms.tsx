@@ -9,10 +9,11 @@ import { errorMessage } from "../src/i18n/errors";
 import { LegalLinks } from "../src/features/legal/LegalLinks";
 import { useAcceptLegal } from "../src/features/legal/use-accept-legal";
 import { usePendingLegal } from "../src/features/legal/use-pending-legal";
+import { useBusinessAgreementDue } from "../src/features/setup/use-setup-pending";
 
 export default function AcceptTermsScreen() {
   const { t } = useTranslation();
-  const { pending } = usePendingLegal();
+  const { pending } = usePendingLegal(useBusinessAgreementDue());
   const accept = useAcceptLegal();
 
   return (

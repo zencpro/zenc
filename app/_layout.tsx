@@ -20,11 +20,12 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { resolveAuthRedirect } from "../src/features/auth/session";
 import { hasPendingBooking, readPendingBookingHref } from "../src/features/booking/pending-booking";
-import { useSetupPending } from "../src/features/setup/use-setup-pending";
+import { useBusinessAgreementDue, useSetupPending } from "../src/features/setup/use-setup-pending";
 import { usePendingLegal } from "../src/features/legal/use-pending-legal";
 import { clearInviteEntry, hasInviteEntry } from "../src/features/team/invite-entry";
 import { CurrentShopProvider, useCurrentShop } from "../src/features/shops/CurrentShopProvider";
 import { toWorkPlaceState, useMyWorkPlace } from "../src/features/shops/my-shop";
+import { useAtOwnShop } from "../src/features/shops/use-at-own-shop";
 import { NotificationsPromptGate } from "../src/features/notifications/NotificationsPromptGate";
 import { ShopGate } from "../src/features/shops/ShopGate";
 import { ShopThemeProvider } from "../src/features/shops/ShopThemeProvider";
@@ -46,15 +47,15 @@ export function RootNavigator() {
   );
   const segments = useSegments();
   const { isLoading, profile, session, sessionEnded } = useSupabaseSession();
-  const { shop, slug, status: shopStatus } = useCurrentShop();
+  const { shop, status: shopStatus } = useCurrentShop();
   const role = profile?.role ?? null;
   const mine = useMyWorkPlace();
   const staff = session !== null && (role === "owner" || role === "professional");
   const workPlaceState = toWorkPlaceState(staff, mine);
-  const atOwnShop = Boolean(mine.data?.slug && slug && mine.data.slug === slug);
+  const atOwnShop = useAtOwnShop();
   const setupPending = useSetupPending();
   // An owner accepts the business agreement only at their own open business (D1); terms and privacy are asked everywhere.
-  const legal = usePendingLegal(atOwnShop && !setupPending);
+  const legal = usePendingLegal(useBusinessAgreementDue());
   const pendingLegal = legal.pending.length > 0;
   const [fontsLoaded] = useFonts({
     Oswald_500Medium,

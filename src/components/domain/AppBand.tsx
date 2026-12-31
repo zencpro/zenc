@@ -9,9 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { clearPendingBooking } from "../../features/booking/pending-booking";
 import { HubSignInButton } from "../../features/hub/HubSignInButton";
 import { canLeaveBusiness } from "../../features/shops/can-leave-business";
-import { useOptionalCurrentShop } from "../../features/shops/CurrentShopProvider";
 import { HubLogo } from "../../features/shops/HubLogo";
-import { useMyWorkPlace } from "../../features/shops/my-shop";
+import { useAtOwnShop } from "../../features/shops/use-at-own-shop";
 import { useOpenHub } from "../../features/shops/use-open-hub";
 import { isWorkPath } from "../../features/shops/work-path";
 import { DEFAULT_COLORS } from "../../lib/design/colors";
@@ -78,50 +77,58 @@ export type AppBandProps = {
   onSignIn?: () => void;
 };
 
-// Only mounted for signed-in staff on a customer-side band (left="hub"), so other bands never pull in useBack/useMyWorkPlace.
-function StaffHubBack({ backLabel, openHub }: { backLabel?: string; openHub: () => void }) {
-  const { t } = useTranslation();
-  const pathname = usePathname();
-  const shopCtx = useOptionalCurrentShop();
-  const mine = useMyWorkPlace();
-  const back = useBack();
-  const atOwnShop = Boolean(mine.data?.slug && shopCtx?.slug && mine.data.slug === shopCtx.slug);
-
-  // Panel main tabs use TabScreen (left="hub") too, and must never show an arrow (0.3).
-  if (isWorkPath(pathname)) return null;
-
-  if (atOwnShop) {
-    return (
-      <Pressable
-        accessibilityLabel={backLabel ?? t("common.back")}
-        accessibilityRole="button"
-        className="relative z-10 h-11 w-11 items-start justify-center"
-        hitSlop={8}
-        onPress={back}
-        testID="back"
-      >
-        <View style={{ marginLeft: -8 }}>
-          <ChevronLeft color={DEFAULT_COLORS.white} size={24} />
-        </View>
-      </Pressable>
-    );
-  }
-  if (!canLeaveBusiness()) return null;
-
+function BandArrow({
+  label,
+  onPress,
+  role = "button",
+  testID,
+}: {
+  label: string;
+  onPress?: () => void;
+  role?: "button" | "link";
+  testID: string;
+}) {
   return (
     <Pressable
-      accessibilityLabel={t("hub.backToHub")}
-      accessibilityRole="link"
+      accessibilityLabel={label}
+      accessibilityRole={role}
       className="relative z-10 h-11 w-11 items-start justify-center"
       hitSlop={8}
-      onPress={openHub}
-      testID="hub-band-back"
+      onPress={onPress}
+      testID={testID}
     >
       <View style={{ marginLeft: -8 }}>
         <ChevronLeft color={DEFAULT_COLORS.white} size={24} />
       </View>
     </Pressable>
   );
+}
+
+function StaffOwnBack({ backLabel }: { backLabel?: string }) {
+  const { t } = useTranslation();
+  const back = useBack();
+
+  return <BandArrow label={backLabel ?? t("common.back")} onPress={back} testID="back" />;
+}
+
+function StaffCustomerBack({ backLabel, openHub }: { backLabel?: string; openHub: () => void }) {
+  const { t } = useTranslation();
+  const atOwnShop = useAtOwnShop();
+
+  if (atOwnShop) return <StaffOwnBack backLabel={backLabel} />;
+  if (!canLeaveBusiness()) return null;
+
+  return <BandArrow label={t("hub.backToHub")} onPress={openHub} role="link" testID="hub-band-back" />;
+}
+
+// Only mounted for signed-in staff on a customer-side band (left="hub"), so work bands never call useAtOwnShop or useBack.
+function StaffHubBack({ backLabel, openHub }: { backLabel?: string; openHub: () => void }) {
+  const pathname = usePathname();
+
+  // Panel main tabs use TabScreen (left="hub") too, and must never show an arrow (0.3).
+  if (isWorkPath(pathname)) return null;
+
+  return <StaffCustomerBack backLabel={backLabel} openHub={openHub} />;
 }
 
 export function AppBand({
@@ -147,33 +154,11 @@ export function AppBand({
   useFocusEffect(useCallback(() => (reachesStatusBar ? enterBand() : undefined), [reachesStatusBar]));
 
   const leftSlot = left === "back" ? (
-    <Pressable
-      accessibilityLabel={backLabel ?? t("common.back")}
-      accessibilityRole="button"
-      className="relative z-10 h-11 w-11 items-start justify-center"
-      hitSlop={8}
-      onPress={onBack}
-      testID="back"
-    >
-      <View style={{ marginLeft: -8 }}>
-        <ChevronLeft color={DEFAULT_COLORS.white} size={24} />
-      </View>
-    </Pressable>
+    <BandArrow label={backLabel ?? t("common.back")} onPress={onBack} testID="back" />
   ) : left === "hub" && isStaff ? (
     <StaffHubBack backLabel={backLabel} openHub={openHub} />
   ) : left === "hub" && showHubLink ? (
-    <Pressable
-      accessibilityLabel={t("hub.backToHub")}
-      accessibilityRole="link"
-      className="relative z-10 h-11 w-11 items-start justify-center"
-      hitSlop={8}
-      onPress={openHub}
-      testID="hub-band-back"
-    >
-      <View style={{ marginLeft: -8 }}>
-        <ChevronLeft color={DEFAULT_COLORS.white} size={24} />
-      </View>
-    </Pressable>
+    <BandArrow label={t("hub.backToHub")} onPress={openHub} role="link" testID="hub-band-back" />
   ) : undefined;
 
   const centerSlot = logo
