@@ -184,7 +184,7 @@ test.describe("universal band layout", () => {
     }
   });
 
-  test("professional and owner inner screens show band, arrow, non-link logo, bell and title 20 px below", async ({ page }) => {
+  test("professional and owner inner screens show band, arrow, hub logo link, bell and title 20 px below", async ({ page }) => {
     await signInAs(page, PRO_USER_ID, "pro@example.com");
     await mockStaffRest(page, "professional", PRO_USER_ID);
     await page.goto(`${SHOP_URL}clients/new`);
@@ -192,9 +192,9 @@ test.describe("universal band layout", () => {
       await page.setViewportSize({ height: 844, width });
       const band = await assertBandBase(page, width);
       await expect(active(page, "back")).toBeVisible();
-      await expect(active(page, "back-to-hub")).toHaveCount(0);
+      await expect(active(page, "back-to-hub")).toHaveCount(1);
       await expect(active(page, "notification-bell")).toHaveCount(1);
-      await assertCenteredLogo(page, width, band, false);
+      await assertCenteredLogo(page, width, band, true);
       await assertTitleBelow(page, band);
     }
 
@@ -206,9 +206,9 @@ test.describe("universal band layout", () => {
       await page.setViewportSize({ height: 844, width });
       const band = await assertBandBase(page, width);
       await expect(active(page, "back")).toBeVisible();
-      await expect(active(page, "back-to-hub")).toHaveCount(0);
+      await expect(active(page, "back-to-hub")).toHaveCount(1);
       await expect(active(page, "notification-bell")).toHaveCount(1);
-      await assertCenteredLogo(page, width, band, false);
+      await assertCenteredLogo(page, width, band, true);
       await assertTitleBelow(page, band);
     }
   });
@@ -285,6 +285,7 @@ test.describe("universal band setup gate", () => {
       const url = new URL(route.request().url());
       const path = url.pathname;
       if (path.endsWith("/shops") && (url.searchParams.get("slug") ?? "").startsWith("eq.")) return await json(route, [{ ...SHOP, setup_completed_at: null }]);
+      if (path.endsWith("/rpc/get_my_work_place")) return await json(route, [{ professional_id: null, role: "owner", shop_id: shopId, shop_name: SHOP.name, slug: "espaco-marina" }]);
       if (path.endsWith("/rpc/get_my_shop")) return await json(route, [{ shop_id: shopId, slug: "espaco-marina" }]);
       if (path.endsWith("/rpc/get_current_profile")) return await json(route, [{ full_name: "Olivia Owner", role: "owner", user_id: OWNER_ID }]);
       if (path.endsWith("/rpc/shop_setup_status")) return await json(route, { completed: false, missing: ["agreement", "details", "hours", "services", "team"], professionals: [] });

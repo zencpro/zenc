@@ -28,6 +28,7 @@ function mockSetup(page: Page, state: State, onAccept?: () => void) {
     const path = url.pathname;
 
     if (path.endsWith("/shops") && (url.searchParams.get("slug") ?? "").startsWith("eq.")) return json(route, [{ ...defaultShop, setup_completed_at: state.completedAt }]);
+    if (path.endsWith("/rpc/get_my_work_place")) return json(route, [{ professional_id: null, role: "owner", shop_id: defaultShop.id, shop_name: defaultShop.name, slug: "shop-a" }]);
     if (path.endsWith("/rpc/get_my_shop")) return json(route, [{ shop_id: defaultShop.id, slug: "shop-a" }]);
     if (path.endsWith("/rpc/get_current_profile")) return json(route, [{ full_name: "Olivia Owner", role: "owner", user_id: ownerId }]);
     if (path.endsWith("/rpc/shop_setup_status")) return json(route, { completed: state.completedAt !== null, missing: state.missing, professionals: [] });

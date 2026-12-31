@@ -39,6 +39,7 @@ async function mockOwnerRest(page: Page, serves: boolean, calls: Record<string, 
     // The second page (outside the fixture) must not hit the legal re-accept gate either.
     if (path.endsWith("/consents")) return json(route, Object.entries(LEGAL_VERSIONS).map(([kind, version]) => ({ kind, version })));
     // This spec also opens a second page of the context (outside the fixture), so it answers the staff-shop lookup itself.
+    if (path.endsWith("/rpc/get_my_work_place")) return json(route, [{ professional_id: serves ? professionalId : null, role: "owner", shop_id: shopId, shop_name: "Shop", slug: "shop-a" }]);
     if (path.endsWith("/rpc/get_my_shop")) return json(route, [{ shop_id: shopId, slug: "shop-a" }]);
     if (path.endsWith("/rpc/list_owner_professionals")) {
       return json(route, serves ? [{ active: true, archived_at: null, id: professionalId, name: "Owner Cuts", shop_id: shopId, user_id: ownerId }] : []);
