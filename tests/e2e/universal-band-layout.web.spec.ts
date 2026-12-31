@@ -96,6 +96,8 @@ async function assertBandBase(page: Page, width: number) {
   const bandEl = active(page, "shop-hub-band");
   await expect(bandEl).toHaveCount(1);
   await expect(bandEl).toBeVisible();
+  // The page follows the new width a moment later.
+  await expect.poll(async () => Math.round((await bandEl.boundingBox())?.width ?? 0)).toBe(width);
   const band = await bandEl.boundingBox();
   expect(band).toBeTruthy();
   expect(Math.round(band!.width)).toBe(width);
