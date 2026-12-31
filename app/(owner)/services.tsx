@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "../../src/components/domain/Avatar";
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -17,7 +18,6 @@ import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { FabAdd } from "../../src/components/ui/FabAdd";
-import { Screen } from "../../src/components/ui/Screen";
 import type { Service } from "../../src/features/services/types";
 import { useOwnerServiceCatalog } from "../../src/features/services/use-owner-catalog";
 import { useServiceCategories } from "../../src/features/services/use-service-categories";
@@ -61,11 +61,11 @@ export default function OwnerServicesScreen() {
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.services.title")} />
+            <ScreenHeader title={t("owner.services.title")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? (
               <ErrorRetry
@@ -112,6 +112,6 @@ export default function OwnerServicesScreen() {
         </View>
       </ScrollView>
       <FabAdd label={t("owner.services.add")} onPress={() => router.push({ params: carry({}), pathname: "/service-form" })} />
-    </Screen>
+    </BandScreen>
   );
 }

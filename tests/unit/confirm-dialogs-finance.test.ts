@@ -21,9 +21,21 @@ import i18n from "../../src/i18n";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => ({}),
+  useLocalSearchParams: () => ({}),
+  usePathname: () => "/revenue",
+  useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }),
+}));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({
+    profile: { role: "customer", userId: "u1" },
+    session: { user: { id: "u1" } },
+    supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) },
+  }),
+}));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop-1" } }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop-1", error: null, isLoading: false, refetch: jest.fn() }) }));
 jest.mock("../../src/features/customers/api", () => ({ listOwnerCustomers: jest.fn().mockResolvedValue([]) }));
@@ -266,6 +278,8 @@ describe("Part E confirmation dialogs (useConfirmation)", () => {
       const { view } = renderWithQuery(React.createElement(OwnerRevenueScreen));
       const rendered = await view;
       await waitFor(() => expect(rendered.getByTestId("rent-remove-rp1")).toBeTruthy());
+      expect(rendered.queryByTestId("visitor-sign-in")).toBeNull();
+      expect(rendered.getByTestId("notification-bell")).toBeTruthy();
 
       await fireEvent.press(rendered.getByTestId("rent-remove-rp1"));
       expect(deleteRentPayment).not.toHaveBeenCalled();

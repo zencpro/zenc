@@ -11,7 +11,9 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 jest.mock("expo-router", () => ({
   // Planos listens for Android Back while focused.
   useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => ({}),
   useLocalSearchParams: () => ({}),
+  usePathname: () => "/home",
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), setParams: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
@@ -27,7 +29,6 @@ jest.mock("../../src/features/appointments/use-appointment-cards", () => ({
 }));
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: { nickname: "Bia" } }) }));
 jest.mock("../../src/features/customers/api", () => ({ listMyCustomers: jest.fn().mockResolvedValue([]) }));
-jest.mock("../../src/components/domain/ScreenTopBar", () => ({ ScreenTopBar: () => null }));
 
 import AppointmentsScreen from "../../app/(customer)/(tabs)/appointments";
 import CustomerHomeScreen from "../../app/(customer)/(tabs)/home";
@@ -69,6 +70,19 @@ describe("a business with self-booking off", () => {
     const { Text } = jest.requireActual("react-native");
     await show(React.createElement(SelfBookingGate, null, React.createElement(Text, null, "form")));
 
+    expect(screen.getByText(MESSAGE)).toBeTruthy();
+    expect(screen.queryByText("form")).toBeNull();
+    expect(screen.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(screen.getByTestId("back")).toBeTruthy();
+  });
+
+  it("the booking tab shows the band and plain title without a back arrow", async () => {
+    const { Text } = jest.requireActual("react-native");
+    await show(React.createElement(SelfBookingGate, { tab: true }, React.createElement(Text, null, "form")));
+
+    expect(screen.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(screen.getByRole("header")).toHaveTextContent(i18n.t("tabs.book"));
+    expect(screen.queryByTestId("back")).toBeNull();
     expect(screen.getByText(MESSAGE)).toBeTruthy();
     expect(screen.queryByText("form")).toBeNull();
   });

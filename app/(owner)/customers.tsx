@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
 import { Avatar } from "../../src/components/domain/Avatar";
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -12,7 +13,6 @@ import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../src/components/domain/Toast";
 import { Card } from "../../src/components/ui/Card";
 import { FabAdd } from "../../src/components/ui/FabAdd";
-import { Screen } from "../../src/components/ui/Screen";
 import { SearchInput } from "../../src/components/ui/SearchInput";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { formatPhone } from "../../src/features/account/phone";
@@ -67,11 +67,11 @@ export default function OwnerCustomersScreen() {
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} keyboardShouldPersistTaps="handled" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("customers.title")} />
+            <ScreenHeader title={t("customers.title")} />
             <SearchInput label={t("customers.searchLabel")} onChangeText={setSearch} placeholder={t("common.searchPeople")} testID="customer-search" value={search} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? (
@@ -117,6 +117,6 @@ export default function OwnerCustomersScreen() {
           router.push("/customer-form");
         }}
       />
-    </Screen>
+    </BandScreen>
   );
 }

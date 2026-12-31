@@ -1,34 +1,37 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Info, Lock, Package, Repeat, Settings, ShieldCheck, User } from "lucide-react-native";
+import { Compass, Info, Lock, Package, Repeat, Settings, ShieldCheck, User } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "../../components/domain/Avatar";
+import { BandScreen } from "../../components/domain/BandScreen";
 import { MenuBlock } from "../../components/domain/MenuBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
-import { Screen } from "../../components/ui/Screen";
+import { TabScreen } from "../../components/domain/TabScreen";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { listMyCustomers } from "../customers/api";
 import { InstallPrompt } from "../install/InstallPrompt";
+import { canLeaveBusiness } from "../shops/can-leave-business";
 import { useCurrentShop } from "../shops/CurrentShopProvider";
+import { useOpenHub } from "../shops/use-open-hub";
 import { useMyProfile } from "./use-my-profile";
 
 export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?: () => void; showHeader?: boolean }) {
   const router = useRouter();
   const { t } = useTranslation();
+  const openHub = useOpenHub();
   const { session, supabase } = useSupabaseSession();
   const profile = useMyProfile();
   const shopId = useCurrentShop().shop?.id ?? "";
   const customers = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyCustomers(supabase, shopId), queryKey: ["my-customers", shopId] });
   const name = profile.data?.nickname || profile.data?.fullName || customers.data?.[0]?.fullName || "";
 
-  return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+  const body = (
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-6">
-            {showHeader && onClose ? <ScreenHeader backLabel={t("common.back")} onBack={onClose} title={t("tabs.profile")} /> : null}
+            {showHeader && onClose ? <ScreenHeader title={t("tabs.profile")} /> : null}
             <InstallPrompt />
             <View className="items-center gap-1 pt-4">
               <Avatar
@@ -38,7 +41,7 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
                 testID="profile-avatar"
                 uri={profile.data?.avatarUrl}
               />
-              <Text accessibilityRole="header" className="pt-3 text-2xl font-display-bold text-ink">{name}</Text>
+              <Text accessibilityRole={showHeader ? undefined : "header"} className="pt-3 text-2xl font-display-bold text-ink">{name}</Text>
               <Text className="text-sm font-sans text-neutral-600">{session?.user.email}</Text>
             </View>
 
@@ -61,9 +64,19 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
                 { icon: Info, key: "about", label: t("profile.menu.about"), onPress: () => router.push("/me/about") },
               ]}
             />
+            {shopId && canLeaveBusiness() ? (
+              <MenuBlock items={[{ icon: Compass, key: "hub", label: t("hub.backToHub"), onPress: openHub }]} />
+            ) : null}
           </View>
         </View>
       </ScrollView>
-    </Screen>
+  );
+
+  if (!showHeader) return <TabScreen>{body}</TabScreen>;
+
+  return (
+    <BandScreen bottomInset left="back" onBack={onClose} signIn={false}>
+      {body}
+    </BandScreen>
   );
 }

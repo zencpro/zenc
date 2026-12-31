@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ProfessionalCard } from "../../components/domain/ProfessionalCard";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
@@ -12,7 +13,6 @@ import { StepBar } from "../../components/domain/StepBar";
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
@@ -139,11 +139,11 @@ export function ManualRecurrenceFlow({ professionals, createCustomer, findCustom
   const value = offer ? planValue(t, offer.priceCents, offer.weeks) : null;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={goBack}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={t(`recurrence.manual.${step}Title`)} />
+            <ScreenHeader title={t(`recurrence.manual.${step}Title`)} />
             <StepBar
               canSelect={(key) => trail.includes(key as Step)}
               currentKey={step}
@@ -234,6 +234,6 @@ export function ManualRecurrenceFlow({ professionals, createCustomer, findCustom
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

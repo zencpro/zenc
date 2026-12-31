@@ -28,7 +28,9 @@ jest.mock("expo-router", () => ({
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]);
   },
+  useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
+  usePathname: () => "/professional-book",
   useRouter: () => ({ navigate: (...args: unknown[]) => mockNavigate(...args) }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));

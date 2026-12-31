@@ -1,17 +1,37 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 
 const mockPush = jest.fn();
-const mockShop = { categories: [] as string[], coverPath: null as string | null, hubVisible: true, ready: true };
+const mockShop = { categories: [] as string[], coverPath: null as string | null, hubVisible: true, id: "s1", ready: true };
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => ({}),
+  usePathname: () => "/manage",
+  useRouter: () => ({ push: mockPush }),
+}));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({
+    profile: { role: "owner", userId: "o1" },
+    session: { user: { id: "o1" } },
+    supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) },
+  }),
+}));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop }) }));
 
 import OwnerManageScreen from "../../app/(owner)/manage";
 import i18n from "../../src/i18n";
 
-const show = () => render(React.createElement(OwnerManageScreen));
+const show = () =>
+  render(
+    React.createElement(
+      QueryClientProvider,
+      { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) },
+      React.createElement(OwnerManageScreen),
+    ),
+  );
 
 describe("Gerenciar: the business profile", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
@@ -24,6 +44,9 @@ describe("Gerenciar: the business profile", () => {
     const view = await show();
 
     expect(view.getByTestId("hub-missing-notice")).toBeTruthy();
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.queryByTestId("hub-band-back")).toBeNull();
+    expect(view.getAllByTestId("notification-bell")).toHaveLength(1);
     await fireEvent.press(view.getByTestId("hub-missing-complete"));
     expect(mockPush).toHaveBeenCalledWith("/shop-profile");
   });

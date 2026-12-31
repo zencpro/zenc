@@ -7,11 +7,15 @@ import OwnerPrivacyScreen from "../../app/(owner)/owner-profile/privacy";
 import OwnerScheduleScreen from "../../app/(owner)/schedule";
 import i18n from "../../src/i18n";
 
+const mockBack = jest.fn();
+
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }) }));
-jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("expo-router", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createBandRouterMock());
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: {} }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock);
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", error: null, isLoading: false }) }));
 jest.mock("../../src/features/professionals/api", () => ({ listOwnerProfessionals: jest.fn().mockResolvedValue([]), listShopLunchBreaks: jest.fn().mockResolvedValue([]) }));
 jest.mock("../../src/features/schedule/api", () => ({
@@ -30,6 +34,7 @@ const cases = [
 
 describe.each(cases)("$name: the note is behind an ⓘ", ({ body, hint, old, screen, title }) => {
   beforeAll(async () => i18n.changeLanguage("pt"));
+  beforeEach(() => jest.clearAllMocks());
 
   it("the page no longer carries the note; the ⓘ is next to the title", async () => {
     const view = await render(wrap(screen));
@@ -53,5 +58,29 @@ describe.each(cases)("$name: the note is behind an ⓘ", ({ body, hint, old, scr
     await fireEvent.press(view.getByTestId(`${hint}-info`));
     await fireEvent.press(view.getByTestId(`${hint}-popup-backdrop`));
     expect(view.queryByTestId(`${hint}-popup`)).toBeNull();
+  });
+});
+
+describe("owner band on schedule and recurrence-conflicts", () => {
+  beforeAll(async () => i18n.changeLanguage("pt"));
+  beforeEach(() => jest.clearAllMocks());
+
+  it("renders the band with back arrow on Horários", async () => {
+    const view = await render(wrap(OwnerScheduleScreen));
+
+    await waitFor(() => expect(view.getByTestId("schedule-hint-info")).toBeTruthy());
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    await fireEvent.press(view.getByTestId("back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders the band with custom backLabel on Conflitos de recorrência", async () => {
+    const view = await render(wrap(OwnerRecurrenceConflictsScreen));
+
+    await waitFor(() => expect(view.getByTestId("conflicts-hint-info")).toBeTruthy());
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("back").props.accessibilityLabel).toBe(i18n.t("owner.conflicts.back"));
+    await fireEvent.press(view.getByTestId("back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });

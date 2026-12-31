@@ -19,10 +19,15 @@ jest.mock("expo-router", () => ({
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]);
   },
-  useLocalSearchParams: () => mockParams, useRouter: () => ({ navigate: jest.fn(), setParams: (...args: unknown[]) => mockSetParams(...args) }),
+  useGlobalSearchParams: () => mockParams,
+  useLocalSearchParams: () => mockParams,
+  usePathname: () => "/",
+  useRouter: () => ({ navigate: jest.fn(), push: jest.fn(), setParams: (...args: unknown[]) => mockSetParams(...args) }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock);
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", error: null, isLoading: false }) }));
 jest.mock("../../src/features/customers/api", () => ({ createCustomer: jest.fn(), findCustomersByName: jest.fn(), listOwnerCustomers: jest.fn(), updateCustomer: jest.fn() }));
 

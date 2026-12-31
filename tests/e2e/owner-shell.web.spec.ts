@@ -84,7 +84,7 @@ test("a cold start on a Manage screen still goes back to Manage", async ({ page 
   await mockOwnerRest(page);
 
   await page.goto("/professionals");
-  await page.getByTestId("back").click();
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
   await expect(page).toHaveURL(/\/manage/);
 });
 

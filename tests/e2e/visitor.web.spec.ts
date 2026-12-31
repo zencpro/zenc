@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 import { defaultShop, expect, test } from "./fixtures";
 import { customerId, customerRow, customerUserId, json } from "./customer-helpers";
 
+const active = (page: Page, testId: string) => page.locator(`[data-testid="${testId}"]:not([aria-hidden="true"] *)`);
+
 // Made-up credential value (no word "password" in name).
 const CHOSEN = "correct-choice-1";
 const SLOT = { ends_at: "2099-08-17T12:30:00Z", local_date: "2099-08-17", local_time: "09:00:00", starts_at: "2099-08-17T12:00:00Z" };
@@ -73,8 +75,8 @@ test.describe("visitor browsing", () => {
     });
 
     await page.goto("/");
-    await expect(page.getByTestId("visitor-sign-in")).toBeVisible();
-    await expect(page.getByTestId("notification-bell")).toHaveCount(0);
+    await expect(active(page, "visitor-sign-in")).toBeVisible();
+    await expect(active(page, "notification-bell")).toHaveCount(0);
     await expect(page.getByText("Cortes e barba")).toBeVisible();
     expect(authedCalls).toEqual([]);
 
@@ -186,6 +188,6 @@ test.describe("visitor shop connection error", () => {
     await expect(page.getByRole("heading", { name: "Estabelecimento não encontrado" })).toHaveCount(0);
     fail = false;
     await page.getByRole("button", { name: "Tentar de novo" }).click();
-    await expect(page.getByTestId("visitor-sign-in")).toBeVisible();
+    await expect(active(page, "visitor-sign-in")).toBeVisible();
   });
 });

@@ -6,7 +6,11 @@ const mockRpc = jest.fn();
 const mockParams = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams(), useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useLocalSearchParams: () => mockParams(),
+  useRouter: () => ({ push: jest.fn() }),
+}));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { rpc: mockRpc } }) }));
 jest.mock("../../src/features/booking/use-booking-shop-id", () => ({ useBookingShopId: () => "shop-1" }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));

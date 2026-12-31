@@ -14,12 +14,17 @@ jest.mock("expo-router", () => ({
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]);
   },
+  useGlobalSearchParams: () => ({}),
+  useLocalSearchParams: () => ({}),
+  usePathname: () => "/",
   useRouter: () => ({ back: jest.fn(), navigate: jest.fn(), push: jest.fn(), replace: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/setup/from-setup", () => ({ useFromSetup: () => ({ fromSetup: false, returnToSetup: jest.fn() }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "s1" }) }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: {} }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock);
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 jest.mock("../../src/features/professionals/api", () => ({ createProfessional: jest.fn(), inviteProfessional: jest.fn() }));
 
 function renderScreen() {

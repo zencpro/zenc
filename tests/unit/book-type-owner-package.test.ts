@@ -9,7 +9,9 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock("expo-router", () => require("./book-type-router").routerMock);
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: {} }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ ...(jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock, useOptionalCurrentShop: () => null }));
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop-1", error: null, isLoading: false }) }));
 jest.mock("../../src/features/customers/api", () => ({
   findCustomersByName: jest.fn().mockResolvedValue([]),

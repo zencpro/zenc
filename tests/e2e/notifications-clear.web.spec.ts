@@ -36,7 +36,7 @@ async function openInbox(page: Page, start: unknown[]) {
   return deletes;
 }
 
-test("the X at the top right asks for confirmation and clears every notification", async ({ page }) => {
+test("the bin icon at the top right asks for confirmation and clears every notification", async ({ page }) => {
   await page.setViewportSize({ height: 760, width: 375 });
   const deletes = await openInbox(page, [notification("n1"), notification("n2")]);
 
@@ -45,7 +45,7 @@ test("the X at the top right asks for confirmation and clears every notification
   const viewport = page.viewportSize()!;
 
   expect(viewport.width - (box.x + box.width)).toBeLessThan(40);
-  expect(box.y).toBeLessThan(120);
+  expect(box.y).toBeLessThan(180);
 
   await page.getByTestId("notifications-clear").click();
   await expect(page.getByTestId("confirm-dialog")).toBeVisible();

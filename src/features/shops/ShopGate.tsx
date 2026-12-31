@@ -7,18 +7,28 @@ import { ActivityIndicator, Platform, Text, View } from "react-native";
 import { signOut } from "../auth/api";
 import { LegalFooter } from "../legal/LegalLinks";
 import { hasInviteEntry } from "../team/invite-entry";
+import { AppBandFrame } from "../../components/domain/AppBand";
+import { Wordmark } from "../../components/domain/Wordmark";
 import { Button } from "../../components/ui/Button";
 import { Screen } from "../../components/ui/Screen";
 import { useSupabaseSession } from "../../providers/AppProviders";
+import { canLeaveBusiness } from "./can-leave-business";
 import { useCurrentShop } from "./CurrentShopProvider";
 import { shopBaseDomain } from "./host";
+import { HubLogo } from "./HubLogo";
 import { useMyShop } from "./my-shop";
 import { closedShopAction, closedShopAllows, resolveShopRoute } from "./shop-route";
 import { shopUrl } from "./resolve-slug";
 
-function Message({ action, body, footer, title }: { action?: { label: string; onPress: () => void; quiet?: boolean }; body: string; footer?: ReactNode; title: string }) {
+function Message({ action, body, footer, logoLink = true, title }: { action?: { label: string; onPress: () => void; quiet?: boolean }; body: string; footer?: ReactNode; logoLink?: boolean; title: string }) {
+  const { t } = useTranslation();
+  const logo = logoLink && canLeaveBusiness()
+    ? <HubLogo accessibilityLabel={t("hub.logoLinkLabel")} maxFontSizeMultiplier={1.3} scheme="dark" size={24} />
+    : <Wordmark maxFontSizeMultiplier={1.3} scheme="dark" size={24} />;
+
   return (
-    <Screen className="flex-1 bg-canvas">
+    <Screen className="flex-1 bg-canvas" edges={["left", "right", "bottom"]}>
+      <AppBandFrame center={logo} standalone />
       <View className="flex-1 items-center justify-center gap-4 p-5">
         <Text accessibilityRole="header" className="max-w-[420px] text-center text-3xl leading-[44px] font-display-bold text-ink">{title}</Text>
         <Text className="max-w-[420px] text-center text-base font-sans text-neutral-600">{body}</Text>
@@ -68,10 +78,10 @@ export function ShopGate({ children }: PropsWithChildren) {
   if (route.kind === "wait" || route.kind === "redirect") {
     return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator /></View>;
   }
-  if (route.kind === "not-found") return <Message body={t("shopGate.notFoundBody")} title={t("shopGate.notFoundTitle")} />;
-  if (route.kind === "error") return <Message action={{ label: t("common.tryAgain"), onPress: retry }} body={t("shopGate.errorBody")} title={t("shopGate.errorTitle")} />;
+  if (route.kind === "not-found") return <Message body={t("shopGate.notFoundBody")} logoLink={!staff} title={t("shopGate.notFoundTitle")} />;
+  if (route.kind === "error") return <Message action={{ label: t("common.tryAgain"), onPress: retry }} body={t("shopGate.errorBody")} logoLink={!staff} title={t("shopGate.errorTitle")} />;
   if (route.kind === "bare") {
-    return <Message action={{ label: t("common.signOut"), onPress: () => void signOut(supabase) }} body={t("shopGate.bareBody")} title={t("shopGate.bareTitle")} />;
+    return <Message action={{ label: t("common.signOut"), onPress: () => void signOut(supabase) }} body={t("shopGate.bareBody")} logoLink={false} title={t("shopGate.bareTitle")} />;
   }
 
   if (route.kind === "coming-soon") {
@@ -85,6 +95,7 @@ export function ShopGate({ children }: PropsWithChildren) {
         action={action === "sign-out" ? { label: t("common.signOut"), onPress: () => void signOut(supabase), quiet: true } : { label: t("shopGate.staffLogin"), onPress: () => { setStaffEntry(true); setEntry("/login"); }, quiet: true }}
         body={t("shopGate.comingSoonBody", { name: shop?.name ?? "" })}
         footer={<LegalFooter onOpen={setEntry} />}
+        logoLink={!staff}
         title={t("shopGate.comingSoonTitle")}
       />
     );

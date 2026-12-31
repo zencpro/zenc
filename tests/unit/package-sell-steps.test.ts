@@ -9,12 +9,18 @@ import { sellSteps } from "../../src/features/packages/sell-steps";
 // The customer step's own search (features/customers/staff-api); its states are tested in staff-customer-field.
 jest.mock("../../src/features/customers/staff-api", () => ({ lookupContact: async () => ({ status: "none" }), previewRecord: async () => ({ accountName: null, limited: false }), searchShopCustomers: async () => [{ email: null, fullName: "Ana Souza", hasAccount: true, id: "c1", phone: null }] }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
+jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => (() => void) | undefined) => jest.requireActual("react").useEffect(callback, [callback]),
-  useRouter: () => ({ replace: jest.fn() }),
+  useGlobalSearchParams: () => ({}),
+  usePathname: () => "/package-sell",
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "owner", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) } }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 // The booking steps have their own tests: a stub that shows what it was told about the steps before it.
 jest.mock("../../src/features/packages/BookingSteps", () => ({
   PackageBookingSteps: ({ leading }: { leading?: string[] }) => jest.requireActual("react").createElement(jest.requireActual("react-native").Text, { testID: "stub-leading" }, (leading ?? []).join(",")),

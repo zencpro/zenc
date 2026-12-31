@@ -6,10 +6,17 @@ const mockPush = jest.fn();
 const mockRpc = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useRouter: () => ({ push: mockPush, setParams: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => ({}),
+  useLocalSearchParams: () => ({}),
+  usePathname: () => "/me/packages",
+  useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
+}));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop1" } }) }));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 
 import CustomerPackagesScreen from "../../app/(customer)/me/packages";
 import i18n from "../../src/i18n";

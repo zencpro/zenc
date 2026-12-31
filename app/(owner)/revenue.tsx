@@ -20,9 +20,9 @@ import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { InfoHint } from "../../src/components/domain/InfoHint";
 import { StatTile } from "../../src/components/domain/StatTile";
+import { TabScreen } from "../../src/components/domain/TabScreen";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
-import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { BREAKDOWN_COLORS, BreakdownCard } from "../../src/features/owner-reports/BreakdownCard";
 import { breakdown, professionalRows, payoutsPaidByProfessional, sumShopReport, topByValue } from "../../src/features/owner-reports/build";
@@ -184,7 +184,7 @@ export default function OwnerRevenueScreen() {
   const label = (item: { key: string; name: string }) => (item.key === "other" ? t("professional.reports.other") : item.name);
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <TabScreen>
       <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("owner.revenue.title")}</Text>
@@ -394,6 +394,6 @@ export default function OwnerRevenueScreen() {
         />
         <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
       </RefreshableScrollView>
-    </Screen>
+    </TabScreen>
   );
 }

@@ -15,7 +15,10 @@ let mockSessionState: Record<string, unknown> = {};
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({
   Redirect: ({ href }: { href: string }) => jest.requireActual("react").createElement(jest.requireActual("react-native").Text, { testID: "redirect" }, href),
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
+  usePathname: () => "/book/review",
   useRouter: () => ({ dismissAll: mockDismissAll, navigate: mockNavigate, push: mockPush, replace: mockReplace }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
@@ -33,6 +36,7 @@ jest.mock("../../src/features/notifications/RecordsFoundNotice", () => ({
   RecordsFoundNotice: () => jest.requireActual("react").createElement(jest.requireActual("react-native").Text, { testID: "records-found-notice" }, "found"),
 }));
 jest.mock("../../src/components/domain/StepIndicator", () => ({ StepIndicator: () => null }));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 
 import BookReviewScreen from "../../app/(customer)/(tabs)/book/review";
 import { clearPendingBooking, readPendingBooking, savePendingBooking } from "../../src/features/booking/pending-booking";
@@ -68,9 +72,12 @@ describe("BookReviewScreen visitor & slot-lost behaviour", () => {
     expect(view.getByTestId("redirect")).toHaveTextContent("/");
   });
 
-  it("signed out: shows 'Sign in to confirm', saves pending booking with notes, and opens /login", async () => {
+  it("signed out: renders band with back and no Entrar, shows 'Sign in to confirm', saves pending booking with notes, and opens /login", async () => {
     const view = await show();
 
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("back")).toBeTruthy();
+    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
     await waitFor(() => expect(mockSlots).toHaveBeenCalled());
     await fireEvent.changeText(view.getByTestId("booking-notes-input"), "Fade on sides");
     await fireEvent.press(view.getByText("Sign in to confirm"));
@@ -90,6 +97,14 @@ describe("BookReviewScreen visitor & slot-lost behaviour", () => {
     expect(view.getByTestId("booking-notes-input").props.value).toBe("Keep short");
     expect(readPendingBooking()).toBeNull();
     expect(view.getByTestId("records-found-notice")).toBeTruthy();
+  });
+
+  it("never brings the notes written for another business", async () => {
+    savePendingBooking({ ...valid, notes: "For the other place", shopId: "99999999-9999-4999-8999-999999999999" });
+    const view = await show();
+
+    await waitFor(() => expect(mockSlots).toHaveBeenCalled());
+    expect(view.getByTestId("booking-notes-input").props.value).toBe("");
   });
 
   it("redirects via router.replace to the time step with slotLost=1 when the slot disappeared", async () => {

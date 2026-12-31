@@ -108,4 +108,40 @@ describe("ErrorRetry", () => {
     expect(bad).toHaveBeenCalledTimes(2);
     expect(good).toHaveBeenCalledTimes(1);
   });
+
+  it("ignores a failed notifications-unread query and still calls onRetry", async () => {
+    const unread = jest.fn().mockRejectedValue(new Error("offline"));
+    const onRetry = jest.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+    function Probe() {
+      const bell = useQuery({ queryFn: unread, queryKey: ["notifications-unread", "u1", "shop-1"] });
+
+      return bell.error ? React.createElement(ErrorRetry, { message: "Boom", onRetry }) : null;
+    }
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(Probe)));
+
+    await fireEvent.press(await view.findByText("Try again"));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(unread).toHaveBeenCalledTimes(1);
+    client.clear();
+  });
+
+  it("when a screen query and notifications-unread both failed, retries only the screen query", async () => {
+    const unread = jest.fn().mockRejectedValue(new Error("offline"));
+    const bad = jest.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue("ok");
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+    function Probe() {
+      useQuery({ queryFn: unread, queryKey: ["notifications-unread", "u1", "shop-1"] });
+      const failing = useQuery({ queryFn: bad, queryKey: ["bad"] });
+
+      return failing.error ? React.createElement(ErrorRetry, { message: "Boom" }) : null;
+    }
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(Probe)));
+
+    await fireEvent.press(await view.findByText("Try again"));
+    await waitFor(() => expect(view.queryByText("Boom")).toBeNull());
+    expect(bad).toHaveBeenCalledTimes(2);
+    expect(unread).toHaveBeenCalledTimes(1);
+    client.clear();
+  });
 });

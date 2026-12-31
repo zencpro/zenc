@@ -8,12 +8,23 @@ type Handler = { canPop: () => boolean; pop: () => void };
 const handlers: Handler[] = [];
 let sentinel = false;
 let ignore = 0;
+let routerBack: ReturnType<typeof setTimeout> | null = null;
 let listening = false;
 
 const wanted = () => handlers.some((handler) => handler.canPop());
 const topHandler = () => [...handlers].reverse().find((handler) => handler.canPop());
 
+function forgetRouterBack() {
+  if (routerBack !== null) clearTimeout(routerBack);
+  routerBack = null;
+}
+
 function onPopState() {
+  if (routerBack !== null) {
+    forgetRouterBack();
+
+    return;
+  }
   if (ignore > 0) {
     ignore -= 1;
 
@@ -39,6 +50,13 @@ function arm() {
 }
 
 export const stepHistory = {
+  // Call right before `router.back()` when the screen behind may be a flow: it is focused (and puts its sentinel) before the browser moves, so the
+  // popstate that follows is the router's, not a Back pressed inside the flow. Forgotten soon, in case the router had nothing to move.
+  expectRouterBack() {
+    if (!listening) return;
+    forgetRouterBack();
+    routerBack = setTimeout(() => { routerBack = null; }, 500);
+  },
   register(handler: Handler) {
     handlers.push(handler);
 

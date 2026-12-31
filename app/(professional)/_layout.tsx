@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { BottomTabBar } from "../../src/components/domain/BottomTabBar";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { TabScreen } from "../../src/components/domain/TabScreen";
 import { Screen } from "../../src/components/ui/Screen";
 import { selectTab } from "../../src/lib/navigation/select-tab";
 import { getMyProfessionalProfile } from "../../src/features/professionals/api";
@@ -47,24 +48,28 @@ export default function ProfessionalLayout() {
   // internet) keeps them, or the tabs would unmount and the person would lose their place.
   if (professional.isError && (!professional.data || (professional.error as { code?: string }).code === "PROFESSIONAL_NOT_LINKED")) {
     return (
-      <Screen className="flex-1 bg-canvas">
-        <View className="flex-1 items-center justify-center p-5">
-          <View className="w-full max-w-[420px]">
-            <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} testID="professional-layout-retry" />
+      <TabScreen bell={false}>
+        <Screen className="flex-1" edges={["bottom"]}>
+          <View className="flex-1 items-center justify-center p-5">
+            <View className="w-full max-w-[420px]">
+              <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} testID="professional-layout-retry" />
+            </View>
           </View>
-        </View>
-      </Screen>
+        </Screen>
+      </TabScreen>
     );
   }
 
   if (!professional.data) {
     return (
-      <Screen className="flex-1 bg-canvas">
-        <View className="items-center gap-3 p-5">
-          <SkeletonBlock height={56} width={320} />
-          <SkeletonBlock height={56} width={320} />
-        </View>
-      </Screen>
+      <TabScreen bell={false}>
+        <Screen className="flex-1" edges={["bottom"]}>
+          <View className="items-center gap-3 p-5">
+            <SkeletonBlock height={56} width={320} />
+            <SkeletonBlock height={56} width={320} />
+          </View>
+        </Screen>
+      </TabScreen>
     );
   }
 

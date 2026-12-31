@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 
+import { BandScreen } from "../../../../src/components/domain/BandScreen";
 import { EmptyState } from "../../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../../src/components/domain/ErrorRetry";
 import { ServiceCard } from "../../../../src/components/domain/ServiceCard";
@@ -11,10 +12,11 @@ import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
 import { servicesIn } from "../../../../src/features/services/category-step";
 import { useProfessionalServices } from "../../../../src/features/services/use-professional-services";
 import { useServiceCategories } from "../../../../src/features/services/use-service-categories";
-import { Screen } from "../../../../src/components/ui/Screen";
 import { useBack } from "../../../../src/lib/navigation/use-back";
+import { savePendingBooking } from "../../../../src/features/booking/pending-booking";
 import { stepHref } from "../../../../src/features/booking/steps";
 import { useBookingShopId } from "../../../../src/features/booking/use-booking-shop-id";
+import { useSpendPendingBooking } from "../../../../src/features/booking/use-spend-pending-booking";
 
 function param(value: string | string[] | undefined) {
   return typeof value === "string" ? value : "";
@@ -28,17 +30,20 @@ export default function BookServiceScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const back = useBack();
+  useSpendPendingBooking();
   const services = useProfessionalServices(professionalId);
   const categories = useServiceCategories(shopId);
   const loading = services.isLoading || categories.pending;
   const list = servicesIn(services.data ?? [], (service) => service.serviceId, (service) => service.name ?? "", categories.data ?? [], categoryId || null);
 
+  const onSignIn = () => savePendingBooking({ step: "service", shopId, professionalId, ...(categoryId ? { categoryId } : {}) });
+
   return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+    <BandScreen left="back" onBack={back} onSignIn={onSignIn}>
       <ScrollView className="flex-1">
       <View className="items-center gap-4 p-5">
         <View className="w-full max-w-[420px]">
-          <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.serviceTitle")} />
+          <ScreenHeader title={t("book.serviceTitle")} />
         </View>
         <StepIndicator current="service" ids={{ categoryId, professionalId, shopId }} />
         <View className="w-full max-w-[420px] gap-3">
@@ -73,6 +78,6 @@ export default function BookServiceScreen() {
         </View>
       </View>
       </ScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

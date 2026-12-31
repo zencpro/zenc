@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, within } from "@testing-library/react-native";
 import React from "react";
 
 import { BookingTypeStep } from "../../src/features/booking-type/BookingTypeStep";
@@ -6,6 +6,11 @@ import i18n from "../../src/i18n";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
+jest.mock("expo-router", () => jest.requireActual("./band-mocks").createBandRouterMock());
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => jest.requireActual("./band-mocks").createSessionMock(),
+}));
 
 describe("BookingTypeStep", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
@@ -38,7 +43,9 @@ describe("BookingTypeStep", () => {
     const onBack = jest.fn();
     const view = await render(React.createElement(BookingTypeStep, { onBack, onChoose: jest.fn(), role: "owner" }));
 
-    await fireEvent.press(view.getByTestId("back"));
+    const band = view.getByTestId("shop-hub-band");
+    expect(view.getAllByTestId("back")).toHaveLength(1);
+    await fireEvent.press(within(band).getByTestId("back"));
     expect(onBack).toHaveBeenCalled();
   });
 });

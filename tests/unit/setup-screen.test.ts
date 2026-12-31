@@ -15,7 +15,13 @@ const mockComplete = jest.fn();
 const mockAccept = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useFocusEffect: (callback: () => void) => callback(), useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => {
+    const { useEffect } = jest.requireActual("react") as typeof import("react");
+    useEffect(() => callback(), [callback]);
+  },
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+}));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "owner" }, supabase: { auth: { signOut: jest.fn() } } }) }));
 jest.mock("../../src/features/setup/use-setup-status", () => ({ useSetupStatus: () => mockStatus() }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "s1" }) }));
@@ -124,7 +130,25 @@ describe("owner setup checklist", () => {
     const view = await renderScreen();
 
     expect(view.getByText("Could not load the steps.")).toBeTruthy();
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.queryByTestId("back")).toBeNull();
+    expect(view.queryByTestId("back-to-hub")).toBeNull();
+    expect(view.getByTestId("wordmark")).toBeTruthy();
+    expect(view.queryByTestId("notification-bell")).toBeNull();
+    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
     await fireEvent.press(view.getByText("Try again"));
     expect(mockRefetch).toHaveBeenCalled();
+  });
+
+  it("shows logo-only band on the checklist screen", async () => {
+    status(all);
+    const view = await renderScreen();
+
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.queryByTestId("back")).toBeNull();
+    expect(view.queryByTestId("back-to-hub")).toBeNull();
+    expect(view.getByTestId("wordmark")).toBeTruthy();
+    expect(view.queryByTestId("notification-bell")).toBeNull();
+    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
   });
 });

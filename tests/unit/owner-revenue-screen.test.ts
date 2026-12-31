@@ -9,8 +9,20 @@ import i18n from "../../src/i18n";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => ({}),
+  usePathname: () => "/revenue",
+  useRouter: () => ({ push: jest.fn() }),
+}));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({
+    profile: { role: "owner", userId: "o1" },
+    session: { user: { id: "o1" } },
+    supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) },
+  }),
+}));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "s1" } }) }));
 jest.mock("../../src/features/owner-reports/api", () => ({ getShopReport: jest.fn() }));
 jest.mock("../../src/features/owner-reports/rent", () => ({ deleteRentPayment: jest.fn(), listRentPayments: jest.fn().mockResolvedValue([]), recordRentPayment: jest.fn() }));
 jest.mock("../../src/features/payouts/api", () => ({ getPayoutOverview: jest.fn().mockResolvedValue([]), listProfessionalPayouts: jest.fn().mockResolvedValue([]) }));
@@ -44,6 +56,9 @@ describe("the owner revenue screen", () => {
     expect(view.getByTestId("breakdown-row-plan")).toHaveTextContent(/13%/);
     expect(view.getByTestId("breakdown-row-packages")).toHaveTextContent(/R\$\s600,00/);
     expect(view.getByTestId("breakdown-row-packages")).toHaveTextContent(/2 pagos/);
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.queryByTestId("hub-band-back")).toBeNull();
+    expect(view.getAllByTestId("notification-bell")).toHaveLength(1);
   });
 
   it("shows the average ticket (R$ 57,69 in the spec's example) and the change of the revenue", async () => {

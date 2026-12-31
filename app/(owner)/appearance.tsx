@@ -4,13 +4,13 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ColorField } from "../../src/components/domain/ColorField";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
-import { Screen } from "../../src/components/ui/Screen";
 import { useShopTheme } from "../../src/features/shops/ShopThemeProvider";
 import { ThemePreview } from "../../src/features/shops/ThemePreview";
 import { normalizeThemeColor, updateShopTheme } from "../../src/features/shops/theme";
@@ -70,11 +70,11 @@ export default function OwnerAppearanceScreen() {
   const error = (result: { ok: boolean }) => (result.ok ? undefined : t("owner.appearance.invalidColor"));
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.appearance.title")} />
+            <ScreenHeader title={t("owner.appearance.title")} />
             <Text className="text-base text-neutral-600">{t("owner.appearance.intro")}</Text>
             <Card>
               <View className="gap-5">
@@ -134,6 +134,6 @@ export default function OwnerAppearanceScreen() {
         visible={confirmingReset}
       />
       <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "success"} visible={Boolean(feedback)} />
-    </Screen>
+    </BandScreen>
   );
 }

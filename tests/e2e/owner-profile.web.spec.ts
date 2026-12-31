@@ -134,13 +134,13 @@ test("security opens the password screen and privacy explains the owner account"
   await expect(page).toHaveURL(/\/owner-profile\/security\/password/);
 
   await page.goto("/owner-profile/privacy");
-  // The header's ⓘ matches the header controls: a 44 x 44 box centred on the same line as the back chevron.
+  // The header's ⓘ matches the header controls: a 44 x 44 box centred on the same line as the heading below the band.
   const hint = (await page.getByTestId("owner-privacy-hint-info").boundingBox())!;
-  const backBox = (await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').boundingBox())!;
+  const headingBox = (await page.locator('[role="heading"]:not([aria-hidden="true"] *)').first().boundingBox())!;
 
   expect(hint.width).toBeGreaterThanOrEqual(44);
   expect(hint.height).toBeGreaterThanOrEqual(44);
-  expect(Math.abs(hint.y + hint.height / 2 - (backBox.y + backBox.height / 2))).toBeLessThanOrEqual(2);
+  expect(Math.abs(hint.y + hint.height / 2 - (headingBox.y + headingBox.height / 2))).toBeLessThanOrEqual(2);
   await page.getByTestId("owner-privacy-hint-info").click();
   await expect(page.getByTestId("owner-privacy-hint-popup")).toContainText("cannot be deleted from the app");
   await page.getByTestId("owner-privacy-hint-popup-close").click();
@@ -189,7 +189,7 @@ test("the owner signs out from Settings", async ({ page }) => {
 
   await loggedOut;
   await expect(page).toHaveURL(/\/home/);
-  await expect(page.getByTestId("visitor-sign-in")).toBeVisible();
+  await expect(page.locator('[data-testid="visitor-sign-in"]:not([aria-hidden="true"] *)')).toBeVisible();
 });
 
 test("the owner hub lists the shared blocks in the common order", async ({ page }) => {

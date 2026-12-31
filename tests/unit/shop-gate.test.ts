@@ -45,6 +45,7 @@ describe("ShopGate", () => {
 
     expect(view.getByText("Business not found")).toBeTruthy();
     expect(view.queryByText("navigator")).toBeNull();
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
   });
 
   it("lets a customer on the bare domain open the hub", async () => {
@@ -59,6 +60,9 @@ describe("ShopGate", () => {
     const view = await render(React.createElement(ShopGate, null, child()));
 
     expect(view.getByText("Open the link your business sent you")).toBeTruthy();
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.queryByTestId("back-to-hub")).toBeNull();
+    expect(view.getByTestId("wordmark")).toBeTruthy();
   });
 
   it("lets a signed-out visitor on the bare domain reach the login", async () => {
@@ -75,8 +79,42 @@ describe("ShopGate", () => {
 
     expect(view.getByText("Connection error")).toBeTruthy();
     expect(view.queryByText("Business not found")).toBeNull();
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
     await fireEvent.press(view.getByText("Try again"));
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no band while waiting or redirecting", async () => {
+    setup({ status: "loading" }, {});
+    const view = await render(React.createElement(ShopGate, null, child()));
+
+    expect(view.queryByTestId("shop-hub-band")).toBeNull();
+  });
+
+  it("uses HubLogo on web and non-pressable wordmark on native for not-found", async () => {
+    const { Platform } = jest.requireActual("react-native") as typeof import("react-native");
+    setup({ status: "not-found" }, {});
+
+    jest.replaceProperty(Platform, "OS", "web");
+    const webView = await render(React.createElement(ShopGate, null, child()));
+    expect(webView.getByTestId("back-to-hub")).toBeTruthy();
+
+    jest.replaceProperty(Platform, "OS", "ios");
+    const nativeView = await render(React.createElement(ShopGate, null, child()));
+    expect(nativeView.queryByTestId("back-to-hub")).toBeNull();
+    expect(nativeView.getByTestId("wordmark")).toBeTruthy();
+    jest.restoreAllMocks();
+  });
+
+  it("the logo does nothing for staff, also on the web", async () => {
+    const { Platform } = jest.requireActual("react-native") as typeof import("react-native");
+    setup({ status: "not-found" }, { profile: { role: "owner" }, session: { user: { id: "u" } } });
+    jest.replaceProperty(Platform, "OS", "web");
+    const view = await render(React.createElement(ShopGate, null, child()));
+
+    expect(view.getByTestId("wordmark")).toBeTruthy();
+    expect(view.queryByTestId("back-to-hub")).toBeNull();
+    jest.restoreAllMocks();
   });
 
   it("shows the closed page for a shop that is not open, without a login or signup action", async () => {
@@ -86,6 +124,7 @@ describe("ShopGate", () => {
     expect(view.getByText("Coming soon")).toBeTruthy();
     expect(view.getByText("Studio Aurora is getting its agenda ready.")).toBeTruthy();
     expect(view.queryByText("navigator")).toBeNull();
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
     expect(view.getByTestId("legal-footer")).toBeTruthy();
   });
 

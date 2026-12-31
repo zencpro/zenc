@@ -4,7 +4,7 @@ test("anonymous visitors see the visitor home and protected routes redirect to s
   await page.goto("/");
 
   await expect(page).toHaveURL(/\/home/);
-  await expect(page.getByTestId("visitor-sign-in")).toBeVisible();
+  await expect(page.locator('[data-testid="visitor-sign-in"]:not([aria-hidden="true"] *)')).toBeVisible();
 
   await page.goto("/me/account");
 

@@ -4,11 +4,11 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { EmptyState } from "../../components/domain/EmptyState";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
-import { Screen } from "../../components/ui/Screen";
 import { bookPackageItem, getCustomerPackage } from "./api";
 import { PackageBookingSteps } from "./BookingSteps";
 import { NoProfessionalHint } from "./NoProfessionalHint";
@@ -36,54 +36,55 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
   const unserved = detail.data && !hideCustomer ? unservedOpenItems(detail.data, choices) : [];
   const hints = unserved.map((item) => <NoProfessionalHint key={item.itemId} service={item.serviceName} testID={`package-book-unserved-${item.serviceId}`} />);
 
+  const failure = detail.error ?? choicesError;
+
+  if (detail.data && options.length > 0) {
+    return (
+      <PackageBookingSteps
+        notice={failure || hints.length > 0 ? (
+          <>
+            {failure ? <ErrorRetry message={errorMessage(failure, t, t("packages.customer.loadError"))} testID="package-book-retry" /> : null}
+            {hints}
+          </>
+        ) : undefined}
+        bottomInset={hideCustomer}
+        choices={options}
+        confirmLabel={t("owner.packages.bookNext")}
+        errorFallback={t("owner.packages.bookNextError")}
+        initialServiceId={serviceId || undefined}
+        key={generation}
+        onConfirm={async (booking) => {
+          await bookPackageItem(supabase, { customerPackageId: detail.data.id, notes: booking.notes, override: booking.override, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
+          void queryClient.invalidateQueries({ queryKey: ["package-detail", detail.data.id] });
+          void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
+          void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
+          void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
+          void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+          restart();
+          router.replace({ params: { id: detail.data.id }, pathname: detailPath as never });
+        }}
+        onExit={back}
+        reviewTitle={hideCustomer ? t("packages.customer.reviewTitleBook") : undefined}
+        signIn={!hideCustomer}
+        staff={!hideCustomer}
+        summary={[...(hideCustomer ? [] : [[t("owner.packages.customerLabel"), detail.data.customerName] as [string, string]]), [t("packages.summaryPackage"), detail.data.name]]}
+        testIDPrefix="package-book"
+      />
+    );
+  }
+
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen bottomInset={hideCustomer} left="back" onBack={back} signIn={!hideCustomer}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            {detail.isLoading || choicesLoading ? (
-              <>
-                <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.bookNext")} />
-                <SkeletonBlock height={96} width={320} />
-              </>
-            ) : null}
-            {detail.error || choicesError ? <ErrorRetry message={errorMessage(detail.error ?? choicesError, t, t("packages.customer.loadError"))} testID="package-book-retry" /> : null}
-            {detail.data && !choicesLoading && options.length === 0 ? (
-              <>
-                <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.bookNext")} />
-                {unserved.length > 0 ? hints : <EmptyState title={t("packages.nothingLeft")} />}
-              </>
-            ) : null}
-            {detail.data && options.length > 0 ? (
-              <>
-                {hints}
-                <PackageBookingSteps
-                  key={generation}
-                  choices={options}
-                  initialServiceId={serviceId || undefined}
-                  staff={!hideCustomer}
-                  reviewTitle={hideCustomer ? t("packages.customer.reviewTitleBook") : undefined}
-                  confirmLabel={t("owner.packages.bookNext")}
-                  errorFallback={t("owner.packages.bookNextError")}
-                  onConfirm={async (booking) => {
-                    await bookPackageItem(supabase, { customerPackageId: detail.data.id, notes: booking.notes, override: booking.override, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
-                    void queryClient.invalidateQueries({ queryKey: ["package-detail", detail.data.id] });
-                    void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
-                    void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
-                    void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
-                    void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
-                    restart();
-                    router.replace({ params: { id: detail.data.id }, pathname: detailPath as never });
-                  }}
-                  onExit={back}
-                  summary={[...(hideCustomer ? [] : [[t("owner.packages.customerLabel"), detail.data.customerName] as [string, string]]), [t("packages.summaryPackage"), detail.data.name]]}
-                  testIDPrefix="package-book"
-                />
-              </>
-            ) : null}
+            <ScreenHeader title={t("owner.packages.bookNext")} />
+            {detail.isLoading || choicesLoading ? <SkeletonBlock height={96} width={320} /> : null}
+            {failure ? <ErrorRetry message={errorMessage(failure, t, t("packages.customer.loadError"))} testID="package-book-retry" /> : null}
+            {detail.data && !choicesLoading && options.length === 0 ? (unserved.length > 0 ? hints : <EmptyState title={t("packages.nothingLeft")} />) : null}
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

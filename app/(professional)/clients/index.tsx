@@ -8,11 +8,11 @@ import { Avatar } from "../../../src/components/domain/Avatar";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
+import { TabScreen } from "../../../src/components/domain/TabScreen";
 import { Button } from "../../../src/components/ui/Button";
 import { Card } from "../../../src/components/ui/Card";
 import { FabAdd } from "../../../src/components/ui/FabAdd";
 import { SearchInput } from "../../../src/components/ui/SearchInput";
-import { Screen } from "../../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
 import { listMyClients, type MyClient } from "../../../src/features/clients/api";
 import { prefillFrom } from "../../../src/features/customers/contact";
@@ -56,7 +56,7 @@ export default function ClientsScreen() {
   const emptyTitle = debounced ? t("professional.clients.emptySearch") : onlyLapsed ? t("professional.clients.emptyLapsed") : t("professional.clients.empty");
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <TabScreen>
       <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} keyboardShouldPersistTaps="handled" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("customers.title")}</Text>
@@ -108,6 +108,6 @@ export default function ClientsScreen() {
           router.navigate("/clients/new");
         }}
       />
-    </Screen>
+    </TabScreen>
   );
 }

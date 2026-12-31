@@ -5,13 +5,13 @@ import { useTranslation } from "react-i18next";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { Input } from "../../src/components/ui/Input";
 import { CepInput, PhoneInput } from "../../src/components/ui/MaskedInputs";
-import { Screen } from "../../src/components/ui/Screen";
 import { Toggle } from "../../src/components/ui/Toggle";
 import { phoneDigits } from "../../src/features/account/phone";
 import { SHOP_CATEGORIES } from "../../src/features/directory/categories";
@@ -139,11 +139,11 @@ function ShopProfileForm() {
   const place = [form.address.district, form.address.city].map((part) => part.trim()).filter(Boolean).join(", ");
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.shopProfile.title")} />
+            <ScreenHeader title={t("owner.shopProfile.title")} />
             <HubMissingNotice missing={shop ? hubMissing({ categories: form.categories, coverPath: shop.coverPath, hubVisible: form.hubVisible, ready: shop.ready }) : []} visible={Boolean(shop) && form.hubVisible} />
 
             <Card>
@@ -237,6 +237,6 @@ function ShopProfileForm() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

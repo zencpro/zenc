@@ -4,11 +4,11 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../../../src/components/domain/BandScreen";
 import { ScreenHeader } from "../../../../src/components/domain/ScreenHeader";
 import { Toast } from "../../../../src/components/domain/Toast";
 import { Button } from "../../../../src/components/ui/Button";
 import { Input, useFieldChain } from "../../../../src/components/ui/Input";
-import { Screen } from "../../../../src/components/ui/Screen";
 import { changePassword } from "../../../../src/features/account/api";
 import { validateNewPassword } from "../../../../src/features/account/security";
 import { errorMessage } from "../../../../src/i18n/errors";
@@ -55,11 +55,11 @@ export default function PasswordScreen() {
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back} signIn={false}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("profile.security.passwordTitle")} />
+            <ScreenHeader title={t("profile.security.passwordTitle")} />
             <Input {...field(0)} autoComplete="current-password" label={t("profile.security.current")} onChangeText={setCurrent} secureTextEntry testID="security-current" textContentType="password" value={current} />
             <Input {...field(1)} autoComplete="new-password" label={t("profile.security.next")} onChangeText={setNext} secureTextEntry testID="security-next" textContentType="newPassword" value={next} />
             <Input {...field(2)} autoComplete="new-password" error={problemText} label={t("profile.security.confirm")} onChangeText={setConfirm} secureTextEntry onSubmitEditing={submitChange} returnKeyType="go" testID="security-confirm" textContentType="newPassword" value={confirm} />
@@ -73,6 +73,6 @@ export default function PasswordScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

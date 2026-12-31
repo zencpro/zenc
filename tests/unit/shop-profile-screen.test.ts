@@ -5,14 +5,24 @@ import React from "react";
 const mockShop = { address_cep: "01310100", address_city: "Recife", address_city_ibge: null, address_complement: null, address_district: "Boa Viagem", address_number: "10", address_state: "PE", address_street: "Rua A", bookingWindowDays: 30, categories: [] as string[], coverPath: null as string | null, coverThumbPath: null, description: null as string | null, hubVisible: true, id: "s1", logoPath: null, name: "Studio Lua", phone: "11999990000", ready: true, selfBooking: true, slug: "studio-lua", whatsapp: null };
 let mockParams: Record<string, string> = {};
 const mockReplace = jest.fn();
+const mockBack = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ replace: mockReplace }) }));
+jest.mock("expo-router", () => {
+  const base = (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createBandRouterMock();
+
+  return {
+    ...base,
+    useLocalSearchParams: () => mockParams,
+    useRouter: () => ({ ...(base.useRouter as () => Record<string, unknown>)(), replace: (...args: unknown[]) => mockReplace(...args) }),
+  };
+});
 let mockGeneration = 0;
 jest.mock("../../src/lib/navigation/use-fresh-on-focus", () => ({ useFreshOnFocus: () => ({ generation: mockGeneration, restart: jest.fn() }) }));
-jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn/${path}` } }) }) } } }) }));
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: { storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn/${path}` } }) }) } } }) }));
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop }) }));
 jest.mock("../../src/features/shops/api", () => ({ updateShopProfile: jest.fn() }));
 jest.mock("../../src/features/shops/cep", () => ({ lookupCep: jest.fn().mockResolvedValue({ status: "not-found" }), mergeCepResult: jest.fn() }));
@@ -163,5 +173,13 @@ describe("Perfil do estabelecimento", () => {
 
     expect(view.getByTestId("profile-logo").props.resizeMode).toBe("contain");
     Object.assign(mockShop, { logoPath: null });
+  });
+
+  it("renders the top band with back arrow", async () => {
+    const view = await show();
+
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    await fireEvent.press(view.getByTestId("back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });

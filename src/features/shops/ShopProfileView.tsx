@@ -5,15 +5,15 @@ import type { ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Image, Linking, ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ProfessionalCard } from "../../components/domain/ProfessionalCard";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
-import { ScreenTopBar } from "../../components/domain/ScreenTopBar";
 import { formatPriceBRL, ServiceCard } from "../../components/domain/ServiceCard";
 import { ShopInfoCard } from "../../components/domain/ShopInfoCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
+import { TabScreen } from "../../components/domain/TabScreen";
 import { Button } from "../../components/ui/Button";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
-import { Screen } from "../../components/ui/Screen";
 import { isValidUuid } from "../booking/pending-booking";
 import { telUrl, whatsappUrl } from "../clients/format";
 import { SHOP_CATEGORIES } from "../directory/categories";
@@ -23,7 +23,6 @@ import { listShopServiceOfferings, summarizeServicePrice } from "../services/ser
 import { useBack } from "../../lib/navigation/use-back";
 import { useRefresh } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
-import { HubLogo } from "./HubLogo";
 import { SelfBookingOffNotice } from "./SelfBookingOff";
 import { shopPhotoUrl } from "./shop-photos";
 import { useShopInfo } from "./use-shop-info";
@@ -75,12 +74,18 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
   const refresh = useRefresh([services.refetch, offerings.refetch, professionals.refetch]);
 
   if (!shop) {
+    const content = (
+      <View className="flex-1 items-center p-5">
+        <SkeletonBlock height={180} width={320} />
+      </View>
+    );
+
+    if (mode === "visitor") return <TabScreen>{content}</TabScreen>;
+
     return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
-        <View className="flex-1 items-center p-5">
-          <SkeletonBlock height={180} width={320} />
-        </View>
-      </Screen>
+      <BandScreen bottomInset left="back" onBack={back}>
+        {content}
+      </BandScreen>
     );
   }
 
@@ -93,28 +98,15 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
   const tel = shop.phone ? telUrl(shop.phone) : null;
   const offeringsList = offerings.data ?? [];
 
-  return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+  const body = (
       <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} ref={scrollRef} refreshing={refresh.refreshing}>
         <View className="items-center gap-4 p-5">
           {mode === "business" ? (
             <View className="w-full max-w-[420px]">
-              <ScreenHeader backLabel={t("common.back")} onBack={back} title={shop.name} />
+              <ScreenHeader title={shop.name} />
             </View>
           ) : (
-            <ScreenTopBar
-              left={<HubLogo className="pr-2" scheme="light" size={24} />}
-              right={
-                <Button
-                  label={t("visitor.signIn")}
-                  onPress={() => router.push("/login")}
-                  size="sm"
-                  testID="visitor-sign-in"
-                  variant="outline"
-                />
-              }
-              title={shop.name}
-            />
+            <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{shop.name}</Text>
           )}
 
           <View className="w-full max-w-[420px] gap-4" onLayout={(event) => { contentY.current = event.nativeEvent.layout.y; tryScrollToService(); }}>
@@ -205,6 +197,13 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
           </View>
         </View>
       </RefreshableScrollView>
-    </Screen>
+  );
+
+  if (mode === "visitor") return <TabScreen>{body}</TabScreen>;
+
+  return (
+    <BandScreen bottomInset left="back" onBack={back}>
+      {body}
+    </BandScreen>
   );
 }

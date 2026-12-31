@@ -74,4 +74,28 @@ describe("ServiceCard", () => {
 
     expect(view.queryByRole("button")).toBeNull();
   });
+
+  it("keeps a long price on one line while the name wraps", async () => {
+    const longName = "Pacote completo de tratamento e finalização premium";
+    const view = await render(
+      React.createElement(ServiceCard, {
+        durationMinutes: 90,
+        name: longName,
+        priceCents: 120000,
+        priceLabel: "a partir de R$ 1.200,00",
+        testID: "service-card",
+      }),
+    );
+
+    const card = view.getByTestId("service-card");
+    const nameNode = view.getByText(longName);
+    const priceNode = view.getByText("a partir de R$ 1.200,00");
+
+    expect(card.props.className).toContain("gap-3");
+    expect(nameNode.parent?.props.className).toContain("flex-1");
+    expect(nameNode.parent?.props.className).toContain("min-w-0");
+    expect(priceNode.props.className).toContain("shrink-0");
+    expect(priceNode.props.numberOfLines).toBe(1);
+    expect(priceNode.props.maxFontSizeMultiplier).toBe(1.3);
+  });
 });

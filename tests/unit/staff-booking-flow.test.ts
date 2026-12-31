@@ -37,10 +37,15 @@ jest.mock("expo-router", () => ({
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("react").useEffect(callback, [callback]);
   },
+  useGlobalSearchParams: () => ({}),
+  usePathname: () => "/appointment-form",
   useRouter: () => ({ back: mockBack, navigate: (...args: unknown[]) => mockNavigate(...args), push: (...args: unknown[]) => mockPush(...args) }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { userId: "u1" }, supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "owner", userId: "u1" }, session: { user: { id: "u1" } }, supabase: {} }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: jest.fn() }));
 jest.mock("../../src/features/customers/staff-api", () => ({
   lookupContact: async () => ({ status: "none" }),
@@ -1044,6 +1049,45 @@ describe("StaffBookingFlow with real adapters", () => {
 
       await walkOwnerToReview(view, "option-s2", "option-ps3");
       expect(view.getByTestId("owner-summary")).toHaveTextContent(/A combinar/);
+    });
+
+    it("renders the band and back arrow on presetGuard, emptyState, and main branches", async () => {
+      const baseAdapter = {
+        agendaPath: "/agenda" as const,
+        book: jest.fn(),
+        categories: [],
+        choices: [],
+        createCustomer: jest.fn(),
+        emptyState: null,
+        extraInvalidationKeys: [],
+        findCustomersByName: jest.fn().mockResolvedValue([]),
+        hasProfessionalStep: false,
+        isLoading: false,
+        loadError: null,
+        loadingCategories: false,
+        noShop: false,
+        onRetry: jest.fn(),
+        presetCustomer: { customer: null, error: null, isLoading: true, notFound: false },
+        shopId: "shop-1",
+        testPrefix: "owner" as const,
+      };
+      const presetView = await renderHost(
+        React.createElement(StaffBookingFlow, { adapter: baseAdapter, onDone: mockOnDone, presets: { ...EMPTY_PRESETS, customerId: "c1" } }),
+      );
+      expect(presetView.getByTestId("shop-hub-band")).toBeTruthy();
+      expect(presetView.getByTestId("back")).toBeTruthy();
+
+      const emptyView = await renderHost(
+        React.createElement(StaffBookingFlow, { adapter: { ...baseAdapter, emptyState: React.createElement(React.Fragment) }, onDone: mockOnDone, presets: EMPTY_PRESETS }),
+      );
+      expect(emptyView.getByTestId("shop-hub-band")).toBeTruthy();
+      expect(emptyView.getByTestId("back")).toBeTruthy();
+
+      const mainView = await renderHost(
+        React.createElement(StaffBookingFlow, { adapter: baseAdapter, onDone: mockOnDone, presets: EMPTY_PRESETS }),
+      );
+      expect(mainView.getByTestId("shop-hub-band")).toBeTruthy();
+      expect(mainView.getByTestId("back")).toBeTruthy();
     });
   });
 });

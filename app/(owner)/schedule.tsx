@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
@@ -15,7 +16,6 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { DateInput, TimeInput } from "../../src/components/ui/MaskedInputs";
-import { Screen } from "../../src/components/ui/Screen";
 import { listOwnerAgenda } from "../../src/features/appointments/agenda-query";
 import { allPages } from "../../src/features/appointments/all-pages";
 import { listOwnerProfessionals, listShopLunchBreaks } from "../../src/features/professionals/api";
@@ -179,11 +179,11 @@ export default function OwnerScheduleScreen() {
   const back = useBack();
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.schedule.note")} header testID="schedule-hint" title={t("owner.schedule.title")} />} title={t("owner.schedule.title")} />
+            <ScreenHeader right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.schedule.note")} header testID="schedule-hint" title={t("owner.schedule.title")} />} title={t("owner.schedule.title")} />
 
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? (
@@ -353,6 +353,6 @@ export default function OwnerScheduleScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

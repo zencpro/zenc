@@ -5,13 +5,13 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { EmptyState } from "../../components/domain/EmptyState";
 import { RadioBlock } from "../../components/domain/RadioBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Button } from "../../components/ui/Button";
-import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
 import { useStepBack } from "../../lib/navigation/use-step-back";
@@ -91,12 +91,48 @@ function SellSteps({ choices, createCustomer, detailPath, findCustomersByName, e
     else setPhase(phase === "booking" ? "package" : "customer");
   });
 
+  if (phase === "booking" && customer && chosen && (!preset || firstChoices.length > 0)) {
+    return (
+      <PackageBookingSteps
+        notice={loading || error ? (
+          <>
+            {loading ? <SkeletonBlock height={96} width={320} /> : null}
+            {error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(error, t, t("owner.packages.sellError"))}</Text> : null}
+          </>
+        ) : undefined}
+        choices={firstChoices}
+        confirmLabel={t("owner.packages.sellCreate")}
+        errorFallback={t("owner.packages.sellError")}
+        leading={leading}
+        onConfirm={async (booking) => {
+          const sold = await sellPackage(supabase, { customerId: customer.id, notes: booking.notes, packageId: chosen.id, override: booking.override, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
+
+          void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
+          void queryClient.invalidateQueries({ queryKey: ["client-packages"] });
+          void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
+          void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+          void queryClient.invalidateQueries({ queryKey: ["my-agenda"] });
+          onDone();
+          router.replace({ params: { id: sold.id }, pathname: detailPath as never });
+        }}
+        onExit={() => setPhase("package")}
+        onLeadingSelect={(key) => setPhase(key === "customer" ? "customer" : "package")}
+        presetStartsAt={preset?.startsAt}
+        staff
+        summary={[[t("owner.packages.customerLabel"), customer.fullName], [t("packages.summaryPackage"), chosen.name], [t("owner.packages.sellTotal"), formatPriceBRL(chosen.priceCents)]]}
+        testIDPrefix="package-sell"
+      />
+    );
+  }
+
+  const onBack = phase === "booking" ? () => setPhase("package") : phase === "package" ? backFromPackage : addingCustomer ? closeForm : back;
+
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={onBack}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            {phase !== "booking" ? <ScreenHeader backLabel={t("common.back")} onBack={phase === "package" ? backFromPackage : addingCustomer ? closeForm : back} title={t(`owner.packages.sellTitles.${phase}`)} /> : null}
+            {phase !== "booking" ? <ScreenHeader title={t(`owner.packages.sellTitles.${phase}`)} /> : null}
             {phase !== "booking" ? (
               <StepBar
                 canSelect={(key) => key === "customer"}
@@ -134,40 +170,14 @@ function SellSteps({ choices, createCustomer, detailPath, findCustomersByName, e
 
             {phase === "booking" && customer && chosen && preset && firstChoices.length === 0 ? (
               <>
-                <ScreenHeader backLabel={t("common.back")} onBack={() => setPhase("package")} title={t("owner.packages.sellTitles.package")} />
+                <ScreenHeader title={t("owner.packages.sellTitles.package")} />
                 <EmptyState title={t("bookingType.noFit")} />
                 {onChooseAnotherTime ? <Button label={t("bookingType.chooseOtherTime")} onPress={onChooseAnotherTime} testID="sell-choose-other-time" /> : null}
               </>
             ) : null}
-
-            {phase === "booking" && customer && chosen && (!preset || firstChoices.length > 0) ? (
-              <PackageBookingSteps
-                choices={firstChoices}
-                leading={leading}
-                onLeadingSelect={(key) => setPhase(key === "customer" ? "customer" : "package")}
-                presetStartsAt={preset?.startsAt}
-                staff
-                confirmLabel={t("owner.packages.sellCreate")}
-                errorFallback={t("owner.packages.sellError")}
-                onConfirm={async (booking) => {
-                  const sold = await sellPackage(supabase, { customerId: customer.id, notes: booking.notes, packageId: chosen.id, override: booking.override, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
-
-                  void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
-                  void queryClient.invalidateQueries({ queryKey: ["client-packages"] });
-                  void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
-                  void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
-                  void queryClient.invalidateQueries({ queryKey: ["my-agenda"] });
-                  onDone();
-                  router.replace({ params: { id: sold.id }, pathname: detailPath as never });
-                }}
-                onExit={() => setPhase("package")}
-                summary={[[t("owner.packages.customerLabel"), customer.fullName], [t("packages.summaryPackage"), chosen.name], [t("owner.packages.sellTotal"), formatPriceBRL(chosen.priceCents)]]}
-                testIDPrefix="package-sell"
-              />
-            ) : null}
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

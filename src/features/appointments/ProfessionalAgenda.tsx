@@ -12,11 +12,10 @@ import { AppointmentSheet } from "../../components/domain/AppointmentSheet";
 import { DaySummaryCard } from "../../components/domain/DaySummaryCard";
 import { EmptyState } from "../../components/domain/EmptyState";
 import { ErrorRetry } from "../../components/domain/ErrorRetry";
-import { ScreenTopBar } from "../../components/domain/ScreenTopBar";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
+import { TabScreen } from "../../components/domain/TabScreen";
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
-import { Screen } from "../../components/ui/Screen";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { quickActions } from "./agenda-actions";
 import { agendaDatesQueryKey, agendaDateYears, listAgendaDates } from "./agenda-dates";
@@ -246,10 +245,10 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <TabScreen>
       <RefreshableScrollView as={KeyboardAwareScrollView} bottomOffset={24} onRefresh={pull.onRefresh} refreshing={pull.refreshing} keyboardShouldPersistTaps="handled" className="flex-1">
         <View className="items-center gap-4 p-5">
-          <ScreenTopBar title={t("professional.agenda.title")} />
+          <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("professional.agenda.title")}</Text>
           {header}
           <View className="w-full max-w-[420px]">
             <Button label={t("professional.agenda.book")} onPress={() => router.push((mode === "owner" ? "/book-type" : "/professional-book-type") as never)} testID="professional-new-booking" />
@@ -418,6 +417,6 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
           <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </TabScreen>
   );
 }

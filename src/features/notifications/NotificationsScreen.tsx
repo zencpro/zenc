@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { X } from "lucide-react-native";
-import { useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Trash2 } from "lucide-react-native";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { BackHandler, Platform, Pressable, Text, View } from "react-native";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { EmptyState } from "../../components/domain/EmptyState";
 import { ErrorRetry } from "../../components/domain/ErrorRetry";
@@ -14,7 +15,6 @@ import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { Screen } from "../../components/ui/Screen";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
@@ -23,7 +23,10 @@ import { formatInstantInShopTime } from "../../lib/dates/shop-time";
 import { formatDateNumeric } from "../../lib/i18n/format";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { formatDayMonth } from "../payouts/format";
+import { NOTIFICATION_PATHS, safeInternalHref } from "../../lib/navigation/return-origin";
+import { stepHistory } from "../../lib/navigation/step-history";
 import { useBack } from "../../lib/navigation/use-back";
+import { keepFreshFlowOnce } from "../../lib/navigation/use-fresh-on-focus";
 import { useConfirmation } from "../../lib/use-confirmation";
 import { useRefreshAll } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
@@ -40,13 +43,49 @@ export default function NotificationsScreen() {
   const language = useLanguage();
   const pull = useRefreshAll();
   const router = useRouter();
+  const params = useLocalSearchParams<{ from?: string | string[] }>();
   const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
   const role = profile?.role ?? "customer";
   const back = useBack();
+  const origin = safeInternalHref(typeof params.from === "string" ? params.from : undefined, NOTIFICATION_PATHS);
+  const goBack = () => {
+    if (!origin) {
+      back();
+
+      return;
+    }
+    if (role === "customer") {
+      if (router.canGoBack()) {
+        stepHistory.expectRouterBack();
+        router.back();
+      } else router.dismissTo(origin as never);
+
+      return;
+    }
+    keepFreshFlowOnce(origin);
+    router.navigate(origin as never);
+  };
+  const latestBack = useRef({ goBack, hasOrigin: Boolean(origin) });
+  latestBack.current = { goBack, hasOrigin: Boolean(origin) };
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== "android") return undefined;
+      const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (!latestBack.current.hasOrigin) return false;
+        latestBack.current.goBack();
+
+        return true;
+      });
+
+      return () => subscription.remove();
+    }, []),
+  );
   // A customer's inbox spans businesses; staff see their own.
-  const current = useCurrentShop().shop?.id ?? "";
+  const { shop: currentShop, status: shopStatus } = useCurrentShop();
+  const current = currentShop?.id ?? "";
   const shopId = role === "customer" ? null : current;
+  const noShop = role !== "customer" && !current && shopStatus !== "loading";
   const items = useQuery({ enabled: role === "customer" || Boolean(current), queryFn: () => listNotifications(supabase, shopId), queryKey: ["notifications", profile?.userId, shopId] });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["notifications"] });
@@ -78,16 +117,14 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen bell={false} bottomInset={role === "customer"} left="back" onBack={goBack} signIn={false}>
       <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader
-              backLabel={t("common.back")}
-              onBack={back}
               right={items.data && items.data.length > 0 ? (
                 <Pressable accessibilityLabel={t("notifications.clearAll")} accessibilityRole="button" className="h-11 w-11 items-center justify-center" hitSlop={8} onPress={() => clearing.ask(true)} testID="notifications-clear">
-                  <X color={colors.ink} size={24} />
+                  <Trash2 color={colors.ink} size={24} />
                 </Pressable>
               ) : null}
               title={t("notifications.title")}
@@ -95,6 +132,7 @@ export default function NotificationsScreen() {
             {unread.length > 0 ? (
               <Button disabled={read.isPending} label={t("notifications.markAllRead")} onPress={() => read.mutate(undefined)} size="sm" testID="notifications-read-all" variant="outline" />
             ) : null}
+            {noShop ? <EmptyState testID="notifications-no-shop" title={t("common.noShop")} /> : null}
             {items.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
             {items.error ? <ErrorRetry message={errorMessage(items.error, t, t("notifications.loadError"))} onRetry={() => void items.refetch()} testID="notifications-retry" /> : null}
             {!items.error && items.data && items.data.length === 0 ? <EmptyState title={t("notifications.empty")} /> : null}
@@ -143,6 +181,6 @@ export default function NotificationsScreen() {
           </View>
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

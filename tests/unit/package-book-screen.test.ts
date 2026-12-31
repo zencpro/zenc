@@ -8,9 +8,19 @@ import { getCustomerPackage } from "../../src/features/packages/api";
 import type { SoldPackageDetail } from "../../src/features/packages/types";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => ({ id: "cp1" }), useRouter: () => ({ replace: jest.fn() }) }));
+jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: jest.fn(),
+  useGlobalSearchParams: () => ({}),
+  useLocalSearchParams: () => ({ id: "cp1" }),
+  usePathname: () => "/package-book",
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+}));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "owner", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) } }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 jest.mock("../../src/features/packages/api", () => ({ bookPackageItem: jest.fn(), getCustomerPackage: jest.fn() }));
 
 const detail = (remaining: [number, number]): SoldPackageDetail => ({
@@ -56,5 +66,26 @@ describe("PackageBookScreen when a service has no professional", () => {
     await waitFor(() => expect(view.getByTestId("package-book-service-list")).toBeTruthy());
     expect(view.getByTestId("package-book-unserved-sB")).toBeTruthy();
     expect(view.queryByTestId("package-book-unserved-sA")).toBeNull();
+  });
+
+  it("puts the hint below the title, never between the band and it", async () => {
+    jest.mocked(getCustomerPackage).mockResolvedValue(detail([1, 1]));
+    const view = await renderScreen([corte]);
+
+    await waitFor(() => expect(view.getByTestId("package-book-unserved-sB")).toBeTruthy());
+    const page = JSON.stringify(view.toJSON());
+
+    expect(page.indexOf('"accessibilityRole":"header"')).toBeGreaterThan(-1);
+    expect(page.indexOf('"accessibilityRole":"header"')).toBeLessThan(page.indexOf("package-book-unserved-sB"));
+  });
+
+  it("keeps the band and header visible on error", async () => {
+    jest.mocked(getCustomerPackage).mockRejectedValueOnce(new Error("boom"));
+    const view = await renderScreen([corte]);
+
+    await waitFor(() => expect(view.getByTestId("package-book-retry")).toBeTruthy());
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("back")).toBeTruthy();
+    expect(view.getByRole("header")).toBeTruthy();
   });
 });

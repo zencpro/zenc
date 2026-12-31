@@ -4,7 +4,16 @@ import React from "react";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useRouter: () => ({ navigate: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: () => undefined,
+  useGlobalSearchParams: () => ({}),
+  usePathname: () => "/move-appointment",
+  useRouter: () => ({ navigate: jest.fn(), push: jest.fn() }),
+}));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "owner", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) } }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { bookingWindowDays: 30, id: "s" } }), useOptionalCurrentShop: () => null }));
 // The steps stand in for the real ones here (their own tests cover them): the time step reports an instant, with or without the confirmation.
 jest.mock("../../src/features/availability/steps", () => {

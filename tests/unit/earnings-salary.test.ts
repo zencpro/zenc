@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 
 import ProfessionalReportsScreen from "../../app/(professional)/earnings";
@@ -12,10 +12,17 @@ import { professionalReportCsv, type CsvLabels } from "../../src/features/report
 import i18n from "../../src/i18n";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 
+const mockBack = jest.fn();
+
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
-jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useRouter: () => ({ push: jest.fn() }),
+}));
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { userId: "u1" }, supabase: {} }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "s1" } }) }));
 jest.mock("../../src/features/professionals/api", () => ({ getMyProfessionalProfile: jest.fn() }));
 jest.mock("../../src/features/reports/api", () => ({ getMyProfessionalReport: jest.fn() }));
 jest.mock("../../src/features/payouts/api", () => ({ getMyPayoutSummary: jest.fn() }));
@@ -71,6 +78,16 @@ describe("a salaried professional", () => {
     const view = await renderScreen(ProfessionalCompensationScreen, { ...salary, commissionPercent: 0 });
 
     await waitFor(() => expect(view.getByTestId("professional-compensation")).toHaveTextContent(/^Salário fixo: R\$\s2\.000,00 \(mensal\)\.$/));
+  });
+
+  it("renders the dark band with a single back button on compensation", async () => {
+    mockBack.mockClear();
+    const view = await renderScreen(ProfessionalCompensationScreen, salary);
+
+    const band = view.getByTestId("shop-hub-band");
+    expect(view.getAllByTestId("back")).toHaveLength(1);
+    await fireEvent.press(within(band).getByTestId("back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
   it("gets one salary line in the CSV, and no one else does", () => {

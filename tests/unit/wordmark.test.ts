@@ -25,4 +25,15 @@ describe("Wordmark", () => {
 
     expect(StyleSheet.flatten(view.getByTestId("wordmark-dot").props.style).backgroundColor).toBe(WORDMARK_COLOR.dark);
   });
+
+  it("hides itself from accessibility when decorative", async () => {
+    const view = await render(React.createElement(Wordmark, { decorative: true, scheme: "dark" }));
+    const node = view.getByTestId("wordmark", { includeHiddenElements: true });
+
+    expect(node.props.accessible).toBe(false);
+    expect(node.props.accessibilityElementsHidden).toBe(true);
+    expect(node.props.importantForAccessibility).toBe("no-hide-descendants");
+    expect(node.props.accessibilityLabel).toBeUndefined();
+    expect(node.props.accessibilityRole).toBeUndefined();
+  });
 });

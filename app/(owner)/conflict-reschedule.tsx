@@ -4,12 +4,12 @@ import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Card } from "../../src/components/ui/Card";
-import { Screen } from "../../src/components/ui/Screen";
 import { invalidateAgendaEffects } from "../../src/features/appointments/agenda-query-keys";
 import { RescheduleFlow } from "../../src/features/appointments/RescheduleFlow";
 import { listOwnerRecurrenceConflicts, resolveRecurrenceConflict } from "../../src/features/recurrence/api";
@@ -75,10 +75,10 @@ export default function ConflictRescheduleScreen() {
 
   if (loading || loadError || noShop || !conflict) {
     return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <BandScreen left="back" onBack={() => router.navigate("/recurrence-conflicts")}>
         <View className="flex-1 items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={() => router.navigate("/recurrence-conflicts")} title={t("reschedule.dateTitle")} />
+            <ScreenHeader title={t("reschedule.dateTitle")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? (
               <ErrorRetry
@@ -96,7 +96,7 @@ export default function ConflictRescheduleScreen() {
             ) : null}
           </View>
         </View>
-      </Screen>
+      </BandScreen>
     );
   }
 
@@ -116,7 +116,7 @@ export default function ConflictRescheduleScreen() {
       )}
       currentLabel={t("owner.conflicts.flowCurrent")}
       currentTitle={t("owner.conflicts.flowTitle")}
-      edges={["top", "left", "right"]}
+      bottomInset={false}
       initialDate={conflict.occurrenceDate}
       keepLabel={t("owner.conflicts.flowKeep")}
       onExit={() => router.navigate("/recurrence-conflicts")}

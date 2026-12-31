@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../src/components/domain/BandScreen";
 import { Toast } from "../src/components/domain/Toast";
 import { Button } from "../src/components/ui/Button";
-import { Screen } from "../src/components/ui/Screen";
 import { SignOutButton } from "../src/features/account/SignOutButton";
 import { errorMessage } from "../src/i18n/errors";
 import { LegalLinks } from "../src/features/legal/LegalLinks";
@@ -16,7 +16,7 @@ export default function AcceptTermsScreen() {
   const accept = useAcceptLegal();
 
   return (
-    <Screen className="flex-1 bg-canvas">
+    <BandScreen bell={false} bottomInset left="none" logoLink={false} signIn={false}>
       <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
@@ -30,6 +30,6 @@ export default function AcceptTermsScreen() {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

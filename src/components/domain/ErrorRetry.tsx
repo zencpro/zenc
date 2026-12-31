@@ -17,7 +17,8 @@ export type ErrorRetryProps = {
   testID?: string;
 };
 
-const FAILED = { predicate: (query: Query) => query.state.status === "error", type: "active" } as const;
+// The bell's unread count lives on every screen, so its failure does not count as a screen query failure.
+const FAILED = { predicate: (query: Query) => query.state.status === "error" && query.queryKey[0] !== "notifications-unread", type: "active" } as const;
 
 // After the tap, until what failed answers again. A retry that starts nothing (or ends at once) gives the button back too.
 function useTrying(onRetry: (() => void) | undefined) {

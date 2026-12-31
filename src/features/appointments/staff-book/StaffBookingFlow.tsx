@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../../components/domain/BandScreen";
 import { EmptyState } from "../../../components/domain/EmptyState";
 import { ErrorRetry } from "../../../components/domain/ErrorRetry";
 import { RadioBlock } from "../../../components/domain/RadioBlock";
@@ -15,7 +16,6 @@ import { StepError } from "../../../components/domain/StepError";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { Input } from "../../../components/ui/Input";
-import { Screen } from "../../../components/ui/Screen";
 import { errorMessage } from "../../../i18n/errors";
 import { useLanguage } from "../../../i18n/use-language";
 import { formatInstantInShopTime } from "../../../lib/dates/shop-time";
@@ -229,10 +229,10 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
 
   if (presetGuard) {
     return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <BandScreen left="back" onBack={back}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("staffBook.confirm")} />
+            <ScreenHeader title={t("staffBook.confirm")} />
             {adapter.presetCustomer.isLoading ? (
               <View testID={testIDs.loading}>
                 <SkeletonBlock height={96} width={320} />
@@ -250,20 +250,20 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
             ) : null}
           </View>
         </View>
-      </Screen>
+      </BandScreen>
     );
   }
 
   if (adapter.emptyState !== null) {
     return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <BandScreen left="back" onBack={back}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("staffBook.confirm")} />
+            <ScreenHeader title={t("staffBook.confirm")} />
             {adapter.emptyState}
           </View>
         </View>
-      </Screen>
+      </BandScreen>
     );
   }
 
@@ -292,11 +292,11 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
   ];
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={goBack}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={t(`staffBook.titles.${view}`)} />
+            <ScreenHeader title={t(`staffBook.titles.${view}`)} />
             <StepBar
               canSelect={(key) => trail.includes(key === "category" ? "service" : (key as StaffBookingStep))}
               currentKey={view}
@@ -479,6 +479,6 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

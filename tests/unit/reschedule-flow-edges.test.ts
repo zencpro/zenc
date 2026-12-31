@@ -52,11 +52,16 @@ jest.mock("react-native-keyboard-controller", () => {
 });
 jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
+  useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
+  usePathname: () => "/reschedule",
   useRouter: () => ({ dismissTo: jest.fn(), navigate: jest.fn(), push: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) } }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
   useCurrentShop: () => ({ shop: { bookingWindowDays: 30, id: "s", selfBooking: true } }),
   useOptionalCurrentShop: () => null,
@@ -157,22 +162,27 @@ describe("RescheduleFlow edges, keyboard scroll, and summary card", () => {
     mockListOwnerRecurrenceConflicts.mockResolvedValue([conflict]);
   });
 
-  it("defaults to all four safe-area edges", async () => {
+  it("defaults to bottom, left, and right safe-area edges (band owns top)", async () => {
     const view = await render(wrap(React.createElement(RescheduleFlow, {
       current: null, currentCard: null, onExit: jest.fn(), onMoved: jest.fn(), professionalId: "p1", professionalServiceId: "ps1", submit: jest.fn(), summaryRows: [["Service", "Haircut"]], testPrefix: "reschedule",
     })));
 
-    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["top", "bottom", "left", "right"]);
-    expect(rootStyle(view)).toEqual(expect.objectContaining({ paddingBottom: 34, paddingLeft: 10, paddingRight: 12, paddingTop: 44 }));
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("back")).toBeTruthy();
+    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["left", "right", "bottom"]);
+    expect(rootStyle(view)).toEqual(expect.objectContaining({ paddingBottom: 34, paddingLeft: 10, paddingRight: 12 }));
+    expect(rootStyle(view)).not.toHaveProperty("paddingTop");
   });
 
-  it("omits the bottom safe-area inset when passed top, left, and right", async () => {
+  it("omits the bottom safe-area inset when bottomInset is false", async () => {
     const view = await render(wrap(React.createElement(RescheduleFlow, {
-      current: null, currentCard: null, edges: ["top", "left", "right"], onExit: jest.fn(), onMoved: jest.fn(), professionalId: "p1", professionalServiceId: "ps1", submit: jest.fn(), summaryRows: [["Service", "Haircut"]], testPrefix: "move",
+      bottomInset: false, current: null, currentCard: null, onExit: jest.fn(), onMoved: jest.fn(), professionalId: "p1", professionalServiceId: "ps1", submit: jest.fn(), summaryRows: [["Service", "Haircut"]], testPrefix: "move",
     })));
 
-    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["top", "left", "right"]);
-    expect(rootStyle(view)).toEqual(expect.objectContaining({ paddingLeft: 10, paddingRight: 12, paddingTop: 44 }));
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["left", "right"]);
+    expect(rootStyle(view)).toEqual(expect.objectContaining({ paddingLeft: 10, paddingRight: 12 }));
+    expect(rootStyle(view)).not.toHaveProperty("paddingTop");
     expect(rootStyle(view)).not.toHaveProperty("paddingBottom");
   });
 
@@ -205,8 +215,10 @@ describe("RescheduleFlow edges, keyboard scroll, and summary card", () => {
     mockParams = { appointmentId: "a1", professionalId: "p1", professionalServiceId: "ps1" };
     const view = await render(wrap(React.createElement(CustomerRescheduleRoute)));
 
-    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["top", "bottom", "left", "right"]);
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["left", "right", "bottom"]);
     expect(rootStyle(view)).toEqual(expect.objectContaining({ paddingBottom: 34 }));
+    expect(rootStyle(view)).not.toHaveProperty("paddingTop");
   });
 
   it.each([
@@ -216,14 +228,16 @@ describe("RescheduleFlow edges, keyboard scroll, and summary card", () => {
   ])("%s omits bottom edge on early return and loaded flow", async (_name, Screen, emptyParams, loadedParams) => {
     mockParams = emptyParams;
     const emptyView = await render(wrap(React.createElement(Screen)));
-    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["top", "left", "right"]);
+    expect(emptyView.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["left", "right"]);
+    expect(rootStyle(emptyView)).not.toHaveProperty("paddingTop");
     expect(rootStyle(emptyView)).not.toHaveProperty("paddingBottom");
 
     mockScreenEdges.length = 0;
     mockParams = loadedParams;
     const loadedView = await render(wrap(React.createElement(Screen)));
     await waitFor(() => expect(loadedView.getByTestId("stub-date")).toBeTruthy());
-    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["top", "left", "right"]);
+    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["left", "right"]);
     expect(rootStyle(loadedView)).not.toHaveProperty("paddingBottom");
   });
 });

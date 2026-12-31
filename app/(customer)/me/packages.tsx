@@ -3,13 +3,13 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { BandScreen } from "../../../src/components/domain/BandScreen";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../../src/components/domain/Toast";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
-import { Screen } from "../../../src/components/ui/Screen";
 import { PackageCard } from "../../../src/features/packages/PackageCard";
 import { SoldPackageCard } from "../../../src/features/packages/SoldPackageCard";
 import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
@@ -43,11 +43,11 @@ export default function CustomerPackagesScreen() {
   const open = (id: string) => router.push(`/me/package?id=${id}` as never);
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen bottomInset left="back" onBack={back} signIn={false}>
       <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }} onRefresh={refresh.onRefresh} refreshing={refresh.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.title")} />
+            <ScreenHeader title={t("packages.customer.title")} />
 
             {shopId ? (
               <>
@@ -75,6 +75,6 @@ export default function CustomerPackagesScreen() {
           </View>
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </BandScreen>
   );
 }
