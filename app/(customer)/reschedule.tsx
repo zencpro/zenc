@@ -1,8 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppointmentCard } from "../../src/components/domain/AppointmentCard";
+import { WorkConflictNotice } from "../../src/components/domain/WorkConflictNotice";
+import { useWorkConflict } from "../../src/features/account/use-work-conflict";
 import { listMyAppointments, rescheduleAppointment } from "../../src/features/appointments/lifecycle";
 import { RescheduleFlow } from "../../src/features/appointments/RescheduleFlow";
 import { useAppointmentCards } from "../../src/features/appointments/use-appointment-cards";
@@ -41,6 +44,9 @@ function RescheduleScreen() {
   const cardProps = current ? toCardProps(current) : null;
   const currentSlot = current ? formatInstantInShopTime(new Date(current.startsAt)) : null;
 
+  const [pickedStartsAt, setPickedStartsAt] = useState<string | null>(null);
+  const workConflict = useWorkConflict(pickedStartsAt, current?.serviceDurationMinutesSnapshot ?? null);
+
   return (
     <RescheduleFlow
       professionalId={param(params.professionalId)}
@@ -53,12 +59,14 @@ function RescheduleScreen() {
         // dismissTo pops back to the tabs already underneath; replace would mount a second tab navigator.
         router.dismissTo({ params: { rescheduled: "1" }, pathname: "/appointments" } as never);
       }}
-      submit={(startsAt) => rescheduleAppointment(supabase, appointmentId, startsAt)}
+      onSelectStartsAt={setPickedStartsAt}
+      submit={(startsAt) => rescheduleAppointment(supabase, appointmentId, startsAt, false, true)}
       summaryRows={[
         [t("book.summary.service"), cardProps?.serviceName ?? ""],
         [t("book.summary.professional"), cardProps?.professionalName ?? ""],
       ]}
       testPrefix="reschedule"
+      warning={workConflict.data?.hasConflict ? <WorkConflictNotice endsAt={workConflict.data.endsAt} /> : null}
     />
   );
 }

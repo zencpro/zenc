@@ -3,12 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveEffectiveServiceFields } from "./resolve-effective-fields";
 
 type OfferingRow = {
+  active?: boolean;
   duration_override_minutes: number | null;
   id: string;
   price_override_cents: number | null;
   professional_id: string;
+  professionals?: { active?: boolean; archived_at?: string | null } | null;
   service_id: string;
-  services: { duration_minutes: number; name: string; price_cents: number | null; price_on_request?: boolean } | null;
+  services: { active?: boolean; duration_minutes: number; name: string; price_cents: number | null; price_on_request?: boolean } | null;
 };
 
 export type ServiceOffering = {
@@ -29,12 +31,16 @@ export type ServicePriceSummary =
 export async function listShopServiceOfferings(supabase: Pick<SupabaseClient, "from">, shopId: string): Promise<ServiceOffering[]> {
   const { data, error } = await supabase
     .from("professional_services")
-    .select("id, professional_id, service_id, duration_override_minutes, price_override_cents, services(name, duration_minutes, price_cents, price_on_request)")
+    .select("id, active, professional_id, service_id, duration_override_minutes, price_override_cents, professionals(active, archived_at), services(name, duration_minutes, price_cents, price_on_request, active)")
     .eq("shop_id", shopId)
+    .eq("active", true)
     .order("id");
   if (error) throw error;
 
-  return ((data ?? []) as unknown as OfferingRow[]).map((row) => ({
+  // Owner RLS returns inactive and archived rows too, so keep only public offerings here.
+  return ((data ?? []) as unknown as OfferingRow[])
+    .filter((row) => row.active !== false && row.professionals?.active === true && !row.professionals.archived_at && row.services?.active === true)
+    .map((row) => ({
     ...resolveEffectiveServiceFields({
       durationMinutes: row.services?.duration_minutes ?? 0,
       durationOverrideMinutes: row.duration_override_minutes,

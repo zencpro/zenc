@@ -39,9 +39,11 @@ async function callLifecycleRpc(
 export function cancelAppointment(
   supabase: Pick<LifecycleSupabaseClient, "rpc">,
   appointmentId: string,
+  asCustomer = false,
 ) {
   return callLifecycleRpc(supabase, "cancel_appointment", {
     appointment_id: appointmentId,
+    ...(asCustomer ? { p_as_customer: true } : {}),
   });
 }
 
@@ -50,11 +52,13 @@ export function rescheduleAppointment(
   appointmentId: string,
   newStartsAt: string,
   override = false,
+  asCustomer = false,
 ) {
   return callLifecycleRpc(supabase, "reschedule_appointment", {
     appointment_id: appointmentId,
     new_starts_at: parseLifecycleStart(newStartsAt),
     ...(override ? { target_override: true } : {}),
+    ...(asCustomer ? { p_as_customer: true } : {}),
   });
 }
 

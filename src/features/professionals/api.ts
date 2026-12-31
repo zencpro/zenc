@@ -96,6 +96,8 @@ export async function listPublicProfessionals(
     .from("professionals")
     .select(publicProfessionalColumns)
     .eq("shop_id", shopId)
+    .eq("active", true)
+    .is("archived_at", null)
     .order("name", { ascending: true });
   throwIfError(error);
 

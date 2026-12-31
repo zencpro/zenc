@@ -88,16 +88,23 @@ describe("BookReviewScreen visitor & slot-lost behaviour", () => {
     expect(view.queryByTestId("records-found-notice")).toBeNull();
   });
 
-  it("signed in: restores notes from storage, clears storage on open, and mounts RecordsFoundNotice", async () => {
-    savePendingBooking({ ...valid, notes: "Keep short" });
-    mockSessionState = { profile: { role: "customer", userId: "u1" }, session: { user: { id: "u1" } }, supabase: {} };
-    const view = await show();
+  it.each(["customer", "owner", "professional"] as const)(
+    "signed in as %s: restores notes from storage, clears storage on open, mounts RecordsFoundNotice, and submits booking",
+    async (role) => {
+      savePendingBooking({ ...valid, notes: "Keep short" });
+      mockBook.mockResolvedValue({ id: "appt-1" });
+      mockSessionState = { profile: { role, userId: "u1" }, session: { user: { id: "u1" } }, supabase: {} };
+      const view = await show();
 
-    await waitFor(() => expect(mockSlots).toHaveBeenCalled());
-    expect(view.getByTestId("booking-notes-input").props.value).toBe("Keep short");
-    expect(readPendingBooking()).toBeNull();
-    expect(view.getByTestId("records-found-notice")).toBeTruthy();
-  });
+      await waitFor(() => expect(mockSlots).toHaveBeenCalled());
+      expect(view.getByTestId("booking-notes-input").props.value).toBe("Keep short");
+      expect(readPendingBooking()).toBeNull();
+      expect(view.getByTestId("records-found-notice")).toBeTruthy();
+
+      await fireEvent.press(view.getByText("Confirm booking"));
+      await waitFor(() => expect(mockBook).toHaveBeenCalled());
+    },
+  );
 
   it("never brings the notes written for another business", async () => {
     savePendingBooking({ ...valid, notes: "For the other place", shopId: "99999999-9999-4999-8999-999999999999" });

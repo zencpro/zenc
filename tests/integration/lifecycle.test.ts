@@ -50,6 +50,17 @@ describe("appointment lifecycle", () => {
     });
   });
 
+  it("cancels as a customer with p_as_customer: true", async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: [appointmentRow], error: null });
+
+    await cancelAppointment({ rpc } as never, "appointment-1", true);
+
+    expect(rpc).toHaveBeenCalledWith("cancel_appointment", {
+      appointment_id: "appointment-1",
+      p_as_customer: true,
+    });
+  });
+
   it("reschedules the existing appointment through the stable RPC contract", async () => {
     const rpc = jest.fn().mockResolvedValue({
       data: [{ ...appointmentRow, starts_at: "2026-08-17T13:00:00Z" }],
@@ -66,10 +77,26 @@ describe("appointment lifecycle", () => {
     });
   });
 
+  it("reschedules as a customer with p_as_customer: true", async () => {
+    const rpc = jest.fn().mockResolvedValue({
+      data: [{ ...appointmentRow, starts_at: "2026-08-17T13:00:00Z" }],
+      error: null,
+    });
+
+    await rescheduleAppointment({ rpc } as never, "appointment-1", "2026-08-17T13:00:00Z", false, true);
+
+    expect(rpc).toHaveBeenCalledWith("reschedule_appointment", {
+      appointment_id: "appointment-1",
+      new_starts_at: "2026-08-17T13:00:00Z",
+      p_as_customer: true,
+    });
+  });
+
   it.each([
     ["P0010", "APPOINTMENT_FORBIDDEN"],
     ["P0011", "APPOINTMENT_LIFECYCLE_LOCKED"],
     ["P0012", "APPOINTMENT_NOT_FOUND"],
+    ["P0073", "SELF_BOOKING_NOT_ALLOWED"],
   ])("maps lifecycle SQLSTATE %s without exposing database messages", (sqlState, code) => {
     const error = toDomainError({ code: sqlState });
 

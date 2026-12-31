@@ -46,6 +46,8 @@ export type RescheduleFlowProps = {
   onMoved: (startsAt: string) => Promise<void> | void;
   // The final action: reschedule the appointment, resolve the conflict... `override` is true when the staff confirmed a time that is not free.
   submit: (startsAt: string, override: boolean) => Promise<unknown>;
+  // Called when the selected time changes (or is cleared).
+  onSelectStartsAt?: (startsAt: string | null) => void;
   // The owner's and the professional's flows (not the customer's): any day, occupied and off-hours times with a confirmation.
   staff?: boolean;
   // The appointment being moved does not block itself in the time list.
@@ -53,6 +55,8 @@ export type RescheduleFlowProps = {
   // Service / professional (or customer) rows of the review.
   summaryRows: Array<[label: string, value: string]>;
   testPrefix: "conflict" | "move" | "owner" | "reschedule";
+  // Optional non-blocking warning shown on the review step above Confirm.
+  warning?: ReactNode;
 };
 
 type Step = "date" | "review" | "time";
@@ -60,7 +64,7 @@ const FLOW = ["date", "time", "review", "confirm"] as const;
 
 // Reschedule like the booking wizard: date › time › review › confirm, with the step bar on top.
 // "Confirm" is the button of the review step, as in booking, so it has no screen of its own.
-export function RescheduleFlow({ bottomInset = true, excludeAppointmentId, professionalId, professionalServiceId, current, currentCard, currentLabel, currentTitle, initialDate, keepLabel, onExit, onMoved, staff = false, submit, summaryRows, testPrefix }: RescheduleFlowProps) {
+export function RescheduleFlow({ bottomInset = true, excludeAppointmentId, onSelectStartsAt, professionalId, professionalServiceId, current, currentCard, currentLabel, currentTitle, initialDate, keepLabel, onExit, onMoved, staff = false, submit, summaryRows, testPrefix, warning }: RescheduleFlowProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const queryClient = useQueryClient();
@@ -94,6 +98,7 @@ export function RescheduleFlow({ bottomInset = true, excludeAppointmentId, profe
       setError(errorMessage(caught, t, t("reschedule.error")));
       // The time may have just been taken: drop the stale choice, go back to the times and reload them.
       setStartsAt(null);
+      onSelectStartsAt?.(null);
       setTrail((existing) => existing.slice(0, existing.indexOf("time") + 1));
       void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
     },
@@ -126,7 +131,7 @@ export function RescheduleFlow({ bottomInset = true, excludeAppointmentId, profe
           />
 
           {step === "date" ? (
-            <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setStartsAt(null); }} onContinue={() => go("time")} professionalId={professionalId} staff={staff} testID={`${testPrefix}-continue`} today={today}>
+            <DateStep localDate={localDate} onChange={(date) => { setLocalDate(date); setStartsAt(null); onSelectStartsAt?.(null); }} onContinue={() => go("time")} professionalId={professionalId} staff={staff} testID={`${testPrefix}-continue`} today={today}>
               {currentCard ? (
                 <View className="w-full max-w-[420px] gap-2">
                   <Text className="text-sm font-sans-medium text-neutral-600">{currentTitle ?? t("reschedule.current")}</Text>
@@ -137,7 +142,7 @@ export function RescheduleFlow({ bottomInset = true, excludeAppointmentId, profe
           ) : null}
 
           {step === "time" ? (
-            <TimeStep professionalId={professionalId} professionalServiceId={professionalServiceId} localDate={localDate} onContinue={() => go("review")} onSelect={(value, confirmed) => { setStartsAt(value); setConfirmedAt(confirmed ? value : null); }} excludeAppointmentId={excludeAppointmentId} staff={staff} startsAt={startsAt} testID={`${testPrefix}-continue`} />
+            <TimeStep professionalId={professionalId} professionalServiceId={professionalServiceId} localDate={localDate} onContinue={() => go("review")} onSelect={(value, confirmed) => { setStartsAt(value); onSelectStartsAt?.(value); setConfirmedAt(confirmed ? value : null); }} excludeAppointmentId={excludeAppointmentId} staff={staff} startsAt={startsAt} testID={`${testPrefix}-continue`} />
           ) : null}
 
           {step === "review" ? (
@@ -152,6 +157,7 @@ export function RescheduleFlow({ bottomInset = true, excludeAppointmentId, profe
                   ))}
                 </View>
               </Card>
+              {warning}
               <View className="gap-2">
                 <Button disabled={!startsAt || move.isPending} label={t("reschedule.confirm")} onPress={() => { if (startsAt) move.mutate({ confirmed: override, newStartsAt: startsAt }); }} size="lg" testID={`${testPrefix}-confirm`} />
                 <Button label={keepLabel ?? t("reschedule.keep")} onPress={onExit} testID={`${testPrefix}-keep`} variant="ghost" />

@@ -33,7 +33,7 @@ export type PackageBooking = { notes: string; override: boolean; professionalSer
 // service > professional > date > time > review. `choices` are the professional services that can be booked; `summary` rows (customer, package...)
 // come first in the review. A failed `onConfirm` (the time may have been taken) returns to the times and shows why at the top, where it is seen
 // without scrolling, until another time is chosen.
-export function PackageBookingSteps({ notice, bottomInset = false, choices, confirmLabel, errorFallback, initialServiceId, leading = [], onConfirm, onExit, onLeadingSelect, presetStartsAt, reviewNote, reviewTitle, signIn = true, staff = false, summary = [], testIDPrefix }: {
+export function PackageBookingSteps({ notice, bottomInset = false, choices, confirmLabel, errorFallback, initialServiceId, leading = [], onConfirm, onExit, onLeadingSelect, presetStartsAt, reviewNote, reviewTitle, reviewWarning, signIn = true, staff = false, summary = [], testIDPrefix }: {
   notice?: ReactNode;
   bottomInset?: boolean;
   choices: BookingChoice[];
@@ -50,6 +50,7 @@ export function PackageBookingSteps({ notice, bottomInset = false, choices, conf
   presetStartsAt?: string;
   reviewNote?: string;
   reviewTitle?: string;
+  reviewWarning?: ReactNode;
   signIn?: boolean;
   // The owner's and the professional's flows: any day, occupied and off-hours times with a confirmation (never the customer's).
   staff?: boolean;
@@ -186,6 +187,7 @@ export function PackageBookingSteps({ notice, bottomInset = false, choices, conf
           </Card>
           {reviewNote ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDPrefix}-review-note`}>{reviewNote}</Text> : null}
           <Input label={t("book.notes")} multiline onChangeText={setNotes} placeholder={t("examples.notes")} testID={`${testIDPrefix}-notes`} value={notes} />
+          {!staff ? reviewWarning : null}
           <Button disabled={!startsAt || busy} label={confirmLabel} onPress={() => confirm()} size="lg" testID={`${testIDPrefix}-confirm`} />
         </>
       ) : null}
