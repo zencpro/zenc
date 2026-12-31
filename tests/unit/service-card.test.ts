@@ -96,5 +96,6 @@ describe("ServiceCard", () => {
     expect(nameNode.parent?.props.className).toContain("min-w-0");
     expect(priceNode.props.className).toContain("shrink-0");
     expect(priceNode.props.numberOfLines).toBe(1);
+    expect(priceNode.props.maxFontSizeMultiplier).toBe(1.3);
   });
 });

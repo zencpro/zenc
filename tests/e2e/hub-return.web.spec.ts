@@ -46,12 +46,15 @@ async function mockVisitorRest(page: Page) {
 async function assertBandGeometry(page: Page, width: number, rightTestId: string) {
   const band = await page.getByTestId("shop-hub-band").boundingBox();
   const arrow = await page.getByTestId("hub-band-back").boundingBox();
+  const chevronPath = await page.getByTestId("hub-band-back").locator("svg path").first().boundingBox();
   const logo = await page.getByTestId("back-to-hub").boundingBox();
   const right = await page.getByTestId(rightTestId).boundingBox();
   const title = await page.getByRole("heading").first().boundingBox();
 
-  expect(band && arrow && logo && right && title).toBeTruthy();
+  expect(band && arrow && chevronPath && logo && right && title).toBeTruthy();
   expect(band!.width).toBe(width);
+  expect(Math.round(arrow!.width)).toBe(44);
+  expect(Math.round(arrow!.height)).toBe(44);
 
   const bg = await page.getByTestId("shop-hub-band").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(bg).toBe("rgb(23, 20, 18)");
@@ -63,9 +66,10 @@ async function assertBandGeometry(page: Page, width: number, rightTestId: string
   expect(logo!.x - (arrow!.x + arrow!.width)).toBeGreaterThanOrEqual(16);
   expect(right!.x - (logo!.x + logo!.width)).toBeGreaterThanOrEqual(16);
 
-  // Arrow and page title align with the 420 px content column (20 px side padding inside 460 px max row).
+  // Arrow touch box, visible chevron stroke, and page title align with the 420 px content column (20 px side padding inside 460 px max row).
   const expectedLeft = width > 460 ? (width - 420) / 2 : 20;
   expect(Math.abs(arrow!.x - expectedLeft)).toBeLessThanOrEqual(2);
+  expect(Math.abs(chevronPath!.x - expectedLeft)).toBeLessThanOrEqual(2);
   expect(Math.abs(title!.x - expectedLeft)).toBeLessThanOrEqual(2);
   expect(title!.y).toBeGreaterThanOrEqual(band!.y + band!.height);
 }
@@ -101,6 +105,83 @@ for (const [locale, expectedSignIn] of [
       await page.getByTestId("back-to-hub").click();
       await expect(page).toHaveURL(HUB_URL);
       await expect(page.getByTestId("hub-search-box")).toBeVisible();
+    });
+
+    test("follows tab order arrow, logo, button", async ({ page }) => {
+      await mockVisitorRest(page);
+      await page.setViewportSize({ height: 844, width: 390 });
+
+      await page.goto(SHOP_URL);
+      const arrow = page.getByTestId("hub-band-back");
+      const logo = page.getByTestId("back-to-hub");
+      const button = page.getByTestId("visitor-sign-in");
+      await expect(button).toBeVisible();
+
+      await arrow.focus();
+      await expect(arrow).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(logo).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(button).toBeFocused();
+    });
+
+    test("keeps the band fixed while content scrolls beneath it", async ({ page }) => {
+      await page.route("**/rest/v1/**", async (route) => {
+        const path = new URL(route.request().url()).pathname;
+
+        if (path.endsWith("/rpc/list_hub_shops")) return json(route, []);
+        if (path.endsWith("/services")) {
+          return json(
+            route,
+            Array.from({ length: 8 }, (_, index) => ({
+              active: true,
+              archived_at: null,
+              description: null,
+              duration_minutes: 30,
+              id: `44444444-4444-4444-8444-44444444440${index}`,
+              is_standard: false,
+              name: `Serviço ${index + 1}`,
+              price_cents: 5000,
+              price_on_request: false,
+              shop_id: SHOP.id,
+            })),
+          );
+        }
+        return json(route, []);
+      });
+      await page.setViewportSize({ height: 360, width: 390 });
+
+      await page.goto(SHOP_URL);
+      const band = page.getByTestId("shop-hub-band");
+      const heading = page.getByRole("heading").first();
+      await expect(page.getByText("Serviço 8")).toBeVisible();
+
+      const bandBefore = await band.boundingBox();
+      const titleBefore = await heading.boundingBox();
+      expect(bandBefore && titleBefore).toBeTruthy();
+
+      const scrollTop = await heading.evaluate((el) => {
+        let node: HTMLElement | null = el.parentElement;
+        while (node) {
+          const style = getComputedStyle(node);
+          const scrollable = style.overflowY === "auto" || style.overflowY === "scroll";
+          if (scrollable && node.scrollHeight > node.clientHeight) {
+            node.scrollTop = 140;
+            return node.scrollTop;
+          }
+          node = node.parentElement;
+        }
+        return 0;
+      });
+      expect(scrollTop).toBeGreaterThan(0);
+
+      const bandAfter = await band.boundingBox();
+      const titleAfter = await heading.boundingBox();
+      expect(bandAfter && titleAfter).toBeTruthy();
+      expect(bandAfter!.y).toBe(bandBefore!.y);
+      expect(bandAfter!.height).toBe(bandBefore!.height);
+      expect(titleAfter!.y).toBeLessThan(titleBefore!.y);
+      expect(titleAfter!.y).toBeLessThan(bandAfter!.y + bandAfter!.height);
     });
   });
 }

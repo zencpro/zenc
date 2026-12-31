@@ -169,7 +169,7 @@ export function HubScreen() {
               <Avatar name={myProfile.data?.nickname || myProfile.data?.fullName || ""} size={40} uri={myProfile.data?.avatarUrl} />
             </Pressable>
           ) : (
-            <HubSignInButton onPress={() => router.push("/login")} testID="hub-sign-in" />
+            <HubSignInButton onPress={() => router.navigate("/login")} testID="hub-sign-in" />
           )}
         </View>
         <Text accessibilityRole="header" className="text-3xl font-display-bold text-white">{t("hub.headline")}</Text>

@@ -23,8 +23,10 @@ export const ASSET_RECOVERY_SCRIPT = `(function () {
 
     function renderFallback() {
       try {
-        if (!document.body || document.getElementById("zenc-asset-recovery")) return;
-        var copy = TEXTS[pickLang()];
+        if (window.__zencBooted === true || !document.body || document.getElementById("zenc-asset-recovery")) return;
+        var lang = pickLang();
+        if (document.documentElement) document.documentElement.lang = lang;
+        var copy = TEXTS[lang];
         var box = document.createElement("div");
         box.id = "zenc-asset-recovery";
         box.setAttribute("role", "alert");
@@ -56,16 +58,30 @@ export const ASSET_RECOVERY_SCRIPT = `(function () {
       document.addEventListener("DOMContentLoaded", renderFallback);
     }
 
+    function isOurExpoScript(raw) {
+      if (!raw) return false;
+      var s = String(raw);
+      if (s.indexOf("/_expo/") === 0) return true;
+      var origin = "";
+      try {
+        if (window.location && window.location.protocol && window.location.host) {
+          origin = window.location.protocol + "//" + window.location.host;
+        }
+      } catch (_e) {}
+      if (!origin) return false;
+      return s.indexOf(origin + "/_expo/") === 0;
+    }
+
     function shouldRecover(event) {
       if (!event || window.__zencBooted === true) return false;
       var target = event.target;
-      var src = target && target.tagName === "SCRIPT" ? String(target.src || "") : "";
-      if (src.indexOf("/_expo/") !== -1) return true;
-      var file = event.filename ? String(event.filename) : "";
-      if (file.indexOf("/_expo/") === -1) return false;
+      var src = target && target.tagName === "SCRIPT" ? target.src : "";
+      if (isOurExpoScript(src)) return true;
+      if (!isOurExpoScript(event.filename)) return false;
       var err = event.error;
       var msg = event.message ? String(event.message) : "";
-      return Boolean((err && err.name === "SyntaxError") || /Unexpected token/.test(msg));
+      var isSyntax = !err || !err.name || err.name === "SyntaxError";
+      return isSyntax && msg.indexOf("<") !== -1 && !/json/i.test(msg);
     }
 
     window.addEventListener("error", function (event) {
@@ -78,9 +94,12 @@ export const ASSET_RECOVERY_SCRIPT = `(function () {
           var s = window.sessionStorage;
           var prev = Number(s.getItem(RELOAD_KEY) || 0);
           if (!prev || now - prev > WINDOW_MS || prev > now) {
-            s.setItem(RELOAD_KEY, String(now));
-            window.location.reload();
-            reloaded = true;
+            var stamp = String(now);
+            s.setItem(RELOAD_KEY, stamp);
+            if (s.getItem(RELOAD_KEY) === stamp) {
+              window.location.reload();
+              reloaded = true;
+            }
           }
         } catch (_e) {}
         if (!reloaded) showFallback();

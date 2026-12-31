@@ -9,6 +9,7 @@ import { render } from "@testing-library/react-native";
 // A `const` referenced by the factory would still be uninitialized the
 // first time the factory actually runs.
 jest.mock("expo-font", () => ({ useFonts: jest.fn() }));
+jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
 jest.mock("../../src/lib/monitoring/sentry", () => ({ initMonitoring: () => false, withMonitoring: (component: unknown) => component }));
 jest.mock("expo-router", () => ({
   DefaultTheme: { colors: { background: "grey", primary: "blue" } },
@@ -43,6 +44,7 @@ jest.mock("../../src/providers/AppProviders", () => ({
 }));
 
 import { useFonts } from "expo-font";
+import { StatusBar as MockedStatusBar } from "expo-status-bar";
 import { Stack as MockedStack, ThemeProvider as MockedThemeProvider } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { DEFAULT_COLORS } from "../../src/lib/design/colors";
@@ -105,6 +107,19 @@ describe("RootNavigator font gate", () => {
 
     expect(GestureHandlerRootView).toHaveBeenCalled();
     expect(jest.mocked(GestureHandlerRootView).mock.calls[0][0]).toMatchObject({ style: { flex: 1 } });
+  });
+
+  it("renders a base dark StatusBar so leaving screens with light icons restores dark icons", async () => {
+    jest.mocked(MockedStatusBar).mockClear();
+    mockedUseFonts.mockReturnValue([true, null] as never);
+    mockedUseSupabaseSession.mockReturnValue({
+      isLoading: false, profile: null, refreshProfile: jest.fn(), session: null, sessionEnded: false, supabase: {} as never,
+    });
+
+    await render(React.createElement(RootLayout));
+
+    expect(jest.mocked(MockedStatusBar)).toHaveBeenCalled();
+    expect(jest.mocked(MockedStatusBar).mock.calls[0][0]).toMatchObject({ style: "dark" });
   });
 
   it("paints navigator scenes with the app canvas instead of the default grey", async () => {

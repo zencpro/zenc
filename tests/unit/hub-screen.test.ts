@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { Linking } from "react-native";
 
+const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 let mockSession: { user: { id: string } } | null = null;
 let mockProfile: { role: string } | null = null;
@@ -11,7 +12,7 @@ const mockListMyRecentShops = jest.fn();
 const mockFrom = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ navigate: mockNavigate, push: mockPush }) }));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({
     profile: mockProfile,
@@ -78,6 +79,7 @@ const show = () =>
 describe("HubScreen", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
   beforeEach(() => {
+    mockNavigate.mockReset();
     mockPush.mockReset();
     mockFrom.mockReset();
     mockListHubShops.mockResolvedValue(SHOPS);
@@ -104,6 +106,9 @@ describe("HubScreen", () => {
     expect(view.getByTestId("hub-footer")).toBeTruthy();
     expect(mockListMyRecentShops).not.toHaveBeenCalled();
     expect(mockFrom).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId("hub-sign-in"));
+    expect(mockNavigate).toHaveBeenCalledWith("/login");
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it("filters cards by category chip", async () => {

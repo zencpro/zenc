@@ -69,7 +69,9 @@ function makeStorage(initial: Record<string, string> = {}) {
 type SetupOptions = {
   body?: FakeElement | null;
   booted?: boolean;
+  docLang?: string;
   localStorage?: { getItem: (key: string) => string | null; setItem: (key: string, value: string) => void };
+  location?: { host?: string; protocol?: string; reload: jest.Mock };
   navLanguage?: string;
   now?: number;
   reload?: jest.Mock;
@@ -88,6 +90,7 @@ function runScript(options: SetupOptions = {}) {
     addEventListener: jest.Mock;
     body: FakeElement | null;
     createElement: jest.Mock;
+    documentElement: { lang: string };
     getElementById: jest.Mock;
   } = {
     addEventListener: jest.fn((type: string, listener: () => void) => {
@@ -96,6 +99,7 @@ function runScript(options: SetupOptions = {}) {
     }),
     body,
     createElement: jest.fn((tag: string) => makeElement(tag)),
+    documentElement: { lang: options.docLang ?? "" },
     getElementById: jest.fn((id: string): FakeElement | null => findById(document.body, id)),
   };
   const window: Record<string, unknown> = {
@@ -106,7 +110,7 @@ function runScript(options: SetupOptions = {}) {
       }
     }),
     localStorage,
-    location: { reload },
+    location: options.location ?? { host: "shop.example.test", protocol: "https:", reload },
     navigator: { language: options.navLanguage ?? "pt-BR" },
     sessionStorage,
   };
@@ -217,6 +221,7 @@ describe("ASSET_RECOVERY_SCRIPT", () => {
     expect(body).toBe("O site acabou de ser atualizado ou houve uma falha de conexão.");
     expect(button.textContent).toBe("Recarregar");
     expect(button.type).toBe("button");
+    expect(env.document.documentElement.lang).toBe("pt");
 
     button.onclick?.();
     expect(env.reload).toHaveBeenCalledTimes(1);
@@ -232,6 +237,7 @@ describe("ASSET_RECOVERY_SCRIPT", () => {
     fromStorageEn.fireError({ target: { src: "/_expo/static/js/web/a.js", tagName: "SCRIPT" } });
     expect(alertTexts(getAlert(fromStorageEn.document.body)!).title).toBe("Could not load the page");
     expect(alertTexts(getAlert(fromStorageEn.document.body)!).button.textContent).toBe("Reload");
+    expect(fromStorageEn.document.documentElement.lang).toBe("en");
 
     const fromNavEs = runScript({
       navLanguage: "es-ES",
@@ -241,6 +247,7 @@ describe("ASSET_RECOVERY_SCRIPT", () => {
     fromNavEs.fireError({ target: { src: "/_expo/static/js/web/a.js", tagName: "SCRIPT" } });
     expect(alertTexts(getAlert(fromNavEs.document.body)!).title).toBe("No se pudo cargar la página");
     expect(alertTexts(getAlert(fromNavEs.document.body)!).button.textContent).toBe("Recargar");
+    expect(fromNavEs.document.documentElement.lang).toBe("es");
   });
 
   it("reloads again after more than 60 seconds", () => {
@@ -330,5 +337,83 @@ describe("ASSET_RECOVERY_SCRIPT", () => {
     env.fireError({ target: { src: "/_expo/static/js/web/entry.js", tagName: "SCRIPT" } });
     const button = alertTexts(getAlert(env.document.body)!).button;
     expect(() => button.onclick?.()).not.toThrow();
+  });
+
+  it("does not draw the fallback after DOMContentLoaded when the app booted meanwhile", () => {
+    const env = runScript({
+      body: null,
+      now: 1_005_000,
+      sessionStorage: makeStorage({ "zenc.assetReloadAt": "1000000" }),
+    });
+
+    env.fireError({ target: { src: "/_expo/static/js/web/entry.js", tagName: "SCRIPT" } });
+    env.window.__zencBooted = true;
+    env.document.body = makeElement("body");
+    const existing = makeElement("div");
+    env.document.body.appendChild(existing);
+    env.docListeners.DOMContentLoaded[0]();
+
+    expect(getAlert(env.document.body)).toBeNull();
+    expect(env.document.body.children).toEqual([existing]);
+  });
+
+  it("reloads on Firefox HTML parse errors even without an error object", () => {
+    const env = runScript({ now: 400_000 });
+
+    env.fireError({
+      filename: "https://shop.example.test/_expo/static/js/web/entry.js",
+      message: "SyntaxError: expected expression, got '<'",
+    });
+
+    expect(env.reload).toHaveBeenCalledTimes(1);
+    expect(env.sessionStorage.setItem).toHaveBeenCalledWith("zenc.assetReloadAt", "400000");
+  });
+
+  it("ignores foreign origins, non-prefix /_expo/ paths, non-syntax errors, and JSON.parse errors", () => {
+    const env = runScript({ now: 400_000 });
+
+    env.fireError({ target: { src: "https://cdn.example.test/_expo/static/js/web/entry.js", tagName: "SCRIPT" } });
+    env.fireError({ target: { src: "https://shop.example.test.evil.test/_expo/static/js/web/entry.js", tagName: "SCRIPT" } });
+    env.fireError({ target: { src: "https://shop.example.test/api/x?next=/_expo/entry.js", tagName: "SCRIPT" } });
+    env.fireError({
+      filename: "https://cdn.example.test/_expo/static/js/web/entry.js",
+      message: "Unexpected token '<'",
+    });
+    env.fireError({
+      filename: "https://shop.example.test/assets/_expo/entry.js",
+      message: "Unexpected token '<'",
+    });
+    env.fireError({
+      error: { name: "SyntaxError" },
+      filename: "https://shop.example.test/_expo/static/js/web/entry.js",
+      message: "Unexpected token '<', \"<html>\" is not valid JSON",
+    });
+    env.fireError({
+      filename: "https://shop.example.test/_expo/static/js/web/entry.js",
+      message: "Unexpected token '<', \"<html>\" is not valid JSON",
+    });
+    env.fireError({
+      error: { name: "TypeError" },
+      filename: "https://shop.example.test/_expo/static/js/web/entry.js",
+      message: "Cannot read '<'",
+    });
+
+    expect(env.reload).not.toHaveBeenCalled();
+    expect(getAlert(env.document.body)).toBeNull();
+  });
+
+  it("shows the fallback and does not reload when sessionStorage silently drops writes", () => {
+    const forgetfulStorage = {
+      getItem: jest.fn(() => null),
+      setItem: jest.fn(),
+    };
+    const env = runScript({ navLanguage: "pt-BR", now: 400_000, sessionStorage: forgetfulStorage });
+
+    env.fireError({ target: { src: "https://shop.example.test/_expo/static/js/web/entry.js", tagName: "SCRIPT" } });
+
+    expect(forgetfulStorage.setItem).toHaveBeenCalledWith("zenc.assetReloadAt", "400000");
+    expect(forgetfulStorage.getItem).toHaveBeenCalledTimes(2);
+    expect(env.reload).not.toHaveBeenCalled();
+    expect(getAlert(env.document.body)).not.toBeNull();
   });
 });

@@ -13,7 +13,7 @@ export function HubLogo({ accessibilityLabel, className = "", ...wordmark }: Hub
   const openHub = useOpenHub();
 
   return (
-    <Pressable accessibilityLabel={accessibilityLabel ?? t("common.appName")} accessibilityRole="link" className={`min-h-[44px] justify-center ${className}`} hitSlop={8} onPress={openHub} testID="back-to-hub">
+    <Pressable accessibilityLabel={accessibilityLabel ?? t("common.appName")} accessibilityRole="link" className={`min-h-[44px] justify-center ${className}`} onPress={openHub} testID="back-to-hub">
       <Wordmark {...wordmark} decorative />
     </Pressable>
   );

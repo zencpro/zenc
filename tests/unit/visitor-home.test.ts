@@ -3,17 +3,18 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { Linking, Platform } from "react-native";
 
+const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockBack = jest.fn();
-const mockReplace = jest.fn();
 let mockParams: Record<string, string | string[]> = {};
-let mockShop = {
+const defaultShop = {
   address_cep: null, address_city: "Recife", address_city_ibge: null, address_complement: null,
   address_district: "Boa Viagem", address_number: "10", address_state: "PE", address_street: "Rua A",
   bookingWindowDays: 30, categories: ["barber"], coverPath: "s1/cover.jpg" as string | null, coverThumbPath: null,
   description: "Cortes clássicos" as string | null, hubVisible: true, id: "shop-1", logoPath: null, name: "Studio Alfa",
   phone: "8130000000" as string | null, ready: true, selfBooking: true, slug: "alfa", whatsapp: "81999990000" as string | null,
 };
+let mockShop: typeof defaultShop | null = defaultShop;
 const mockHours = [{ end: "18:00", start: "09:00", weekday: 1 }];
 const defaultServices = [
   { active: true, archivedAt: null, description: null, durationMinutes: 30, id: "svc-1", isStandard: false, name: "Cut", priceCents: 4000, priceOnRequest: false, shopId: "shop-1" },
@@ -34,7 +35,7 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+  useRouter: () => ({ navigate: mockNavigate, push: mockPush }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("../../src/providers/AppProviders", () => ({
@@ -55,6 +56,7 @@ jest.mock("../../src/features/professionals/api", () => ({ listPublicProfessiona
 jest.mock("../../src/features/appointments/lifecycle", () => ({ listMyAppointments: (...args: unknown[]) => mockListMyAppointments(...args) }));
 
 import CustomerHomeScreen from "../../app/(customer)/(tabs)/home";
+import { ShopProfileView } from "../../src/features/shops/ShopProfileView";
 import i18n from "../../src/i18n";
 
 const show = () => render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) }, React.createElement(CustomerHomeScreen)));
@@ -62,12 +64,12 @@ const show = () => render(React.createElement(QueryClientProvider, { client: new
 describe("visitor home (signed out)", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
   beforeEach(() => {
+    mockNavigate.mockReset();
     mockPush.mockReset();
-    mockReplace.mockReset();
     mockListMyAppointments.mockReset();
     mockParams = {};
     mockServices = defaultServices;
-    mockShop = { ...mockShop, categories: ["barber"], coverPath: "s1/cover.jpg", description: "Cortes clássicos", phone: "8130000000", selfBooking: true, whatsapp: "81999990000" };
+    mockShop = { ...defaultShop };
   });
 
   it("renders header Entrar, cover, categories, description, price range, price on request, and team with no auth calls", async () => {
@@ -91,11 +93,11 @@ describe("visitor home (signed out)", () => {
     expect(mockPush).toHaveBeenCalledWith("/book/category?shopId=shop-1&professionalId=p1");
 
     await fireEvent.press(view.getByTestId("visitor-sign-in"));
-    expect(mockPush).toHaveBeenCalledWith("/login");
+    expect(mockNavigate).toHaveBeenCalledWith("/login");
   });
 
   it("hides cover, categories and description when absent", async () => {
-    mockShop = { ...mockShop, categories: [], coverPath: null, description: null };
+    mockShop = { ...defaultShop, categories: [], coverPath: null, description: null };
     const view = await show();
 
     await waitFor(() => expect(view.getByText("Cut")).toBeTruthy());
@@ -105,7 +107,7 @@ describe("visitor home (signed out)", () => {
   });
 
   it("self-booking off replaces CTA with WhatsApp and makes service and team cards non-tappable", async () => {
-    mockShop = { ...mockShop, selfBooking: false };
+    mockShop = { ...defaultShop, selfBooking: false };
     const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     const view = await show();
 
@@ -119,7 +121,7 @@ describe("visitor home (signed out)", () => {
   });
 
   it("self-booking off with neither WhatsApp nor phone renders SelfBookingOffNotice", async () => {
-    mockShop = { ...mockShop, phone: null, selfBooking: false, whatsapp: null };
+    mockShop = { ...defaultShop, phone: null, selfBooking: false, whatsapp: null };
     const view = await show();
 
     await waitFor(() => expect(view.getByText("Cut")).toBeTruthy());
@@ -131,6 +133,8 @@ describe("visitor home (signed out)", () => {
   it("shows the Zenc back-to-hub link and highlights the service from a valid UUID ?service=<id>", async () => {
     const mockAssign = jest.fn();
     const originalLocation = globalThis.window?.location;
+    const originalBase = process.env.EXPO_PUBLIC_SHOP_BASE_DOMAIN;
+    process.env.EXPO_PUBLIC_SHOP_BASE_DOMAIN = "zencpro.app";
     jest.replaceProperty(Platform, "OS", "web");
     Object.defineProperty(globalThis.window, "location", {
       configurable: true,
@@ -152,11 +156,35 @@ describe("visitor home (signed out)", () => {
 
       await fireEvent.press(view.getByTestId("back-to-hub"));
       expect(mockAssign).toHaveBeenCalledTimes(1);
+      expect(mockAssign).toHaveBeenCalledWith("https://zencpro.app/");
     } finally {
       jest.restoreAllMocks();
+      if (originalBase === undefined) delete process.env.EXPO_PUBLIC_SHOP_BASE_DOMAIN;
+      else process.env.EXPO_PUBLIC_SHOP_BASE_DOMAIN = originalBase;
       if (originalLocation === undefined) delete (globalThis.window as { location?: Location }).location;
       else Object.defineProperty(globalThis.window, "location", { configurable: true, value: originalLocation });
     }
+  });
+
+  it("keeps the visitor band visible while the business is loading, and omits it in business mode", async () => {
+    mockShop = null;
+    const visitor = await render(
+      React.createElement(
+        QueryClientProvider,
+        { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) },
+        React.createElement(ShopProfileView, { mode: "visitor" }),
+      ),
+    );
+    expect(visitor.getByTestId("shop-hub-band")).toBeTruthy();
+
+    const business = await render(
+      React.createElement(
+        QueryClientProvider,
+        { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) },
+        React.createElement(ShopProfileView, { mode: "business" }),
+      ),
+    );
+    expect(business.queryByTestId("shop-hub-band")).toBeNull();
   });
 
   it.each([

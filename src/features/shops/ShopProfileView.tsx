@@ -75,7 +75,8 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
 
   if (!shop) {
     return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <Screen className="flex-1 bg-canvas" edges={mode === "visitor" ? ["left", "right"] : ["top", "left", "right"]}>
+        {mode === "visitor" ? <ShopHubBand mode="visitor" /> : null}
         <View className="flex-1 items-center p-5">
           <SkeletonBlock height={180} width={320} />
         </View>

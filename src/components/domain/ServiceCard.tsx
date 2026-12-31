@@ -52,6 +52,7 @@ export function ServiceCard({
       </View>
       <Text
         className="shrink-0 text-xl font-display-bold text-primary-600"
+        maxFontSizeMultiplier={1.3}
         numberOfLines={1}
         style={{ fontVariant: ["tabular-nums"] }}
       >

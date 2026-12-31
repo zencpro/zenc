@@ -1,6 +1,7 @@
 import "../global.css";
 
 import { DefaultTheme, Stack, ThemeProvider, useRouter, useSegments } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import {
   Oswald_500Medium,
@@ -119,6 +120,7 @@ function RootLayout() {
   return (
     // Native gestures (MonthCalendar's swipe) need this root; JS responders are cancelled inside the Android pager.
     <GestureHandlerRootView style={styles.root}>
+      <StatusBar style="dark" />
       <AppProviders>
         <CurrentShopProvider>
           <ShopThemeProvider>

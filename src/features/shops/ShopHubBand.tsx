@@ -21,7 +21,7 @@ export function ShopHubBand({ mode }: { mode: "customer" | "visitor" }) {
   const insets = useSafeAreaInsets();
   const openHub = useOpenHub();
   const canLeave = canLeaveBusiness();
-  const [focused, setFocused] = useState(true);
+  const [focused, setFocused] = useState(false);
 
   useFocusEffect(useCallback(() => {
     setFocused(true);
@@ -33,17 +33,19 @@ export function ShopHubBand({ mode }: { mode: "customer" | "visitor" }) {
   return (
     <View style={{ backgroundColor: DEFAULT_COLORS.ink, paddingTop: insets.top, width: "100%" }} testID="shop-hub-band">
       <StatusBar style={lightStatus ? "light" : "dark"} />
-      <View className="mx-auto h-14 w-full max-w-[460px] flex-row items-center justify-between px-5">
+      <View className="mx-auto min-h-14 w-full max-w-[460px] flex-row items-center justify-between px-5">
         {canLeave ? (
-          <Pressable accessibilityLabel={t("hub.backToHub")} accessibilityRole="link" className="h-11 w-11 items-start justify-center" hitSlop={8} onPress={openHub} testID="hub-band-back">
-            <ChevronLeft color={DEFAULT_COLORS.white} size={24} />
+          <Pressable accessibilityLabel={t("hub.backToHub")} accessibilityRole="link" className="relative z-10 h-11 w-11 items-start justify-center" hitSlop={8} onPress={openHub} testID="hub-band-back">
+            <View style={{ marginLeft: -8 }}>
+              <ChevronLeft color={DEFAULT_COLORS.white} size={24} />
+            </View>
           </Pressable>
-        ) : <View className="h-11 w-11" />}
-        <View className="flex-row items-center">
-          {mode === "visitor" ? <HubSignInButton compact onPress={() => router.push("/login")} testID="visitor-sign-in" /> : <NotificationBell tone="dark" />}
+        ) : <View className="relative z-10 h-11 w-11" />}
+        <View className="absolute inset-0 z-0 items-center justify-center" pointerEvents="box-none">
+          {canLeave ? <HubLogo accessibilityLabel={t("hub.logoLinkLabel")} maxFontSizeMultiplier={1.3} scheme="dark" size={24} /> : <Wordmark maxFontSizeMultiplier={1.3} scheme="dark" size={24} />}
         </View>
-        <View className="absolute inset-0 items-center justify-center" pointerEvents="box-none">
-          {canLeave ? <HubLogo accessibilityLabel={t("hub.logoLinkLabel")} scheme="dark" size={24} /> : <Wordmark scheme="dark" size={24} />}
+        <View className="relative z-10 flex-row items-center">
+          {mode === "visitor" ? <HubSignInButton compact maxFontSizeMultiplier={1.3} onPress={() => router.navigate("/login")} testID="visitor-sign-in" /> : <NotificationBell maxFontSizeMultiplier={1.3} tone="dark" />}
         </View>
       </View>
     </View>

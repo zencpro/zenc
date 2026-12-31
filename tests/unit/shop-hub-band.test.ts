@@ -3,14 +3,15 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { Platform, StyleSheet } from "react-native";
 
+const mockNavigate = jest.fn();
 const mockPush = jest.fn();
-const mockReplace = jest.fn();
 const mockStatusBar = jest.fn<null, [{ style?: string }]>(() => null);
 const mockRpc = jest.fn();
 let mockInsets = { bottom: 0, left: 0, right: 0, top: 24 };
 let mockProfile: { role: string; userId: string } | null = null;
 let mockFocusCleanup: (() => void) | void;
 let mockFocusCallback: (() => void | (() => void)) | null = null;
+let mockRunFocusEffect = true;
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => mockInsets }));
 jest.mock("expo-status-bar", () => ({ StatusBar: (props: { style?: string }) => mockStatusBar(props) }));
@@ -18,13 +19,14 @@ jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void | (() => void)) => {
     mockFocusCallback = callback;
     jest.requireActual("react").useEffect(() => {
+      if (!mockRunFocusEffect) return undefined;
       mockFocusCleanup = callback();
       return () => {
         if (typeof mockFocusCleanup === "function") mockFocusCleanup();
       };
     }, [callback]);
   },
-  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+  useRouter: () => ({ navigate: mockNavigate, push: mockPush }),
 }));
 jest.mock("lucide-react-native", () => {
   const icon = (name: string) => (props: Record<string, unknown>) =>
@@ -73,8 +75,8 @@ describe("ShopHubBand", () => {
       configurable: true,
       value: { assign: mockAssign, hostname: "alfa.zencpro.app", port: "", protocol: "https:" },
     });
+    mockNavigate.mockReset();
     mockPush.mockReset();
-    mockReplace.mockReset();
     mockAssign.mockReset();
     mockStatusBar.mockClear();
     mockRpc.mockReset().mockResolvedValue({ data: 2, error: null });
@@ -82,6 +84,7 @@ describe("ShopHubBand", () => {
     mockProfile = null;
     mockFocusCleanup = undefined;
     mockFocusCallback = null;
+    mockRunFocusEffect = true;
   });
 
   afterEach(() => {
@@ -123,9 +126,61 @@ describe("ShopHubBand", () => {
 
     const signIn = view.getByTestId("visitor-sign-in");
     expect(signIn.props.className).toContain("px-4");
+    expect(signIn.props.className).toContain("min-h-[44px]");
+    expect(StyleSheet.flatten(signIn.props.style).opacity).toBe(1);
+    jest.useFakeTimers();
+    try {
+      const responderEvent = {
+        currentTarget: { measure: () => undefined },
+        nativeEvent: { identifier: 1, locationX: 1, locationY: 1, pageX: 1, pageY: 1, timestamp: 1, touches: [] },
+        persist: () => undefined,
+        touchHistory: { touchBank: [] },
+      };
+      await fireEvent(signIn, "responderGrant", responderEvent);
+      expect(StyleSheet.flatten(view.getByTestId("visitor-sign-in").props.style).opacity).toBe(0.7);
+      await fireEvent(signIn, "responderRelease", responderEvent);
+      await act(async () => {
+        jest.advanceTimersByTime(200);
+      });
+      expect(StyleSheet.flatten(view.getByTestId("visitor-sign-in").props.style).opacity).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
+    mockNavigate.mockReset();
     expect(view.getByText(i18n.t("visitor.signIn")).props.className).toContain("text-sm");
+    expect(view.getByText(i18n.t("visitor.signIn")).props.maxFontSizeMultiplier).toBe(1.3);
     await fireEvent.press(signIn);
-    expect(mockPush).toHaveBeenCalledWith("/login");
+    expect(mockNavigate).toHaveBeenCalledWith("/login");
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("renders arrow, logo, right slot in order with slots above logo, grows with text, and aligns chevron", async () => {
+    const view = await show("visitor");
+    type ElementNode = { children: ElementNode[]; props: { className?: string; testID?: string } };
+    const row = view.getByTestId("shop-hub-band").children[0] as ElementNode;
+    expect(row.props.className).toContain("min-h-14");
+    expect(row.props.className).not.toMatch(/(^|\s)h-14(\s|$)/);
+
+    const [leftSlot, logoLayer, rightSlot] = row.children;
+    expect(leftSlot.props.testID).toBe("hub-band-back");
+    expect(leftSlot.props.className).toContain("z-10");
+    expect(leftSlot.props.className).toContain("h-11");
+    expect(leftSlot.props.className).toContain("w-11");
+    expect(logoLayer.props.className).toContain("absolute");
+    expect(logoLayer.props.className).not.toContain("z-10");
+    expect(logoLayer.children[0].props.testID).toBe("back-to-hub");
+    expect(rightSlot.props.className).toContain("z-10");
+    expect(rightSlot.children[0].props.testID).toBe("visitor-sign-in");
+
+    const logo = view.getByTestId("back-to-hub");
+    expect(logo.props.hitSlop).toBeUndefined();
+
+    const wordmarkText = view.getByText("ZENC", { includeHiddenElements: true });
+    expect(wordmarkText.props.maxFontSizeMultiplier).toBe(1.3);
+
+    const icon = view.getByTestId("icon-chevron-left");
+    const iconWrapperStyle = StyleSheet.flatten(icon.parent?.props.style);
+    expect(iconWrapperStyle?.marginLeft ?? StyleSheet.flatten(icon.props.style)?.marginLeft).toBe(-8);
   });
 
   it("navigates to the hub from both the arrow and the centered logo", async () => {
@@ -148,7 +203,28 @@ describe("ShopHubBand", () => {
     expect(view.getByTestId("icon-bell").props.color).toBe(DEFAULT_COLORS.white);
 
     const badge = await waitFor(() => view.getByTestId("notification-badge"));
-    expect(badge.props.className).toContain("border-[#171412]");
+    expect(badge.props.className).toContain("border");
+    expect(badge.props.className).not.toContain("#171412");
+    expect(StyleSheet.flatten(badge.props.style).borderColor).toBe(DEFAULT_COLORS.ink);
+    expect(view.getByText("2").props.maxFontSizeMultiplier).toBe(1.3);
+  });
+
+  it("keeps status bar dark when the focus effect never runs and cleans up when unmounted while focused", async () => {
+    mockRunFocusEffect = false;
+    const unfocused = await show("visitor");
+    expect(mockStatusBar.mock.calls.at(-1)?.[0]).toEqual({ style: "dark" });
+    await act(async () => {
+      unfocused.unmount();
+    });
+
+    mockRunFocusEffect = true;
+    const focusedView = await show("visitor");
+    expect(mockStatusBar.mock.calls.at(-1)?.[0]).toEqual({ style: "light" });
+    await act(async () => {
+      focusedView.unmount();
+    });
+    expect(mockStatusBar.mock.calls.at(-1)?.[0]).toEqual({ style: "light" });
+    expect(typeof mockFocusCleanup).toBe("function");
   });
 
   it("hides arrow and logo link on native and renders non-pressable wordmark alone while keeping right slot", async () => {
