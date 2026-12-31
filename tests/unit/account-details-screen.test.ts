@@ -182,7 +182,8 @@ describe("AccountDetailsScreen and role account adapters", () => {
 
     await fireEvent.press(uploading.getByTestId("account-avatar"));
     await waitFor(() => expect(uploadMyAvatar).toHaveBeenCalledTimes(1));
-    expect(uploading.getByTestId("account-avatar").props.accessibilityState?.disabled).toBe(true);
+    // React Query tells the screen a moment after the call starts.
+    await waitFor(() => expect(uploading.getByTestId("account-avatar").props.accessibilityState?.disabled).toBe(true));
     expect(uploading.getByTestId("account-change-photo").props.accessibilityState?.disabled).toBe(true);
 
     await act(async () => {

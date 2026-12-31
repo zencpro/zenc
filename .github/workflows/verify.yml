@@ -11,6 +11,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -32,6 +33,7 @@ jobs:
   # example.supabase.co), so no `supabase start` here. The shop is the first host label (shop-a.localhost), which Chromium resolves to loopback.
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
