@@ -365,6 +365,7 @@ describe("Part E confirmation dialogs (useConfirmation)", () => {
       const { client, view } = renderWithQuery(React.createElement(ProfessionalRecurrenceScreen));
       const rendered = await view;
       const spy = jest.spyOn(client, "invalidateQueries");
+      await fireEvent.press(rendered.getByTestId("recurring-tab-active"));
       await waitFor(() => expect(rendered.getByTestId("my-series-end-s1")).toBeTruthy());
 
       await fireEvent.press(rendered.getByTestId("my-series-end-s1"));

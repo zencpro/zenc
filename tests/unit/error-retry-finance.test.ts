@@ -185,14 +185,17 @@ describe("Part E ErrorRetry, EmptyState and Toast", () => {
     jest.mocked(listMyRecurrenceSeries).mockRejectedValueOnce(new Error("plans fail")).mockResolvedValue([]);
 
     const view = await renderWithQuery(React.createElement(ProfessionalRecurrenceScreen));
+    await waitFor(() => expect(listMyRecurrenceSeries).toHaveBeenCalledTimes(1));
+    expect(view.queryByText(i18n.t("recurrence.noRequests"))).toBeNull();
+    await fireEvent.press(view.getByTestId("recurring-tab-active"));
     await waitFor(() => expect(view.getByTestId("recurrence-plans-retry")).toBeTruthy());
     expect(within(view.getByTestId("recurrence-plans-retry")).getByText(i18n.t("loadFailed.plans"))).toBeTruthy();
-    expect(view.queryByText(i18n.t("recurrence.noRequests"))).toBeNull();
 
     // Even after plans retry succeeds, empty state waits for cancellations to load.
     await fireEvent.press(within(view.getByTestId("recurrence-plans-retry")).getByText(i18n.t("common.tryAgain")));
     await waitFor(() => expect(listMyRecurrenceSeries).toHaveBeenCalledTimes(2));
     expect(listRecurrenceRequests).toHaveBeenCalledTimes(1);
+    await fireEvent.press(view.getByTestId("recurring-tab-requests"));
     expect(view.queryByText(i18n.t("recurrence.noRequests"))).toBeNull();
 
     cancellationsDeferred.resolve([]);

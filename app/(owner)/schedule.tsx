@@ -231,7 +231,7 @@ export default function OwnerScheduleScreen() {
                 ) : null}
                 {isSelf ? (
                   <LunchBreakCard
-                    busy={busy}
+                    busy={busy || !lunches.data}
                     lunch={lunch ? { end: lunch.end, start: lunch.start } : null}
                     onFeedback={(message, variant) => setFeedback({ message, variant })}
                     testID="owner-schedule-lunch"

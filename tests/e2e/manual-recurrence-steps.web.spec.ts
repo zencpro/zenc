@@ -87,10 +87,10 @@ async function openFlow(page: Page, role: Role, options: { fail?: boolean } = {}
   await mockStaffRest(page, role, calls);
   if (role === "owner") {
     await page.goto("/monthly-customers");
-    await page.getByTestId("recurring-tab-active").click();
   } else {
     await page.goto("/my-profile/recurrence");
   }
+  await page.getByTestId("recurring-tab-active").click();
   await page.getByTestId("recurring-manual").click();
 
   return calls;
