@@ -38,6 +38,7 @@ describe("MyWorkCard", () => {
       expect(view.getByText(i18n.t("hub.myWork.title"))).toBeTruthy();
       expect(view.getByText("Barbearia Alfa")).toBeTruthy();
       expect(view.getByText(i18n.t("owner.roles.partner"))).toBeTruthy();
+      expect(view.getByTestId("hub-my-work").props.accessibilityRole).toBe("link");
 
       await fireEvent.press(view.getByTestId("hub-my-work"));
       expect(assign).toHaveBeenCalledTimes(1);
@@ -54,5 +55,6 @@ describe("MyWorkCard", () => {
     const view = await render(React.createElement(MyWorkCard, { onPress: jest.fn(), workPlace: { ...workPlace, role } }));
 
     expect(view.getByText(i18n.t(`owner.roles.${role}`))).toBeTruthy();
+    expect(view.getByTestId("hub-my-work").props.accessibilityRole).toBe("button");
   });
 });

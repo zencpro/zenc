@@ -9,6 +9,7 @@ import { render } from "@testing-library/react-native";
 // A `const` referenced by the factory would still be uninitialized the
 // first time the factory actually runs.
 const mockReplace = jest.fn();
+let mockSegments: string[] = [];
 let mockShopState: { shop: { id: string; ready?: boolean } | null; slug?: string | null; status?: string } = { shop: null, slug: null };
 let mockWorkPlace: { data?: { slug: string } | null; isError: boolean } = { data: null, isError: false };
 const mockUsePendingLegal = jest.fn(() => ({ isLoading: false, pending: [] }));
@@ -21,7 +22,7 @@ jest.mock("expo-router", () => ({
   Stack: jest.fn(() => null),
   ThemeProvider: jest.fn(({ children }: { children: unknown }) => children),
   useRouter: () => ({ replace: mockReplace }),
-  useSegments: () => [],
+  useSegments: () => mockSegments,
 }));
 jest.mock("react-native-gesture-handler", () => ({
   GestureHandlerRootView: jest.fn(({ children }: { children: unknown }) => children),
@@ -71,6 +72,7 @@ describe("RootNavigator font gate", () => {
   beforeEach(() => {
     mockedStack.mockClear();
     mockReplace.mockClear();
+    mockSegments = [];
     jest.mocked(resolveAuthRedirect).mockReturnValue(null);
     mockShopState = { shop: null, slug: null };
     mockWorkPlace = { data: null, isError: false };
@@ -266,5 +268,26 @@ describe("RootNavigator font gate", () => {
     const ownView = await render(React.createElement(RootNavigator));
     expect(mockUsePendingLegal).toHaveBeenLastCalledWith(true);
     await ownView.unmount();
+  });
+
+  it("does not call router.replace while ShopGate is redirecting staff from a work path at another address on web", async () => {
+    const { Platform } = jest.requireActual("react-native") as typeof import("react-native");
+    jest.replaceProperty(Platform, "OS", "web");
+    jest.mocked(resolveAuthRedirect).mockReturnValue("/");
+    mockSegments = ["(owner)", "agenda"];
+    mockShopState = { shop: { id: "s2", ready: true }, slug: "beta", status: "ready" };
+    mockWorkPlace = { data: { slug: "alfa" }, isError: false };
+    mockedUseFonts.mockReturnValue([true, null] as never);
+    mockedUseSupabaseSession.mockReturnValue({
+      isLoading: false, profile: { role: "owner" } as never, refreshProfile: jest.fn(), session: { user: { id: "u1" } } as never, sessionEnded: false, supabase: {} as never,
+    });
+
+    const view = await render(React.createElement(RootNavigator));
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    jest.replaceProperty(Platform, "OS", "ios");
+    await view.rerender(React.createElement(RootNavigator));
+    expect(mockReplace).toHaveBeenCalledWith("/");
+    jest.restoreAllMocks();
   });
 });

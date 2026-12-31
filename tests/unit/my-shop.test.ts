@@ -1,4 +1,12 @@
+import * as myShop from "../../src/features/shops/my-shop";
 import { getMyWorkPlace, toWorkPlaceState } from "../../src/features/shops/my-shop";
+
+describe("my-shop exports", () => {
+  it("does not export the removed getMyShop and useMyShop aliases", () => {
+    expect("getMyShop" in myShop).toBe(false);
+    expect("useMyShop" in myShop).toBe(false);
+  });
+});
 
 describe("getMyWorkPlace", () => {
   it("maps the RPC row", async () => {

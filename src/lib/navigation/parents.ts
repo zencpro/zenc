@@ -143,7 +143,7 @@ export function routePattern(segments: string[]) {
   return `/${parts.join("/")}`;
 }
 
-const HUB_ME_ROOTS = new Set(["/me/account", "/me/security", "/me/settings", "/me/privacy", "/me/about", "/me/recurrence", "/me/packages"]);
+const HUB_ME_ROOTS = new Set(["/notifications", "/me/account", "/me/security", "/me/settings", "/me/privacy", "/me/about", "/me/recurrence", "/me/packages"]);
 const CUSTOMER_TAB_ROOTS = new Set(["/home", "/appointments", "/profile", "/book"]);
 
 export type ParentOptions = {

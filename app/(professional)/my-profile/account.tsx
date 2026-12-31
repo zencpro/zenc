@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { AccountDetailsScreen } from "../../../src/features/account/AccountDetailsScreen";
-import { updateMyProfile } from "../../../src/features/account/api";
+import { CLAIM_RECORDS_KEYS, updateMyProfile } from "../../../src/features/account/api";
 import { phoneDigits } from "../../../src/features/account/phone";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
 import { getMyProfessionalProfile, updateMyProfessionalProfile } from "../../../src/features/professionals/api";
@@ -11,6 +11,7 @@ const INVALIDATE_KEYS = [["my-professional-profile"], ["my-profile"]] as const;
 
 export default function ProfessionalAccountScreen() {
   const { profile: sessionProfile, supabase } = useSupabaseSession();
+  const queryClient = useQueryClient();
   const profile = useMyProfile();
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", sessionProfile?.userId] });
   const storedPhone = phoneDigits(profile.data?.phone ?? "");
@@ -41,6 +42,10 @@ export default function ProfessionalAccountScreen() {
             nickname: profile.data.nickname ?? null,
             phone: draft.phone?.trim() || null,
           });
+          // Saving a phone can join customer records even if the bio update below fails.
+          for (const key of ["my-profile", ...CLAIM_RECORDS_KEYS]) {
+            void queryClient.invalidateQueries({ queryKey: [key] });
+          }
         }
         await updateMyProfessionalProfile(supabase, { avatarUrl: professional.data.avatarUrl ?? null, bio: draft.bio ?? null });
       }}

@@ -15,7 +15,7 @@ import {
   Inter_700Bold,
 } from "@expo-google-fonts/inter";
 import { useEffect, useMemo } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { resolveAuthRedirect } from "../src/features/auth/session";
@@ -29,6 +29,8 @@ import { useAtOwnShop } from "../src/features/shops/use-at-own-shop";
 import { NotificationsPromptGate } from "../src/features/notifications/NotificationsPromptGate";
 import { ShopGate } from "../src/features/shops/ShopGate";
 import { ShopThemeProvider } from "../src/features/shops/ShopThemeProvider";
+import { isWorkPath } from "../src/features/shops/work-path";
+import { routePattern } from "../src/lib/navigation/parents";
 import { useBandStatusLight } from "../src/components/domain/band-status-bar";
 import { DemoFrame } from "../src/components/domain/DemoBanner";
 import { ToastHost } from "../src/components/domain/ToastHost";
@@ -68,6 +70,13 @@ export function RootNavigator() {
   });
   const waitingForShop = shopStatus === "loading" && hasPendingBooking();
   const waitingForWorkPlace = staff && workPlaceState === "loading";
+  const redirectingToWorkShop =
+    Platform.OS === "web" &&
+    staff &&
+    workPlaceState === "ready" &&
+    Boolean(mine.data?.slug) &&
+    !atOwnShop &&
+    isWorkPath(routePattern(segments as string[]));
   const redirect = useMemo(
     () =>
       resolveAuthRedirect({
@@ -98,10 +107,11 @@ export function RootNavigator() {
     // While the consents are loading `pending` is empty: redirecting then would bounce a blocked user off /accept-terms.
     // While the shop is loading with a pending booking, wait so pending.shopId is checked against the loaded shop.
     // While the work place is loading for staff, wait so own-shop checks do not bounce them off the panel.
-    if (!isLoading && !legal.isLoading && !waitingForShop && !waitingForWorkPlace && redirect) {
+    // While ShopGate redirects staff from a work path at another address to their own address, do not race to "/".
+    if (!isLoading && !legal.isLoading && !waitingForShop && !waitingForWorkPlace && !redirectingToWorkShop && redirect) {
       router.replace(redirect as never);
     }
-  }, [isLoading, legal.isLoading, redirect, router, waitingForShop, waitingForWorkPlace]);
+  }, [isLoading, legal.isLoading, redirect, redirectingToWorkShop, router, waitingForShop, waitingForWorkPlace]);
 
   if (isLoading || legal.isLoading || !fontsLoaded) {
     return (

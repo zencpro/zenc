@@ -4,6 +4,7 @@ import { useSupabaseSession } from "../../../providers/AppProviders";
 import { listOwnerWorkingPeriods } from "../../schedule/api";
 import { copyShopHoursToProfessional } from "../../schedule/copy-shop-hours";
 import { createProfessional, setProfessionalActive } from "../api";
+import { invalidateProfessionalsEffects } from "./invalidate-professionals";
 import { useOwnerProfessionals } from "./use-owner-professionals";
 
 // "Serve as a professional": the owner gets a professional row linked to their own account, managed through the owner screens.
@@ -32,7 +33,7 @@ export function useOwnerAsProfessional() {
     },
     // Settled, not only successful: a copy that failed midway still left periods the schedule and the guide must show.
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
+      invalidateProfessionalsEffects(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["owner-schedule"] });
       void queryClient.invalidateQueries({ queryKey: ["owner-professional-services"] });
     },

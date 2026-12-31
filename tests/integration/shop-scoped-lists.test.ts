@@ -29,11 +29,12 @@ describe("shop-scoped customer reads", () => {
     expect(rpc).toHaveBeenCalledWith("ensure_my_customer", { p_shop_id: "s1" });
   });
 
-  it("listMyCustomers filters by shop", async () => {
+  it("listMyCustomers filters by shop and user", async () => {
     const { calls, client } = builder();
-    await listMyCustomers(client as never, "s1");
+    await listMyCustomers(client as never, "s1", "u1");
 
     expect(calls).toContainEqual(["eq", ["shop_id", "s1"]]);
+    expect(calls).toContainEqual(["eq", ["user_id", "u1"]]);
   });
 
   it("listMyAppointments filters by shop", async () => {

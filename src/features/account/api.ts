@@ -31,6 +31,16 @@ export async function ensureMyCustomer(supabase: RpcClient, shopId: string) {
   return toCustomer((await callRpc(supabase, "ensure_my_customer", { p_shop_id: shopId })) as CustomerRow);
 }
 
+// Keys refreshed when walk-in records join an account (claim_my_records or saving a staff phone).
+export const CLAIM_RECORDS_KEYS = [
+  "my-appointments",
+  "my-packages",
+  "my-recurrence-requests",
+  "my-customers",
+  "notifications",
+  "notifications-unread",
+] as const;
+
 // The walk-in history under the account's confirmed e-mail joins it, in every business (no-op when there is nothing).
 export async function claimMyRecords(supabase: RpcClient) {
   return Number((await callRpc(supabase, "claim_my_records")) ?? 0);

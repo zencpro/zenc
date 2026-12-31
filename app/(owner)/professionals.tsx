@@ -21,6 +21,7 @@ import { PendingInvites } from "../../src/features/team/PendingInvites";
 import { useFreshTeam } from "../../src/features/team/use-fresh-team";
 import { splitByActive } from "../../src/features/professionals/owner-list";
 import { compensationSummary } from "../../src/features/professionals/summary";
+import { invalidateProfessionalsEffects } from "../../src/features/professionals/owner/invalidate-professionals";
 import { useOwnerProfessionals } from "../../src/features/professionals/owner/use-owner-professionals";
 import type { OwnerProfessional } from "../../src/features/professionals/types";
 import { errorMessage } from "../../src/i18n/errors";
@@ -52,7 +53,7 @@ export default function OwnerProfessionalsScreen() {
     onError: (caught) => setFeedback({ message: errorMessage(caught, t, t("owner.professionals.updateError")), variant: "error" }),
     onSuccess: () => {
       setFeedback({ message: t("owner.professionals.saved"), variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
+      invalidateProfessionalsEffects(queryClient);
     },
   });
 

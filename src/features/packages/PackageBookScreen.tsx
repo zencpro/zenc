@@ -31,7 +31,8 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
   const { generation, restart } = useFreshOnFocus();
   const { supabase } = useSupabaseSession();
   const { id, serviceId } = useLocalSearchParams<{ id?: string; serviceId?: string }>();
-  const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
+  const side = hideCustomer ? "customer" : "staff";
+  const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? "", hideCustomer), queryKey: ["package-detail", side, id] });
   const options = (detail.data ? bookableChoices(detail.data, choices) : []).filter((choice) => !serviceId || choice.serviceId === serviceId);
   // The hint tells the business to turn a service on for a professional: not for a customer.
   const unserved = detail.data && !hideCustomer ? unservedOpenItems(detail.data, choices) : [];
@@ -55,8 +56,8 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
         initialServiceId={serviceId || undefined}
         key={generation}
         onConfirm={async (booking) => {
-          await bookPackageItem(supabase, { customerPackageId: detail.data.id, notes: booking.notes, override: booking.override, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
-          void queryClient.invalidateQueries({ queryKey: ["package-detail", detail.data.id] });
+          await bookPackageItem(supabase, { asCustomer: hideCustomer, customerPackageId: detail.data.id, notes: booking.notes, override: booking.override, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt });
+          void queryClient.invalidateQueries({ queryKey: ["package-detail", side, detail.data.id] });
           void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
           void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
           void queryClient.invalidateQueries({ queryKey: ["available-slots"] });

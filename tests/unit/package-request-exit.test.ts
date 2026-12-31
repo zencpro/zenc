@@ -36,11 +36,18 @@ describe("requesting a package", () => {
   it("leaves the flow for the customer's Packages screen once the request is made", async () => {
     jest.mocked(requestPackage).mockResolvedValue({} as never);
     const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
     const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(PackageRequestScreen)));
 
     await fireEvent.press(view.getByTestId("stub-confirm"));
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ params: { requested: "1" }, pathname: "/me/packages" }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-packages"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["available-slots"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-appointments"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["owner-agenda"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["owner-sold-packages"] });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["appointments"] });
   });
 
   it("stays in the flow when the request is refused", async () => {

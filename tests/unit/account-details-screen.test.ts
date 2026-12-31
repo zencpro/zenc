@@ -35,6 +35,7 @@ jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
 }));
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => mockProfileState }));
 jest.mock("../../src/features/account/api", () => ({
+  ...jest.requireActual("../../src/features/account/api"),
   changeEmail: jest.fn(),
   updateMyProfile: jest.fn(),
   uploadMyAvatar: jest.fn(),
@@ -296,7 +297,7 @@ describe("AccountDetailsScreen and role account adapters", () => {
     expect(json.indexOf("profile-fields-card")).toBeLessThan(json.indexOf("account-email-card"));
   });
 
-  it("owner save disables when fullName is blank, saves via updateMyProfile, and invalidates my-profile only", async () => {
+  it("owner save disables when fullName is blank, saves via updateMyProfile, and invalidates profile and claimed-record keys", async () => {
     const client = makeClient();
     const invalidateSpy = jest.spyOn(client, "invalidateQueries");
     const view = await render(wrap(React.createElement(OwnerAccountScreen), client));
@@ -310,8 +311,9 @@ describe("AccountDetailsScreen and role account adapters", () => {
     await fireEvent.press(view.getByTestId("owner-save"));
 
     await waitFor(() => expect(updateMyProfile).toHaveBeenCalledWith(mockSupabase, { fullName: "Olivia Owner", nickname: "Liv", phone: "11977776666" }));
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-profile"] }));
-    expect(invalidateSpy).toHaveBeenCalledTimes(1);
+    for (const key of ["my-profile", "my-appointments", "my-packages", "my-recurrence-requests", "my-customers", "notifications", "notifications-unread"]) {
+      await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [key] }));
+    }
   });
 
   it("professional name is read-only and editing only bio skips updateMyProfile", async () => {
@@ -353,8 +355,10 @@ describe("AccountDetailsScreen and role account adapters", () => {
   });
 
   it("professional aborts bio update when updateMyProfile fails with PHONE_TAKEN", async () => {
+    const client = makeClient();
+    const invalidateSpy = jest.spyOn(client, "invalidateQueries");
     jest.mocked(updateMyProfile).mockRejectedValueOnce(new Error("PHONE_TAKEN"));
-    const view = await render(wrap(React.createElement(ProfessionalAccountScreen)));
+    const view = await render(wrap(React.createElement(ProfessionalAccountScreen), client));
 
     await waitFor(() => expect(view.getByTestId("professional-phone").props.value).toBe("(11) 98888-7777"));
     await fireEvent.changeText(view.getByTestId("professional-bio"), "Bio nova");
@@ -363,19 +367,37 @@ describe("AccountDetailsScreen and role account adapters", () => {
 
     await waitFor(() => expect(updateMyProfile).toHaveBeenCalledTimes(1));
     expect(updateMyProfessionalProfile).not.toHaveBeenCalled();
+    expect(invalidateSpy).not.toHaveBeenCalled();
+  });
+
+  it("professional still invalidates profile and claimed-record keys when updateMyProfile succeeds and bio update fails", async () => {
+    const client = makeClient();
+    const invalidateSpy = jest.spyOn(client, "invalidateQueries");
+    jest.mocked(updateMyProfessionalProfile).mockRejectedValueOnce(new Error("bio failed"));
+    const view = await render(wrap(React.createElement(ProfessionalAccountScreen), client));
+
+    await waitFor(() => expect(view.getByTestId("professional-phone").props.value).toBe("(11) 98888-7777"));
+    await fireEvent.changeText(view.getByTestId("professional-phone"), "11955554444");
+    await fireEvent.press(view.getByTestId("professional-save"));
+
+    await waitFor(() => expect(updateMyProfessionalProfile).toHaveBeenCalledTimes(1));
+    for (const key of ["my-profile", "my-appointments", "my-packages", "my-recurrence-requests", "my-customers", "notifications", "notifications-unread"]) {
+      await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [key] }));
+    }
   });
 
   it.each([
     ["owner", "owner-phone", "owner-save"],
     ["professional", "professional-phone", "professional-save"],
     ["customer", "profile-phone", "profile-save"],
-  ] as const)("renders private phone hint and blocks invalid phone (%s)", async (role, phoneId, saveId) => {
+  ] as const)("renders private phone hint only for staff and blocks invalid phone (%s)", async (role, phoneId, saveId) => {
     const onSave = jest.fn().mockResolvedValue(undefined);
     const prefix = role === "customer" ? "profile" : role;
     const view = await render(wrap(React.createElement(AccountDetailsScreen, baseProps({ onSave, role, stored: { bio: "Bio", fullName: "Ana", nickname: "A", phone: "11988887777" }, testPrefix: prefix }))));
 
     expect(view.getByTestId(phoneId)).toBeTruthy();
-    expect(view.getByText(i18n.t("profile.account.phonePrivateHint"))).toBeTruthy();
+    if (role === "customer") expect(view.queryByText(i18n.t("profile.account.phonePrivateHint"))).toBeNull();
+    else expect(view.getByText(i18n.t("profile.account.phonePrivateHint"))).toBeTruthy();
 
     await fireEvent.changeText(view.getByTestId(phoneId), "810000");
     await fireEvent.press(view.getByTestId(saveId));

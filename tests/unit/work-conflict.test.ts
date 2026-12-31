@@ -82,7 +82,6 @@ import { RescheduleFlow } from "../../src/features/appointments/RescheduleFlow";
 import { PackageBookingSteps } from "../../src/features/packages/BookingSteps";
 import { PackageBookScreen } from "../../src/features/packages/PackageBookScreen";
 import { PackageRequestScreen } from "../../src/features/packages/customer/PackageRequestScreen";
-import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import i18n from "../../src/i18n";
 
 const makeWrapper = () => {
@@ -98,7 +97,7 @@ const validReview = {
   startsAt: "2099-08-17T12:00:00Z",
 };
 const conflictEndsAt = "2099-08-17T12:45:00Z";
-const conflictEndLocal = formatInstantInShopTime(new Date(conflictEndsAt)).localTime;
+const conflictEndLocal = new Intl.DateTimeFormat(undefined, { hour: "2-digit", hourCycle: "h23", minute: "2-digit" }).format(new Date(conflictEndsAt));
 
 describe("cross-business work conflict warning", () => {
   beforeAll(async () => i18n.changeLanguage("en"));
@@ -139,11 +138,19 @@ describe("cross-business work conflict warning", () => {
     });
   });
 
-  it("WorkConflictNotice displays title and formatted end time", async () => {
-    const view = await render(React.createElement(WorkConflictNotice, { endsAt: conflictEndsAt }));
+  it("WorkConflictNotice displays title and end time in the device timezone", async () => {
+    const RealDateTimeFormat = Intl.DateTimeFormat;
+    const spy = jest.spyOn(Intl, "DateTimeFormat").mockImplementation((locale, options) =>
+      new RealDateTimeFormat(locale, options?.timeZone ? options : { ...options, timeZone: "Asia/Tokyo" }),
+    );
+    try {
+      const view = await render(React.createElement(WorkConflictNotice, { endsAt: conflictEndsAt }));
 
-    expect(view.getByText(i18n.t("book.workConflict.title"))).toBeTruthy();
-    expect(view.getByText(i18n.t("book.workConflict.body", { end: conflictEndLocal }))).toBeTruthy();
+      expect(view.getByText(i18n.t("book.workConflict.title"))).toBeTruthy();
+      expect(view.getByText(i18n.t("book.workConflict.body", { end: "21:45" }))).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("shows warning on /book/review and keeps Confirm enabled", async () => {
@@ -285,11 +292,14 @@ describe("cross-business work conflict warning", () => {
     });
     const choices = [{ durationMinutes: 45, professionalId: "b1", professionalName: "Ana", professionalServiceId: "ps1", serviceId: "sA", serviceName: "Cut" }];
 
+    const customerClient = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } });
     const customerView = await render(
       React.createElement(PackageBookScreen, { choices, choicesError: null, choicesLoading: false, detailPath: "/me/package", hideCustomer: true }),
-      { wrapper: makeWrapper() },
+      { wrapper: ({ children }: { children: ReactNode }) => React.createElement(QueryClientProvider, { client: customerClient }, children) },
     );
     await fireEvent.press(await customerView.findByText("Cut"));
+    expect(mockRpc).toHaveBeenCalledWith("get_customer_package", { p_as_customer: true, target_id: "cp1" });
+    expect(customerClient.getQueryData(["package-detail", "customer", "cp1"])).toBeDefined();
     await fireEvent.press(await customerView.findByText("Ana"));
     await fireEvent.press(await customerView.findByTestId("stub-date"));
     await fireEvent.press(await customerView.findByTestId("stub-time"));
@@ -298,11 +308,14 @@ describe("cross-business work conflict warning", () => {
     await customerView.unmount();
 
     mockRpc.mockClear();
+    const staffClient = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } });
     const staffView = await render(
       React.createElement(PackageBookScreen, { choices, choicesError: null, choicesLoading: false, detailPath: "/package-detail" }),
-      { wrapper: makeWrapper() },
+      { wrapper: ({ children }: { children: ReactNode }) => React.createElement(QueryClientProvider, { client: staffClient }, children) },
     );
     await fireEvent.press(await staffView.findByText("Cut"));
+    expect(mockRpc).toHaveBeenCalledWith("get_customer_package", { target_id: "cp1" });
+    expect(staffClient.getQueryData(["package-detail", "staff", "cp1"])).toBeDefined();
     await fireEvent.press(await staffView.findByText("Ana"));
     await fireEvent.press(await staffView.findByTestId("stub-date"));
     await fireEvent.press(await staffView.findByTestId("stub-time"));

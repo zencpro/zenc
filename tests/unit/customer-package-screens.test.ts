@@ -138,9 +138,12 @@ describe("package screen", () => {
         items: [{ booked: 0, completed: 0, item_id: "i2", quantity: 2, remaining: 2, service_id: "sB", service_name: "Coloração" }] },
       error: null,
     });
-    await render(React.createElement(wrap, null, React.createElement(CustomerPackageScreen)));
+    const queryClient = client();
+    await render(React.createElement(QueryClientProvider, { client: queryClient }, React.createElement(CustomerPackageScreen)));
 
     expect(await screen.findByTestId("package-book-item-sB")).toBeTruthy();
+    expect(mockRpc).toHaveBeenCalledWith("get_customer_package", { p_as_customer: true, target_id: "cp1" });
+    expect(queryClient.getQueryData(["package-detail", "customer", "cp1"])).toBeDefined();
     expect(screen.queryByTestId("detail-paid")).toBeNull();
     await fireEvent.press(screen.getByTestId("package-book-item-sB"));
     expect(mockPush).toHaveBeenCalledWith("/me/package-book?id=cp1&serviceId=sB");

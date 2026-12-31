@@ -50,7 +50,9 @@ export function PackageRequestScreen() {
           await bookAsCustomer(() => requestPackage(supabase, { notes: booking.notes, packageId: pkg.id, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt }));
           void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
           void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
-          void queryClient.invalidateQueries({ queryKey: ["appointments"] });
+          void queryClient.invalidateQueries({ queryKey: ["my-appointments"] });
+          void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+          void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
           router.replace({ params: { requested: "1" }, pathname: "/me/packages" } as never);
         }}
         onExit={back}

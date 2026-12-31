@@ -20,6 +20,7 @@ import { Input } from "../../src/components/ui/Input";
 import { inviteProfessional, setProfessionalActive, updateProfessional } from "../../src/features/professionals/api";
 import { ProfessionalServicesEditor } from "../../src/features/professionals/owner/ProfessionalServicesEditor";
 import { CompensationEditor } from "../../src/features/professionals/owner/CompensationEditor";
+import { invalidateProfessionalsEffects } from "../../src/features/professionals/owner/invalidate-professionals";
 import { useOwnerProfessionals } from "../../src/features/professionals/owner/use-owner-professionals";
 import { errorMessage } from "../../src/i18n/errors";
 import { useFromSetup } from "../../src/features/setup/from-setup";
@@ -51,7 +52,7 @@ export default function OwnerProfessionalProfileScreen() {
   useEffect(() => {
     if (section === "services" && servicesY !== null && touched.current !== id) scrollRef.current?.scrollTo({ animated: false, y: servicesY });
   }, [id, pageHeight, section, servicesY]);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
+  const refresh = () => invalidateProfessionalsEffects(queryClient);
 
   useEffect(() => setName(professional?.name ?? ""), [professional?.name]);
 

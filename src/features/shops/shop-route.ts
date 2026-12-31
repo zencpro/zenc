@@ -9,7 +9,7 @@ export type ShopRoute =
   | { kind: "error" }
   | { kind: "bare" }
   | { kind: "coming-soon" }
-  | { kind: "redirect"; preservePath?: boolean; slug: string };
+  | { kind: "redirect"; slug: string };
 
 export type ResolveShopRouteInput = {
   // Only the web can move to another address; native (Expo Go, development) has no subdomains.
@@ -44,7 +44,7 @@ export function resolveShopRoute({
   const staff = signedIn && (role === "owner" || role === "professional");
 
   if (staff && mySlug === undefined && !workPlaceError) return { kind: "wait" };
-  if (canRedirect && staff && mySlug && workPath && currentSlug !== mySlug) return { kind: "redirect", preservePath: true, slug: mySlug };
+  if (canRedirect && staff && mySlug && workPath && currentSlug !== mySlug) return { kind: "redirect", slug: mySlug };
   if (status === "loading") return { kind: "wait" };
   if (status === "no-slug") return canRedirect ? { kind: "app" } : staff ? { kind: "bare" } : { kind: "app" };
   if (status === "not-found") return { kind: "not-found" };
