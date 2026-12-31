@@ -27,7 +27,6 @@ jest.mock("../../src/features/appointments/use-appointment-cards", () => ({
 }));
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: { nickname: "Bia" } }) }));
 jest.mock("../../src/features/customers/api", () => ({ listMyCustomers: jest.fn().mockResolvedValue([]) }));
-jest.mock("../../src/components/domain/ScreenTopBar", () => ({ ScreenTopBar: () => null }));
 
 import AppointmentsScreen from "../../app/(customer)/(tabs)/appointments";
 import CustomerHomeScreen from "../../app/(customer)/(tabs)/home";

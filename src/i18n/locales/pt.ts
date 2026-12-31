@@ -670,6 +670,7 @@ export const pt: DeepStringRecord<typeof en> = {
     empty: "Nenhum estabelecimento encontrado.",
     headline: "Sua vez. Seu estilo.",
     loadError: "Não foi possível carregar os estabelecimentos.",
+    logoLinkLabel: "Ir para a página inicial da Zenc",
     noResultSuggestion: "Não encontramos resultados. Você quis dizer {{term}}?",
     noResultTitle: "Nenhum resultado para esta busca.",
     recents: "Recentes",

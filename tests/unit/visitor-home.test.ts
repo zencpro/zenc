@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -31,7 +31,11 @@ const mockPros = [
 const mockListMyAppointments = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useLocalSearchParams: () => mockParams,
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+}));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({
@@ -125,20 +129,34 @@ describe("visitor home (signed out)", () => {
   });
 
   it("shows the Zenc back-to-hub link and highlights the service from a valid UUID ?service=<id>", async () => {
+    const mockAssign = jest.fn();
+    const originalLocation = globalThis.window?.location;
+    jest.replaceProperty(Platform, "OS", "web");
+    Object.defineProperty(globalThis.window, "location", {
+      configurable: true,
+      value: { assign: mockAssign, hostname: "alfa.zencpro.app", port: "", protocol: "https:" },
+    });
     const serviceId = "11111111-1111-4111-8111-111111111111";
     mockServices = [{ ...defaultServices[0], id: serviceId }, defaultServices[1]];
     mockParams = { service: serviceId };
-    const view = await show();
 
-    await waitFor(() => expect(view.getByTestId(`visitor-service-${serviceId}`)).toBeTruthy());
-    expect(view.getByTestId("back-to-hub")).toBeTruthy();
-    // The official wordmark, with its wine period.
-    expect(view.getByTestId("wordmark-dot").props.style).toEqual(expect.objectContaining({ backgroundColor: "#7A1F2B" }));
-    expect(view.getByTestId(`visitor-service-${serviceId}`).props.accessibilityState?.selected).toBe(true);
-    expect(view.getByTestId("visitor-service-svc-2").props.accessibilityState?.selected).toBe(false);
+    try {
+      const view = await show();
 
-    await fireEvent.press(view.getByTestId("back-to-hub"));
-    expect(mockReplace).toHaveBeenCalledWith("/");
+      await waitFor(() => expect(view.getByTestId(`visitor-service-${serviceId}`)).toBeTruthy());
+      expect(view.getByTestId("back-to-hub")).toBeTruthy();
+      // The official wordmark on the dark band, with its light wine period.
+      expect(view.getByTestId("wordmark-dot", { includeHiddenElements: true }).props.style).toEqual(expect.objectContaining({ backgroundColor: "#C4455A" }));
+      expect(view.getByTestId(`visitor-service-${serviceId}`).props.accessibilityState?.selected).toBe(true);
+      expect(view.getByTestId("visitor-service-svc-2").props.accessibilityState?.selected).toBe(false);
+
+      await fireEvent.press(view.getByTestId("back-to-hub"));
+      expect(mockAssign).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.restoreAllMocks();
+      if (originalLocation === undefined) delete (globalThis.window as { location?: Location }).location;
+      else Object.defineProperty(globalThis.window, "location", { configurable: true, value: originalLocation });
+    }
   });
 
   it.each([

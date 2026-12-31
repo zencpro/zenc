@@ -671,6 +671,7 @@ export const en = {
     empty: "No businesses found.",
     headline: "Your turn. Your style.",
     loadError: "Could not load businesses.",
+    logoLinkLabel: "Go to Zenc home",
     noResultSuggestion: "No matches found. Did you mean {{term}}?",
     noResultTitle: "No results for this search.",
     recents: "Recent",

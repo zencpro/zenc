@@ -7,7 +7,6 @@ import { Image, Linking, ScrollView, Text, View } from "react-native";
 
 import { ProfessionalCard } from "../../components/domain/ProfessionalCard";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
-import { ScreenTopBar } from "../../components/domain/ScreenTopBar";
 import { formatPriceBRL, ServiceCard } from "../../components/domain/ServiceCard";
 import { ShopInfoCard } from "../../components/domain/ShopInfoCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
@@ -23,8 +22,8 @@ import { listShopServiceOfferings, summarizeServicePrice } from "../services/ser
 import { useBack } from "../../lib/navigation/use-back";
 import { useRefresh } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
-import { HubLogo } from "./HubLogo";
 import { SelfBookingOffNotice } from "./SelfBookingOff";
+import { ShopHubBand } from "./ShopHubBand";
 import { shopPhotoUrl } from "./shop-photos";
 import { useShopInfo } from "./use-shop-info";
 
@@ -94,7 +93,8 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
   const offeringsList = offerings.data ?? [];
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <Screen className="flex-1 bg-canvas" edges={mode === "visitor" ? ["left", "right"] : ["top", "left", "right"]}>
+      {mode === "visitor" ? <ShopHubBand mode="visitor" /> : null}
       <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} ref={scrollRef} refreshing={refresh.refreshing}>
         <View className="items-center gap-4 p-5">
           {mode === "business" ? (
@@ -102,19 +102,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
               <ScreenHeader backLabel={t("common.back")} onBack={back} title={shop.name} />
             </View>
           ) : (
-            <ScreenTopBar
-              left={<HubLogo className="pr-2" scheme="light" size={24} />}
-              right={
-                <Button
-                  label={t("visitor.signIn")}
-                  onPress={() => router.push("/login")}
-                  size="sm"
-                  testID="visitor-sign-in"
-                  variant="outline"
-                />
-              }
-              title={shop.name}
-            />
+            <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{shop.name}</Text>
           )}
 
           <View className="w-full max-w-[420px] gap-4" onLayout={(event) => { contentY.current = event.nativeEvent.layout.y; tryScrollToService(); }}>

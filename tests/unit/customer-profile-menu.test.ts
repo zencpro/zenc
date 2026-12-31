@@ -2,12 +2,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
+import { Platform } from "react-native";
+
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 let mockShop: { id: string } | null = { id: "shop-1" };
 const mockListCustomers = jest.fn<Promise<Array<{ fullName: string }>>, unknown[]>(async () => [{ fullName: "Shop Name" }]);
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({ session: { user: { email: "ana@example.com", id: "u1" } }, supabase: {} }),
 }));
@@ -34,7 +37,11 @@ describe("CustomerProfileMenu", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
   beforeEach(() => {
     mockPush.mockReset();
+    mockReplace.mockReset();
     mockListCustomers.mockClear();
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it("renders all menu items with a shop", async () => {
@@ -57,5 +64,37 @@ describe("CustomerProfileMenu", () => {
     expect(mockListCustomers).not.toHaveBeenCalled();
     await fireEvent.press(view.getByTestId("back"));
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(view.queryByTestId("menu-hub")).toBeNull();
+  });
+
+  it("shows menu-hub only when shop is set and device can leave the business, and opens the hub on press", async () => {
+    const mockAssign = jest.fn();
+    const originalLocation = globalThis.window?.location;
+    Object.defineProperty(globalThis.window, "location", {
+      configurable: true,
+      value: { assign: mockAssign, hostname: "alfa.zencpro.app", port: "", protocol: "https:" },
+    });
+
+    try {
+      mockShop = { id: "shop-1" };
+      jest.replaceProperty(Platform, "OS", "ios");
+      const nativeView = await show();
+      await waitFor(() => expect(nativeView.getByText("Ana Zenc")).toBeTruthy());
+      expect(nativeView.queryByTestId("menu-hub")).toBeNull();
+
+      jest.replaceProperty(Platform, "OS", "web");
+      const webView = await show();
+      await waitFor(() => expect(webView.getByTestId("menu-hub")).toBeTruthy());
+      await fireEvent.press(webView.getByTestId("menu-hub"));
+      expect(mockAssign).toHaveBeenCalledTimes(1);
+
+      mockShop = null;
+      const hubView = await show();
+      await waitFor(() => expect(hubView.getByText("Ana Zenc")).toBeTruthy());
+      expect(hubView.queryByTestId("menu-hub")).toBeNull();
+    } finally {
+      if (originalLocation === undefined) delete (globalThis.window as { location?: Location }).location;
+      else Object.defineProperty(globalThis.window, "location", { configurable: true, value: originalLocation });
+    }
   });
 });
