@@ -24,6 +24,7 @@ import { HubFooter } from "./HubFooter";
 import { HubRecentCard } from "./HubRecentCard";
 import { HubSearchOverlay } from "./HubSearchOverlay";
 import { HubShopCard } from "./HubShopCard";
+import { HubSignInButton } from "./HubSignInButton";
 import { buildSearchIndex, hasActiveSearchQuery, searchShops } from "./search";
 import { buildHubCategories, orderRecentShops, saoPauloDateKey, shuffleShopsForDay } from "./shuffle";
 import type { HubShop } from "./types";
@@ -168,15 +169,7 @@ export function HubScreen() {
               <Avatar name={myProfile.data?.nickname || myProfile.data?.fullName || ""} size={40} uri={myProfile.data?.avatarUrl} />
             </Pressable>
           ) : (
-            <Pressable
-              accessibilityLabel={t("visitor.signIn")}
-              accessibilityRole="button"
-              className="h-button-height-sm min-w-[44px] items-center justify-center rounded-full border border-white/40 px-6"
-              onPress={() => router.push("/login")}
-              testID="hub-sign-in"
-            >
-              <Text className="font-sans-semibold text-base text-white">{t("visitor.signIn")}</Text>
-            </Pressable>
+            <HubSignInButton onPress={() => router.push("/login")} testID="hub-sign-in" />
           )}
         </View>
         <Text accessibilityRole="header" className="text-3xl font-display-bold text-white">{t("hub.headline")}</Text>

@@ -7,7 +7,6 @@ import { Text, View } from "react-native";
 import { AppointmentCard } from "../../../src/components/domain/AppointmentCard";
 import { EmptyState } from "../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
-import { ScreenTopBar } from "../../../src/components/domain/ScreenTopBar";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { ShopInfoCard } from "../../../src/components/domain/ShopInfoCard";
 import { Toast } from "../../../src/components/domain/Toast";
@@ -21,6 +20,7 @@ import { HomePackageCard } from "../../../src/features/packages/customer/HomePac
 import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
 import { useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
 import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
+import { ShopHubBand } from "../../../src/features/shops/ShopHubBand";
 import { ShopProfileView } from "../../../src/features/shops/ShopProfileView";
 import { InviteCard } from "../../../src/features/team/InviteCard";
 import { useShopInfo } from "../../../src/features/shops/use-shop-info";
@@ -67,10 +67,11 @@ function SignedInCustomerHome() {
   const firstName = profile.data?.nickname || (profile.data?.fullName || customers.data?.[0]?.fullName)?.split(" ")[0];
 
   return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+    <Screen edges={["left", "right"]} className="flex-1 bg-canvas">
+      <ShopHubBand mode="customer" />
       <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} refreshing={refresh.refreshing}>
         <View className="items-center gap-4 p-5">
-          <ScreenTopBar title={firstName ? t("home.greeting", { name: firstName }) : t("home.welcome")} />
+          <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{firstName ? t("home.greeting", { name: firstName }) : t("home.welcome")}</Text>
           <View className="w-full max-w-[420px] gap-3">
             <InviteCard />
             <PhoneTakenNotice />
