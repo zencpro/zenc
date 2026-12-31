@@ -1,14 +1,13 @@
 import type { Page } from "@playwright/test";
 
-import { addLocalDays } from "../../src/lib/dates/calendar-strip-days";
-import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { expect, test } from "./fixtures";
 import { customerId, customerRow, customerUserId, json, professionalId, professionalServiceId, shopId } from "./customer-helpers";
 
 const SERVICE_ID = "77777777-7777-4777-8777-777777777777";
 const ACCESS_INPUT = "correct-choice-1";
-const TODAY = formatInstantInShopTime(new Date()).localDate;
-const TOMORROW = addLocalDays(TODAY, 1);
+// The middle of a month: "tomorrow" is always on the month in front.
+const PINNED = new Date("2026-09-15T12:00:00-03:00");
+const TOMORROW = "2026-09-16";
 const SLOT_START = `${TOMORROW}T12:00:00Z`;
 const SLOT = { ends_at: `${TOMORROW}T12:30:00Z`, local_date: TOMORROW, local_time: "09:00:00", starts_at: SLOT_START };
 const SHOP = {
@@ -74,15 +73,13 @@ async function submitLogin(page: Page) {
 
 async function pickTomorrow(page: Page) {
   const day = page.getByTestId(`month-calendar-day-${TOMORROW}`);
-  if (!(await day.isVisible())) {
-    await page.getByTestId("month-calendar-next").click();
-  }
   await day.click();
   await expect(day).toHaveClass(/bg-ink/);
 }
 
 test.describe("booking resume from band sign-in", () => {
   test.use({ locale: "pt-BR", shop: SHOP });
+  test.beforeEach(({ page }) => page.clock.setFixedTime(PINNED));
 
   test("signing in from book/service resumes the same step and clears progress for /", async ({ page }) => {
     await mockAuthAndRest(page);
@@ -108,9 +105,6 @@ test.describe("booking resume from band sign-in", () => {
 
     await expect(page).toHaveURL(new RegExp(`/book/date\\?.*localDate=${TOMORROW}`));
     const day = page.getByTestId(`month-calendar-day-${TOMORROW}`);
-    if (!(await day.isVisible())) {
-      await page.getByTestId("month-calendar-next").click();
-    }
     await expect(day).toHaveClass(/bg-ink/);
 
     await page.goto("/");
