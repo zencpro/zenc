@@ -81,6 +81,11 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
   // A ref, not state: two taps in the same frame both see stale "pending" and would each book.
   const inFlight = useRef(false);
   const go = (next: StaffBookingStep) => setTrail((existing) => [...existing, next]);
+  const reopenDate = (existing: StaffBookingStep[]): StaffBookingStep[] => {
+    const reviewIndex = existing.indexOf("review");
+
+    return [...(reviewIndex >= 0 ? existing.slice(0, reviewIndex) : existing), "date"];
+  };
 
   // Preset never writes selectedCustomer: one source of truth for booking, refresh, and summary name.
   const bookedCustomerId = presets.customerId ?? selectedCustomer?.id ?? null;
@@ -139,6 +144,7 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
   };
 
   const selectOption = (option: StaffBookingOption) => {
+    setSelectedServiceId(option.serviceId);
     setSelectedProfessionalServiceId(option.professionalServiceId);
     setAgreedPrice("");
     setAgreedDuration(String(option.durationMinutes));
@@ -172,7 +178,7 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
       setStartsAt(null);
       if (slotPreset) {
         setReschedule(true);
-        setTrail((existing) => [...existing.slice(0, existing.indexOf("service") + 1), "date"]);
+        setTrail(reopenDate);
       } else {
         setTrail((existing) => existing.slice(0, existing.indexOf("time") + 1));
       }
@@ -409,7 +415,7 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
                     {slotPreset ? (
                       <Button
                         label={t("staffBook.changeTime")}
-                        onPress={() => { setReschedule(true); setStartsAt(null); setError(null); go("date"); }}
+                        onPress={() => { setReschedule(true); setStartsAt(null); setError(null); setTrail(reopenDate); }}
                         testID={testIDs.changeTime}
                         variant="outline"
                       />

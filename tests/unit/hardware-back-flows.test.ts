@@ -27,7 +27,7 @@ jest.mock("../../src/features/professionals/api", () => ({ listOwnerProfessional
 jest.mock("../../src/features/customers/api", () => ({ listOwnerCustomers: jest.fn().mockResolvedValue([{ active: true, email: null, fullName: "Ana Customer", id: "c1" }]) }));
 jest.mock("../../src/features/services/api", () => ({
   listOwnerProfessionalServices: jest.fn().mockResolvedValue([{ active: true, id: "ps1", professionalId: "p1", serviceId: "s1" }]),
-  listOwnerServices: jest.fn().mockResolvedValue([{ active: true, id: "s1", name: "Haircut" }]),
+  listOwnerServices: jest.fn().mockResolvedValue([{ active: true, durationMinutes: 30, id: "s1", name: "Haircut", priceCents: 4000, priceOnRequest: false }]),
 }));
 jest.mock("../../src/features/recurrence/plans-api", () => ({
   listPlansForProfessional: jest.fn().mockResolvedValue([{ name: "Monthly cut", normalCents: 5000, planId: "pl1", priceCents: 4000, professionalServiceId: "ps1", serviceName: "Haircut", weeks: 4 }]),
@@ -53,7 +53,7 @@ describe("Android's hardware Back in the stepped flows", () => {
     await waitFor(() => expect(view.getByText("Ana Customer")).toBeTruthy());
     expect(back.press()).toBe(false);
     await fireEvent.press(view.getByText("Ana Customer"));
-    await fireEvent.press(await view.findByText("Haircut"));
+    await fireEvent.press(await view.findByTestId("option-s1"));
     expect(view.getByTestId("owner-professional-list")).toBeTruthy();
 
     await act(async () => { expect(back.press()).toBe(true); });

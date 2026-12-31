@@ -32,7 +32,10 @@ jest.mock("../../src/features/services/api", () => ({
     { active: true, id: "ps2", professionalId: "p2", serviceId: "s1" },
     { active: true, id: "ps3", professionalId: "p1", serviceId: "s2" },
   ]),
-  listOwnerServices: jest.fn().mockResolvedValue([{ active: true, id: "s1", name: "Haircut" }, { active: true, id: "s2", name: "Beard", priceOnRequest: true }]),
+  listOwnerServices: jest.fn().mockResolvedValue([
+    { active: true, durationMinutes: 30, id: "s1", name: "Haircut", priceCents: 4000, priceOnRequest: false },
+    { active: true, durationMinutes: 30, id: "s2", name: "Beard", priceCents: null, priceOnRequest: true },
+  ]),
 }));
 // The calendar and the times are covered elsewhere: stubs that continue, and pick a fixed time.
 jest.mock("../../src/features/availability/steps", () => {
@@ -62,7 +65,7 @@ const walkToTime = async (view: Awaited<ReturnType<typeof render>>) => {
   await fireEvent.press(view.getByTestId("booking-type-service"));
   await fireEvent.press(await view.findByText("Ana Customer"));
   await fireEvent.press(await view.findByTestId("category-card-c1"));
-  await fireEvent.press(await view.findByText("Haircut"));
+  await fireEvent.press(await view.findByTestId("option-s1"));
   await fireEvent.press(await view.findByText("Bruno"));
   await fireEvent.press(await view.findByTestId("stub-date-staff"));
 };
@@ -103,7 +106,7 @@ describe("OWNER > Agendar > O que agendar? > Serviço comum: a time that is not 
       await fireEvent.press(view.getByTestId("booking-type-service"));
       await fireEvent.press(await view.findByText("Ana Customer"));
       await fireEvent.press(await view.findByTestId("category-card-c2"));
-      await fireEvent.press(await view.findByText("Beard"));
+      await fireEvent.press(await view.findByTestId("option-s2"));
       await fireEvent.press(await view.findByText("Bruno"));
       await fireEvent.press(await view.findByTestId("stub-date-staff"));
       await fireEvent.press(view.getByTestId("pick-confirmed"));

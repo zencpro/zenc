@@ -42,31 +42,31 @@ export function useProfessionalBookingAdapter(customerId: string | null, fromNew
     queryKey: ["my-client", customerId],
   });
 
-  const choices = useMemo<StaffBookingOption[]>(
-    () =>
-      (services.data ?? [])
-        .filter((service) => service.active)
-        .map((service) => {
-          const priceOnRequest = service.priceCents === null;
+  const activeServices = useMemo(() => (services.data ?? []).filter((service) => service.active), [services.data]);
+  const choices = useMemo<StaffBookingOption[]>(() => {
+    const pro = professional.data;
+    if (!pro) return [];
 
-          return {
-            baseDurationMinutes: service.durationMinutes,
-            basePriceCents: service.priceCents,
-            basePriceOnRequest: priceOnRequest,
-            durationMinutes: service.durationMinutes,
-            priceCents: service.priceCents,
-            priceOnRequest,
-            professionalId: professional.data?.id ?? "",
-            professionalName: professional.data?.name ?? "",
-            professionalServiceId: service.professionalServiceId,
-            serviceId: service.serviceId,
-            serviceName: service.serviceName,
-          };
-        }),
-    [professional.data?.id, professional.data?.name, services.data],
-  );
+    return activeServices.map((service) => {
+      const priceOnRequest = service.priceCents === null;
 
-  const emptyState = services.data && choices.length === 0 ? (
+      return {
+        baseDurationMinutes: service.durationMinutes,
+        basePriceCents: service.priceCents,
+        basePriceOnRequest: priceOnRequest,
+        durationMinutes: service.durationMinutes,
+        priceCents: service.priceCents,
+        priceOnRequest,
+        professionalId: pro.id,
+        professionalName: pro.name,
+        professionalServiceId: service.professionalServiceId,
+        serviceId: service.serviceId,
+        serviceName: service.serviceName,
+      };
+    });
+  }, [activeServices, professional.data]);
+
+  const emptyState = services.data && activeServices.length === 0 ? (
     <>
       <EmptyState title={t("staffBook.noServicesPro")} />
       <Text className="text-center text-sm font-sans text-neutral-600">{t("staffBook.askForServices")}</Text>

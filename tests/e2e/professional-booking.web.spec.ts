@@ -97,12 +97,13 @@ test("a professional books a name-only customer from a free slot on the agenda",
   await page.getByTestId("option-bs1").click();
   // A tapped slot fixes the date and the time: the next step is the review.
   await expect(page.getByTestId("professional-book-summary")).toContainText("Walk In");
+  await page.getByTestId("professional-book-notes").fill("no clippers");
   await page.getByTestId("professional-book-confirm").click();
 
-  await expect(page.getByText("Appointment booked.")).toBeVisible();
+  await expect(page.getByText("Appointment created.")).toBeVisible();
   await expect(page).toHaveURL(/\/my-agenda/);
   expect(bodies.professional_find_or_create_customer).toEqual({ target_email: null, target_name: "Walk In", target_phone: null });
-  expect(bodies.book_appointment).toMatchObject({ customer_id: "c-new" });
+  expect(bodies.book_appointment).toMatchObject({ customer_id: "c-new", notes: "no clippers" });
 });
 
 test("Back from the first step of the booking returns to the type step, and from there to the agenda", async ({ page }) => {
@@ -364,4 +365,44 @@ test("no reminder button without a phone number", async ({ page }) => {
   await expect(page.getByTestId("professional-confirm-appt-1")).toBeVisible();
   await openProfessionalCard(page);
   await expect(page.getByTestId("professional-remind-appt-1")).toHaveCount(0);
+});
+
+test("booking a future slot jumps /my-agenda to that month and sends notes", async ({ page }) => {
+  const futureStart = new Date(Date.now() + 40 * 24 * 60 * 60 * 1000);
+  const futureDate = futureStart.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const futureMonthStart = `${futureDate.slice(0, 7)}-01`;
+  const agendaStarts: string[] = [];
+  let bookPayload: Record<string, unknown> | null = null;
+
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page, async (route, url) => {
+    const name = url.pathname.split("/rpc/")[1];
+    if (name === "search_shop_customers") return json(route, [{ email: null, full_name: "Ana Souza", has_account: false, id: "c1", phone: null }]).then(() => true);
+    if (name === "get_available_slots") {
+      return json(route, [{ ends_at: new Date(futureStart.getTime() + 30 * 60 * 1000).toISOString(), local_date: futureDate, local_time: "09:30:00", starts_at: futureStart.toISOString() }]).then(() => true);
+    }
+    if (name === "list_my_professional_agenda") {
+      const body = (route.request().postDataJSON() ?? {}) as { range_start?: string };
+      if (body.range_start) agendaStarts.push(body.range_start);
+      return json(route, []).then(() => true);
+    }
+    if (name === "book_appointment") {
+      bookPayload = route.request().postDataJSON() as Record<string, unknown>;
+      return json(route, bookedRow({ starts_at: futureStart.toISOString() })).then(() => true);
+    }
+  });
+
+  await page.goto("/professional-book");
+  await page.getByTestId("option-c1").click();
+  await page.getByTestId("option-bs1").click();
+  await page.getByTestId("professional-book-continue-date").click();
+  await page.getByRole("button", { name: "09:30" }).click();
+  await page.getByTestId("professional-book-continue-time").click();
+  await page.getByTestId("professional-book-notes").fill("morning preference");
+  await page.getByTestId("professional-book-confirm").click();
+
+  await expect(page).toHaveURL(/\/my-agenda/);
+  await expect(page.getByText("Appointment created.")).toBeVisible();
+  expect(bookPayload).toMatchObject({ customer_id: "c1", notes: "morning preference" });
+  await expect.poll(() => agendaStarts).toContain(futureMonthStart);
 });

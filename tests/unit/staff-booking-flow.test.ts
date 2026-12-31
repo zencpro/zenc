@@ -79,10 +79,10 @@ jest.mock("../../src/features/availability/steps", () => {
         react.createElement(Pressable, { onPress: () => onChange("2099-12-11"), testID: "stub-date-pick" }),
         react.createElement(Pressable, { onPress: onContinue, testID: "stub-date-continue" }),
       ),
-    TimeStep: ({ onContinue, onSelect, staff }: { onContinue: () => void; onSelect: (value: string, override?: boolean) => void; staff?: boolean }) =>
+    TimeStep: ({ onContinue, onSelect, staff, startsAt }: { onContinue: () => void; onSelect: (value: string, override?: boolean) => void; staff?: boolean; startsAt: string | null }) =>
       react.createElement(
         View,
-        { testID: staff ? "stub-time-staff" : "stub-time" },
+        { accessibilityLabel: startsAt ?? "", testID: staff ? "stub-time-staff" : "stub-time" },
         react.createElement(Pressable, { onPress: () => { onSelect("2099-12-10T13:00:00Z", false); onContinue(); }, testID: "stub-time-free" }),
         react.createElement(Pressable, { onPress: () => onSelect("2099-12-10T14:00:00Z", false), testID: "stub-time-select" }),
         react.createElement(Pressable, { onPress: () => { onSelect("2099-12-10T13:30:00Z", true); onContinue(); }, testID: "stub-time-confirmed" }),
@@ -646,6 +646,82 @@ describe("StaffBookingFlow with real adapters", () => {
       expect(view.getByTestId("option-s1")).toBeTruthy();
       await act(async () => { expect(back.press()).toBe(true); });
       expect(view.getByTestId("category-card-cat1")).toBeTruthy();
+    });
+
+    it("A1: pro reopening the same category keeps the chosen service and time", async () => {
+      jest.mocked(listServiceCategories).mockResolvedValue([
+        { id: "cat1", name: "Cabelo", position: 1, serviceIds: ["s1"] },
+        { id: "cat2", name: "Tranças", position: 2, serviceIds: ["s2"] },
+      ]);
+      const view = await renderHost(React.createElement(ProHost));
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByTestId("category-card-cat1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("category-card-cat1"));
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      await fireEvent.press(view.getByTestId("stub-date-continue"));
+      await fireEvent.press(view.getByTestId("stub-time-select"));
+      await waitFor(() => expect(view.getByTestId("stub-time-staff").props.accessibilityLabel).toBe("2099-12-10T14:00:00Z"));
+
+      await fireEvent.press(view.getByTestId("back"));
+      await fireEvent.press(view.getByTestId("back"));
+      await fireEvent.press(view.getByTestId("back"));
+      await waitFor(() => expect(view.getByTestId("category-card-cat1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("category-card-cat1"));
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      expect(view.getByTestId("option-ps1").props.accessibilityState?.checked).toBe(true);
+    });
+
+    it("A2: pro profile failure with active services blocks with ErrorRetry; empty active services shows noServicesPro", async () => {
+      jest.mocked(getMyProfessionalProfile).mockRejectedValueOnce(new Error("profile-down"));
+      const blocked = await renderHost(React.createElement(ProHost));
+
+      await waitFor(() => expect(blocked.getByTestId("professional-book-retry")).toBeTruthy());
+      expect(blocked.queryByTestId("professional-book-search")).toBeNull();
+      expect(blocked.queryByText(i18n.t("staffBook.noServicesPro"))).toBeNull();
+      await blocked.unmount();
+
+      jest.mocked(getMyProfessionalProfile).mockRejectedValueOnce(new Error("profile-down"));
+      jest.mocked(listMyProfessionalServices).mockResolvedValueOnce([{ ...proServices[0], active: false }] as never);
+      const empty = await renderHost(React.createElement(ProHost));
+
+      await waitFor(() => expect(empty.getByText(i18n.t("staffBook.noServicesPro"))).toBeTruthy());
+    });
+
+    it("A3: owner refusal at a tapped slot keeps the professional step in the trail", async () => {
+      const slot: BookingPresets = { customerId: null, localDate: "2099-12-10", localTime: "10:00:00", startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:45:00Z" };
+      jest.mocked(bookOwnerAppointment).mockRejectedValueOnce(new DomainError("SLOT_UNAVAILABLE", "taken"));
+      const view = await renderHost(React.createElement(OwnerHost, { presets: slot }));
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByTestId("option-s1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-s1"));
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      await fireEvent.press(view.getByTestId("owner-form-create"));
+
+      await waitFor(() => expect(view.getByTestId("owner-book-error")).toBeTruthy());
+      expect(view.getByTestId("stub-date-staff")).toBeTruthy();
+      expect(view.getByTestId("step-professional").props.accessibilityState?.disabled).toBe(false);
+      await fireEvent.press(view.getByTestId("step-professional"));
+      await waitFor(() => expect(view.getByTestId("owner-professional-list")).toBeTruthy());
+    });
+
+    it("A4: 'Alterar data e hora' cuts review out of the trail so step bar does not offer review without a time", async () => {
+      const slot: BookingPresets = { customerId: null, localDate: "2099-12-10", localTime: "10:00:00", startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:45:00Z" };
+      const view = await renderHost(React.createElement(ProHost, { presets: slot }));
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      await fireEvent.press(view.getByTestId("professional-book-change-time"));
+      expect(view.getByTestId("stub-date-staff")).toBeTruthy();
+      await fireEvent.press(view.getByTestId("back"));
+      await waitFor(() => expect(view.getByTestId("professional-book-services")).toBeTruthy());
+      expect(view.queryByTestId("professional-book-summary")).toBeNull();
     });
   });
 });

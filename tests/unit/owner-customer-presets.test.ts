@@ -122,8 +122,8 @@ describe("owner booking form ?customerId preset", () => {
     mockParams = {};
     jest.mocked(listOwnerCustomers).mockResolvedValue(baseCustomers);
     jest.mocked(listOwnerServices).mockResolvedValue([
-      { active: true, id: "s1", name: "Haircut", priceOnRequest: false, durationMinutes: 30 } as never,
-      { active: true, id: "s2", name: "Style", priceOnRequest: false, durationMinutes: 30 } as never,
+      { active: true, id: "s1", name: "Haircut", priceCents: 4000, priceOnRequest: false, durationMinutes: 30 } as never,
+      { active: true, id: "s2", name: "Style", priceCents: 5000, priceOnRequest: false, durationMinutes: 30 } as never,
     ]);
   });
 
@@ -141,7 +141,7 @@ describe("owner booking form ?customerId preset", () => {
     await waitFor(() => expect(view.getByTestId("owner-service-list")).toBeTruthy());
     expect(view.queryByTestId("owner-customer-list")).toBeNull();
 
-    await fireEvent.press(view.getByText("Haircut"));
+    await fireEvent.press(view.getByTestId("option-s1"));
     await fireEvent.press(view.getByText("Bruno"));
     await fireEvent.press(view.getByTestId("stub-date"));
     await fireEvent.press(view.getByTestId("stub-time"));
@@ -156,7 +156,7 @@ describe("owner booking form ?customerId preset", () => {
     const view = await render(wrap(React.createElement(OwnerAppointmentFormScreen), client));
 
     await waitFor(() => expect(view.getByTestId("owner-service-list")).toBeTruthy());
-    await fireEvent.press(view.getByText("Haircut"));
+    await fireEvent.press(view.getByTestId("option-s1"));
     await waitFor(() => expect(view.getByTestId("owner-professional-list")).toBeTruthy());
 
     mockParams = { customerId: "c2" };
@@ -166,7 +166,7 @@ describe("owner booking form ?customerId preset", () => {
     await waitFor(() => expect(view.getByTestId("owner-service-list")).toBeTruthy());
     expect(view.queryByTestId("owner-professional-list")).toBeNull();
 
-    await fireEvent.press(view.getByText("Haircut"));
+    await fireEvent.press(view.getByTestId("option-s1"));
     await fireEvent.press(view.getByText("Bruno"));
     await fireEvent.press(view.getByTestId("stub-date"));
     await fireEvent.press(view.getByTestId("stub-time"));
@@ -192,14 +192,14 @@ describe("owner booking form ?customerId preset", () => {
 
   it("forgets an agreed price typed in one opening on the next opening", async () => {
     jest.mocked(listOwnerServices).mockResolvedValue([
-      { active: true, id: "s1", name: "Consult", priceOnRequest: true, durationMinutes: 30 } as never,
+      { active: true, id: "s1", name: "Consult", priceCents: null, priceOnRequest: true, durationMinutes: 30 } as never,
     ]);
     const client = makeClient();
     mockParams = { customerId: "c1" };
     const view = await render(wrap(React.createElement(OwnerAppointmentFormScreen), client));
 
     await waitFor(() => expect(view.getByTestId("owner-service-list")).toBeTruthy());
-    await fireEvent.press(view.getByText("Consult"));
+    await fireEvent.press(view.getByTestId("option-s1"));
     await fireEvent.press(view.getByText("Bruno"));
     await fireEvent.press(view.getByTestId("stub-date"));
     await fireEvent.press(view.getByTestId("stub-time"));
@@ -209,7 +209,7 @@ describe("owner booking form ?customerId preset", () => {
 
     await refocus();
     await waitFor(() => expect(view.getByTestId("owner-service-list")).toBeTruthy());
-    await fireEvent.press(view.getByText("Consult"));
+    await fireEvent.press(view.getByTestId("option-s1"));
     await fireEvent.press(view.getByText("Bruno"));
     await fireEvent.press(view.getByTestId("stub-date"));
     await fireEvent.press(view.getByTestId("stub-time"));

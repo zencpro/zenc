@@ -80,7 +80,7 @@ test("the owner books with the booking steps: customer, service, date, time, rev
 
   await page.goto("/appointment-form");
   await expect(page.getByRole("heading", { name: "Choose the customer" })).toBeVisible();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 6 · Customer");
   // The old form controls are gone.
   await expect(page.getByTestId("owner-appointment-date")).toHaveCount(0);
   await expect(page.getByTestId("owner-form-load-times")).toHaveCount(0);
@@ -98,30 +98,32 @@ test("the owner books with the booking steps: customer, service, date, time, rev
   await page.setViewportSize({ height: 844, width: 390 });
   await page.getByTestId("option-c1").click();
 
-  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 7 · Service");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 6 · Service");
   await expect(page.getByTestId("option-s1")).toContainText("Cut");
   await expect(page.getByTestId("option-s1")).not.toContainText("Bruno");
   await page.getByTestId("option-s1").click();
 
-  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 7 · Professional");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 6 · Professional");
   await expect(page.getByTestId("option-bs1")).toContainText("Bruno Professional");
   await page.getByTestId("option-bs1").click();
 
-  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 7 · Date");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 6 · Date");
   await expect(page.getByTestId("month-calendar")).toBeVisible();
   await page.getByTestId("owner-continue").click();
 
-  await expect(page.getByTestId("step-label")).toHaveText("Step 5 of 7 · Time");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 5 of 6 · Time");
   await expect(page.getByTestId("owner-continue")).toBeDisabled();
   await page.getByRole("button", { name: "10:30" }).click();
   await page.getByTestId("owner-continue").click();
 
-  await expect(page.getByTestId("step-label")).toHaveText("Step 6 of 7 · Review");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 6 of 6 · Review");
   const summary = page.getByTestId("owner-summary");
 
   await expect(summary).toContainText("Ana Customer");
   await expect(summary).toContainText("Bruno Professional");
   await expect(summary).toContainText("Cut");
+  await expect(summary).toContainText("30 min");
+  await expect(summary).toContainText(/R\$\s?40,00/);
   await page.getByTestId("owner-form-notes").fill("window seat");
   await page.getByTestId("owner-form-create").click();
 
@@ -141,12 +143,12 @@ test("back steps back, a finished step is tappable, and the first step leaves", 
   await page.getByTestId("option-c1").click();
   await page.getByTestId("option-s1").click();
   await page.getByTestId("option-bs1").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 7 · Date");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 6 · Date");
 
   await back();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 7 · Professional");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 6 · Professional");
   await page.getByTestId("step-customer").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 6 · Customer");
   // The first step leaves to the type step it was opened from, and that one to the agenda.
   await back();
   await expect(page).toHaveURL(/\/book-type/);
@@ -167,8 +169,8 @@ test("a time taken meanwhile returns to the time step with the error", async ({ 
   await page.getByTestId("owner-continue").click();
   await page.getByTestId("owner-form-create").click();
 
-  await expect(page.getByText("That time is no longer available.")).toBeVisible();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 5 of 7 · Time");
+  await expect(page.getByTestId("owner-book-error")).toHaveText("That time is no longer available.");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 5 of 6 · Time");
   await expect(page.getByTestId("owner-continue")).toBeDisabled();
 });
 
@@ -182,14 +184,14 @@ test("the form opens on the customer step again after leaving it mid-way and aft
   await page.getByTestId("owner-new-appointment").click();
   await page.getByTestId("booking-type-service").click();
   await page.getByTestId("option-c1").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 7 · Service");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 6 · Service");
 
   // Leave mid-way (another tab) and open the form anew: it must start at step 1 with nothing chosen.
   await page.getByTestId("tab-revenue").click();
   await page.getByTestId("tab-agenda").click();
   await page.getByTestId("owner-new-appointment").click();
   await page.getByTestId("booking-type-service").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 6 · Customer");
   await expect(page.getByTestId("owner-customer-search")).toHaveValue("");
 
   // After finishing a booking, the next "new appointment" starts at step 1 too.
@@ -203,7 +205,7 @@ test("the form opens on the customer step again after leaving it mid-way and aft
   await expect(page).toHaveURL(/\/agenda/);
   await page.getByTestId("owner-new-appointment").click();
   await page.getByTestId("booking-type-service").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 6 · Customer");
 });
 
 async function toReview(page: Page) {
@@ -224,7 +226,7 @@ test("the owner books a new customer who is just a name, without leaving the boo
   await page.getByTestId("owner-new-customer").click();
   await page.getByTestId("owner-new-customer-name").fill("Zeca Walk-in");
   await page.getByTestId("owner-new-customer-customer-continue").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 7 · Service");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 6 · Service");
   expect(calls.create).toEqual({ target_email: null, target_name: "Zeca Walk-in", target_phone: null, target_shop_id: shop });
 
   await toReview(page);
@@ -270,13 +272,43 @@ test("with categories the owner picks one before the service, and Back returns t
 
   await page.goto("/appointment-form");
   await page.getByTestId("option-c1").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 8 · Category");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 7 · Category");
   await expect(page.getByTestId("category-card-hair")).toHaveText("Hair · 1 service");
   await page.getByTestId("category-card-hair").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 8 · Service");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 7 · Service");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByTestId("category-card-all")).toBeVisible();
   await page.getByTestId("category-card-all").click();
   await page.getByTestId("option-s1").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 8 · Professional");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 7 · Professional");
+});
+
+test("owner booking on a future day jumps the agenda to that day", async ({ page }) => {
+  const futureStart = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const futureDate = futureStart.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const agendaRanges: string[] = [];
+
+  await signInAsOwner(page);
+  await mockOwnerRest(page, {});
+  await page.route("**/rest/v1/rpc/get_available_slots", (route) =>
+    json(route, [{ ends_at: new Date(futureStart.getTime() + 30 * 60 * 1000).toISOString(), local_date: futureDate, local_time: "10:30:00", starts_at: futureStart.toISOString() }]),
+  );
+  await page.route("**/rest/v1/rpc/list_owner_agenda", (route) => {
+    const body = (route.request().postDataJSON() ?? {}) as { range_start?: string };
+    if (body.range_start) agendaRanges.push(body.range_start);
+    return json(route, []);
+  });
+
+  await page.goto("/appointment-form");
+  await page.getByTestId("option-c1").click();
+  await page.getByTestId("option-s1").click();
+  await page.getByTestId("option-bs1").click();
+  await page.getByTestId("owner-continue").click();
+  await page.getByRole("button", { name: "10:30" }).click();
+  await page.getByTestId("owner-continue").click();
+  await page.getByTestId("owner-form-create").click();
+
+  await expect(page).toHaveURL(/\/agenda/);
+  await expect(page.getByText("Appointment created.")).toBeVisible();
+  await expect.poll(() => agendaRanges).toContain(futureDate);
 });

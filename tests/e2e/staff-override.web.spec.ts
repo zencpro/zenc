@@ -87,7 +87,7 @@ async function toTimeStep(page: Page) {
   await page.getByTestId("option-s1").click();
   await page.getByTestId("option-bs1").click();
   await page.getByTestId("owner-continue").click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 5 of 7 · Time");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 5 of 6 · Time");
 }
 
 test("the owner sees an occupied time with who is there, and books it after confirming", async ({ page }) => {
@@ -191,12 +191,12 @@ test("the browser Back goes back one step of the wizard, not out of it", async (
   await toTimeStep(page);
 
   await page.goBack();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 7 · Date");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 4 of 6 · Date");
   await page.goBack();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 7 · Professional");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 3 of 6 · Professional");
   // The on-screen arrow and the browser Back stay in step with each other.
   await page.getByRole("button", { name: /back/i }).first().click();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 7 · Service");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 2 of 6 · Service");
   await page.goBack();
-  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 7 · Customer");
+  await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 6 · Customer");
 });

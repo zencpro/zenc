@@ -94,7 +94,7 @@ export default function NewClientScreen() {
                 {create.error ? (
                   <>
                     <Text className="text-sm font-sans text-danger-500" testID="client-new-error">
-                      {errorMessage(create.error, t, t("owner.appointmentForm.newCustomerError"))}
+                      {errorMessage(create.error, t, t("staffBook.newCustomerError"))}
                     </Text>
                     {isPhoneRefusal(create.error) ? (
                       <Text className="text-sm font-sans text-neutral-600" testID="client-new-shared-phone">{t("staffField.sharedPhone")}</Text>

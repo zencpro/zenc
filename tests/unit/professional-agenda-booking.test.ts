@@ -159,7 +159,7 @@ describe("the professional agenda and the booking flow", () => {
     mockParams = { booked: "1" };
     const view = await renderAgenda();
 
-    await waitFor(() => expect(view.getByText("Atendimento agendado.")).toBeTruthy());
+    await waitFor(() => expect(view.getByText("Agendamento criado.")).toBeTruthy());
     expect(mockSetParams).toHaveBeenCalledWith({ booked: undefined });
   });
 

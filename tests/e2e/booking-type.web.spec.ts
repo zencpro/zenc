@@ -72,7 +72,7 @@ test("a professional books a known customer from the Agendar button: customer, s
   await expect(page.getByTestId("professional-book-summary")).toContainText("Ana Souza");
   await page.getByTestId("professional-book-confirm").click();
 
-  await expect(page.getByText("Appointment booked.")).toBeVisible();
+  await expect(page.getByText("Appointment created.")).toBeVisible();
   expect(booking).toMatchObject({ customer_id: "c1", professional_service_id: "bs1", source: "professional" });
 });
 
@@ -151,7 +151,7 @@ test("a professional books a new name-only customer, after being warned that the
   await page.getByTestId("professional-book-continue-time").click();
   await page.getByTestId("professional-book-confirm").click();
 
-  await expect(page.getByText("Appointment booked.")).toBeVisible();
+  await expect(page.getByText("Appointment created.")).toBeVisible();
   expect(asked).toEqual({ target_name: "joao da silva" });
   expect(booking).toMatchObject({ target_email: null, target_name: "joao da silva", target_phone: null });
 });
