@@ -75,7 +75,7 @@ export default function ConflictRescheduleScreen() {
 
   if (loading || loadError || noShop || !conflict) {
     return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "bottom", "left", "right"]}>
+      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
         <View className="flex-1 items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={() => router.navigate("/recurrence-conflicts")} title={t("reschedule.dateTitle")} />
@@ -116,6 +116,7 @@ export default function ConflictRescheduleScreen() {
       )}
       currentLabel={t("owner.conflicts.flowCurrent")}
       currentTitle={t("owner.conflicts.flowTitle")}
+      edges={["top", "left", "right"]}
       initialDate={conflict.occurrenceDate}
       keepLabel={t("owner.conflicts.flowKeep")}
       onExit={() => router.navigate("/recurrence-conflicts")}

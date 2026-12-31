@@ -3,13 +3,16 @@ import { useStepBack } from "../../lib/navigation/use-step-back";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { StepBar } from "../../components/domain/StepBar";
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
 import { Screen } from "../../components/ui/Screen";
+import type { ScreenEdge } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
@@ -31,6 +34,8 @@ export type RescheduleFlowProps = {
   currentCard: ReactNode;
   // Title of that block (default: the current appointment).
   currentTitle?: string;
+  // Safe-area edges padded by Screen (default: all four; tabbed screens drop "bottom").
+  edges?: ScreenEdge[];
   // The day the calendar starts on, if it is inside the booking window (today..30 days); otherwise today.
   initialDate?: string;
   // Label of the "keep" button (default: keep the current time).
@@ -56,7 +61,7 @@ const FLOW = ["date", "time", "review", "confirm"] as const;
 
 // Reschedule like the booking wizard: date › time › review › confirm, with the step bar on top.
 // "Confirm" is the button of the review step, as in booking, so it has no screen of its own.
-export function RescheduleFlow({ excludeAppointmentId, professionalId, professionalServiceId, current, currentCard, currentLabel, currentTitle, initialDate, keepLabel, onExit, onMoved, staff = false, submit, summaryRows, testPrefix }: RescheduleFlowProps) {
+export function RescheduleFlow({ edges = ["top", "bottom", "left", "right"], excludeAppointmentId, professionalId, professionalServiceId, current, currentCard, currentLabel, currentTitle, initialDate, keepLabel, onExit, onMoved, staff = false, submit, summaryRows, testPrefix }: RescheduleFlowProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const queryClient = useQueryClient();
@@ -107,8 +112,8 @@ export function RescheduleFlow({ excludeAppointmentId, professionalId, professio
   ];
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "bottom", "left", "right"]}>
-      <ScrollView className="flex-1">
+    <Screen className="flex-1 bg-canvas" edges={edges}>
+      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center gap-4 p-5">
           <View className="w-full max-w-[420px]">
             <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={title} />
@@ -138,14 +143,16 @@ export function RescheduleFlow({ excludeAppointmentId, professionalId, professio
 
           {step === "review" ? (
             <View className="w-full max-w-[420px] gap-4">
-              <View className="gap-2 rounded-[20px] bg-neutral-50 p-4" testID={`${testPrefix}-summary`}>
-                {rows.map(([label, value]) => (
-                  <View className="flex-row justify-between gap-3" key={label}>
-                    <Text className="text-sm font-sans text-neutral-600">{label}</Text>
-                    <Text className="flex-shrink text-right text-sm font-sans-semibold text-ink">{value}</Text>
-                  </View>
-                ))}
-              </View>
+              <Card testID={`${testPrefix}-summary`} variant="flat">
+                <View className="gap-2">
+                  {rows.map(([label, value]) => (
+                    <View className="flex-row justify-between gap-3" key={label}>
+                      <Text className="text-sm font-sans text-neutral-600">{label}</Text>
+                      <Text className="flex-shrink text-right text-sm font-sans-semibold text-ink">{value}</Text>
+                    </View>
+                  ))}
+                </View>
+              </Card>
               <View className="gap-2">
                 <Button disabled={!startsAt || move.isPending} label={t("reschedule.confirm")} onPress={() => { if (startsAt) move.mutate({ confirmed: override, newStartsAt: startsAt }); }} size="lg" testID={`${testPrefix}-confirm`} />
                 <Button label={keepLabel ?? t("reschedule.keep")} onPress={onExit} testID={`${testPrefix}-keep`} variant="ghost" />
@@ -168,7 +175,7 @@ export function RescheduleFlow({ excludeAppointmentId, professionalId, professio
           />
           <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </Screen>
   );
 }
