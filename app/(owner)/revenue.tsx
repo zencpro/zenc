@@ -35,9 +35,9 @@ import { saveExportFile } from "../../src/features/account/export-file";
 import { deleteRentPayment, listRentPayments, recordRentPayment } from "../../src/features/owner-reports/rent";
 import { parseReaisToCents } from "../../src/lib/money";
 import { dailySeries, daysBetween, percentChange, previousRange, WEEKLY_THRESHOLD_DAYS } from "../../src/features/reports/build-report";
+import { PeriodButtons, rangeForPeriod, type ReportPeriod } from "../../src/features/reports/PeriodControls";
 import { errorMessage } from "../../src/i18n/errors";
 import { useLanguage } from "../../src/i18n/use-language";
-import { addLocalDays } from "../../src/lib/dates/calendar-strip-days";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { useColors } from "../../src/lib/design/theme/ThemeProvider";
 import { formatWeekdayShort } from "../../src/lib/i18n/format";
@@ -45,24 +45,15 @@ import { useConfirmation } from "../../src/lib/use-confirmation";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 import { useRefreshAll } from "../../src/lib/use-refresh";
 
-type Period = "month" | "quarter" | "week";
-
-function rangeFor(period: Period, today: string) {
-  if (period === "week") return { end: today, start: addLocalDays(today, -6) };
-  if (period === "quarter") return { end: today, start: addLocalDays(today, -89) };
-
-  return { end: today, start: `${today.slice(0, 8)}01` };
-}
-
 export default function OwnerRevenueScreen() {
   const colors = useColors();
   const { t } = useTranslation();
   const pull = useRefreshAll();
   const language = useLanguage();
   const { supabase } = useSupabaseSession();
-  const [period, setPeriod] = useState<Period>("month");
+  const [period, setPeriod] = useState<ReportPeriod>("month");
   const today = formatInstantInShopTime(new Date()).localDate;
-  const range = useMemo(() => rangeFor(period, today), [period, today]);
+  const range = useMemo(() => rangeForPeriod(period, today), [period, today]);
   const previous = useMemo(() => previousRange(range.start, range.end), [range]);
 
   const current = useQuery({ queryFn: () => getShopReport(supabase, range.start, range.end), queryKey: ["owner-report", range.start, range.end] });
@@ -197,18 +188,7 @@ export default function OwnerRevenueScreen() {
       <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("owner.revenue.title")}</Text>
-          <View className="w-full max-w-[420px] flex-row flex-wrap gap-2">
-            {(["week", "month", "quarter"] as const).map((key) => (
-              <Button
-                key={key}
-                label={t(`professional.reports.period${key === "week" ? "Week" : key === "month" ? "Month" : "Quarter"}`)}
-                onPress={() => setPeriod(key)}
-                size="sm"
-                testID={`revenue-period-${key}`}
-                variant={period === key ? "dark" : "outline"}
-              />
-            ))}
-          </View>
+          <PeriodButtons onChange={setPeriod} period={period} testPrefix="revenue" />
 
           <View className="w-full max-w-[420px] gap-3">
             {report ? <Button label={t("csv.export")} onPress={() => void exportCsv()} size="sm" testID="report-export" variant="outline" /> : null}

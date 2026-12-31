@@ -23,24 +23,15 @@ import { dailySeries, percentChange, previousRange, sumDays, topServices, weekda
 import { getMyProfessionalReport } from "../../src/features/reports/api";
 import { professionalReportCsv } from "../../src/features/reports/csv";
 import { useCsvLabels } from "../../src/features/reports/use-csv-labels";
+import { PeriodButtons, rangeForPeriod, type ReportPeriod } from "../../src/features/reports/PeriodControls";
 import { saveExportFile } from "../../src/features/account/export-file";
 import { errorMessage } from "../../src/i18n/errors";
 import { useLanguage } from "../../src/i18n/use-language";
 import { useColors } from "../../src/lib/design/theme/ThemeProvider";
-import { addLocalDays } from "../../src/lib/dates/calendar-strip-days";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { formatWeekdayShort } from "../../src/lib/i18n/format";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 import { useRefreshAll } from "../../src/lib/use-refresh";
-
-type Period = "month" | "quarter" | "week";
-
-function rangeFor(period: Period, today: string) {
-  if (period === "week") return { end: today, start: addLocalDays(today, -6) };
-  if (period === "quarter") return { end: today, start: addLocalDays(today, -89) };
-
-  return { end: today, start: `${today.slice(0, 8)}01` };
-}
 
 const WEEKDAY_REFERENCE = ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-01-06", "2024-01-07"]; // Monday to Sunday
 
@@ -50,9 +41,9 @@ export default function ProfessionalReportsScreen() {
   const pull = useRefreshAll();
   const language = useLanguage();
   const { profile, supabase } = useSupabaseSession();
-  const [period, setPeriod] = useState<Period>("month");
+  const [period, setPeriod] = useState<ReportPeriod>("month");
   const today = formatInstantInShopTime(new Date()).localDate;
-  const range = useMemo(() => rangeFor(period, today), [period, today]);
+  const range = useMemo(() => rangeForPeriod(period, today), [period, today]);
   const previous = useMemo(() => previousRange(range.start, range.end), [range]);
 
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
@@ -101,18 +92,7 @@ export default function ProfessionalReportsScreen() {
       <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("professional.reports.title")}</Text>
-          <View className="w-full max-w-[420px] flex-row flex-wrap gap-2">
-            {(["week", "month", "quarter"] as const).map((key) => (
-              <Button
-                key={key}
-                label={t(`professional.reports.period${key === "week" ? "Week" : key === "month" ? "Month" : "Quarter"}`)}
-                onPress={() => setPeriod(key)}
-                size="sm"
-                testID={`earnings-period-${key}`}
-                variant={period === key ? "dark" : "outline"}
-              />
-            ))}
-          </View>
+          <PeriodButtons onChange={setPeriod} period={period} testPrefix="earnings" />
 
           <View className="w-full max-w-[420px] gap-3">
             {report ? <Button label={t("csv.export")} onPress={() => void exportCsv()} size="sm" testID="report-export" variant="outline" /> : null}
