@@ -94,7 +94,7 @@ function SellSteps({ choices, createCustomer, detailPath, findCustomersByName, e
   if (phase === "booking" && customer && chosen && (!preset || firstChoices.length > 0)) {
     return (
       <PackageBookingSteps
-        before={loading || error ? (
+        notice={loading || error ? (
           <>
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(error, t, t("owner.packages.sellError"))}</Text> : null}

@@ -113,6 +113,17 @@ describe("stepHistory (web Back inside a flow)", () => {
     expect(step).toBe(1);
   });
 
+  it("a router's back before any flow was opened leaves nothing behind", () => {
+    jest.useFakeTimers();
+    const web = browser();
+    let step = 2;
+
+    web.stepHistory.expectRouterBack();
+    web.stepHistory.register({ canPop: () => step > 1, pop: () => { step -= 1; } }).changed();
+    web.history.back();
+    expect(step).toBe(1);
+  });
+
   it("coming back with the browser's Back does not leave a Back that does nothing", () => {
     jest.useFakeTimers();
     const web = browser();

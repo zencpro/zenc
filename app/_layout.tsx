@@ -69,18 +69,15 @@ export function RootNavigator() {
         ownerSetupPending: setupPending,
         // Read before the profile loads too: right after login it is not there yet. Staff accounts clear it (below).
         pendingBookingHref:
-          !role || role === "customer"
-            ? shopStatus === "loading"
-              ? null
-              : readPendingBookingHref(Date.now(), shopStatus === "ready" ? shop?.id : null)
-            : null,
+          // Only on the business's own address: the bare one has no business to book at.
+          (!role || role === "customer") && shopStatus === "ready" && shop ? readPendingBookingHref(Date.now(), shop.id) : null,
         pendingLegal,
         profileRole: role,
         segments,
         session,
         sessionEnded,
       }),
-    [pendingLegal, role, segments, session, sessionEnded, setupPending, shop?.id, shopStatus],
+    [pendingLegal, role, segments, session, sessionEnded, setupPending, shop, shopStatus],
   );
 
   // Staff accounts ignore and clear any stored customer booking choice.

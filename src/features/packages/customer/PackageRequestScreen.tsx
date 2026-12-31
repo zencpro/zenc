@@ -40,7 +40,7 @@ export function PackageRequestScreen() {
   if (pkg && options.length > 0) {
     return (
       <PackageBookingSteps
-        before={failure ? <ErrorRetry message={errorMessage(failure, t, t("packages.customer.loadError"))} testID="package-request-retry" /> : undefined}
+        notice={failure ? <ErrorRetry message={errorMessage(failure, t, t("packages.customer.loadError"))} testID="package-request-retry" /> : undefined}
         bottomInset
         choices={options}
         confirmLabel={t("packages.customer.request")}

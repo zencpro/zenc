@@ -160,4 +160,18 @@ test.describe("booking resume from band sign-in", () => {
     expect(page.url()).not.toContain("minutos");
     await expect(active(page, "booking-notes-input")).toHaveValue("Chego 5 minutos antes");
   });
+
+  test("on a short phone the day step scrolls: its button is never behind the tab bar", async ({ page }) => {
+    await mockAuthAndRest(page);
+    await page.setViewportSize({ height: 568, width: 320 });
+    await page.goto(`/book/date?shopId=${shopId}&professionalId=${professionalId}&professionalServiceId=${professionalServiceId}`);
+    const button = page.getByTestId("book-date-continue");
+
+    await expect(button).toBeVisible();
+    await page.mouse.move(160, 300);
+    await page.mouse.wheel(0, 2000);
+    const tabBar = (await page.getByTestId("tab-home").boundingBox())!;
+
+    await expect.poll(async () => { const box = (await button.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(tabBar.y);
+  });
 });

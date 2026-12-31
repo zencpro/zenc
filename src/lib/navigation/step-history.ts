@@ -53,6 +53,7 @@ export const stepHistory = {
   // Call right before `router.back()` when the screen behind may be a flow: it is focused (and puts its sentinel) before the browser moves, so the
   // popstate that follows is the router's, not a Back pressed inside the flow. Forgotten soon, in case the router had nothing to move.
   expectRouterBack() {
+    if (!listening) return;
     forgetRouterBack();
     routerBack = setTimeout(() => { routerBack = null; }, 500);
   },

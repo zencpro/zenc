@@ -41,7 +41,7 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
                 testID="profile-avatar"
                 uri={profile.data?.avatarUrl}
               />
-              <Text accessibilityRole="header" className="pt-3 text-2xl font-display-bold text-ink">{name}</Text>
+              <Text accessibilityRole={showHeader ? undefined : "header"} className="pt-3 text-2xl font-display-bold text-ink">{name}</Text>
               <Text className="text-sm font-sans text-neutral-600">{session?.user.email}</Text>
             </View>
 

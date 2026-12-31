@@ -99,6 +99,14 @@ describe("BookReviewScreen visitor & slot-lost behaviour", () => {
     expect(view.getByTestId("records-found-notice")).toBeTruthy();
   });
 
+  it("never brings the notes written for another business", async () => {
+    savePendingBooking({ ...valid, notes: "For the other place", shopId: "99999999-9999-4999-8999-999999999999" });
+    const view = await show();
+
+    await waitFor(() => expect(mockSlots).toHaveBeenCalled());
+    expect(view.getByTestId("booking-notes-input").props.value).toBe("");
+  });
+
   it("redirects via router.replace to the time step with slotLost=1 when the slot disappeared", async () => {
     mockSlots.mockResolvedValue([]);
     await show();

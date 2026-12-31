@@ -41,7 +41,7 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
   if (detail.data && options.length > 0) {
     return (
       <PackageBookingSteps
-        before={failure || hints.length > 0 ? (
+        notice={failure || hints.length > 0 ? (
           <>
             {failure ? <ErrorRetry message={errorMessage(failure, t, t("packages.customer.loadError"))} testID="package-book-retry" /> : null}
             {hints}

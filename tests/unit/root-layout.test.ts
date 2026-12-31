@@ -169,6 +169,19 @@ describe("RootNavigator font gate", () => {
     expect(mockReplace).toHaveBeenCalledWith("/home");
   });
 
+  it("on the bare address nobody is sent into the booking of a business", async () => {
+    savePendingBooking({ professionalId: "22222222-2222-4222-8222-222222222222", shopId: "11111111-1111-4111-8111-111111111111", step: "service" });
+    jest.mocked(resolveAuthRedirect).mockClear().mockReturnValue(null as never);
+    mockShopState = { shop: null, status: "no-slug" };
+    mockedUseFonts.mockReturnValue([true, null] as never);
+    mockedUseSupabaseSession.mockReturnValue({
+      isLoading: false, profile: { role: "customer" } as never, refreshProfile: jest.fn(), session: { user: { id: "u1" } } as never, sessionEnded: false, supabase: {} as never,
+    });
+
+    await render(React.createElement(RootNavigator));
+    expect(jest.mocked(resolveAuthRedirect).mock.calls.at(-1)?.[0].pendingBookingHref).toBeNull();
+  });
+
   it("keeps the loading spinner without a band", async () => {
     mockedUseFonts.mockReturnValue([false, null] as never);
     mockedUseSupabaseSession.mockReturnValue({

@@ -68,6 +68,17 @@ describe("PackageBookScreen when a service has no professional", () => {
     expect(view.queryByTestId("package-book-unserved-sA")).toBeNull();
   });
 
+  it("puts the hint below the title, never between the band and it", async () => {
+    jest.mocked(getCustomerPackage).mockResolvedValue(detail([1, 1]));
+    const view = await renderScreen([corte]);
+
+    await waitFor(() => expect(view.getByTestId("package-book-unserved-sB")).toBeTruthy());
+    const page = JSON.stringify(view.toJSON());
+
+    expect(page.indexOf('"accessibilityRole":"header"')).toBeGreaterThan(-1);
+    expect(page.indexOf('"accessibilityRole":"header"')).toBeLessThan(page.indexOf("package-book-unserved-sB"));
+  });
+
   it("keeps the band and header visible on error", async () => {
     jest.mocked(getCustomerPackage).mockRejectedValueOnce(new Error("boom"));
     const view = await renderScreen([corte]);
