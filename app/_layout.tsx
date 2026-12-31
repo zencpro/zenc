@@ -19,11 +19,12 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { resolveAuthRedirect } from "../src/features/auth/session";
-import { clearPendingBooking, hasPendingBooking, readPendingBookingHref } from "../src/features/booking/pending-booking";
+import { hasPendingBooking, readPendingBookingHref } from "../src/features/booking/pending-booking";
 import { useSetupPending } from "../src/features/setup/use-setup-pending";
 import { usePendingLegal } from "../src/features/legal/use-pending-legal";
 import { clearInviteEntry, hasInviteEntry } from "../src/features/team/invite-entry";
 import { CurrentShopProvider, useCurrentShop } from "../src/features/shops/CurrentShopProvider";
+import { toWorkPlaceState, useMyWorkPlace } from "../src/features/shops/my-shop";
 import { NotificationsPromptGate } from "../src/features/notifications/NotificationsPromptGate";
 import { ShopGate } from "../src/features/shops/ShopGate";
 import { ShopThemeProvider } from "../src/features/shops/ShopThemeProvider";
@@ -45,11 +46,15 @@ export function RootNavigator() {
   );
   const segments = useSegments();
   const { isLoading, profile, session, sessionEnded } = useSupabaseSession();
-  const { shop, status: shopStatus } = useCurrentShop();
+  const { shop, slug, status: shopStatus } = useCurrentShop();
   const role = profile?.role ?? null;
+  const mine = useMyWorkPlace();
+  const staff = session !== null && (role === "owner" || role === "professional");
+  const workPlaceState = toWorkPlaceState(staff, mine);
+  const atOwnShop = Boolean(mine.data?.slug && slug && mine.data.slug === slug);
   const setupPending = useSetupPending();
-  // An owner accepts the business agreement in the setup checklist the first time; the gate asks for it only after opening.
-  const legal = usePendingLegal(!setupPending);
+  // An owner accepts the business agreement only at their own open business (D1); terms and privacy are asked everywhere.
+  const legal = usePendingLegal(atOwnShop && !setupPending);
   const pendingLegal = legal.pending.length > 0;
   const [fontsLoaded] = useFonts({
     Oswald_500Medium,
@@ -60,30 +65,28 @@ export function RootNavigator() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
-  const waitingForShop = shopStatus === "loading" && (!role || role === "customer") && hasPendingBooking();
+  const waitingForShop = shopStatus === "loading" && hasPendingBooking();
+  const waitingForWorkPlace = staff && workPlaceState === "loading";
   const redirect = useMemo(
     () =>
       resolveAuthRedirect({
         hasShop: shopStatus !== "no-slug",
         inviteEntry: hasInviteEntry(),
+        isOwnShop: atOwnShop,
         ownerSetupPending: setupPending,
-        // Read before the profile loads too: right after login it is not there yet. Staff accounts clear it (below).
+        // Read before the profile loads too: right after login it is not there yet.
         pendingBookingHref:
           // Only on the business's own address: the bare one has no business to book at.
-          (!role || role === "customer") && shopStatus === "ready" && shop ? readPendingBookingHref(Date.now(), shop.id) : null,
+          shopStatus === "ready" && shop ? readPendingBookingHref(Date.now(), shop.id) : null,
         pendingLegal,
         profileRole: role,
         segments,
         session,
         sessionEnded,
+        workPlaceError: workPlaceState === "error",
       }),
-    [pendingLegal, role, segments, session, sessionEnded, setupPending, shop, shopStatus],
+    [atOwnShop, pendingLegal, role, segments, session, sessionEnded, setupPending, shop, shopStatus, workPlaceState],
   );
-
-  // Staff accounts ignore and clear any stored customer booking choice.
-  useEffect(() => {
-    if (profile && profile.role !== "customer") clearPendingBooking();
-  }, [profile]);
 
   // Back on the invite screen: the intention is spent.
   useEffect(() => {
@@ -93,10 +96,11 @@ export function RootNavigator() {
   useEffect(() => {
     // While the consents are loading `pending` is empty: redirecting then would bounce a blocked user off /accept-terms.
     // While the shop is loading with a pending booking, wait so pending.shopId is checked against the loaded shop.
-    if (!isLoading && !legal.isLoading && !waitingForShop && redirect) {
+    // While the work place is loading for staff, wait so own-shop checks do not bounce them off the panel.
+    if (!isLoading && !legal.isLoading && !waitingForShop && !waitingForWorkPlace && redirect) {
       router.replace(redirect as never);
     }
-  }, [isLoading, legal.isLoading, redirect, router, waitingForShop]);
+  }, [isLoading, legal.isLoading, redirect, router, waitingForShop, waitingForWorkPlace]);
 
   if (isLoading || legal.isLoading || !fontsLoaded) {
     return (

@@ -7,6 +7,9 @@ const mockBack = jest.fn();
 let mockSegments: string[] = [];
 let mockParams: Record<string, string> = {};
 let mockCanGoBack = true;
+let mockRole: string | null = "customer";
+let mockShopSlug: string | null = "alfa";
+let mockMySlug: string | null = null;
 
 jest.mock("expo-router", () => ({
   useGlobalSearchParams: () => mockParams,
@@ -19,6 +22,15 @@ jest.mock("expo-router", () => ({
   }),
   useSegments: () => mockSegments,
 }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: mockRole ? { role: mockRole } : null }),
+}));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
+  useOptionalCurrentShop: () => ({ slug: mockShopSlug, status: mockShopSlug ? "ready" : "no-slug" }),
+}));
+jest.mock("../../src/features/shops/my-shop", () => ({
+  useMyWorkPlace: () => ({ data: mockMySlug ? { slug: mockMySlug } : null }),
+}));
 
 import { useBack } from "../../src/lib/navigation/use-back";
 
@@ -28,6 +40,9 @@ describe("useBack", () => {
     mockSegments = [];
     mockParams = {};
     mockCanGoBack = true;
+    mockRole = "customer";
+    mockShopSlug = "alfa";
+    mockMySlug = null;
   });
 
   it("uses dismissTo for (auth) screens so only one login stays in history", async () => {
@@ -59,5 +74,55 @@ describe("useBack", () => {
 
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(mockDismissTo).not.toHaveBeenCalled();
+  });
+
+  it("sends owner on own /business back to /settings (D2)", async () => {
+    mockRole = "owner";
+    mockMySlug = "alfa";
+    mockShopSlug = "alfa";
+    mockSegments = ["(customer)", "business"];
+    const { result } = await renderHook(() => useBack());
+
+    result.current();
+
+    expect(mockNavigate).toHaveBeenCalledWith("/settings");
+    expect(mockDismissTo).not.toHaveBeenCalled();
+  });
+
+  it("sends professional on own /business back to /my-profile (D2)", async () => {
+    mockRole = "professional";
+    mockMySlug = "alfa";
+    mockShopSlug = "alfa";
+    mockSegments = ["(customer)", "business"];
+    const { result } = await renderHook(() => useBack());
+
+    result.current();
+
+    expect(mockNavigate).toHaveBeenCalledWith("/my-profile");
+    expect(mockDismissTo).not.toHaveBeenCalled();
+  });
+
+  it("sends staff on own customer tab back to their panel", async () => {
+    mockRole = "owner";
+    mockMySlug = "alfa";
+    mockShopSlug = "alfa";
+    mockSegments = ["(customer)", "(tabs)", "home"];
+    const { result } = await renderHook(() => useBack());
+
+    result.current();
+
+    expect(mockNavigate).toHaveBeenCalledWith("/agenda");
+  });
+
+  it("keeps /business returning to /home on another business", async () => {
+    mockRole = "owner";
+    mockMySlug = "alfa";
+    mockShopSlug = "beta";
+    mockSegments = ["(customer)", "business"];
+    const { result } = await renderHook(() => useBack());
+
+    result.current();
+
+    expect(mockDismissTo).toHaveBeenCalledWith("/home");
   });
 });

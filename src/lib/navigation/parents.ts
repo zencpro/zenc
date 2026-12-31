@@ -144,11 +144,24 @@ export function routePattern(segments: string[]) {
 }
 
 const HUB_ME_ROOTS = new Set(["/me/account", "/me/security", "/me/settings", "/me/privacy", "/me/about", "/me/recurrence", "/me/packages"]);
+const CUSTOMER_TAB_ROOTS = new Set(["/home", "/appointments", "/profile", "/book"]);
 
-export function parentOf(pattern: string, params: RouteParams = {}, options: { hasShop?: boolean } = {}): string | null {
+export type ParentOptions = {
+  hasShop?: boolean;
+  // Set only when signed-in staff view their own shop's customer side.
+  ownPanel?: "/agenda" | "/my-agenda" | null;
+};
+
+export function parentOf(pattern: string, params: RouteParams = {}, options: ParentOptions = {}): string | null {
   if (options.hasShop === false) {
     if (pattern === "/me") return "/";
     if (HUB_ME_ROOTS.has(pattern)) return "/me";
+  }
+
+  if (options.ownPanel) {
+    // Ruling D2: viewing the own business always returns to the tab where the row lives.
+    if (pattern === "/business") return options.ownPanel === "/agenda" ? "/settings" : "/my-profile";
+    if (CUSTOMER_TAB_ROOTS.has(pattern)) return options.ownPanel;
   }
 
   const parent = ROUTE_PARENTS[pattern];

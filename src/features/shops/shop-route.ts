@@ -9,9 +9,9 @@ export type ShopRoute =
   | { kind: "error" }
   | { kind: "bare" }
   | { kind: "coming-soon" }
-  | { kind: "redirect"; slug: string };
+  | { kind: "redirect"; preservePath?: boolean; slug: string };
 
-type Input = {
+export type ResolveShopRouteInput = {
   // Only the web can move to another address; native (Expo Go, development) has no subdomains.
   canRedirect: boolean;
   currentSlug: string | null;
@@ -22,21 +22,36 @@ type Input = {
   shopReady?: boolean;
   signedIn: boolean;
   status: CurrentShopStatus;
+  // True when pathname is inside (owner) or (professional).
+  workPath?: boolean;
+  // True when get_my_work_place failed (offline): never kick staff out of their panel.
+  workPlaceError?: boolean;
 };
 
-// Which page a visitor may see on this host. Staff always belong to their own shop's subdomain; customers to the shop in the host.
-export function resolveShopRoute({ canRedirect, currentSlug, mySlug, role, shopReady, signedIn, status }: Input): ShopRoute {
+// Which page a visitor may see on this host. Only work paths redirect staff to their own shop's address;
+// the hub and other businesses open the customer screens for everyone.
+export function resolveShopRoute({
+  canRedirect,
+  currentSlug,
+  mySlug,
+  role,
+  shopReady,
+  signedIn,
+  status,
+  workPath = false,
+  workPlaceError = false,
+}: ResolveShopRouteInput): ShopRoute {
   const staff = signedIn && (role === "owner" || role === "professional");
 
-  if (staff && mySlug === undefined) return { kind: "wait" };
-  if (canRedirect && staff && mySlug && mySlug !== currentSlug) return { kind: "redirect", slug: mySlug };
+  if (staff && mySlug === undefined && !workPlaceError) return { kind: "wait" };
+  if (canRedirect && staff && mySlug && workPath && currentSlug !== mySlug) return { kind: "redirect", preservePath: true, slug: mySlug };
   if (status === "loading") return { kind: "wait" };
-  if (status === "no-slug") return staff ? { kind: "bare" } : { kind: "app" };
+  if (status === "no-slug") return canRedirect ? { kind: "app" } : staff ? { kind: "bare" } : { kind: "app" };
   if (status === "not-found") return { kind: "not-found" };
   if (status === "error") return { kind: "error" };
 
   // A closed shop shows "Em breve" to everyone except its own staff (they are setting it up).
-  if (shopReady === false && !(staff && mySlug === currentSlug)) return { kind: "coming-soon" };
+  if (shopReady === false && !(staff && (mySlug === currentSlug || workPlaceError))) return { kind: "coming-soon" };
 
   return { kind: "app" };
 }
