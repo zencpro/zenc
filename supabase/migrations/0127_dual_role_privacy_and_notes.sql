@@ -335,6 +335,8 @@ begin
   where c.shop_id = caller_shop
     and c.active
     and c.anonymized_at is null
+    -- Hide the caller's own customer record from staff search (0.9).
+    and c.user_id is distinct from auth.uid()
     and lower(extensions.unaccent(regexp_replace(btrim(c.full_name), '\s+', ' ', 'g'))) = needle
   order by c.created_at desc, c.id
   limit 5;
@@ -367,6 +369,8 @@ begin
   ) seen on true
   where c.shop_id = me.shop_id
     and c.active
+    -- Hide the caller's own customer record from staff search (0.9).
+    and c.user_id is distinct from auth.uid()
     and (seen.last_at is not null or c.created_by_professional_id = me.id)
     and (
       needle = ''

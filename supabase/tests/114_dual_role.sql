@@ -727,5 +727,51 @@ select pg_temp.as_user(pg_temp.u(1));
 select throws_ok($$ select public.prepare_account_deletion() $$, '42501', 'FORBIDDEN', 'owner deletion is still blocked');
 reset role;
 
+-- 19. The phone rules for staff who type a customer do not stand in the way of staff who ARE the customer.
+select pg_temp.signup(8, 'Owner C', '11911400008'), pg_temp.signup(9, 'Pro C', '11911400009');
+update public.profiles set role = 'owner' where user_id = pg_temp.u(8);
+update public.profiles set role = 'professional' where user_id = pg_temp.u(9);
+insert into public.shops (id, name, slug, owner_user_id, timezone, setup_completed_at) values
+  (pg_temp.id(1, 3), 'Shop C', 't114-c', pg_temp.u(8), 'America/Sao_Paulo', now());
+insert into public.professionals (id, shop_id, user_id, name, active) values
+  (pg_temp.id(2, 8), pg_temp.id(1, 3), pg_temp.u(8), 'Owner C', true), (pg_temp.id(2, 9), pg_temp.id(1, 3), pg_temp.u(9), 'Pro C', true);
+insert into public.services (id, shop_id, name, duration_minutes, price_cents) values (pg_temp.id(3, 9), pg_temp.id(1, 3), 'Cut', 30, 5000);
+delete from public.professional_services where shop_id = pg_temp.id(1, 3);
+insert into public.professional_services (id, shop_id, professional_id, service_id) values (pg_temp.id(4, 9), pg_temp.id(1, 3), pg_temp.id(2, 8), pg_temp.id(3, 9));
+insert into public.customers (id, shop_id, full_name, phone) values (pg_temp.id(5, 19), pg_temp.id(1, 3), 'Nick', '11911400008');
+
+select pg_temp.as_user(pg_temp.u(8));
+select lives_ok($$ select public.ensure_my_customer(pg_temp.id(1, 3)) $$, 'an owner whose number is on another record can still be a customer of the own business');
+reset role;
+select is((select phone from public.customers where shop_id = pg_temp.id(1, 3) and user_id = pg_temp.u(8)), null, 'the number stays with the record that had it, as for any customer');
+update auth.users set email_confirmed_at = null where id = pg_temp.u(9);
+select pg_temp.as_user(pg_temp.u(9));
+select lives_ok($$ select public.ensure_my_customer(pg_temp.id(1, 3)) $$, 'staff with an e-mail not confirmed can be a customer of the own business');
+select lives_ok($$ select public.update_my_profile('Pro C', '11911400019') $$, 'and can change their number');
+reset role;
+update auth.users set email_confirmed_at = now() where id = pg_temp.u(9);
+
+insert into public.customer_links (shop_id, customer_id, user_id, matched_by, checked, typed_name, typed_phone)
+select shop_id, id, pg_temp.u(9), 'phone', false, 'Someone', '11911400029' from public.customers where shop_id = pg_temp.id(1, 3) and user_id = pg_temp.u(9);
+insert into public.appointments (id, shop_id, professional_id, customer_id, professional_service_id, service_id, starts_at, ends_at, occupied_until, status, source,
+  service_name_snapshot, service_duration_minutes_snapshot, service_price_cents_snapshot, professional_buffer_minutes_snapshot)
+select pg_temp.id(6, 20 + n), pg_temp.id(1, 3), pg_temp.id(2, 8), c.id, pg_temp.id(4, 9), pg_temp.id(3, 9), pg_temp.local_ts(8 + n, 10, 0), pg_temp.local_ts(8 + n, 10, 30),
+  pg_temp.local_ts(8 + n, 10, 30), 'confirmed', case n when 1 then 'customer' else 'owner' end::public.appointment_source, 'Cut', 30, 5000, 0
+from public.customers c, generate_series(1, 2) n where c.shop_id = pg_temp.id(1, 3) and c.user_id = pg_temp.u(9);
+select pg_temp.as_user(pg_temp.u(9));
+select lives_ok($$ select public.refuse_item(pg_temp.id(6, 22)) $$, 'staff can say that a booking of the own business is not theirs');
+reset role;
+select is((select c.user_id from public.appointments a join public.customers c on c.id = a.customer_id where a.id = pg_temp.id(6, 22)), null, 'the refused booking left their record');
+select is(coalesce(current_setting('zenc.self_customer', true), ''), '', 'the mark does not stay on');
+
+select pg_temp.as_user(pg_temp.u(8));
+select throws_ok($$ insert into public.customers (shop_id, full_name, phone) values (pg_temp.id(1, 3), 'Typed', '11911400008') $$, 'P0071', null, 'staff who type a number in use are still refused');
+select is((select count(*)::int from public.find_customers_by_name('Owner C')), 0, 'the search by name does not return the person who searches');
+reset role;
+update public.customers set created_by_professional_id = pg_temp.id(2, 9) where shop_id = pg_temp.id(1, 3) and user_id = pg_temp.u(9);
+select pg_temp.as_user(pg_temp.u(9));
+select is((select count(*)::int from public.professional_search_customers('Pro C')), 0, 'nor does the search of the professional');
+reset role;
+
 select * from finish();
 rollback;

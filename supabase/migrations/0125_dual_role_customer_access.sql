@@ -306,7 +306,11 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('phone:' || new.shop_id || ':' || n, 0));
 
   -- Own business check: staff writes refuse with P0071; non-staff writes drop the conflicting phone and log phone_conflict.
-  is_staff := public.is_shop_owner(new.shop_id) or public.is_shop_professional(new.shop_id);
+  -- Who works here and writes their OWN record (or refuses one) is a customer: the number is dropped, not refused (0.6).
+  is_staff := (public.is_shop_owner(new.shop_id) or public.is_shop_professional(new.shop_id))
+    and new.user_id is distinct from auth.uid()
+    and not (tg_op = 'UPDATE' and old.user_id is not distinct from auth.uid())
+    and coalesce(current_setting('zenc.self_customer', true), '') <> '1';
   select c.full_name into existing_name
   from public.customers c
   where c.shop_id = new.shop_id
@@ -423,7 +427,10 @@ begin
     update public.customer_packages set hidden_from_customer = false where customer_id = rec.id;
   else
     perform public.drop_notices(actor, appointment_ids, array[disputed]);
+    -- The record goes back to the business as it typed it; the person refusing may work there (0.6).
+    perform set_config('zenc.self_customer', '1', true);
     insert into public.customers (shop_id, full_name, phone) values (rec.shop_id, link.typed_name, link.typed_phone) returning id into other;
+    perform set_config('zenc.self_customer', '', true);
     update public.recurrence_series set customer_id = other where id = series and customer_id = rec.id;
     update public.customer_packages set customer_id = other where id = disputed;
     update public.appointments set customer_id = other where id = any(appointment_ids);
