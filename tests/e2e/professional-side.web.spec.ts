@@ -125,14 +125,16 @@ test("a professional closes a past appointment from the awaiting-closure section
   expect(statusPayload).toEqual({ appointment_id: "appt-old", new_status: "no_show" });
 });
 
-test("a professional cannot open the owner or customer areas", async ({ page }) => {
+test("a professional cannot open the owner's area, and opens the customer's", async ({ page }) => {
   await signIn(page, professionalUserId);
   await mockProfessionalRest(page);
 
   await page.goto("/agenda");
   await expect(page).toHaveURL(/\/my-agenda/);
   await page.goto("/home");
-  await expect(page).toHaveURL(/\/my-agenda/);
+  await expect(page).toHaveURL(/\/home/);
+  await expect(page.getByTestId("tab-home")).toBeVisible();
+  await expect(page.getByTestId("tab-clients")).toHaveCount(0);
 });
 
 test("an owner invites a professional and sets a chair-rental compensation", async ({ page }) => {

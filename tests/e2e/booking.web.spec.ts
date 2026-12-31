@@ -207,7 +207,7 @@ test("the business gets the customer's record only when the booking is confirmed
   expect(ensured).toBe(1);
 });
 
-test("an owner is redirected away from the customer booking flow", async ({ page }) => {
+test("an owner of the business can book there as a customer", async ({ page }) => {
   await page.addInitScript(({ userId }) => {
     const now = Math.floor(Date.now() / 1000);
     const header = btoa(JSON.stringify({ alg: "none" })).replace(/=+$/, "");
@@ -228,10 +228,12 @@ test("an owner is redirected away from the customer booking flow", async ({ page
   });
 
   await page.goto("/book");
-  await expect(page).toHaveURL(/\/agenda/);
-  await expect(page.getByTestId("tab-manage")).toBeVisible();
+  await expect(page).toHaveURL(/\/book\/professional/);
+  // The customer's tabs, not the panel's.
+  await expect(page.getByTestId("tab-book")).toBeVisible();
+  await expect(page.getByTestId("tab-manage")).toHaveCount(0);
   await page.goto("/home");
-  await expect(page).toHaveURL(/\/agenda/);
+  await expect(page).toHaveURL(/\/home/);
 });
 
 test("the step indicator marks the current step and completed steps lead back", async ({ page }) => {

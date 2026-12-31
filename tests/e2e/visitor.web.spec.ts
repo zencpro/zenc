@@ -34,7 +34,7 @@ function mockPublicRest(page: Page, options?: { authedCalls?: string[]; onBook?:
     if (path.endsWith("/shop_hours")) return json(route, [{ end_time: "18:00:00", start_time: "09:00:00", weekday: 1 }]);
     if (path.endsWith("/services")) return json(route, [{ active: true, archived_at: null, description: null, duration_minutes: 30, id: SERVICE_ID, is_standard: false, name: "Browser Cut", price_cents: 4000, price_on_request: false, shop_id: SHOP_ID }]);
     if (path.endsWith("/professionals")) return json(route, [{ active: true, archived_at: null, avatar_url: null, id: PRO_ID, name: "Browser Pro", shop_id: SHOP_ID }]);
-    if (path.endsWith("/professional_services")) return json(route, [{ duration_override_minutes: null, id: PS_ID, price_override_cents: null, professional_id: PRO_ID, service_id: SERVICE_ID, services: { duration_minutes: 30, name: "Browser Cut", price_cents: 4000, price_on_request: false } }]);
+    if (path.endsWith("/professional_services")) return json(route, [{ active: true, duration_override_minutes: null, id: PS_ID, price_override_cents: null, professional_id: PRO_ID, service_id: SERVICE_ID, professionals: { active: true, archived_at: null }, services: { active: true, duration_minutes: 30, name: "Browser Cut", price_cents: 4000, price_on_request: false } }]);
     if (path.endsWith("/service_categories")) return json(route, []);
     if (path.endsWith("/rpc/list_unavailable_dates")) return json(route, []);
     if (path.endsWith("/rpc/get_available_slots")) return json(route, options?.slotAvailable === false ? [] : [SLOT]);
