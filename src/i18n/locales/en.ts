@@ -1378,6 +1378,7 @@ export const en = {
     datePickerLabel: "Agenda date",
   },
   loadFailed: {
+    several: "Unable to load everything on this screen.",
     payouts: "Unable to load the payouts.",
     payoutHistory: "Unable to load the payout history.",
     rentPayments: "Unable to load the rent payments.",

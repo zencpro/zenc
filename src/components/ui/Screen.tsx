@@ -1,7 +1,10 @@
+import { useState } from "react";
 import type { PropsWithChildren } from "react";
 import { StyleSheet, View } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { createScreenErrors, ScreenErrorsContext } from "../../lib/screen-errors";
 
 export type ScreenEdge = "top" | "bottom" | "left" | "right";
 
@@ -26,6 +29,7 @@ function basePadding(style: ViewStyle, side: "Top" | "Bottom" | "Left" | "Right"
 // caller already set, and a plain View keeps NativeWind className support.
 export function Screen({ edges = ALL_EDGES, className, style, children, testID }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const [errors] = useState(createScreenErrors);
   const flat = StyleSheet.flatten(style) ?? {};
   const inset: ViewStyle = {
     ...(edges.includes("top") ? { paddingTop: basePadding(flat, "Top") + insets.top } : {}),
@@ -36,7 +40,7 @@ export function Screen({ edges = ALL_EDGES, className, style, children, testID }
 
   return (
     <View className={className} style={[style, inset]} testID={testID}>
-      {children}
+      <ScreenErrorsContext.Provider value={errors}>{children}</ScreenErrorsContext.Provider>
     </View>
   );
 }

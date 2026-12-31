@@ -1377,6 +1377,7 @@ export const es: DeepStringRecord<typeof en> = {
     datePickerLabel: "Fecha de la agenda",
   },
   loadFailed: {
+    several: "No se pudo cargar todo en esta pantalla.",
     payouts: "No se pudieron cargar los pagos.",
     payoutHistory: "No se pudo cargar el historial de pagos.",
     rentPayments: "No se pudieron cargar los pagos de alquiler.",

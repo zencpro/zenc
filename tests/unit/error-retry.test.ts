@@ -2,9 +2,12 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
+import { Screen } from "../../src/components/ui/Screen";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import i18n from "../../src/i18n";
 import { useRefresh } from "../../src/lib/use-refresh";
+
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 
 describe("ErrorRetry", () => {
   beforeAll(async () => i18n.changeLanguage("en"));
@@ -66,6 +69,25 @@ describe("ErrorRetry", () => {
     expect(view.queryByText("Boom")).toBeNull();
     await act(async () => finish());
     expect(view.getByText("Boom")).toBeTruthy();
+    client.clear();
+  });
+
+  it("several failures on a screen: one card that speaks for all, and one tap asks for everything", async () => {
+    const answers = [jest.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue("a"), jest.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue("b")];
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+    function Part({ index }: { index: number }) {
+      const part = useQuery({ queryFn: answers[index], queryKey: ["part", index] });
+
+      return part.error ? React.createElement(ErrorRetry, { message: `Part ${index}`, onRetry: () => void part.refetch() }) : null;
+    }
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(Screen, null, React.createElement(Part, { index: 0 }), React.createElement(Part, { index: 1 }))));
+
+    await waitFor(() => expect(view.getAllByRole("button")).toHaveLength(1));
+    await waitFor(() => expect(view.getByText("Unable to load everything on this screen.")).toBeTruthy());
+    await fireEvent.press(view.getByRole("button"));
+    await waitFor(() => expect(view.queryByRole("button")).toBeNull());
+    expect(answers[0]).toHaveBeenCalledTimes(2);
+    expect(answers[1]).toHaveBeenCalledTimes(2);
     client.clear();
   });
 

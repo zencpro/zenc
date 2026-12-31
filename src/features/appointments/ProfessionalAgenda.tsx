@@ -263,19 +263,17 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
               />
             </View>
           ) : null}
-          {!profileError && (pending.length > 0 || pendingAgenda.error) ? (
+          {!profileError && pendingAgenda.error ? (
+            <View className="w-full max-w-[420px]">
+              <ErrorRetry message={errorMessage(pendingAgenda.error, t, t("professional.agenda.loadError"))} testID="professional-pending-retry" />
+            </View>
+          ) : null}
+          {!profileError && pending.length > 0 ? (
             <View className="w-full max-w-[420px] gap-3" testID="professional-pending-closure">
               <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
                 {t("professional.agenda.pendingTitle")}
               </Text>
-              {pending.length > 0 ? <Text className="text-sm font-sans text-neutral-600">{t("professional.agenda.pendingHint")}</Text> : null}
-              {pendingAgenda.error ? (
-                <ErrorRetry
-                  message={errorMessage(pendingAgenda.error, t, t("professional.agenda.loadError"))}
-                  onRetry={() => void pendingAgenda.refetch()}
-                  testID="professional-pending-retry"
-                />
-              ) : null}
+              <Text className="text-sm font-sans text-neutral-600">{t("professional.agenda.pendingHint")}</Text>
               {pending.map((appointment) => renderAppointment(appointment, true))}
             </View>
           ) : null}
