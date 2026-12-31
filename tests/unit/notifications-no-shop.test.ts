@@ -8,7 +8,13 @@ let mockStatus = "not-found";
 const mockListNotifications = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: () => undefined,
+  useGlobalSearchParams: () => ({}),
+  useLocalSearchParams: () => ({}),
+  usePathname: () => "/owner-notifications",
+  useRouter: () => ({ push: jest.fn() }),
+}));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({ profile: { role: mockRole, userId: "u1" }, session: { user: { id: "u1" } }, supabase: {} }),

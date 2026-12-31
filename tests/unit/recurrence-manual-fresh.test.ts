@@ -13,7 +13,9 @@ jest.mock("expo-router", () => ({
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]);
   },
+  useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
+  usePathname: () => "/recurrence-manual",
   useRouter: () => ({ navigate: (...args: unknown[]) => mockNavigate(...args) }),
 }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));

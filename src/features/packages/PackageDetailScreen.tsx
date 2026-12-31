@@ -4,12 +4,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { EmptyState } from "../../components/domain/EmptyState";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Toast } from "../../components/domain/Toast";
-import { Screen } from "../../components/ui/Screen";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { invalidateAgendaEffects } from "../appointments/agenda-query-keys";
 import { endPackage, getCustomerPackage, setPackagePaid } from "./api";
@@ -49,11 +49,11 @@ export function PackageDetailScreen({ bookPath, role }: { bookPath: string; role
   const confirmEnd = useConfirmation<{ customerId: string; id: string }>(end.isPending);
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.detailTitle")} />
+            <ScreenHeader title={t("owner.packages.detailTitle")} />
             {detail.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {detail.error ? <EmptyState title={errorMessage(detail.error, t, t("owner.packages.notFound"))} /> : null}
             {detail.data ? (
@@ -80,6 +80,6 @@ export function PackageDetailScreen({ bookPath, role }: { bookPath: string; role
         title={t("owner.packages.endTitle")}
         visible={confirmEnd.target !== null}
       />
-    </Screen>
+    </BandScreen>
   );
 }

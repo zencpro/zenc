@@ -9,13 +9,23 @@ const mockReplace = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => ({ packageId: "p1" }), useRouter: () => ({ replace: mockReplace }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: jest.fn(),
+  useGlobalSearchParams: () => ({}),
+  useLocalSearchParams: () => ({ packageId: "p1" }),
+  usePathname: () => "/me/package-request",
+  useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
+}));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) } }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 // The record is created right before the request (covered in zenc-screens-more).
 jest.mock("../../src/features/account/use-book-as-customer", () => ({ useBookAsCustomer: () => (action: (id: string) => unknown) => action("c1") }));
 jest.mock("../../src/features/packages/api", () => ({ requestPackage: jest.fn() }));
-jest.mock("../../src/features/packages/customer/use-my-packages", () => ({ useActivePackages: () => ({ data: [{ id: "p1", items: [{ serviceId: "sA" }], name: "Noiva", priceCents: 100 }], error: null, isLoading: false }) }));
+const mockActivePackages = jest.fn(() => ({ data: [{ id: "p1", items: [{ serviceId: "sA" }], name: "Noiva", priceCents: 100 }], error: null as Error | null, isLoading: false }));
+jest.mock("../../src/features/packages/customer/use-my-packages", () => ({ useActivePackages: () => mockActivePackages() }));
 jest.mock("../../src/features/packages/customer/use-customer-booking-choices", () => ({ useCustomerBookingChoices: () => ({ data: [{ professionalId: "b1", professionalName: "Ana", professionalServiceId: "ps1", serviceId: "sA", serviceName: "Corte" }], error: null, isLoading: false }) }));
 jest.mock("../../src/features/packages/BookingSteps", () => ({
   PackageBookingSteps: ({ onConfirm }: { onConfirm: (booking: unknown) => Promise<void> }) =>
@@ -43,5 +53,16 @@ describe("requesting a package", () => {
 
     await waitFor(() => expect(requestPackage).toHaveBeenCalled());
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("keeps the band and header visible on error", async () => {
+    mockActivePackages.mockReturnValueOnce({ data: undefined as never, error: new Error("boom"), isLoading: false });
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(PackageRequestScreen)));
+
+    expect(view.getByTestId("package-request-retry")).toBeTruthy();
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("back")).toBeTruthy();
+    expect(view.getByRole("header")).toBeTruthy();
   });
 });

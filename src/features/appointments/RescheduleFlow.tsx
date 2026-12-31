@@ -6,12 +6,12 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { StepBar } from "../../components/domain/StepBar";
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { Screen } from "../../components/ui/Screen";
 import type { ScreenEdge } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
@@ -112,11 +112,11 @@ export function RescheduleFlow({ edges = ["top", "bottom", "left", "right"], exc
   ];
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={edges}>
+    <BandScreen bottomInset={edges.includes("bottom")} left="back" onBack={goBack}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center gap-4 p-5">
           <View className="w-full max-w-[420px]">
-            <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={title} />
+            <ScreenHeader title={title} />
           </View>
           <StepBar
             canSelect={(key) => trail.includes(key as Step)}
@@ -176,6 +176,6 @@ export function RescheduleFlow({ edges = ["top", "bottom", "left", "right"], exc
           <Toast message={error ?? ""} onDismiss={() => setError(null)} variant="error" visible={error !== null} />
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

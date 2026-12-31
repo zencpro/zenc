@@ -17,11 +17,16 @@ jest.mock("expo-router", () => ({
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("react").useEffect(callback, [callback]);
   },
+  useGlobalSearchParams: () => ({}),
   useLocalSearchParams: () => ({}),
+  usePathname: () => "/appointment-form",
   useRouter: () => ({ navigate: jest.fn(), push: jest.fn(), replace: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBackToParent }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "owner", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) } }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop-1", error: null, isLoading: false }) }));
 jest.mock("../../src/features/professionals/api", () => ({ listOwnerProfessionals: jest.fn().mockResolvedValue([{ active: true, id: "p1", name: "Bruno" }]) }));
 jest.mock("../../src/features/customers/api", () => ({ listOwnerCustomers: jest.fn().mockResolvedValue([{ active: true, email: null, fullName: "Ana Customer", id: "c1" }]) }));
@@ -67,6 +72,8 @@ describe("Android's hardware Back in the stepped flows", () => {
     const onExit = jest.fn();
     const view = await render(wrap(React.createElement(ManualRecurrenceFlow, { createCustomer: jest.fn(), shopId: "shop1", onCreated: jest.fn(), onExit, professionals: [{ avatarUrl: null, id: "p1", name: "Bruno" }], today: "2099-12-01" })));
 
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("back")).toBeTruthy();
     expect(back.press()).toBe(false);
     await fireEvent.press(await view.findByText("Ana Customer"));
     await waitFor(() => expect(view.getByText(/Monthly cut/)).toBeTruthy());

@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { RadioBlock } from "../../components/domain/RadioBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { StepBar } from "../../components/domain/StepBar";
@@ -30,7 +33,9 @@ export type PackageBooking = { notes: string; override: boolean; professionalSer
 // service > professional > date > time > review. `choices` are the professional services that can be booked; `summary` rows (customer, package...)
 // come first in the review. A failed `onConfirm` (the time may have been taken) returns to the times and shows why at the top, where it is seen
 // without scrolling, until another time is chosen.
-export function PackageBookingSteps({ choices, confirmLabel, errorFallback, initialServiceId, leading = [], onConfirm, onExit, onLeadingSelect, presetStartsAt, reviewNote, reviewTitle, staff = false, summary = [], testIDPrefix }: {
+export function PackageBookingSteps({ before, bottomInset = false, choices, confirmLabel, errorFallback, initialServiceId, leading = [], onConfirm, onExit, onLeadingSelect, presetStartsAt, reviewNote, reviewTitle, signIn = true, staff = false, summary = [], testIDPrefix }: {
+  before?: ReactNode;
+  bottomInset?: boolean;
   choices: BookingChoice[];
   confirmLabel: string;
   errorFallback: string;
@@ -45,6 +50,7 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
   presetStartsAt?: string;
   reviewNote?: string;
   reviewTitle?: string;
+  signIn?: boolean;
   // The owner's and the professional's flows: any day, occupied and off-hours times with a confirmation (never the customer's).
   staff?: boolean;
   summary?: Array<[string, string]>;
@@ -105,8 +111,12 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
   };
 
   return (
-    <>
-      <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={step === "review" && reviewTitle ? reviewTitle : t(`owner.packages.sellTitles.${step}`)} />
+    <BandScreen bottomInset={bottomInset} left="back" onBack={goBack} signIn={signIn}>
+      <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
+        <View className="items-center p-5">
+          <View className="w-full max-w-[420px] gap-4">
+            {before}
+            <ScreenHeader title={step === "review" && reviewTitle ? reviewTitle : t(`owner.packages.sellTitles.${step}`)} />
       <StepBar
         canSelect={(key) => (leading.includes(key as SellStep) ? Boolean(onLeadingSelect) : trail.includes(key as Step))}
         currentKey={step}
@@ -190,6 +200,9 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
         reasons={needsConfirmation ?? []}
         visible={needsConfirmation !== null}
       />
-    </>
+          </View>
+        </View>
+      </KeyboardAwareScrollView>
+    </BandScreen>
   );
 }

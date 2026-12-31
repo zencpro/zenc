@@ -3,10 +3,10 @@ import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { BandScreen } from "../../../components/domain/BandScreen";
 import { EmptyState } from "../../../components/domain/EmptyState";
 import { ScreenHeader } from "../../../components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../components/domain/SkeletonLoader";
-import { Screen } from "../../../components/ui/Screen";
 import { RefreshableScrollView } from "../../../components/ui/RefreshableScrollView";
 import { errorMessage } from "../../../i18n/errors";
 import { RefuseItem } from "../../account/RefuseItem";
@@ -36,11 +36,11 @@ export function CustomerPackageScreen() {
   const bookingOff = offHere && (!business || business === current);
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen bottomInset left="back" onBack={back} signIn={false}>
       <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.package")} />
+            <ScreenHeader title={t("packages.customer.package")} />
             {detail.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {detail.error ? <EmptyState title={errorMessage(detail.error, t, t("owner.packages.notFound"))} /> : null}
             {bookingOff && detail.data?.status === "active" ? <SelfBookingOffNotice /> : null}
@@ -51,6 +51,6 @@ export function CustomerPackageScreen() {
           </View>
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </BandScreen>
   );
 }
