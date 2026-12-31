@@ -44,6 +44,7 @@ jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
 jest.mock("../../src/features/shops/use-shop-info", () => ({ useShopInfo: () => mockShopInfo }));
 jest.mock("../../src/features/shops/open-on-business", () => ({ useOpenOnBusiness: () => mockOpenOnBusiness }));
 jest.mock("../../src/features/booking/use-booking-shop-id", () => ({ useBookingShopId: () => "shop1" }));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 jest.mock("../../src/components/ui/RefreshableScrollView", () => {
   const { Pressable, View } = jest.requireActual("react-native");
 

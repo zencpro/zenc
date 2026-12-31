@@ -6,9 +6,9 @@ import { ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "../../src/components/domain/Avatar";
 import { MenuBlock } from "../../src/components/domain/MenuBlock";
+import { TabScreen } from "../../src/components/domain/TabScreen";
 import { Toast } from "../../src/components/domain/Toast";
 import { Card } from "../../src/components/ui/Card";
-import { Screen } from "../../src/components/ui/Screen";
 import { Toggle } from "../../src/components/ui/Toggle";
 import { useMyProfile } from "../../src/features/account/use-my-profile";
 import { useOwnerAsProfessional } from "../../src/features/professionals/owner/use-owner-as-professional";
@@ -30,7 +30,7 @@ export default function OwnerSettingsScreen() {
   const name = profile.data?.nickname || profile.data?.fullName || sessionProfile?.fullName || t("owner.settings.ownerFallback");
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <TabScreen>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-6">
@@ -82,6 +82,6 @@ export default function OwnerSettingsScreen() {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </TabScreen>
   );
 }

@@ -9,6 +9,7 @@ import { EmptyState } from "../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { ShopInfoCard } from "../../../src/components/domain/ShopInfoCard";
+import { TabScreen } from "../../../src/components/domain/TabScreen";
 import { Toast } from "../../../src/components/domain/Toast";
 import { Button } from "../../../src/components/ui/Button";
 import { listMyAppointments } from "../../../src/features/appointments/lifecycle";
@@ -20,14 +21,12 @@ import { HomePackageCard } from "../../../src/features/packages/customer/HomePac
 import { isCurrentPackage } from "../../../src/features/packages/customer/summary";
 import { useMyPackages } from "../../../src/features/packages/customer/use-my-packages";
 import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
-import { ShopHubBand } from "../../../src/features/shops/ShopHubBand";
 import { ShopProfileView } from "../../../src/features/shops/ShopProfileView";
 import { InviteCard } from "../../../src/features/team/InviteCard";
 import { useShopInfo } from "../../../src/features/shops/use-shop-info";
 import { listMyCustomers } from "../../../src/features/customers/api";
 import { useRefresh } from "../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
-import { Screen } from "../../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
 import { useCurrentShop } from "../../../src/features/shops/CurrentShopProvider";
 
@@ -67,8 +66,7 @@ function SignedInCustomerHome() {
   const firstName = profile.data?.nickname || (profile.data?.fullName || customers.data?.[0]?.fullName)?.split(" ")[0];
 
   return (
-    <Screen edges={["left", "right"]} className="flex-1 bg-canvas">
-      <ShopHubBand mode="customer" />
+    <TabScreen>
       <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} refreshing={refresh.refreshing}>
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{firstName ? t("home.greeting", { name: firstName }) : t("home.welcome")}</Text>
@@ -89,6 +87,6 @@ function SignedInCustomerHome() {
           <Toast message={t("home.bookingScheduled")} onDismiss={() => setConfirmed(false)} variant="success" visible={confirmed} />
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </TabScreen>
   );
 }

@@ -22,7 +22,7 @@ test("on one shared address the hub opens a shop, and both the Zenc link and the
   await expect(page).toHaveURL(/shop=studio-lua/);
   await expect(page.getByTestId("hub-search-box")).toHaveCount(0);
 
-  await page.getByTestId("back-to-hub").click();
+  await page.locator('[data-testid="back-to-hub"]:not([aria-hidden="true"] *)').click();
   await expect(page.getByTestId("hub-search-box")).toBeVisible();
 
   await page.goto(`${ORIGIN}/?shop=studio-lua`);

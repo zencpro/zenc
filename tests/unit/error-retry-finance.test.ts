@@ -24,9 +24,19 @@ import i18n from "../../src/i18n";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useLocalSearchParams: () => ({}),
+  useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }),
+}));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({
+    profile: { role: "customer", userId: "u1" },
+    session: { user: { id: "u1" } },
+    supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) },
+  }),
+}));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop-1" } }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: jest.fn() }));
 jest.mock("../../src/features/customers/api", () => ({ listOwnerCustomers: jest.fn().mockResolvedValue([]) }));
@@ -271,6 +281,8 @@ describe("Part E ErrorRetry, EmptyState and Toast", () => {
 
     const view = await renderWithQuery(React.createElement(OwnerRevenueScreen));
     await waitFor(() => expect(view.getByTestId("revenue-retry")).toBeTruthy());
+    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
+    expect(view.getByTestId("notification-bell")).toBeTruthy();
     await fireEvent.press(within(view.getByTestId("revenue-retry")).getByText(i18n.t("common.tryAgain")));
     await waitFor(() => expect(view.getByTestId("stat-revenue")).toBeTruthy());
   });

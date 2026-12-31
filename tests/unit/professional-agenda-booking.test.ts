@@ -26,12 +26,19 @@ let mockShop: { bookingWindowDays?: number; name: string } = { bookingWindowDays
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
   useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ back: jest.fn(), push: (...args: unknown[]) => mockPush(...args), replace: jest.fn(), setParams: (...args: unknown[]) => mockSetParams(...args) }),
   useSegments: () => [],
 }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: mockProfile, supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({
+    profile: mockProfile,
+    session: { user: { id: mockProfile.userId } },
+    supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) },
+  }),
+}));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
   useCurrentShop: () => ({ shop: mockShop }),
   useOptionalCurrentShop: () => ({ shop: mockShop }),
@@ -139,6 +146,20 @@ describe("the professional agenda and the booking flow", () => {
 
     await fireEvent.press(await view.findByTestId("professional-new-booking"));
     expect(mockPush).toHaveBeenCalledWith("/professional-book-type");
+  });
+
+  it("renders AppBand without hub arrow and with a single notification bell on both professional and owner own agendas", async () => {
+    const proView = await renderAgenda(React.createElement(ProfessionalAgendaScreen));
+    expect(proView.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(proView.queryByTestId("hub-band-back")).toBeNull();
+    expect(proView.getAllByTestId("notification-bell")).toHaveLength(1);
+    await proView.unmount();
+
+    mockProfile = { role: "owner", userId: "o1" };
+    const ownerView = await renderAgenda(React.createElement(OwnerProfessionalAgendaScreen));
+    expect(ownerView.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(ownerView.queryByTestId("hub-band-back")).toBeNull();
+    expect(ownerView.getAllByTestId("notification-bell")).toHaveLength(1);
   });
 
   it("a free slot opens the type step with its date, time and the free minutes", async () => {

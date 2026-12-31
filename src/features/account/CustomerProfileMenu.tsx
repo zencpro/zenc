@@ -7,6 +7,7 @@ import { ScrollView, Text, View } from "react-native";
 import { Avatar } from "../../components/domain/Avatar";
 import { MenuBlock } from "../../components/domain/MenuBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
+import { TabScreen } from "../../components/domain/TabScreen";
 import { Screen } from "../../components/ui/Screen";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { listMyCustomers } from "../customers/api";
@@ -26,8 +27,7 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
   const customers = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyCustomers(supabase, shopId), queryKey: ["my-customers", shopId] });
   const name = profile.data?.nickname || profile.data?.fullName || customers.data?.[0]?.fullName || "";
 
-  return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+  const body = (
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-6">
@@ -70,6 +70,13 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
           </View>
         </View>
       </ScrollView>
+  );
+
+  if (!showHeader) return <TabScreen>{body}</TabScreen>;
+
+  return (
+    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+      {body}
     </Screen>
   );
 }

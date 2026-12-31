@@ -15,6 +15,7 @@ jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearc
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", isLoading: false }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop1" } }) }));
 jest.mock("../../src/features/customers/api", () => ({ createCustomer: jest.fn(), findCustomersByName: jest.fn().mockResolvedValue([]), listOwnerCustomers: jest.fn(), updateCustomer: jest.fn() }));
 const mockGetMyClient = jest.fn();
 jest.mock("../../src/features/clients/api", () => ({ CLIENTS_PAGE_SIZE: 50, getMyClient: (...args: unknown[]) => mockGetMyClient(...args), listMyClients: jest.fn().mockResolvedValue([]) }));

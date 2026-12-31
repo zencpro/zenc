@@ -29,7 +29,7 @@ describe("ToastHost", () => {
 
     expect(overlay.props.pointerEvents).toBe("none");
     expect(overlay.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ top: mockTopInset + 12 })]),
+      expect.arrayContaining([expect.objectContaining({ top: mockTopInset + 56 + 12 })]),
     );
   });
 

@@ -189,7 +189,7 @@ test("the professional signs out from Settings", async ({ page }) => {
 
   await loggedOut;
   await expect(page).toHaveURL(/\/home/);
-  await expect(page.getByTestId("visitor-sign-in")).toBeVisible();
+  await expect(page.locator('[data-testid="visitor-sign-in"]:not([aria-hidden="true"] *)')).toBeVisible();
 });
 
 test("the professional hub lists the shared blocks in the common order", async ({ page }) => {

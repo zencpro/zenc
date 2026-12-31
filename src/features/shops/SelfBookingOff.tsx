@@ -4,6 +4,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { ShopContactButtons, ShopInfoCard } from "../../components/domain/ShopInfoCard";
+import { TabScreen } from "../../components/domain/TabScreen";
 import { Screen } from "../../components/ui/Screen";
 import { useBack } from "../../lib/navigation/use-back";
 import { useCurrentShop } from "./CurrentShopProvider";
@@ -29,11 +30,26 @@ export function SelfBookingOffNotice({ business }: { business?: { phone: string 
 }
 
 // For the screens that only exist to book or move something (they are reachable by old links).
-export function SelfBookingGate({ children }: PropsWithChildren) {
+export function SelfBookingGate({ children, tab = false }: PropsWithChildren<{ tab?: boolean }>) {
   const { t } = useTranslation();
   const back = useBack();
 
   if (!useSelfBookingOff()) return <>{children}</>;
+
+  if (tab) {
+    return (
+      <TabScreen>
+        <ScrollView className="flex-1">
+          <View className="items-center p-5">
+            <View className="w-full max-w-[420px] gap-4">
+              <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{t("tabs.book")}</Text>
+              <SelfBookingOffNotice />
+            </View>
+          </View>
+        </ScrollView>
+      </TabScreen>
+    );
+  }
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>

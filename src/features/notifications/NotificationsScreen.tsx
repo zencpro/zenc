@@ -45,8 +45,10 @@ export default function NotificationsScreen() {
   const role = profile?.role ?? "customer";
   const back = useBack();
   // A customer's inbox spans businesses; staff see their own.
-  const current = useCurrentShop().shop?.id ?? "";
+  const { shop: currentShop, status: shopStatus } = useCurrentShop();
+  const current = currentShop?.id ?? "";
   const shopId = role === "customer" ? null : current;
+  const noShop = role !== "customer" && !current && shopStatus !== "loading";
   const items = useQuery({ enabled: role === "customer" || Boolean(current), queryFn: () => listNotifications(supabase, shopId), queryKey: ["notifications", profile?.userId, shopId] });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["notifications"] });
@@ -95,6 +97,7 @@ export default function NotificationsScreen() {
             {unread.length > 0 ? (
               <Button disabled={read.isPending} label={t("notifications.markAllRead")} onPress={() => read.mutate(undefined)} size="sm" testID="notifications-read-all" variant="outline" />
             ) : null}
+            {noShop ? <EmptyState testID="notifications-no-shop" title={t("common.noShop")} /> : null}
             {items.isLoading ? <SkeletonBlock height={72} width={320} /> : null}
             {items.error ? <ErrorRetry message={errorMessage(items.error, t, t("notifications.loadError"))} onRetry={() => void items.refetch()} testID="notifications-retry" /> : null}
             {!items.error && items.data && items.data.length === 0 ? <EmptyState title={t("notifications.empty")} /> : null}

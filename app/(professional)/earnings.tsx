@@ -13,9 +13,9 @@ import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { StatTile } from "../../src/components/domain/StatTile";
+import { TabScreen } from "../../src/components/domain/TabScreen";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
-import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { MyPayoutSection } from "../../src/features/payouts/professional/MyPayoutSection";
 import { getMyProfessionalProfile } from "../../src/features/professionals/api";
@@ -88,7 +88,7 @@ export default function ProfessionalReportsScreen() {
   const compensation = professional.data?.compensation;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <TabScreen>
       <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("professional.reports.title")}</Text>
@@ -175,6 +175,6 @@ export default function ProfessionalReportsScreen() {
           </View>
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </TabScreen>
   );
 }

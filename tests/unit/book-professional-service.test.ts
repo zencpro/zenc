@@ -4,7 +4,11 @@ import React from "react";
 
 const mockPush = jest.fn();
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: jest.fn(), useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useLocalSearchParams: jest.fn(),
+  useRouter: () => ({ push: mockPush }),
+}));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop-1", name: "Studio", slug: "studio" }, status: "ready" }) }));
 jest.mock("../../src/features/professionals/api", () => ({ listPublicProfessionals: jest.fn() }));

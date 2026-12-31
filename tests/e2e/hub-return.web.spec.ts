@@ -43,20 +43,23 @@ async function mockVisitorRest(page: Page) {
   });
 }
 
+const active = (page: Page, testId: string) => page.locator(`[data-testid="${testId}"]:not([aria-hidden="true"] *)`);
+const activeHeading = (page: Page) => page.locator('[role="heading"]:not([aria-hidden="true"] *)').first();
+
 async function assertBandGeometry(page: Page, width: number, rightTestId: string) {
-  const band = await page.getByTestId("shop-hub-band").boundingBox();
-  const arrow = await page.getByTestId("hub-band-back").boundingBox();
-  const chevronPath = await page.getByTestId("hub-band-back").locator("svg path").first().boundingBox();
-  const logo = await page.getByTestId("back-to-hub").boundingBox();
-  const right = await page.getByTestId(rightTestId).boundingBox();
-  const title = await page.getByRole("heading").first().boundingBox();
+  const band = await active(page, "shop-hub-band").boundingBox();
+  const arrow = await active(page, "hub-band-back").boundingBox();
+  const chevronPath = await active(page, "hub-band-back").locator("svg path").first().boundingBox();
+  const logo = await active(page, "back-to-hub").boundingBox();
+  const right = await active(page, rightTestId).boundingBox();
+  const title = await activeHeading(page).boundingBox();
 
   expect(band && arrow && chevronPath && logo && right && title).toBeTruthy();
   expect(band!.width).toBe(width);
   expect(Math.round(arrow!.width)).toBe(44);
   expect(Math.round(arrow!.height)).toBe(44);
 
-  const bg = await page.getByTestId("shop-hub-band").evaluate((el) => getComputedStyle(el).backgroundColor);
+  const bg = await active(page, "shop-hub-band").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(bg).toBe("rgb(23, 20, 18)");
 
   const logoCenter = logo!.x + logo!.width / 2;
@@ -87,7 +90,7 @@ for (const [locale, expectedSignIn] of [
         await page.setViewportSize(vp);
 
         await page.goto(SHOP_URL);
-        await expect(page.getByTestId("visitor-sign-in")).toContainText(expectedSignIn);
+        await expect(active(page, "visitor-sign-in")).toContainText(expectedSignIn);
         await assertBandGeometry(page, vp.width, "visitor-sign-in");
       });
     }
@@ -97,12 +100,12 @@ for (const [locale, expectedSignIn] of [
       await page.setViewportSize({ height: 844, width: 390 });
 
       await page.goto(SHOP_URL);
-      await page.getByTestId("hub-band-back").click();
+      await active(page, "hub-band-back").click();
       await expect(page).toHaveURL(HUB_URL);
       await expect(page.getByTestId("hub-search-box")).toBeVisible();
 
       await page.goto(SHOP_URL);
-      await page.getByTestId("back-to-hub").click();
+      await active(page, "back-to-hub").click();
       await expect(page).toHaveURL(HUB_URL);
       await expect(page.getByTestId("hub-search-box")).toBeVisible();
     });
@@ -112,9 +115,9 @@ for (const [locale, expectedSignIn] of [
       await page.setViewportSize({ height: 844, width: 390 });
 
       await page.goto(SHOP_URL);
-      const arrow = page.getByTestId("hub-band-back");
-      const logo = page.getByTestId("back-to-hub");
-      const button = page.getByTestId("visitor-sign-in");
+      const arrow = active(page, "hub-band-back");
+      const logo = active(page, "back-to-hub");
+      const button = active(page, "visitor-sign-in");
       await expect(button).toBeVisible();
 
       await arrow.focus();
@@ -152,8 +155,8 @@ for (const [locale, expectedSignIn] of [
       await page.setViewportSize({ height: 360, width: 390 });
 
       await page.goto(SHOP_URL);
-      const band = page.getByTestId("shop-hub-band");
-      const heading = page.getByRole("heading").first();
+      const band = active(page, "shop-hub-band");
+      const heading = activeHeading(page);
       await expect(page.getByText("Serviço 8")).toBeVisible();
 
       const bandBefore = await band.boundingBox();
@@ -200,7 +203,7 @@ test.describe("hub return band (signed-in customer)", () => {
       await page.setViewportSize(vp);
 
       await page.goto(`${SHOP_URL}home`);
-      await expect(page.getByTestId("notification-badge")).toHaveText("2");
+      await expect(active(page, "notification-badge")).toHaveText("2");
       await assertBandGeometry(page, vp.width, "notification-bell");
     });
   }
