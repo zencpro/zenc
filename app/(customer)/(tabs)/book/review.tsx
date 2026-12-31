@@ -11,9 +11,11 @@ import { BookingSummary } from "../../../../src/components/domain/BookingSummary
 import { ScreenHeader } from "../../../../src/components/domain/ScreenHeader";
 import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
 import { Toast } from "../../../../src/components/domain/Toast";
+import { WorkConflictNotice } from "../../../../src/components/domain/WorkConflictNotice";
 import { Button } from "../../../../src/components/ui/Button";
 import { Input } from "../../../../src/components/ui/Input";
 import { useBookAsCustomer } from "../../../../src/features/account/use-book-as-customer";
+import { useWorkConflict } from "../../../../src/features/account/use-work-conflict";
 import { bookAppointment } from "../../../../src/features/appointments/api";
 import { MAX_BOOKING_NOTES_LENGTH } from "../../../../src/features/appointments/staff-book/types";
 import { getAvailableSlotsQueryOptions } from "../../../../src/features/availability/query";
@@ -91,8 +93,8 @@ export default function BookReviewScreen() {
     restored.current = true;
     const pending = readPendingBooking();
     if (pending?.notes && pending.shopId === shopId) setNotes(pending.notes);
-    if (profile?.role === "customer") clearPendingBooking();
-  }, [profile?.role, shopId, validChoice]);
+    if (profile) clearPendingBooking();
+  }, [profile, shopId, validChoice]);
 
   const professionals = useQuery({
     enabled: Boolean(validChoice && shopId),
@@ -107,6 +109,7 @@ export default function BookReviewScreen() {
   const option = services.data?.find((candidate) => candidate.professionalServiceId === professionalServiceId);
   const professional = professionals.data?.find((candidate) => candidate.id === professionalId);
   const bookAsCustomer = useBookAsCustomer();
+  const workConflict = useWorkConflict(validChoice && startsAt ? startsAt : null, option?.durationMinutes ?? null);
 
   // Checked once, when the review opens. Later refreshes (after booking, the time is the customer's own and leaves the free slots) must not
   // send them away: from then on a lost time is the booking's own error (LOST_SLOT_CODES below).
@@ -124,7 +127,7 @@ export default function BookReviewScreen() {
   const booking = useMutation({
     mutationFn: (submittedNotes: string) => {
       confirming.current = true;
-      if (profile?.role !== "customer" || !startsAt) {
+      if (!session || !profile || !startsAt) {
         throw new Error(NO_SLOT_SELECTED);
       }
       return bookAsCustomer((customerId) => bookAppointment(supabase, {
@@ -222,6 +225,7 @@ export default function BookReviewScreen() {
             visible={feedback !== null}
           />
           <View className="w-full max-w-[420px] gap-2">
+            {workConflict.data?.hasConflict ? <WorkConflictNotice endsAt={workConflict.data.endsAt} /> : null}
             {!session ? (
               <Button disabled={!startsAt} label={t("book.signInToConfirm")} onPress={signInToConfirm} />
             ) : (
@@ -234,7 +238,7 @@ export default function BookReviewScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-      {profile?.role === "customer" ? <RecordsFoundNotice /> : null}
+      {session && profile ? <RecordsFoundNotice /> : null}
     </BandScreen>
   );
 }

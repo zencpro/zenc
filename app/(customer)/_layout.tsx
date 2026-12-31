@@ -25,11 +25,11 @@ export default function CustomerLayout() {
   const queryClient = useQueryClient();
 
   // No record is created here: a business gets one at the first booking, package or plan request.
-  usePushRegistration(profile?.role === "customer");
+  usePushRegistration(Boolean(profile));
 
   // Once per sign-in, in the background: it never holds the screens, and a failure only means the history joins next time.
   useQuery({
-    enabled: profile?.role === "customer",
+    enabled: Boolean(profile),
     queryFn: async () => {
       // Records joined: what is already on screen is read again.
       if ((await claimMyRecords(supabase)) > 0) {

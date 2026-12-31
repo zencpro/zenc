@@ -15,6 +15,7 @@ import { useBookingShopId } from "../../../../src/features/booking/use-booking-s
 import { useSpendPendingBooking } from "../../../../src/features/booking/use-spend-pending-booking";
 import { listPublicProfessionals } from "../../../../src/features/professionals/api";
 import { listShopServiceOfferings } from "../../../../src/features/services/service-offerings";
+import { useMyWorkPlace } from "../../../../src/features/shops/my-shop";
 import { useRefresh } from "../../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../../src/providers/AppProviders";
 import { RefreshableScrollView } from "../../../../src/components/ui/RefreshableScrollView";
@@ -38,9 +39,12 @@ export default function BookProfessionalScreen() {
     queryKey: ["public-service-offerings", shopId],
   });
 
+  const workPlace = useMyWorkPlace();
+  const myProId = workPlace.data?.professionalId ?? null;
   const offeringsForService = serviceId ? (offerings.data ?? []).filter((offering) => offering.serviceId === serviceId) : [];
   const offeringByPro = new Map(offeringsForService.map((offering) => [offering.professionalId, offering]));
-  const allProfessionals = professionals.data ?? [];
+  // Exclude self before matching so the no-match fallback never brings the caller back (0.7).
+  const allProfessionals = (professionals.data ?? []).filter((professional) => professional.id !== myProId);
   const matching = serviceId ? allProfessionals.filter((professional) => offeringByPro.has(professional.id)) : allProfessionals;
   const noMatch = Boolean(serviceId && !professionals.isLoading && !offerings.isLoading && !offerings.error && matching.length === 0 && allProfessionals.length > 0);
   const displayed = noMatch ? allProfessionals : matching;
