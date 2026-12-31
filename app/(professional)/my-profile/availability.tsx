@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -14,9 +14,10 @@ import { Card } from "../../../src/components/ui/Card";
 import { Screen } from "../../../src/components/ui/Screen";
 import { DateInput, TimeInput } from "../../../src/components/ui/MaskedInputs";
 import { listMyProfessionalAgenda } from "../../../src/features/appointments/professional-agenda";
-import { getMyProfessionalProfile, getMyLunchBreak, listMyWorkingPeriods, setMyLunchBreak } from "../../../src/features/professionals/api";
+import { getMyProfessionalProfile, getMyLunchBreak, listMyWorkingPeriods } from "../../../src/features/professionals/api";
 import { createScheduleOverride, deleteScheduleOverride, listMyScheduleOverrides } from "../../../src/features/schedule/api";
 import { appointmentsInAbsence, expandAbsenceDates } from "../../../src/features/schedule/absence-range";
+import { LunchBreakCard } from "../../../src/features/schedule/LunchBreakCard";
 import { errorMessage } from "../../../src/i18n/errors";
 import { useLanguage } from "../../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../../src/lib/dates/shop-time";
@@ -36,8 +37,6 @@ export default function ProfessionalAvailabilityScreen() {
   const { profile, supabase } = useSupabaseSession();
   const today = formatInstantInShopTime(new Date()).localDate;
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
-  const [lunchStart, setLunchStart] = useState("");
-  const [lunchEnd, setLunchEnd] = useState("");
   const [from, setFrom] = useState(today);
   const [until, setUntil] = useState("");
   const [absenceStart, setAbsenceStart] = useState("");
@@ -54,28 +53,12 @@ export default function ProfessionalAvailabilityScreen() {
     queryKey: ["professional-blocks", professional.data?.id, today],
   });
 
-  useEffect(() => {
-    setLunchStart(lunch.data?.start ?? "");
-    setLunchEnd(lunch.data?.end ?? "");
-  }, [lunch.data]);
-
   const fail = (caught: unknown, fallback: string) => setFeedback({ message: errorMessage(caught, t, fallback), variant: "error" });
   const refreshSchedule = () => {
     void queryClient.invalidateQueries({ queryKey: ["professional-blocks"] });
     void queryClient.invalidateQueries({ queryKey: ["professional-slots"] });
     void queryClient.invalidateQueries({ queryKey: ["professional-agenda"] });
   };
-
-  const lunchValid = TIME.test(lunchStart) && TIME.test(lunchEnd) && lunchStart < lunchEnd;
-  const saveLunch = useMutation({
-    mutationFn: (value: { end: string; start: string } | null) => setMyLunchBreak(supabase, value),
-    onError: (caught) => fail(caught, t("professional.availability.lunchError")),
-    onSuccess: () => {
-      setFeedback({ message: t("professional.availability.lunchSaved"), variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["my-lunch"] });
-      void queryClient.invalidateQueries({ queryKey: ["professional-slots"] });
-    },
-  });
 
   const timed = absenceStart !== "" || absenceEnd !== "";
   const timesValid = !timed || (TIME.test(absenceStart) && TIME.test(absenceEnd) && absenceStart < absenceEnd);
@@ -131,10 +114,9 @@ export default function ProfessionalAvailabilityScreen() {
     onError: (caught) => fail(caught, t("professional.availability.absenceError")),
     onSuccess: refreshSchedule,
   });
-  const lunchConfirm = useConfirmation<true>(saveLunch.isPending);
   const absenceConfirm = useConfirmation<{ body: string; id: string }>(removeAbsence.isPending);
 
-  const busy = saveLunch.isPending || addAbsence.isPending || removeAbsence.isPending;
+  const busy = addAbsence.isPending || removeAbsence.isPending;
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -162,7 +144,7 @@ export default function ProfessionalAvailabilityScreen() {
                       <View className="flex-row items-center justify-between gap-3" key={key} testID={`professional-hours-${key}`}>
                         <Text className="text-base font-sans-medium text-ink">{t(`owner.schedule.weekdays.${key}`)}</Text>
                         <Text className="flex-1 text-right text-base font-sans text-neutral-700" style={{ fontVariant: ["tabular-nums"] }}>
-                          {day.length === 0 ? t("professional.availability.closed") : day.map((period) => `${period.startTime}–${period.endTime}`).join(", ")}
+                          {day.length === 0 ? t("schedule.closed") : day.map((period) => `${period.startTime}–${period.endTime}`).join(", ")}
                         </Text>
                       </View>
                     );
@@ -171,19 +153,12 @@ export default function ProfessionalAvailabilityScreen() {
               </Card>
             ) : null}
 
-            <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("professional.availability.lunchTitle")}</Text>
             {lunch.error ? <ErrorRetry message={errorMessage(lunch.error, t, t("professional.availability.loadError"))} onRetry={() => void lunch.refetch()} testID="availability-lunch-retry" /> : null}
-            <Card variant="outlined">
-              <View className="gap-3">
-                <Text className="text-sm font-sans text-neutral-600">{t("professional.availability.lunchHint")}</Text>
-                <View className="flex-row items-end gap-2">
-                  <View className="flex-1"><TimeInput label={t("common.startTime")} onChangeValue={setLunchStart} testID="lunch-start" value={lunchStart} /></View>
-                  <View className="flex-1"><TimeInput label={t("common.endTime")} onChangeValue={setLunchEnd} testID="lunch-end" value={lunchEnd} /></View>
-                </View>
-                <Button disabled={busy || !lunchValid} label={t("professional.availability.lunchSave")} onPress={() => saveLunch.mutate({ end: lunchEnd, start: lunchStart })} testID="lunch-save" />
-                {lunch.data ? <Button disabled={busy} label={t("professional.availability.lunchRemove")} onPress={() => lunchConfirm.ask(true)} testID="lunch-remove" variant="outline" /> : null}
-              </View>
-            </Card>
+            <LunchBreakCard
+              busy={busy}
+              lunch={lunch.data ?? null}
+              onFeedback={(message, variant) => setFeedback({ message, variant })}
+            />
 
             <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("professional.availability.absencesTitle")}</Text>
             {absences.error ? <ErrorRetry message={errorMessage(absences.error, t, t("professional.availability.loadError"))} onRetry={() => void absences.refetch()} testID="availability-absences-retry" /> : null}
@@ -231,16 +206,6 @@ export default function ProfessionalAvailabilityScreen() {
               </View>
             </Card>
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
-            <ConfirmDialog
-              body={t("confirm.removeLunch.body")}
-              busy={saveLunch.isPending}
-              cancelLabel={t("common.cancel")}
-              confirmLabel={t("common.remove")}
-              onCancel={lunchConfirm.cancel}
-              onConfirm={() => lunchConfirm.confirm(() => saveLunch.mutate(null, { onSettled: lunchConfirm.cancel }))}
-              title={t("confirm.removeLunch.title")}
-              visible={lunchConfirm.target !== null}
-            />
             <ConfirmDialog
               body={absenceConfirm.target?.body ?? ""}
               busy={removeAbsence.isPending}
