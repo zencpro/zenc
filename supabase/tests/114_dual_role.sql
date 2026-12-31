@@ -169,11 +169,11 @@ insert into public.shop_members (shop_id, user_id, created_at) values
   (pg_temp.id(1, 1), pg_temp.u(2), now() + interval '1 second');
 
 insert into public.professionals (id, shop_id, user_id, name, active, archived_at, commission_percent, payout_schedule, payout_day_1, payout_tracking_start) values
-  (pg_temp.id(2, 1), pg_temp.id(1, 1), pg_temp.u(1), 'Pro A1', true, null, 50, null, null, null),
+  (pg_temp.id(2, 1), pg_temp.id(1, 1), pg_temp.u(1), 'Pro A1', true, null, 50, 'none', null, null),
   (pg_temp.id(2, 2), pg_temp.id(1, 1), pg_temp.u(3), 'Pro A2', true, null, 50, 'weekly', extract(dow from pg_temp.today())::smallint, pg_temp.today() - 20),
-  (pg_temp.id(2, 3), pg_temp.id(1, 2), pg_temp.u(4), 'Pro B1', true, null, 50, null, null, null),
-  (pg_temp.id(2, 4), pg_temp.id(1, 2), pg_temp.u(6), 'Pro B2', true, null, 50, null, null, null),
-  (pg_temp.id(2, 5), pg_temp.id(1, 2), pg_temp.u(7), 'Pro B3', true, null, 50, null, null, null);
+  (pg_temp.id(2, 3), pg_temp.id(1, 2), pg_temp.u(4), 'Pro B1', true, null, 50, 'none', null, null),
+  (pg_temp.id(2, 4), pg_temp.id(1, 2), pg_temp.u(6), 'Pro B2', true, null, 50, 'none', null, null),
+  (pg_temp.id(2, 5), pg_temp.id(1, 2), pg_temp.u(7), 'Pro B3', true, null, 50, 'none', null, null);
 
 insert into public.working_periods (shop_id, professional_id, weekday, start_time, end_time)
 select p.shop_id, p.id, d, '09:00', '18:00'
@@ -352,7 +352,7 @@ insert into public.appointments (
     pg_temp.local_ts(6, 10, 0), pg_temp.local_ts(6, 10, 30), pg_temp.local_ts(6, 10, 30),
     'confirmed', 'customer', 'Cut', 30, 5000, 0),
   (pg_temp.id(6, 3), pg_temp.id(1, 1), pg_temp.id(2, 2), pg_temp.id(5, 1), pg_temp.id(4, 2), pg_temp.id(3, 1),
-    clock_timestamp() + interval '40 minutes', clock_timestamp() + interval '70 minutes', clock_timestamp() + interval '70 minutes',
+    clock_timestamp() + interval '5 minutes', clock_timestamp() + interval '35 minutes', clock_timestamp() + interval '35 minutes',
     'confirmed', 'owner', 'Cut', 30, 5000, 0),
   (pg_temp.id(6, 4), pg_temp.id(1, 1), pg_temp.id(2, 2), pg_temp.id(5, 3), pg_temp.id(4, 2), pg_temp.id(3, 1),
     pg_temp.local_ts(7, 10, 0), pg_temp.local_ts(7, 10, 30), pg_temp.local_ts(7, 10, 30),
@@ -449,8 +449,9 @@ reset role;
 
 -- 9. dual_role_owner_cannot_update_own_customer_row_via_rls
 select pg_temp.as_user(pg_temp.u(1));
-select is(pg_temp.run_count(format('update public.customers set active = false where id = %L', pg_temp.id(5, 1))), 'ok:0', 'owner cannot update own customer row via RLS');
-select is(pg_temp.run_count(format('update public.customers set active = false where id = %L', pg_temp.id(5, 3))), 'ok:1', 'owner can still update another customer row');
+select is(pg_temp.run_count(format('update public.customers set active = false, archived_at = now() where id = %L', pg_temp.id(5, 1))), 'ok:0', 'owner cannot update own customer row via RLS');
+select is(pg_temp.run_count(format('update public.customers set active = false, archived_at = now() where id = %L', pg_temp.id(5, 3))), 'ok:1', 'owner can still update another customer row');
+select is(pg_temp.run_count(format('update public.customers set active = true, archived_at = null where id = %L', pg_temp.id(5, 3))), 'ok:1', 'and take it back');
 reset role;
 select is((select active from public.customers where id = pg_temp.id(5, 1)), true, 'owner own customer row stayed active');
 update public.customers set active = true where id = pg_temp.id(5, 3);
@@ -687,8 +688,11 @@ select throws_ok($$ select public.notification_audience('payout_due') $$, '42501
 reset role;
 
 -- 18. dual_role_professional_deletion_blocked_by_future_personal_or_work_booking_and_owner_still_blocked
--- Clear pro A2's earlier future work bookings so we isolate each side.
-update public.appointments set status = 'cancelled' where professional_id = pg_temp.id(2, 2) and starts_at > clock_timestamp();
+-- Clear pro A2's earlier future bookings, of both sides, so we isolate each one.
+update public.appointments set status = 'cancelled' where starts_at > clock_timestamp()
+  and (professional_id = pg_temp.id(2, 2) or customer_id in (select id from public.customers where user_id = pg_temp.u(3)));
+-- A plan still running blocks the deletion too.
+update public.recurrence_series set active = false, ended_at = clock_timestamp() where active;
 insert into public.appointments (
   id, shop_id, professional_id, customer_id, professional_service_id, service_id,
   starts_at, ends_at, occupied_until, status, source,
