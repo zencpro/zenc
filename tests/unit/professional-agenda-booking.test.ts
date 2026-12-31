@@ -288,7 +288,7 @@ describe("the professional agenda and the booking flow", () => {
     expect(view.queryByTestId("professional-slots-retry")).toBeNull();
   });
 
-  it("shows professional.error once with retry and hides dependent sections", async () => {
+  it("shows professional.error once with retry, hides dependent sections, and retries everything on one tap", async () => {
     let failProfile = true;
     jest.mocked(getMyProfessionalProfile).mockImplementation(async () => {
       if (failProfile) throw new Error("profile boom");
@@ -298,17 +298,38 @@ describe("the professional agenda and the booking flow", () => {
     const view = await renderAgenda();
 
     await view.findByTestId("professional-profile-retry");
+    expect(within(view.getByTestId("professional-profile-retry")).getByText(i18n.t("professional.agenda.loadError"))).toBeTruthy();
+    expect(view.getAllByTestId(/-retry$/)).toHaveLength(1);
     expect(view.queryByTestId("professional-day-summary")).toBeNull();
     expect(view.queryByTestId("professional-pending-closure")).toBeNull();
     expect(view.queryByTestId("professional-agenda-retry")).toBeNull();
     expect(view.queryByTestId("professional-slots-retry")).toBeNull();
 
+    await waitFor(() => expect(listMyProfessionalAgenda).toHaveBeenCalledTimes(2));
     failProfile = false;
     jest.mocked(listMyProfessionalAgenda).mockResolvedValue([]);
     await fireEvent.press(within(view.getByTestId("professional-profile-retry")).getByRole("button"));
-    await fireEvent.press(within(await view.findByTestId("professional-agenda-retry")).getByRole("button"));
     await view.findByTestId("professional-day-summary");
     expect(view.queryByTestId("professional-profile-retry")).toBeNull();
+    expect(view.queryByTestId("professional-agenda-retry")).toBeNull();
+    expect(listMyProfessionalAgenda).toHaveBeenCalledTimes(4);
+    await view.unmount();
+
+    // Profile fails alone: own message and testID, hides dependent sections.
+    failProfile = true;
+    jest.mocked(getMyProfessionalProfile).mockClear();
+    jest.mocked(listMyProfessionalAgenda).mockClear();
+    const solo = await renderAgenda();
+    await solo.findByTestId("professional-profile-retry");
+    expect(within(solo.getByTestId("professional-profile-retry")).getByText(i18n.t("professional.agenda.loadError"))).toBeTruthy();
+    expect(solo.queryByTestId("professional-day-summary")).toBeNull();
+    expect(solo.queryByTestId("professional-pending-closure")).toBeNull();
+
+    failProfile = false;
+    await fireEvent.press(within(solo.getByTestId("professional-profile-retry")).getByRole("button"));
+    await solo.findByTestId("professional-day-summary");
+    expect(solo.queryByTestId("professional-profile-retry")).toBeNull();
+    expect(getMyProfessionalProfile).toHaveBeenCalledTimes(2);
   });
 
   it("shows services retry with loadFailed.services instead of empty slots when services fail", async () => {
@@ -329,17 +350,21 @@ describe("the professional agenda and the booking flow", () => {
     expect(view.queryByTestId("professional-services-retry")).toBeNull();
   });
 
-  it("shows independent ErrorRetry for agenda, pending, and slots without hiding the others", async () => {
+  it("reports each agenda, pending, and slots failure alone, and shows one card retrying all three together", async () => {
+    // Month agenda fails alone: hides summary zeros, retries only month.
     let failMonth = true;
-    let failPending = true;
-    let failSlots = true;
-
+    let failPending = false;
+    let failSlots = false;
+    let monthCalls = 0;
+    let pendingCalls = 0;
     jest.mocked(listMyProfessionalAgenda).mockImplementation(async (_sb, input) => {
       if (input.rangeStart === "2099-12-01") {
+        monthCalls += 1;
         if (failMonth) throw new Error("month boom");
         return [appointmentAt("a-ok", future(2))] as never;
       }
       if (input.rangeStart === "2099-11-10") {
+        pendingCalls += 1;
         if (failPending) throw new Error("pending boom");
         return [appointmentAt("old-ok", "2099-12-09T12:00:00Z")] as never;
       }
@@ -350,32 +375,80 @@ describe("the professional agenda and the booking flow", () => {
       return [slotAt(future(3))] as never;
     });
 
-    const view = await renderAgenda();
+    const monthView = await renderAgenda();
+    await monthView.findByTestId("professional-agenda-retry");
+    expect(within(monthView.getByTestId("professional-agenda-retry")).getByText(i18n.t("professional.agenda.loadError"))).toBeTruthy();
+    expect(monthView.getByTestId("agenda-day-picker")).toBeTruthy();
+    expect(monthView.queryByTestId("professional-day-summary")).toBeNull();
+    failMonth = false;
+    await fireEvent.press(within(monthView.getByTestId("professional-agenda-retry")).getByRole("button"));
+    await monthView.findByTestId("professional-appointment-a-ok");
+    expect(monthView.getByTestId("professional-day-summary")).toBeTruthy();
+    expect(monthCalls).toBe(2);
+    expect(pendingCalls).toBe(1);
+    expect(getAvailableSlots).toHaveBeenCalledTimes(1);
+    await monthView.unmount();
 
-    await view.findByTestId("professional-agenda-retry");
-    await view.findByTestId("professional-pending-retry");
-    await view.findByTestId("professional-slots-retry");
-    expect(view.getByTestId("agenda-day-picker")).toBeTruthy();
+    // Pending fails alone.
+    monthCalls = 0;
+    pendingCalls = 0;
+    failPending = true;
+    jest.mocked(getAvailableSlots).mockClear();
+    const pendingView = await renderAgenda();
+    await pendingView.findByTestId("professional-pending-retry");
+    expect(within(pendingView.getByTestId("professional-pending-retry")).getByText(i18n.t("professional.agenda.loadError"))).toBeTruthy();
+    expect(pendingView.getByTestId("agenda-day-picker")).toBeTruthy();
+    failPending = false;
+    await fireEvent.press(within(pendingView.getByTestId("professional-pending-retry")).getByRole("button"));
+    await pendingView.findByTestId("professional-appointment-old-ok");
+    expect(pendingCalls).toBe(2);
+    expect(monthCalls).toBe(1);
+    expect(getAvailableSlots).toHaveBeenCalledTimes(1);
+    await pendingView.unmount();
+
+    // Slots fails alone.
+    monthCalls = 0;
+    pendingCalls = 0;
+    failSlots = true;
+    jest.mocked(getAvailableSlots).mockClear();
+    const slotsView = await renderAgenda();
+    await slotsView.findByTestId("professional-slots-retry");
+    expect(within(slotsView.getByTestId("professional-slots-retry")).getByText(i18n.t("professional.agenda.loadError"))).toBeTruthy();
+    expect(slotsView.getByTestId("agenda-day-picker")).toBeTruthy();
+    failSlots = false;
+    await fireEvent.press(within(slotsView.getByTestId("professional-slots-retry")).getByRole("button"));
+    await slotsView.findByTestId("professional-free-slot");
+    expect(getAvailableSlots).toHaveBeenCalledTimes(2);
+    expect(monthCalls).toBe(1);
+    expect(pendingCalls).toBe(1);
+    await slotsView.unmount();
+
+    // All three fail together: one card with loadFailed.several, hides summary zeros, one tap retries all three.
+    monthCalls = 0;
+    pendingCalls = 0;
+    failMonth = true;
+    failPending = true;
+    failSlots = true;
+    jest.mocked(getAvailableSlots).mockClear();
+    const allView = await renderAgenda();
+    await waitFor(() => expect(allView.getAllByTestId(/-retry$/)).toHaveLength(1));
+    await waitFor(() => expect(allView.getByText(i18n.t("loadFailed.several"))).toBeTruthy());
+    expect(allView.queryByText(i18n.t("professional.agenda.slotsTitle"))).toBeNull();
+    expect(allView.getByTestId("agenda-day-picker")).toBeTruthy();
     // Its zeros would be a wrong answer while the day did not load.
-    expect(view.queryByTestId("professional-day-summary")).toBeNull();
+    expect(allView.queryByTestId("professional-day-summary")).toBeNull();
 
     failMonth = false;
-    await fireEvent.press(within(view.getByTestId("professional-agenda-retry")).getByRole("button"));
-    await view.findByTestId("professional-appointment-a-ok");
-    expect(view.getByTestId("professional-pending-retry")).toBeTruthy();
-    expect(view.getByTestId("professional-slots-retry")).toBeTruthy();
-
     failPending = false;
-    await fireEvent.press(within(view.getByTestId("professional-pending-retry")).getByRole("button"));
-    await view.findByTestId("professional-appointment-old-ok");
-    expect(view.getByTestId("professional-slots-retry")).toBeTruthy();
-
     failSlots = false;
-    await fireEvent.press(within(view.getByTestId("professional-slots-retry")).getByRole("button"));
-    await view.findByTestId("professional-free-slot");
-    expect(view.queryByTestId("professional-agenda-retry")).toBeNull();
-    expect(view.queryByTestId("professional-pending-retry")).toBeNull();
-    expect(view.queryByTestId("professional-slots-retry")).toBeNull();
+    await fireEvent.press(within(allView.getByTestId(/-retry$/)).getByRole("button"));
+    await allView.findByTestId("professional-appointment-a-ok");
+    await allView.findByTestId("professional-appointment-old-ok");
+    await allView.findByTestId("professional-free-slot");
+    expect(allView.queryByTestId(/-retry$/)).toBeNull();
+    expect(monthCalls).toBe(2);
+    expect(pendingCalls).toBe(2);
+    expect(getAvailableSlots).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the picker and summary visible while the month agenda is still loading", async () => {

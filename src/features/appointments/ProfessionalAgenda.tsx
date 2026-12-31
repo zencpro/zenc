@@ -295,9 +295,11 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
                 <DaySummaryCard earnedCents={showEarned ? (earned.data?.days[0]?.earningsCents ?? 0) : null} summary={summary} testID="professional-day-summary" />
               </View>}
               <View className="w-full max-w-[420px] gap-3">
-                <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
-                  {t("professional.agenda.slotsTitle")}
-                </Text>
+                {agenda.error && !agenda.data ? null : (
+                  <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
+                    {t("professional.agenda.slotsTitle")}
+                  </Text>
+                )}
                 {isBeyondWindow ? (
                   <Text className="text-sm font-sans text-neutral-600" testID="professional-beyond-window-hint">
                     {t("professional.agenda.beyondWindowHint")}

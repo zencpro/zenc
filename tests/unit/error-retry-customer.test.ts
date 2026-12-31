@@ -71,7 +71,7 @@ const show = async (node: React.ReactElement, client = makeClient()) => {
 function queryResult(result: { data: unknown; error: unknown }) {
   const api: Record<string, unknown> = {};
 
-  for (const method of ["select", "eq", "in", "gte", "lt", "or", "order", "range", "limit"]) api[method] = () => api;
+  for (const method of ["select", "eq", "in", "gte", "lt", "or", "order", "range", "limit", "retry"]) api[method] = () => api;
   api.then = (resolve: (value: unknown) => void) => resolve(result);
 
   return api;
@@ -233,7 +233,57 @@ describe("customer screens — confirmations, errors and refresh", () => {
   });
 
   describe("me/packages errors and pull to refresh", () => {
-    it("retries only the failing query when each ErrorRetry is pressed", async () => {
+    it("reports and retries only the failing query when offers or mine fails alone", async () => {
+      let offersAttempts = 0;
+      let mineAttempts = 0;
+
+      mockRpc.mockImplementation((name: string) => {
+        if (name === "list_active_packages") {
+          offersAttempts += 1;
+
+          return Promise.resolve(offersAttempts === 1 ? { data: null, error: { code: "P0048" } } : { data: [], error: null });
+        }
+        mineAttempts += 1;
+
+        return Promise.resolve({ data: [], error: null });
+      });
+
+      const offersView = await show(React.createElement(CustomerPackagesScreen));
+      expect(await screen.findByTestId("packages-offers-retry")).toBeTruthy();
+      expect(screen.getByText(/Este pacote não está disponível/)).toBeTruthy();
+      expect(screen.queryByText("O estabelecimento ainda não tem pacotes.")).toBeNull();
+
+      await fireEvent.press(screen.getByText("Tentar de novo"));
+      await waitFor(() => expect(screen.queryByTestId("packages-offers-retry")).toBeNull());
+      expect(offersAttempts).toBe(2);
+      expect(mineAttempts).toBe(1);
+      await offersView.unmount();
+
+      offersAttempts = 0;
+      mineAttempts = 0;
+      mockRpc.mockImplementation((name: string) => {
+        if (name === "list_active_packages") {
+          offersAttempts += 1;
+
+          return Promise.resolve({ data: [], error: null });
+        }
+        mineAttempts += 1;
+
+        return Promise.resolve(mineAttempts === 1 ? { data: null, error: { code: "P0048" } } : { data: [], error: null });
+      });
+
+      await show(React.createElement(CustomerPackagesScreen));
+      expect(await screen.findByTestId("packages-mine-retry")).toBeTruthy();
+      expect(screen.getByText(/Este pacote não está disponível/)).toBeTruthy();
+      expect(screen.queryByText("Você ainda não tem pacotes.")).toBeNull();
+
+      await fireEvent.press(screen.getByText("Tentar de novo"));
+      await waitFor(() => expect(screen.queryByTestId("packages-mine-retry")).toBeNull());
+      expect(offersAttempts).toBe(1);
+      expect(mineAttempts).toBe(2);
+    });
+
+    it("shows one card with loadFailed.several when both fail and retries both on one tap", async () => {
       let offersAttempts = 0;
       let mineAttempts = 0;
 
@@ -249,19 +299,13 @@ describe("customer screens — confirmations, errors and refresh", () => {
       });
 
       await show(React.createElement(CustomerPackagesScreen));
-      expect(await screen.findByTestId("packages-offers-retry")).toBeTruthy();
-      expect(await screen.findByTestId("packages-mine-retry")).toBeTruthy();
+      await waitFor(() => expect(screen.getAllByTestId(/-retry$/)).toHaveLength(1));
+      expect(screen.getByText(i18n.t("loadFailed.several"))).toBeTruthy();
       expect(screen.queryByText("O estabelecimento ainda não tem pacotes.")).toBeNull();
       expect(screen.queryByText("Você ainda não tem pacotes.")).toBeNull();
 
-      const retryButtons = screen.getAllByText("Tentar de novo");
-      await fireEvent.press(retryButtons[0]);
-      await waitFor(() => expect(screen.queryByTestId("packages-offers-retry")).toBeNull());
-      expect(offersAttempts).toBe(2);
-      expect(mineAttempts).toBe(1);
-
       await fireEvent.press(screen.getByText("Tentar de novo"));
-      await waitFor(() => expect(screen.queryByTestId("packages-mine-retry")).toBeNull());
+      await waitFor(() => expect(screen.queryByTestId(/-retry$/)).toBeNull());
       expect(offersAttempts).toBe(2);
       expect(mineAttempts).toBe(2);
     });
@@ -279,8 +323,8 @@ describe("customer screens — confirmations, errors and refresh", () => {
       shouldFail = true;
       await fireEvent.press(screen.getByTestId("pull"));
 
-      expect(await screen.findByTestId("packages-offers-retry")).toBeTruthy();
-      expect(await screen.findByTestId("packages-mine-retry")).toBeTruthy();
+      await waitFor(() => expect(screen.getAllByTestId(/-retry$/)).toHaveLength(1));
+      expect(screen.getByText(i18n.t("loadFailed.several"))).toBeTruthy();
       expect(screen.queryByText("O estabelecimento ainda não tem pacotes.")).toBeNull();
       expect(screen.queryByText("Você ainda não tem pacotes.")).toBeNull();
     });

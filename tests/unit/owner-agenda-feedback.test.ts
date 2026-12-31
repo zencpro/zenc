@@ -8,6 +8,8 @@ const mockNavigate = jest.fn();
 const mockRefetchShop = jest.fn();
 const mockInvalidate = jest.fn();
 let mockParams: Record<string, string | string[] | undefined> = {};
+let mockShopQueryEnabled = false;
+let mockShopQueryFn: jest.Mock | null = null;
 let mockShopState: { data: string | null; error: Error | null; isLoading: boolean; refetch: jest.Mock } = {
   data: "shop-1",
   error: null,
@@ -34,7 +36,18 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
-jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => mockShopState }));
+jest.mock("../../src/features/shops/use-owner-shop-id", () => ({
+  useOwnerShopId: () => {
+    const { useQuery } = jest.requireActual("@tanstack/react-query") as typeof import("@tanstack/react-query");
+    const real = useQuery({
+      enabled: mockShopQueryEnabled,
+      queryFn: () => (mockShopQueryFn ? mockShopQueryFn() : Promise.resolve(null)),
+      queryKey: ["my-shop", "test"],
+    });
+
+    return mockShopQueryEnabled ? real : mockShopState;
+  },
+}));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop-1", name: "Studio Lua" } }) }));
 jest.mock("../../src/features/customers/use-link-marks", () => ({ useLinkMarks: () => ({ appointment: () => null, appointmentWarning: () => null }) }));
 jest.mock("../../src/features/appointments/agenda-query", () => ({
@@ -147,6 +160,8 @@ beforeEach(() => {
   mockParams = {};
   mockPickerProps = {};
   mockSheetProps = {};
+  mockShopQueryEnabled = false;
+  mockShopQueryFn = null;
   mockShopState = { data: "shop-1", error: null, isLoading: false, refetch: mockRefetchShop };
   mockListOwnerAgenda.mockResolvedValue([makeAppointment()]);
   mockListOwnerAgendaOverrides.mockResolvedValue([]);
@@ -227,18 +242,20 @@ describe("OwnerAgendaScreen feedback, dots, reminders, move and errors", () => {
 
   it("refetches both shop and agenda when both failed", async () => {
     const client = createClient();
-    mockShopState = { data: "shop-1", error: null, isLoading: false, refetch: mockRefetchShop };
+    mockShopQueryEnabled = true;
+    mockShopQueryFn = jest.fn().mockRejectedValueOnce(new Error("shop fail")).mockResolvedValueOnce("shop-1");
+    client.setQueryData(["my-shop", "test"], "shop-1");
     mockListOwnerAgenda.mockRejectedValueOnce(new Error("agenda fail")).mockResolvedValueOnce([makeAppointment()]);
     const view = await render(wrap(React.createElement(OwnerAgendaScreen), client).node);
 
     await waitFor(() => expect(view.getByTestId("owner-agenda-retry")).toBeTruthy());
-
-    mockShopState = { data: "shop-1", error: new Error("shop fail"), isLoading: false, refetch: mockRefetchShop };
-    await view.rerender(wrap(React.createElement(OwnerAgendaScreen), client).node);
+    await waitFor(() => expect(client.getQueryState(["my-shop", "test"])?.status).toBe("error"));
+    expect(view.getAllByTestId(/-retry$/)).toHaveLength(1);
     await fireEvent.press(view.getByText("Tentar de novo"));
 
     await waitFor(() => expect(mockListOwnerAgenda).toHaveBeenCalledTimes(2));
-    expect(mockRefetchShop).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockShopQueryFn).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(view.getByTestId("owner-appointment-card-appt-1")).toBeTruthy());
   });
 
   it("hides dot query errors silently and still renders the agenda list", async () => {

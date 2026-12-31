@@ -144,8 +144,12 @@ export default function ProfessionalAvailabilityScreen() {
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.hub.menu.availability")} />
             {professional.error ? <ErrorRetry message={errorMessage(professional.error, t, t("professional.availability.loadError"))} onRetry={() => void professional.refetch()} testID="availability-professional-retry" /> : null}
 
-            <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("professional.availability.hoursTitle")}</Text>
-            <Text className="text-sm font-sans text-neutral-600" testID="professional-hours-note">{t("professional.availability.hoursNote")}</Text>
+            {periods.error && !periods.data ? null : (
+              <>
+                <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("professional.availability.hoursTitle")}</Text>
+                <Text className="text-sm font-sans text-neutral-600" testID="professional-hours-note">{t("professional.availability.hoursNote")}</Text>
+              </>
+            )}
             {periods.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
             {periods.error ? <ErrorRetry message={errorMessage(periods.error, t, t("professional.availability.loadError"))} onRetry={() => void periods.refetch()} testID="availability-periods-retry" /> : null}
             {periods.data ? (

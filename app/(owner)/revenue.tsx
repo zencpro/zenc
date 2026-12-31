@@ -372,7 +372,7 @@ export default function OwnerRevenueScreen() {
                 ))}
                 {totals.rentEstimateCents > 0 || (payments.data?.length ?? 0) > 0 || Boolean(payments.error) ? (
                   <View className="gap-2" testID="rent-payments">
-                    <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("owner.revenue.paymentsTitle")}</Text>
+                    {payments.error && !payments.data ? null : <Text accessibilityRole="header" className="pt-2 text-lg font-display-semibold text-ink">{t("owner.revenue.paymentsTitle")}</Text>}
                     {payments.error ? <ErrorRetry message={errorMessage(payments.error, t, t("loadFailed.rentPayments"))} onRetry={() => void payments.refetch()} testID="revenue-payments-retry" /> : null}
                     {!payments.error && payments.data?.length === 0 ? <Text className="text-sm font-sans text-neutral-600">{t("owner.revenue.noPayments")}</Text> : null}
                     {(payments.data ?? []).map((payment) => (

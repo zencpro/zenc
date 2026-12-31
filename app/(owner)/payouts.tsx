@@ -71,8 +71,9 @@ export default function OwnerPayoutsScreen() {
             {!overview.error && overview.data?.length === 0 ? <EmptyState title={t("payouts.empty")} /> : null}
             {overview.data?.map((item) => <PayoutCard item={item} key={item.professionalId} onPay={() => setPaying(item)} />)}
             <PayoutSheet busy={record.isPending} item={paying} onClose={() => setPaying(null)} onSubmit={(input) => paying && record.mutate({ ...input, professionalId: paying.professionalId })} today={today} />
-            <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("payouts.history")}</Text>
-            {history.error ? <ErrorRetry message={errorMessage(history.error, t, t("loadFailed.payoutHistory"))} onRetry={() => void history.refetch()} testID="payouts-history-retry" /> : history.data ? <PayoutHistory busy={remove.isPending} items={history.data} onDelete={(id) => remove.mutate(id)} /> : null}
+            {history.error && !history.data ? null : <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("payouts.history")}</Text>}
+            {history.error ? <ErrorRetry message={errorMessage(history.error, t, t("loadFailed.payoutHistory"))} onRetry={() => void history.refetch()} testID="payouts-history-retry" /> : null}
+            {history.data ? <PayoutHistory busy={remove.isPending} items={history.data} onDelete={(id) => remove.mutate(id)} /> : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
           </View>
         </View>

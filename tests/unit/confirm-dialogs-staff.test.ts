@@ -353,22 +353,53 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       expect(view.getByTestId("override-add")).toBeTruthy();
     });
 
-    it("shows ErrorRetry for schedule and lunch load failures, retries all failed queries, and never shows empty with error", async () => {
+    it("shows ErrorRetry for schedule and lunch load failures, retries one card for several failures, and never shows empty with error", async () => {
+      // Shop fails alone: own message and testID, retries shop only.
       mockShopState.error = new Error("shop fail");
+      const shopErr = await renderScreen(OwnerScheduleScreen);
+      await waitFor(() => expect(shopErr.getByTestId("owner-schedule-retry")).toBeTruthy());
+      expect(within(shopErr.getByTestId("owner-schedule-retry")).getByText(i18n.t("owner.schedule.loadError"))).toBeTruthy();
+      await fireEvent.press(within(shopErr.getByTestId("owner-schedule-retry")).getByRole("button"));
+      expect(mockShopState.refetch).toHaveBeenCalledTimes(1);
+      await shopErr.unmount();
+
+      // Working periods fail alone: own card, retries periods only.
+      mockShopState.error = null;
+      jest.mocked(listOwnerWorkingPeriods).mockClear();
+      jest.mocked(listShopLunchBreaks).mockClear();
+      jest.mocked(listOwnerWorkingPeriods).mockRejectedValueOnce(new Error("fail"));
+      const periodsErr = await renderScreen(OwnerScheduleScreen);
+      await waitFor(() => expect(periodsErr.getByTestId("owner-schedule-retry")).toBeTruthy());
+      expect(within(periodsErr.getByTestId("owner-schedule-retry")).getByText(i18n.t("owner.schedule.loadError"))).toBeTruthy();
+      await fireEvent.press(within(periodsErr.getByTestId("owner-schedule-retry")).getByRole("button"));
+      await waitFor(() => expect(listOwnerWorkingPeriods).toHaveBeenCalledTimes(2));
+      expect(listShopLunchBreaks).toHaveBeenCalledTimes(1);
+      await periodsErr.unmount();
+
+      // Lunch fails alone: own card, retries lunch only.
+      jest.mocked(listOwnerWorkingPeriods).mockClear();
+      jest.mocked(listShopLunchBreaks).mockClear();
+      jest.mocked(listShopLunchBreaks).mockRejectedValueOnce(new Error("lunch fail"));
+      const lunchErr = await renderScreen(OwnerScheduleScreen);
+      await waitFor(() => expect(lunchErr.getByTestId("owner-schedule-lunch-retry")).toBeTruthy());
+      expect(within(lunchErr.getByTestId("owner-schedule-lunch-retry")).getByText(i18n.t("owner.schedule.loadError"))).toBeTruthy();
+      await fireEvent.press(within(lunchErr.getByTestId("owner-schedule-lunch-retry")).getByRole("button"));
+      await waitFor(() => expect(listShopLunchBreaks).toHaveBeenCalledTimes(2));
+      expect(listOwnerWorkingPeriods).toHaveBeenCalledTimes(1);
+      await lunchErr.unmount();
+
+      // Periods and lunch fail together: one card with loadFailed.several, one tap retries both.
+      jest.mocked(listOwnerWorkingPeriods).mockClear();
+      jest.mocked(listShopLunchBreaks).mockClear();
       jest.mocked(listOwnerWorkingPeriods).mockRejectedValueOnce(new Error("fail"));
       jest.mocked(listShopLunchBreaks).mockRejectedValueOnce(new Error("lunch fail"));
-      const view = await renderScreen(OwnerScheduleScreen);
-
-      await waitFor(() => expect(view.getByTestId("owner-schedule-retry")).toBeTruthy());
-      await waitFor(() => expect(view.getByTestId("owner-schedule-lunch-retry")).toBeTruthy());
-
-      await fireEvent.press(within(view.getByTestId("owner-schedule-retry")).getByRole("button"));
-      expect(mockShopState.refetch).toHaveBeenCalledTimes(1);
+      const bothErr = await renderScreen(OwnerScheduleScreen);
+      await waitFor(() => expect(bothErr.getAllByTestId(/-retry$/)).toHaveLength(1));
+      expect(bothErr.getByText(i18n.t("loadFailed.several"))).toBeTruthy();
+      await fireEvent.press(within(bothErr.getByTestId(/-retry$/)).getByRole("button"));
       await waitFor(() => expect(listOwnerWorkingPeriods).toHaveBeenCalledTimes(2));
-
-      await fireEvent.press(within(view.getByTestId("owner-schedule-lunch-retry")).getByRole("button"));
       await waitFor(() => expect(listShopLunchBreaks).toHaveBeenCalledTimes(2));
-      await view.unmount();
+      await bothErr.unmount();
 
       // Empty professional list, then refetch fails: empty message hides when error shows.
       mockShopState.error = null;
@@ -419,35 +450,77 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       await waitFor(() => expect(view.queryByTestId("confirm-dialog")).toBeNull());
     });
 
-    it("shows separate ErrorRetry blocks for periods, professional, lunch and absences, presses each, and sets polite live region on conflict warning", async () => {
+    it("reports each ErrorRetry alone, shows one loadFailed.several card when several fail, and sets polite live region on conflict warning", async () => {
+      // Periods fails alone.
       jest.mocked(listMyWorkingPeriods).mockRejectedValueOnce(new Error("p"));
-      jest.mocked(getMyLunchBreak).mockRejectedValueOnce(new Error("l"));
-      jest.mocked(listMyScheduleOverrides).mockRejectedValueOnce(new Error("a"));
-      const view = await renderScreen(ProfessionalAvailabilityScreen);
-
-      await waitFor(() => expect(view.getByTestId("availability-periods-retry")).toBeTruthy());
-      expect(view.getByTestId("availability-lunch-retry")).toBeTruthy();
-      expect(view.getByTestId("availability-absences-retry")).toBeTruthy();
-      expect(view.queryByText(i18n.t("professional.availability.absencesNone"))).toBeNull();
-
-      await fireEvent.press(within(view.getByTestId("availability-periods-retry")).getByRole("button"));
+      const periodsView = await renderScreen(ProfessionalAvailabilityScreen);
+      await waitFor(() => expect(periodsView.getByTestId("availability-periods-retry")).toBeTruthy());
+      expect(within(periodsView.getByTestId("availability-periods-retry")).getByText(i18n.t("professional.availability.loadError"))).toBeTruthy();
+      await fireEvent.press(within(periodsView.getByTestId("availability-periods-retry")).getByRole("button"));
       await waitFor(() => expect(listMyWorkingPeriods).toHaveBeenCalledTimes(2));
+      expect(getMyLunchBreak).toHaveBeenCalledTimes(1);
+      expect(listMyScheduleOverrides).toHaveBeenCalledTimes(1);
+      await periodsView.unmount();
 
-      await fireEvent.press(within(view.getByTestId("availability-lunch-retry")).getByRole("button"));
+      // Lunch fails alone.
+      jest.mocked(listMyWorkingPeriods).mockClear();
+      jest.mocked(getMyLunchBreak).mockClear();
+      jest.mocked(listMyScheduleOverrides).mockClear();
+      jest.mocked(getMyLunchBreak).mockRejectedValueOnce(new Error("l"));
+      const lunchView = await renderScreen(ProfessionalAvailabilityScreen);
+      await waitFor(() => expect(lunchView.getByTestId("availability-lunch-retry")).toBeTruthy());
+      expect(within(lunchView.getByTestId("availability-lunch-retry")).getByText(i18n.t("professional.availability.loadError"))).toBeTruthy();
+      await fireEvent.press(within(lunchView.getByTestId("availability-lunch-retry")).getByRole("button"));
       await waitFor(() => expect(getMyLunchBreak).toHaveBeenCalledTimes(2));
+      expect(listMyWorkingPeriods).toHaveBeenCalledTimes(1);
+      expect(listMyScheduleOverrides).toHaveBeenCalledTimes(1);
+      await lunchView.unmount();
 
-      await fireEvent.press(within(view.getByTestId("availability-absences-retry")).getByRole("button"));
+      // Absences fails alone.
+      jest.mocked(listMyWorkingPeriods).mockClear();
+      jest.mocked(getMyLunchBreak).mockClear();
+      jest.mocked(listMyScheduleOverrides).mockClear();
+      jest.mocked(listMyScheduleOverrides).mockRejectedValueOnce(new Error("a"));
+      const absencesView = await renderScreen(ProfessionalAvailabilityScreen);
+      await waitFor(() => expect(absencesView.getByTestId("availability-absences-retry")).toBeTruthy());
+      expect(within(absencesView.getByTestId("availability-absences-retry")).getByText(i18n.t("professional.availability.loadError"))).toBeTruthy();
+      expect(absencesView.queryByText(i18n.t("professional.availability.absencesNone"))).toBeNull();
+      await fireEvent.press(within(absencesView.getByTestId("availability-absences-retry")).getByRole("button"));
       await waitFor(() => expect(listMyScheduleOverrides).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(view.getByTestId("absence-ab1")).toBeTruthy());
+      await waitFor(() => expect(absencesView.getByTestId("absence-ab1")).toBeTruthy());
+      expect(listMyWorkingPeriods).toHaveBeenCalledTimes(1);
+      expect(getMyLunchBreak).toHaveBeenCalledTimes(1);
+      await absencesView.unmount();
 
-      await view.unmount();
+      // Professional fails alone.
       jest.mocked(getMyProfessionalProfile).mockClear();
       jest.mocked(getMyProfessionalProfile).mockRejectedValueOnce(new Error("prof"));
       const view2 = await renderScreen(ProfessionalAvailabilityScreen);
       await waitFor(() => expect(view2.getByTestId("availability-professional-retry")).toBeTruthy());
+      expect(within(view2.getByTestId("availability-professional-retry")).getByText(i18n.t("professional.availability.loadError"))).toBeTruthy();
       await fireEvent.press(within(view2.getByTestId("availability-professional-retry")).getByRole("button"));
       await waitFor(() => expect(getMyProfessionalProfile).toHaveBeenCalledTimes(2));
       await view2.unmount();
+
+      // Periods, lunch and absences fail together: one card with loadFailed.several, one tap retries all three.
+      jest.mocked(getMyProfessionalProfile).mockClear();
+      jest.mocked(listMyWorkingPeriods).mockClear();
+      jest.mocked(getMyLunchBreak).mockClear();
+      jest.mocked(listMyScheduleOverrides).mockClear();
+      jest.mocked(listMyWorkingPeriods).mockRejectedValueOnce(new Error("p"));
+      jest.mocked(getMyLunchBreak).mockRejectedValueOnce(new Error("l"));
+      jest.mocked(listMyScheduleOverrides).mockRejectedValueOnce(new Error("a"));
+      const allView = await renderScreen(ProfessionalAvailabilityScreen);
+      await waitFor(() => expect(allView.getAllByTestId(/-retry$/)).toHaveLength(1));
+      await waitFor(() => expect(allView.getByText(i18n.t("loadFailed.several"))).toBeTruthy());
+      expect(allView.queryByText(i18n.t("professional.availability.absencesNone"))).toBeNull();
+      await fireEvent.press(within(allView.getByTestId(/-retry$/)).getByRole("button"));
+      await waitFor(() => expect(listMyWorkingPeriods).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(getMyLunchBreak).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(listMyScheduleOverrides).toHaveBeenCalledTimes(2));
+      expect(getMyProfessionalProfile).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(allView.getByTestId("absence-ab1")).toBeTruthy());
+      await allView.unmount();
 
       // Empty absences list, then refetch fails: empty message hides when error shows.
       const absencesClient = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });

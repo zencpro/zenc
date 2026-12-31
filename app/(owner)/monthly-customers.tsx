@@ -165,7 +165,7 @@ export default function MonthlyCustomersScreen() {
                 ))}
                 {(cancellations.data ?? []).length > 0 || Boolean(cancellations.error) ? (
                   <View className="gap-3">
-                    <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.cancellationTitle")}</Text>
+                    {cancellations.data?.length ? <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.cancellationTitle")}</Text> : null}
                     {cancellations.error ? <ErrorRetry message={errorMessage(cancellations.error, t, t("loadFailed.planCancellations"))} onRetry={() => void cancellations.refetch()} testID="recurring-cancellations-retry" /> : null}
                     {(cancellations.data ?? []).map((request) => (
                       <CancellationCard busy={decideCancel.isPending} key={request.seriesId} onDecide={(accept) => decideCancel.mutate({ accept, seriesId: request.seriesId })} request={request} />

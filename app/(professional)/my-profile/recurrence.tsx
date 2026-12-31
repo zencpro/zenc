@@ -107,7 +107,7 @@ export default function ProfessionalRecurrenceScreen() {
             ))}
             {(cancellations.data ?? []).length > 0 || Boolean(cancellations.error) ? (
               <View className="gap-3">
-                <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.cancellationTitle")}</Text>
+                {cancellations.data?.length ? <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.cancellationTitle")}</Text> : null}
                 {cancellations.error ? <ErrorRetry message={errorMessage(cancellations.error, t, t("loadFailed.planCancellations"))} onRetry={() => void cancellations.refetch()} testID="recurrence-cancellations-retry" /> : null}
                 {(cancellations.data ?? []).map((request) => (
                   <CancellationCard busy={decideCancel.isPending} key={request.seriesId} onDecide={(accept) => decideCancel.mutate({ accept, seriesId: request.seriesId })} request={request} />
@@ -117,7 +117,7 @@ export default function ProfessionalRecurrenceScreen() {
 
             {activePlans.length > 0 || Boolean(plans.error) ? (
               <View className="gap-3">
-                <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.myPlansTitle")}</Text>
+                {activePlans.length > 0 ? <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.myPlansTitle")}</Text> : null}
                 {plans.error ? <ErrorRetry message={errorMessage(plans.error, t, t("loadFailed.plans"))} onRetry={() => void plans.refetch()} testID="recurrence-plans-retry" /> : null}
                 {activePlans.length > 0 ? <Text className="text-sm font-sans text-neutral-600">{t("recurrence.noEnd")}</Text> : null}
                 {activePlans.map((plan) => (

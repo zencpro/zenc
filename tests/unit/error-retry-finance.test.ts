@@ -103,35 +103,78 @@ describe("Part E ErrorRetry, EmptyState and Toast", () => {
     jest.mocked(useOwnerShopId).mockReturnValue({ data: "shop-1", error: null, isLoading: false, refetch: jest.fn() } as never);
   });
 
-  it("monthly-customers refetches every failed query on retry, uses loadFailed.* per section, and shows emptyActive", async () => {
+  it("monthly-customers uses loadFailed.* per section when one fails, shows one card for several, and shows emptyActive", async () => {
     const shopRefetch = jest.fn();
     jest.mocked(useOwnerShopId).mockReturnValue({ data: "shop-1", error: new Error("shop fail"), isLoading: false, refetch: shopRefetch } as never);
+    jest.mocked(listMonthlyCustomers).mockResolvedValue([]);
+    jest.mocked(listRecurrenceRequests).mockResolvedValue([]);
+    jest.mocked(listCancellationRequests).mockResolvedValue([]);
+
+    const shopView = await renderWithQuery(React.createElement(OwnerMonthlyCustomersScreen));
+    await waitFor(() => expect(shopView.getByTestId("recurring-retry")).toBeTruthy());
+    expect(within(shopView.getByTestId("recurring-retry")).getByText(i18n.t("owner.recurring.loadError"))).toBeTruthy();
+    await fireEvent.press(within(shopView.getByTestId("recurring-retry")).getByText(i18n.t("common.tryAgain")));
+    expect(shopRefetch).toHaveBeenCalledTimes(1);
+    await shopView.unmount();
+
+    jest.mocked(useOwnerShopId).mockReturnValue({ data: "shop-1", error: null, isLoading: false, refetch: shopRefetch } as never);
+    jest.mocked(listMonthlyCustomers).mockClear();
+    jest.mocked(listRecurrenceRequests).mockClear();
+    jest.mocked(listCancellationRequests).mockClear();
+    jest.mocked(listMonthlyCustomers).mockRejectedValueOnce(new Error("boom")).mockResolvedValue([]);
+    const dataView = await renderWithQuery(React.createElement(OwnerMonthlyCustomersScreen));
+    await waitFor(() => expect(dataView.getByTestId("recurring-retry")).toBeTruthy());
+    expect(within(dataView.getByTestId("recurring-retry")).getByText(i18n.t("owner.recurring.loadError"))).toBeTruthy();
+    await fireEvent.press(within(dataView.getByTestId("recurring-retry")).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(listMonthlyCustomers).toHaveBeenCalledTimes(2));
+    expect(listRecurrenceRequests).toHaveBeenCalledTimes(1);
+    expect(listCancellationRequests).toHaveBeenCalledTimes(1);
+    await dataView.unmount();
+
+    jest.mocked(listMonthlyCustomers).mockClear();
+    jest.mocked(listRecurrenceRequests).mockClear();
+    jest.mocked(listCancellationRequests).mockClear();
+    jest.mocked(listRecurrenceRequests).mockRejectedValueOnce(new Error("req fail")).mockResolvedValue([]);
+    const reqView = await renderWithQuery(React.createElement(OwnerMonthlyCustomersScreen));
+    await waitFor(() => expect(reqView.getByTestId("recurring-requests-retry")).toBeTruthy());
+    expect(within(reqView.getByTestId("recurring-requests-retry")).getByText(i18n.t("loadFailed.planRequests"))).toBeTruthy();
+    await fireEvent.press(within(reqView.getByTestId("recurring-requests-retry")).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(listRecurrenceRequests).toHaveBeenCalledTimes(2));
+    expect(listMonthlyCustomers).toHaveBeenCalledTimes(1);
+    expect(listCancellationRequests).toHaveBeenCalledTimes(1);
+    await reqView.unmount();
+
+    jest.mocked(listMonthlyCustomers).mockClear();
+    jest.mocked(listRecurrenceRequests).mockClear();
+    jest.mocked(listCancellationRequests).mockClear();
+    jest.mocked(listCancellationRequests).mockRejectedValueOnce(new Error("can fail")).mockResolvedValue([]);
+    const canView = await renderWithQuery(React.createElement(OwnerMonthlyCustomersScreen));
+    await waitFor(() => expect(canView.getByTestId("recurring-cancellations-retry")).toBeTruthy());
+    expect(within(canView.getByTestId("recurring-cancellations-retry")).getByText(i18n.t("loadFailed.planCancellations"))).toBeTruthy();
+    await fireEvent.press(within(canView.getByTestId("recurring-cancellations-retry")).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(listCancellationRequests).toHaveBeenCalledTimes(2));
+    expect(listMonthlyCustomers).toHaveBeenCalledTimes(1);
+    expect(listRecurrenceRequests).toHaveBeenCalledTimes(1);
+    await canView.unmount();
+
+    jest.mocked(listMonthlyCustomers).mockClear();
+    jest.mocked(listRecurrenceRequests).mockClear();
+    jest.mocked(listCancellationRequests).mockClear();
     jest.mocked(listMonthlyCustomers).mockRejectedValueOnce(new Error("boom")).mockResolvedValue([]);
     jest.mocked(listRecurrenceRequests).mockRejectedValueOnce(new Error("req fail")).mockResolvedValue([]);
     jest.mocked(listCancellationRequests).mockRejectedValueOnce(new Error("can fail")).mockResolvedValue([]);
-
-    const view = await renderWithQuery(React.createElement(OwnerMonthlyCustomersScreen));
-    await waitFor(() => expect(view.getByTestId("recurring-retry")).toBeTruthy());
-    await waitFor(() => expect(view.getByTestId("recurring-requests-retry")).toBeTruthy());
-    await waitFor(() => expect(view.getByTestId("recurring-cancellations-retry")).toBeTruthy());
-    expect(within(view.getByTestId("recurring-requests-retry")).getByText(i18n.t("loadFailed.planRequests"))).toBeTruthy();
-    expect(within(view.getByTestId("recurring-cancellations-retry")).getByText(i18n.t("loadFailed.planCancellations"))).toBeTruthy();
-
-    await fireEvent.press(within(view.getByTestId("recurring-retry")).getByText(i18n.t("common.tryAgain")));
-    expect(shopRefetch).toHaveBeenCalledTimes(1);
+    const allView = await renderWithQuery(React.createElement(OwnerMonthlyCustomersScreen));
+    await waitFor(() => expect(allView.getAllByTestId(/-retry$/)).toHaveLength(1));
+    await waitFor(() => expect(allView.getByText(i18n.t("loadFailed.several"))).toBeTruthy());
+    // No title is left with nothing under it.
+    expect(allView.queryByText(i18n.t("recurrence.cancellationTitle"))).toBeNull();
+    await fireEvent.press(within(allView.getByTestId(/-retry$/)).getByText(i18n.t("common.tryAgain")));
     await waitFor(() => expect(listMonthlyCustomers).toHaveBeenCalledTimes(2));
-
-    expect(listRecurrenceRequests).toHaveBeenCalledTimes(1);
-    await fireEvent.press(within(view.getByTestId("recurring-requests-retry")).getByText(i18n.t("common.tryAgain")));
     await waitFor(() => expect(listRecurrenceRequests).toHaveBeenCalledTimes(2));
-    expect(listCancellationRequests).toHaveBeenCalledTimes(1);
-
-    await fireEvent.press(within(view.getByTestId("recurring-cancellations-retry")).getByText(i18n.t("common.tryAgain")));
     await waitFor(() => expect(listCancellationRequests).toHaveBeenCalledTimes(2));
 
-    jest.mocked(useOwnerShopId).mockReturnValue({ data: "shop-1", error: null, isLoading: false, refetch: shopRefetch } as never);
-    await fireEvent.press(view.getByTestId("recurring-tab-active"));
-    await waitFor(() => expect(view.getByText(i18n.t("owner.recurring.emptyActive"))).toBeTruthy());
+    await fireEvent.press(allView.getByTestId("recurring-tab-active"));
+    await waitFor(() => expect(allView.getByText(i18n.t("owner.recurring.emptyActive"))).toBeTruthy());
   });
 
   it("my-profile/recurrence surfaces loadFailed.* errors per section, retries only that query, and waits for cancellations before showing empty state", async () => {
@@ -156,24 +199,48 @@ describe("Part E ErrorRetry, EmptyState and Toast", () => {
     await waitFor(() => expect(view.getByText(i18n.t("recurrence.noRequests"))).toBeTruthy());
   });
 
-  it("payouts uses loadFailed.* per section, retries only that query, and hides empty messages while loading or on error", async () => {
+  it("payouts uses loadFailed.* per section when one fails, shows one card for both, and hides empty messages while loading or on error", async () => {
+    jest.mocked(getPayoutOverview).mockRejectedValueOnce(new Error("ov fail")).mockResolvedValue([]);
+    jest.mocked(listProfessionalPayouts).mockResolvedValue([]);
+    const overviewView = await renderWithQuery(React.createElement(OwnerPayoutsScreen));
+    await waitFor(() => expect(overviewView.getByTestId("payouts-retry")).toBeTruthy());
+    expect(within(overviewView.getByTestId("payouts-retry")).getByText(i18n.t("loadFailed.payouts"))).toBeTruthy();
+    expect(overviewView.queryByText(i18n.t("payouts.empty"))).toBeNull();
+    await fireEvent.press(within(overviewView.getByTestId("payouts-retry")).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(overviewView.getByText(i18n.t("payouts.empty"))).toBeTruthy());
+    expect(getPayoutOverview).toHaveBeenCalledTimes(2);
+    expect(listProfessionalPayouts).toHaveBeenCalledTimes(1);
+    await overviewView.unmount();
+
+    jest.mocked(getPayoutOverview).mockClear();
+    jest.mocked(listProfessionalPayouts).mockClear();
+    jest.mocked(getPayoutOverview).mockResolvedValue([]);
+    jest.mocked(listProfessionalPayouts).mockRejectedValueOnce(new Error("hist fail")).mockResolvedValue([]);
+    const historyView = await renderWithQuery(React.createElement(OwnerPayoutsScreen));
+    await waitFor(() => expect(historyView.getByTestId("payouts-history-retry")).toBeTruthy());
+    expect(within(historyView.getByTestId("payouts-history-retry")).getByText(i18n.t("loadFailed.payoutHistory"))).toBeTruthy();
+    expect(historyView.queryByText(i18n.t("payouts.historyEmpty"))).toBeNull();
+    await fireEvent.press(within(historyView.getByTestId("payouts-history-retry")).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(historyView.getByText(i18n.t("payouts.historyEmpty"))).toBeTruthy());
+    expect(listProfessionalPayouts).toHaveBeenCalledTimes(2);
+    expect(getPayoutOverview).toHaveBeenCalledTimes(1);
+    await historyView.unmount();
+
+    jest.mocked(getPayoutOverview).mockClear();
+    jest.mocked(listProfessionalPayouts).mockClear();
     jest.mocked(getPayoutOverview).mockRejectedValueOnce(new Error("ov fail")).mockResolvedValue([]);
     jest.mocked(listProfessionalPayouts).mockRejectedValueOnce(new Error("hist fail")).mockResolvedValue([]);
-
-    const view = await renderWithQuery(React.createElement(OwnerPayoutsScreen));
-    await waitFor(() => expect(view.getByTestId("payouts-retry")).toBeTruthy());
-    await waitFor(() => expect(view.getByTestId("payouts-history-retry")).toBeTruthy());
-    expect(within(view.getByTestId("payouts-retry")).getByText(i18n.t("loadFailed.payouts"))).toBeTruthy();
-    expect(within(view.getByTestId("payouts-history-retry")).getByText(i18n.t("loadFailed.payoutHistory"))).toBeTruthy();
-    expect(view.queryByText(i18n.t("payouts.empty"))).toBeNull();
-    expect(view.queryByText(i18n.t("payouts.historyEmpty"))).toBeNull();
-
-    await fireEvent.press(within(view.getByTestId("payouts-retry")).getByText(i18n.t("common.tryAgain")));
-    await waitFor(() => expect(view.getByText(i18n.t("payouts.empty"))).toBeTruthy());
-    expect(listProfessionalPayouts).toHaveBeenCalledTimes(1);
-
-    await fireEvent.press(within(view.getByTestId("payouts-history-retry")).getByText(i18n.t("common.tryAgain")));
-    await waitFor(() => expect(view.getByText(i18n.t("payouts.historyEmpty"))).toBeTruthy());
+    const bothView = await renderWithQuery(React.createElement(OwnerPayoutsScreen));
+    await waitFor(() => expect(bothView.getAllByTestId(/-retry$/)).toHaveLength(1));
+    await waitFor(() => expect(bothView.getByText(i18n.t("loadFailed.several"))).toBeTruthy());
+    expect(bothView.queryByText(i18n.t("payouts.history"))).toBeNull();
+    expect(bothView.queryByText(i18n.t("payouts.empty"))).toBeNull();
+    expect(bothView.queryByText(i18n.t("payouts.historyEmpty"))).toBeNull();
+    await fireEvent.press(within(bothView.getByTestId(/-retry$/)).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(bothView.getByText(i18n.t("payouts.empty"))).toBeTruthy());
+    await waitFor(() => expect(bothView.getByText(i18n.t("payouts.historyEmpty"))).toBeTruthy());
+    expect(getPayoutOverview).toHaveBeenCalledTimes(2);
+    expect(listProfessionalPayouts).toHaveBeenCalledTimes(2);
   });
 
   it("compensation shows ErrorRetry with compensation-retry when profile fails", async () => {
@@ -198,7 +265,7 @@ describe("Part E ErrorRetry, EmptyState and Toast", () => {
     await waitFor(() => expect(view.getByTestId("stat-revenue")).toBeTruthy());
   });
 
-  it("revenue keeps loaded numbers when non-blocking queries fail, hides noPrevious and R$ 0,00 payouts, keeps chair-rental paidOut line, and retries only the clicked query", async () => {
+  it("revenue keeps loaded numbers when non-blocking queries fail, hides noPrevious and R$ 0,00 payouts, keeps chair-rental paidOut line, and shows one card for several failures", async () => {
     const chairReport = {
       ...baseReport,
       professionals: [
@@ -206,39 +273,116 @@ describe("Part E ErrorRetry, EmptyState and Toast", () => {
         { compensationType: "chair_rental" as const, completed: 1, grossCents: 5000, name: "Bruno", packageShareCents: 0, professionalId: "b1", professionalShareCents: 5000, rentEstimateCents: 7000, rentPaidCents: 0, salaryPaidCents: 0 },
       ],
     };
+    const payoutRow = { amountCents: 2000, id: "po1", note: null, paidOn: today, professionalId: "b1", professionalName: "Bruno" };
+
+    // Previous period fails alone: hides "Sem dados anteriores" and retries only previous.
+    let failPrev = true;
     jest.mocked(getShopReport).mockImplementation(async (_sb, _start, end) => {
       if (end === today) return chairReport;
-      throw new Error("prev fail");
+      if (failPrev) throw new Error("prev fail");
+      return baseReport;
+    });
+    jest.mocked(listRentPayments).mockResolvedValue([]);
+    jest.mocked(listProfessionalPayouts).mockResolvedValue([payoutRow]);
+    jest.mocked(getPayoutOverview).mockResolvedValue([]);
+    const prevView = await renderWithQuery(React.createElement(OwnerRevenueScreen));
+    await waitFor(() => expect(prevView.getByTestId("stat-revenue")).toHaveTextContent(/R\$\s100,00/));
+    await waitFor(() => expect(prevView.getByTestId("revenue-previous-retry")).toBeTruthy());
+    expect(within(prevView.getByTestId("revenue-previous-retry")).getByText(i18n.t("loadFailed.previousPeriod"))).toBeTruthy();
+    expect(prevView.queryByText(new RegExp(i18n.t("professional.reports.noPrevious")))).toBeNull();
+    failPrev = false;
+    await fireEvent.press(within(prevView.getByTestId("revenue-previous-retry")).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(prevView.queryByTestId("revenue-previous-retry")).toBeNull());
+    expect(listRentPayments).toHaveBeenCalledTimes(1);
+    expect(listProfessionalPayouts).toHaveBeenCalledTimes(1);
+    expect(getPayoutOverview).toHaveBeenCalledTimes(1);
+    await prevView.unmount();
+
+    // Payouts fails alone: never shows R$ 0,00 payouts line, retries only listProfessionalPayouts.
+    jest.mocked(listRentPayments).mockClear();
+    jest.mocked(listProfessionalPayouts).mockClear();
+    jest.mocked(getPayoutOverview).mockClear();
+    jest.mocked(getShopReport).mockResolvedValue(chairReport);
+    jest.mocked(listRentPayments).mockResolvedValue([]);
+    jest.mocked(listProfessionalPayouts).mockRejectedValueOnce(new Error("payouts fail")).mockResolvedValue([payoutRow]);
+    jest.mocked(getPayoutOverview).mockResolvedValue([]);
+    const payoutsView = await renderWithQuery(React.createElement(OwnerRevenueScreen));
+    await waitFor(() => expect(payoutsView.getByTestId("stat-revenue")).toHaveTextContent(/R\$\s100,00/));
+    await waitFor(() => expect(payoutsView.getByTestId("revenue-payouts-retry")).toBeTruthy());
+    expect(within(payoutsView.getByTestId("revenue-payouts-retry")).getByText(i18n.t("loadFailed.payoutHistory"))).toBeTruthy();
+    expect(payoutsView.queryByTestId("revenue-payouts-paid-p1")).toBeNull();
+    expect(payoutsView.queryByTestId("revenue-payouts-paid-b1")).toBeNull();
+    await fireEvent.press(within(payoutsView.getByTestId("revenue-payouts-retry")).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(payoutsView.getByTestId("revenue-payouts-paid-b1")).toHaveTextContent(/R\$\s20,00/));
+    expect(listRentPayments).toHaveBeenCalledTimes(1);
+    expect(getPayoutOverview).toHaveBeenCalledTimes(1);
+    await payoutsView.unmount();
+
+    // Payout overview fails alone: keeps chair-rental paidOut line visible, retries only overview.
+    jest.mocked(listRentPayments).mockClear();
+    jest.mocked(listProfessionalPayouts).mockClear();
+    jest.mocked(getPayoutOverview).mockClear();
+    jest.mocked(listProfessionalPayouts).mockResolvedValue([payoutRow]);
+    jest.mocked(getPayoutOverview).mockRejectedValueOnce(new Error("overview fail")).mockResolvedValue([]);
+    const overviewView = await renderWithQuery(React.createElement(OwnerRevenueScreen));
+    await waitFor(() => expect(overviewView.getByTestId("revenue-payout-overview-retry")).toBeTruthy());
+    expect(within(overviewView.getByTestId("revenue-payout-overview-retry")).getByText(i18n.t("loadFailed.payouts"))).toBeTruthy();
+    expect(overviewView.getByTestId("revenue-payouts-paid-b1")).toHaveTextContent(/R\$\s20,00/);
+    await fireEvent.press(within(overviewView.getByTestId("revenue-payout-overview-retry")).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(overviewView.queryByTestId("revenue-payout-overview-retry")).toBeNull());
+    expect(getPayoutOverview).toHaveBeenCalledTimes(2);
+    expect(listRentPayments).toHaveBeenCalledTimes(1);
+    expect(listProfessionalPayouts).toHaveBeenCalledTimes(1);
+    await overviewView.unmount();
+
+    // Rent payments fails alone: own card, retries only rent payments.
+    jest.mocked(listRentPayments).mockClear();
+    jest.mocked(listProfessionalPayouts).mockClear();
+    jest.mocked(getPayoutOverview).mockClear();
+    jest.mocked(listRentPayments).mockRejectedValueOnce(new Error("rent fail")).mockResolvedValue([]);
+    jest.mocked(listProfessionalPayouts).mockResolvedValue([payoutRow]);
+    jest.mocked(getPayoutOverview).mockResolvedValue([]);
+    const paymentsView = await renderWithQuery(React.createElement(OwnerRevenueScreen));
+    await waitFor(() => expect(paymentsView.getByTestId("revenue-payments-retry")).toBeTruthy());
+    expect(within(paymentsView.getByTestId("revenue-payments-retry")).getByText(i18n.t("loadFailed.rentPayments"))).toBeTruthy();
+    await fireEvent.press(within(paymentsView.getByTestId("revenue-payments-retry")).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(listRentPayments).toHaveBeenCalledTimes(2));
+    expect(listProfessionalPayouts).toHaveBeenCalledTimes(1);
+    expect(getPayoutOverview).toHaveBeenCalledTimes(1);
+    await paymentsView.unmount();
+
+    // All four non-blocking queries fail together: keeps loaded numbers, hides noPrevious and R$ 0,00 payouts,
+    // shows one card with loadFailed.several, and one tap retries all four (keeping chair-rental paidOut when overview stays failed).
+    jest.mocked(getShopReport).mockClear();
+    jest.mocked(listRentPayments).mockClear();
+    jest.mocked(listProfessionalPayouts).mockClear();
+    jest.mocked(getPayoutOverview).mockClear();
+    let prevAttempts = 0;
+    jest.mocked(getShopReport).mockImplementation(async (_sb, _start, end) => {
+      if (end === today) return chairReport;
+      prevAttempts += 1;
+      if (prevAttempts === 1) throw new Error("prev fail");
+      return baseReport;
     });
     jest.mocked(listRentPayments).mockRejectedValueOnce(new Error("rent fail")).mockResolvedValue([]);
-    jest.mocked(listProfessionalPayouts).mockRejectedValueOnce(new Error("payouts fail")).mockResolvedValue([{ amountCents: 2000, id: "po1", note: null, paidOn: today, professionalId: "b1", professionalName: "Bruno" }]);
+    jest.mocked(listProfessionalPayouts).mockRejectedValueOnce(new Error("payouts fail")).mockResolvedValue([payoutRow]);
     jest.mocked(getPayoutOverview).mockRejectedValue(new Error("overview fail"));
 
-    const view = await renderWithQuery(React.createElement(OwnerRevenueScreen));
-    await waitFor(() => expect(view.getByTestId("stat-revenue")).toHaveTextContent(/R\$\s100,00/));
-    await waitFor(() => expect(view.getByTestId("revenue-previous-retry")).toBeTruthy());
-    await waitFor(() => expect(view.getByTestId("revenue-payouts-retry")).toBeTruthy());
-    await waitFor(() => expect(view.getByTestId("revenue-payout-overview-retry")).toBeTruthy());
-    await waitFor(() => expect(view.getByTestId("revenue-payments-retry")).toBeTruthy());
+    const allView = await renderWithQuery(React.createElement(OwnerRevenueScreen));
+    await waitFor(() => expect(allView.getByTestId("stat-revenue")).toHaveTextContent(/R\$\s100,00/));
+    await waitFor(() => expect(allView.getAllByTestId(/-retry$/)).toHaveLength(1));
+    await waitFor(() => expect(allView.getByText(i18n.t("loadFailed.several"))).toBeTruthy());
+    expect(allView.queryByText(i18n.t("owner.revenue.paymentsTitle"))).toBeNull();
+    expect(allView.queryByText(new RegExp(i18n.t("professional.reports.noPrevious")))).toBeNull();
+    expect(allView.queryByTestId("revenue-payouts-paid-p1")).toBeNull();
+    expect(allView.queryByTestId("revenue-payouts-paid-b1")).toBeNull();
 
-    expect(within(view.getByTestId("revenue-previous-retry")).getByText(i18n.t("loadFailed.previousPeriod"))).toBeTruthy();
-    expect(within(view.getByTestId("revenue-payouts-retry")).getByText(i18n.t("loadFailed.payoutHistory"))).toBeTruthy();
-    expect(within(view.getByTestId("revenue-payout-overview-retry")).getByText(i18n.t("loadFailed.payouts"))).toBeTruthy();
-    expect(within(view.getByTestId("revenue-payments-retry")).getByText(i18n.t("loadFailed.rentPayments"))).toBeTruthy();
-
-    // When previous period failed, never say "Sem dados anteriores".
-    expect(view.queryByText(new RegExp(i18n.t("professional.reports.noPrevious")))).toBeNull();
-    // When payouts failed, never show R$ 0,00 payouts line.
-    expect(view.queryByTestId("revenue-payouts-paid-p1")).toBeNull();
-    expect(view.queryByTestId("revenue-payouts-paid-b1")).toBeNull();
-
-    // Retrying payouts only calls listProfessionalPayouts, and keeps chair-rental paidOut visible even with overview failed.
-    await fireEvent.press(within(view.getByTestId("revenue-payouts-retry")).getByText(i18n.t("common.tryAgain")));
-    await waitFor(() => expect(view.getByTestId("revenue-payouts-paid-b1")).toHaveTextContent(/R\$\s20,00/));
-    expect(listRentPayments).toHaveBeenCalledTimes(1);
-
-    await fireEvent.press(within(view.getByTestId("revenue-payments-retry")).getByText(i18n.t("common.tryAgain")));
+    await fireEvent.press(within(allView.getByTestId(/-retry$/)).getByText(i18n.t("common.tryAgain")));
+    await waitFor(() => expect(allView.getByTestId("revenue-payouts-paid-b1")).toHaveTextContent(/R\$\s20,00/));
+    await waitFor(() => expect(prevAttempts).toBe(2));
     await waitFor(() => expect(listRentPayments).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(listProfessionalPayouts).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getPayoutOverview).toHaveBeenCalledTimes(2));
   });
 
   it("earnings shows ErrorRetry on report error and Toast on CSV export error", async () => {
