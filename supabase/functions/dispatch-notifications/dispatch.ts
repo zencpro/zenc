@@ -88,7 +88,8 @@ export function createDispatcher(deps: Deps) {
     if (row.event_type === EMAIL_REMINDER_EVENT || row.event_type === TEAM_INVITE_EVENT) {
       if (!row.recipient_email) return { outcome: "skipped" };
 
-      const asCustomer = row.recipient_role !== "owner" && row.recipient_role !== "professional";
+      // Reminder emails are always personal, so staff also get the link to their own appointments.
+      const asCustomer = true;
       const email =
         row.event_type === TEAM_INVITE_EVENT
           ? buildInviteEmail(row.payload as InvitePayload, deps.inviteUrl(row.shop_slug), deps.logoUrl)
