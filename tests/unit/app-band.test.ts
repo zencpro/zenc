@@ -10,6 +10,10 @@ const mockStatusBar = jest.fn<null, [{ style?: string }]>(() => null);
 let mockInsets = { bottom: 0, left: 0, right: 0, top: 24 };
 let mockProfile: { role: string; userId: string } | null = null;
 let mockSession: { user: { id: string } } | null = null;
+let mockSegments: string[] = ["(customer)", "(tabs)", "home"];
+let mockPathname = "/home";
+let mockShopSlug: string | null = "alfa";
+let mockMySlug: string | null = null;
 let mockFocusCleanup: (() => void) | void;
 let mockFocusCallback: (() => void | (() => void)) | null = null;
 let mockFocusCallbacks: Array<() => void | (() => void)> = [];
@@ -36,8 +40,9 @@ jest.mock("expo-router", () => ({
     }, [callback]);
   },
   useGlobalSearchParams: () => ({}),
-  usePathname: () => "/home",
-  useRouter: () => ({ navigate: mockNavigate, push: mockPush }),
+  usePathname: () => mockPathname,
+  useRouter: () => ({ back: jest.fn(), canGoBack: () => false, dismissTo: mockNavigate, navigate: mockNavigate, push: mockPush, replace: mockNavigate }),
+  useSegments: () => mockSegments,
 }));
 jest.mock("lucide-react-native", () => {
   const icon = (name: string) => (props: Record<string, unknown>) =>
@@ -53,7 +58,11 @@ jest.mock("../../src/providers/AppProviders", () => ({
   }),
 }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
-  useCurrentShop: () => ({ shop: { id: "shop-1" }, status: "ready" }),
+  useCurrentShop: () => ({ shop: { id: "shop-1" }, slug: mockShopSlug, status: "ready" }),
+  useOptionalCurrentShop: () => ({ shop: { id: "shop-1" }, slug: mockShopSlug, status: "ready" }),
+}));
+jest.mock("../../src/features/shops/my-shop", () => ({
+  useMyWorkPlace: () => ({ data: mockMySlug ? { slug: mockMySlug } : null }),
 }));
 
 import { AppBand, AppBandFrame } from "../../src/components/domain/AppBand";
@@ -110,6 +119,10 @@ describe("AppBand and TabScreen", () => {
     mockInsets = { bottom: 0, left: 0, right: 0, top: 24 };
     mockProfile = null;
     mockSession = null;
+    mockSegments = ["(customer)", "(tabs)", "home"];
+    mockPathname = "/home";
+    mockShopSlug = "alfa";
+    mockMySlug = null;
     mockFocusCleanup = undefined;
     mockFocusCallback = null;
     mockFocusCallbacks = [];
@@ -208,21 +221,83 @@ describe("AppBand and TabScreen", () => {
     expect(view.getByText("2").props.maxFontSizeMultiplier).toBe(1.3);
   });
 
-  it.each(["owner", "professional"] as const)("%s on web sees non-pressable wordmark alone and NotificationBell", async (role) => {
+  it.each(["owner", "professional"] as const)("%s on own panel main tab on web sees HubLogo link, no arrow, and NotificationBell", async (role) => {
     mockProfile = { role, userId: `${role}-1` };
     mockSession = { user: { id: `${role}-1` } };
+    mockMySlug = "alfa";
+    mockSegments = [role === "owner" ? "(owner)" : "(professional)", role === "owner" ? "agenda" : "my-agenda"];
+    const view = await show(React.createElement(AppBand, { left: "none" }));
+
+    expect(view.queryByTestId("hub-band-back")).toBeNull();
+    expect(view.queryByTestId("back")).toBeNull();
+    expect(view.getByTestId("back-to-hub")).toBeTruthy();
+    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
+    expect(view.getByTestId("notification-bell")).toBeTruthy();
+    await waitFor(() => expect(view.getByTestId("notification-badge")).toBeTruthy());
+  });
+
+  it.each([
+    ["owner", "/agenda"],
+    ["professional", "/my-agenda"],
+  ] as const)("%s on own customer tab shows back arrow returning to panel and HubLogo on web", async (role, panelHref) => {
+    mockProfile = { role, userId: `${role}-1` };
+    mockSession = { user: { id: `${role}-1` } };
+    mockMySlug = "alfa";
+    mockShopSlug = "alfa";
+    mockSegments = ["(customer)", "(tabs)", "home"];
     const view = await show();
 
     expect(view.queryByTestId("hub-band-back")).toBeNull();
-    expect(view.queryByTestId("back-to-hub")).toBeNull();
-    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
-    expect(view.queryAllByRole("link")).toHaveLength(0);
-    const wordmark = view.getByTestId("wordmark");
-    expect(wordmark.props.accessibilityRole).toBe("image");
-    expect(wordmark.props.accessibilityLabel).toBe(i18n.t("common.appName"));
-    expect(wordmark.props.onPress).toBeUndefined();
+    expect(view.getByTestId("back-to-hub")).toBeTruthy();
     expect(view.getByTestId("notification-bell")).toBeTruthy();
-    await waitFor(() => expect(view.getByTestId("notification-badge")).toBeTruthy());
+    await fireEvent.press(view.getByTestId("back"));
+    expect(mockNavigate).toHaveBeenCalledWith(panelHref);
+  });
+
+  it("staff at another business sees hub arrow, HubLogo on web, and NotificationBell", async () => {
+    mockProfile = { role: "owner", userId: "o1" };
+    mockSession = { user: { id: "o1" } };
+    mockMySlug = "alfa";
+    mockShopSlug = "beta";
+    mockSegments = ["(customer)", "(tabs)", "home"];
+    const view = await show();
+
+    expect(view.getByTestId("hub-band-back")).toBeTruthy();
+    expect(view.queryByTestId("back")).toBeNull();
+    expect(view.getByTestId("back-to-hub")).toBeTruthy();
+    expect(view.getByTestId("notification-bell")).toBeTruthy();
+  });
+
+  it.each([
+    ["owner", "(owner)", "/agenda"],
+    ["professional", "(professional)", "/my-agenda"],
+  ] as const)("%s on own panel main tab via TabScreen (default left='hub') shows no arrow", async (role, group, path) => {
+    mockProfile = { role, userId: `${role}-1` };
+    mockSession = { user: { id: `${role}-1` } };
+    mockMySlug = "alfa";
+    mockShopSlug = "alfa";
+    mockSegments = [group, path.slice(1)];
+    mockPathname = path;
+    const view = await show(React.createElement(TabScreen, null, React.createElement(Text, null, "Panel")));
+
+    expect(view.queryByTestId("hub-band-back")).toBeNull();
+    expect(view.queryByTestId("back")).toBeNull();
+    expect(view.getByTestId("back-to-hub")).toBeTruthy();
+    expect(view.getByTestId("notification-bell")).toBeTruthy();
+  });
+
+  it("staff on native hides hub logo link on main tabs", async () => {
+    jest.replaceProperty(Platform, "OS", "ios");
+    mockProfile = { role: "owner", userId: "o1" };
+    mockSession = { user: { id: "o1" } };
+    mockMySlug = "alfa";
+    mockSegments = ["(owner)", "agenda"];
+    const view = await show(React.createElement(AppBand, { left: "none" }));
+
+    expect(view.queryByTestId("hub-band-back")).toBeNull();
+    expect(view.queryByTestId("back-to-hub")).toBeNull();
+    expect(view.getByTestId("wordmark")).toBeTruthy();
+    expect(view.getByTestId("notification-bell")).toBeTruthy();
   });
 
   it("signed-in session with profile still null hides hub link and omits Entrar", async () => {
@@ -408,7 +483,7 @@ describe("AppBand and TabScreen", () => {
     );
 
     expect(view.getByTestId("shop-hub-band")).toBeTruthy();
-    expect(view.getByTestId("wordmark")).toBeTruthy();
+    expect(view.getByTestId("back-to-hub")).toBeTruthy();
     expect(view.queryByTestId("notification-bell")).toBeNull();
     expect(view.getByText("Gate")).toBeTruthy();
     expect(mockRpc).not.toHaveBeenCalled();
