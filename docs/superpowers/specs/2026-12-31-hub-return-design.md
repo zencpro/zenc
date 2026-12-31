@@ -13,6 +13,13 @@ Date: 2026-12-31. Status: APPROVED by the product owner on 2026-12-31. Reference
 5. The sign-in screen keeps its logo and button as today.
 6. The PR waits for block 4 (this branch is on top of it).
 
+7. **The band is the pattern of the whole app** (product owner, 2026-12-31, after testing, with a mock-up approved). It shows on every MAIN tab of the three roles:
+   customer and visitor (Início, Agendar, Agenda, Perfil), owner (Agenda, also "Minha agenda", Faturamento, Gerenciar, Conta), professional (Agenda, Clientes,
+   Relatórios, Perfil). Logo in the centre, bell at the right for everybody signed in ("Entrar" for a visitor), always in place. Below it the title of the screen
+   as today; the bell leaves the old top strip, which goes away. Inner screens (back arrow and title) do not change. The arrow and the link of the logo are for
+   customers and visitors only: owners and professionals see the logo alone until the work on accounts with two roles. This replaces "Where It Shows".
+8. One component holds it (`TabScreen`: the band, the side insets, the canvas), used by every main tab, so that no tab can drift. `ScreenTopBar` is deleted.
+
 ---
 
 ## Goal and Out of Scope
