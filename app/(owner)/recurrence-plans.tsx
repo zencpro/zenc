@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
@@ -48,7 +49,7 @@ export default function RecurrencePlansScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.plans.title")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.plans.saveError"))}</Text> : null}
+            {loadError ? <ErrorRetry message={errorMessage(loadError, t, t("loadFailed.plans"))} testID="recurrence-plans-retry" /> : null}
             {plans.data && plans.data.length === 0 ? <EmptyState title={t("owner.plans.empty")} /> : null}
             {(plans.data ?? []).map((plan) => {
               const price = staffPlanPrice(t, plan.priceCents, plan.weeks);

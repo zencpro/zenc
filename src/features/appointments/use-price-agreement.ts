@@ -5,12 +5,13 @@ import { useState } from "react";
 import { errorMessage } from "../../i18n/errors";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { BookingConfirmationError } from "../../lib/errors/domain-errors";
+import { invalidateAgendaEffects } from "./agenda-query-keys";
 import { setAppointmentPrice } from "./price-on-request";
 import type { PricePromptAppointment } from "./PricePrompt";
 
 // The state behind "Definir valor e confirmar" / "Corrigir valor" on an agenda: which appointment is being priced, whether the save also confirms,
-// the call, and what to reload afterwards. `queryKeys` are the agenda queries of the screen.
-export function usePriceAgreement(t: TFunction, queryKeys: string[][], onDone?: () => void) {
+// the call, and what to reload afterwards.
+export function usePriceAgreement(t: TFunction, onDone?: () => void) {
   const { supabase } = useSupabaseSession();
   const queryClient = useQueryClient();
   const [target, setTarget] = useState<{ appointment: PricePromptAppointment; confirm: boolean } | null>(null);
@@ -26,7 +27,7 @@ export function usePriceAgreement(t: TFunction, queryKeys: string[][], onDone?: 
     },
     onSuccess: () => {
       setTarget(null);
-      for (const queryKey of queryKeys) void queryClient.invalidateQueries({ queryKey });
+      invalidateAgendaEffects(queryClient); // a longer or shorter appointment also changes the free times and the reports
       onDone?.();
     },
   });

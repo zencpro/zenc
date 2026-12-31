@@ -13,6 +13,7 @@ jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () =>
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: SHOP_ID, error: null, isLoading: false }) }));
 jest.mock("../../src/features/professionals/api", () => ({ listOwnerProfessionals: jest.fn(), listShopLunchBreaks: jest.fn() }));
 jest.mock("../../src/features/schedule/copy-shop-hours", () => ({ copyShopHoursToProfessional: jest.fn() }));
+jest.mock("../../src/features/appointments/agenda-query", () => ({ listOwnerAgenda: jest.fn() }));
 jest.mock("../../src/features/schedule/api", () => ({
   createScheduleOverride: jest.fn(),
   createWorkingPeriod: jest.fn(),
@@ -23,6 +24,7 @@ jest.mock("../../src/features/schedule/api", () => ({
 }));
 
 import OwnerScheduleScreen from "../../app/(owner)/schedule";
+import { listOwnerAgenda } from "../../src/features/appointments/agenda-query";
 import { listOwnerProfessionals, listShopLunchBreaks } from "../../src/features/professionals/api";
 import { createScheduleOverride, createWorkingPeriod, deleteScheduleOverride, deleteWorkingPeriod, listOwnerScheduleOverrides, listOwnerWorkingPeriods } from "../../src/features/schedule/api";
 import { copyShopHoursToProfessional } from "../../src/features/schedule/copy-shop-hours";
@@ -44,6 +46,7 @@ describe("owner schedule confirmation toasts", () => {
     jest.mocked(listShopLunchBreaks).mockResolvedValue([]);
     jest.mocked(listOwnerWorkingPeriods).mockResolvedValue([]);
     jest.mocked(listOwnerScheduleOverrides).mockResolvedValue([]);
+    jest.mocked(listOwnerAgenda).mockResolvedValue([]);
     jest.mocked(copyShopHoursToProfessional).mockResolvedValue(undefined as never);
     jest.mocked(createWorkingPeriod).mockResolvedValue({ id: "wp1" } as never);
     jest.mocked(deleteWorkingPeriod).mockResolvedValue(undefined);
@@ -67,12 +70,14 @@ describe("owner schedule confirmation toasts", () => {
     expect(await view.findByText("Horário salvo.")).toBeTruthy();
 
     await fireEvent.press(view.getByTestId("period-remove-wp1"));
+    await fireEvent.press(await view.findByTestId("confirm-dialog-confirm"));
     expect(await view.findByText("Item removido.")).toBeTruthy();
 
     await fireEvent.press(view.getByTestId("override-add"));
     expect(await view.findByText("Horário salvo.")).toBeTruthy();
 
     await fireEvent.press(view.getByTestId("override-remove-ov1"));
+    await fireEvent.press(await view.findByTestId("confirm-dialog-confirm"));
     expect(await view.findByText("Item removido.")).toBeTruthy();
   });
 });

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { EmptyState } from "../../components/domain/EmptyState";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { TimeSlotPicker } from "../../components/domain/TimeSlotPicker";
@@ -129,7 +130,7 @@ export function TimeStep({ excludeAppointmentId, professionalId, professionalSer
     <View className="w-full max-w-[420px] gap-3">
       <Text className="text-sm font-sans text-neutral-600">{formatDateNumeric(localDate, language)}</Text>
       {isLoading ? <SkeletonBlock height={56} width={320} /> : null}
-      {loadError ? <Text className="text-sm font-sans text-danger-500">{t("reschedule.loadError")}</Text> : null}
+      {loadError ? <ErrorRetry message={t("reschedule.loadError")} testID="times-retry" /> : null}
       {!isLoading && !loadError && slots.length === 0 ? (todayPassed ? <EmptyState subtitle={t("staffOverride.todayPassedHint")} title={t("staffOverride.todayPassed")} /> : <EmptyState title={t("reschedule.noTimes")} />) : null}
       {staff && slots.some((slot) => slot.status === "busy") ? (
         <View className="flex-row items-center gap-2" testID="staff-busy-legend">

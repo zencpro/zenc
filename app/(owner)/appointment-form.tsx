@@ -278,7 +278,7 @@ function AppointmentForm({ customerId }: { customerId?: string }) {
               steps={flow.map((key) => ({ key, label: t(`owner.appointmentForm.steps.${key}`) }))}
             />
             {shop.isLoading || catalog.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {shop.error || catalog.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(shop.error ?? catalog.error, t, t("owner.appointmentForm.loadError"))}</Text> : null}
+            {shop.error || catalog.error ? <ErrorRetry message={errorMessage(shop.error ?? catalog.error, t, t("owner.appointmentForm.loadError"))} testID="appointment-form-retry" /> : null}
             {shop.data === null ? <Text className="text-sm font-sans text-neutral-600">{t("common.noShop")}</Text> : null}
 
             {step === "customer" ? (

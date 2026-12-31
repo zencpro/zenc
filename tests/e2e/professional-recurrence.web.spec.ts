@@ -40,6 +40,8 @@ async function mockProfessionalRest(page: Page, handler?: RestHandler) {
     }
     if (path.endsWith("/schedule_overrides") && route.request().method() === "GET") return json(route, []);
     if (path.endsWith("/rpc/list_my_professional_agenda")) return json(route, []);
+    if (path.endsWith("/rpc/list_my_recurrence_series")) return json(route, []);
+    if (path.endsWith("/rpc/list_recurrence_cancellations")) return json(route, []);
     await route.abort();
   });
 }
@@ -71,6 +73,7 @@ test("a professional answers a recurrence request and sees the customer's WhatsA
 
   await page.getByTestId("request-accept-rq1").click();
   await page.getByTestId("request-reject-rq1").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => calls).toEqual([{ accept: true, target_request_id: "rq1" }, { accept: false, target_request_id: "rq1" }]);
 });
 

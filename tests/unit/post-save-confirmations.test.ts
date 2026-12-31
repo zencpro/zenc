@@ -144,6 +144,7 @@ describe("post-save confirmations across owner forms and list screens", () => {
     jest.mocked(listPackages).mockResolvedValue([{ active: true, description: null, id: "pk1", items: [{ quantity: 1, serviceId: "s1", serviceName: "Corte" }], name: "Combo", priceCents: 4000, validityDays: 60 }] as never);
     const edit = await renderScreen(PackageFormScreen);
     await fireEvent.press(await edit.findByTestId("package-toggle"));
+    await fireEvent.press(await edit.findByTestId("confirm-dialog-confirm"));
     expect(await edit.findByText("Pacote salvo.")).toBeTruthy();
   });
 

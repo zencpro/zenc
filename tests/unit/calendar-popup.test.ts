@@ -82,4 +82,23 @@ describe("CalendarPopup", () => {
 
     expect(view.getByText("December 2026")).toBeTruthy();
   });
+
+  it("renders dots only on markedDates", async () => {
+    const view = await show({ markedDates: ["2026-10-18"] });
+
+    expect(view.getByTestId("date-picker-day-2026-10-18-dot")).toBeTruthy();
+    expect(view.queryByTestId("date-picker-day-2026-10-19-dot")).toBeNull();
+  });
+
+  it("enables selectableDates outside max while disabledDates still wins", async () => {
+    const view = await show({
+      disabledDates: ["2026-10-26"],
+      max: "2026-10-18",
+      selectableDates: ["2026-10-25", "2026-10-26"],
+    });
+
+    expect(view.getByTestId("date-picker-day-2026-10-24")).toBeDisabled();
+    expect(view.getByTestId("date-picker-day-2026-10-25")).not.toBeDisabled();
+    expect(view.getByTestId("date-picker-day-2026-10-26")).toBeDisabled();
+  });
 });

@@ -28,13 +28,19 @@ describe("errorMessage", () => {
 
       for (const group of groups) {
         for (const code of Object.keys(en.errors[group])) {
-          const message = errorMessage({ code }, t, "fallback");
+          const message = errorMessage({ code }, t, code.endsWith("_REQUEST_FAILED") ? "" : "fallback");
 
           expect(message).not.toBe("fallback");
           expect(message).not.toContain("errors.");
         }
       }
     }
+  });
+
+  it("a code that only says \"it failed\" gives way to what the screen was doing", async () => {
+    await i18n.changeLanguage("pt");
+    expect(errorMessage({ code: "OWNER_AGENDA_REQUEST_FAILED" }, t, "Não foi possível carregar sua agenda.")).toBe("Não foi possível carregar sua agenda.");
+    expect(errorMessage({ code: "SLOT_UNAVAILABLE" }, t, "outro")).not.toBe("outro");
   });
 
   it("translates schedule and availability errors", async () => {

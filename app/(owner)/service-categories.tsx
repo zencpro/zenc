@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -101,7 +102,7 @@ function Categories() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.categories.title")} />
             {shop.isLoading || categories.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.services.loadError"))}</Text> : null}
+            {loadError ? <ErrorRetry message={errorMessage(loadError, t, t("owner.services.loadError"))} testID="service-categories-retry" /> : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
 
             <View className="gap-2">

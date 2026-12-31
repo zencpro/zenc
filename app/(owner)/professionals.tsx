@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { Avatar } from "../../src/components/domain/Avatar";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -91,7 +92,7 @@ export default function OwnerProfessionalsScreen() {
             <PendingInvites />
             <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("owner.professionals.listTitle")}</Text>
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.professionals.loadError"))}</Text> : null}
+            {loadError ? <ErrorRetry message={errorMessage(loadError, t, t("owner.professionals.loadError"))} testID="professionals-retry" /> : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
             {professionals.data && active.length === 0 ? <EmptyState title={t("owner.professionals.empty")} /> : null}
             {active.map(row)}

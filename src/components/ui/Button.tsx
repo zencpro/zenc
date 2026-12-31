@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, Text } from "react-native";
+import { ActivityIndicator, Pressable, Text } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -7,6 +7,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { Motion } from "../../lib/design/motion";
+import { useColors } from "../../lib/design/theme/ThemeProvider";
 
 export type ButtonVariant = "primary" | "dark" | "outline" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -20,6 +21,8 @@ export type ButtonProps = {
   variant?: ButtonVariant;
   size?: ButtonSize;
   disabled?: boolean;
+  // The action runs: a wheel beside the label, and the button waits.
+  loading?: boolean;
   lock?: boolean;
   testID?: string;
 };
@@ -51,10 +54,13 @@ export function Button({
   onPress,
   variant = "primary",
   size = "md",
-  disabled = false,
+  disabled: disabledProp = false,
+  loading = false,
   lock = true,
   testID,
 }: ButtonProps) {
+  const disabled = disabledProp || loading;
+  const colors = useColors();
   const scale = useSharedValue(1);
   const disabledRef = useRef(disabled);
   const lockRef = useRef(false);
@@ -151,14 +157,15 @@ export function Button({
       <Pressable
         accessibilityLabel={label}
         accessibilityRole="button"
-        accessibilityState={{ disabled: isDisabled }}
-        className={`flex-row items-center justify-center rounded-full px-6 min-w-[44px] ${SIZE_CLASSNAME[size]} ${VARIANT_CLASSNAME[variant]} ${isDisabled ? "opacity-50" : ""}`}
+        accessibilityState={loading ? { busy: true, disabled: isDisabled } : { disabled: isDisabled }}
+        className={`flex-row items-center justify-center gap-2 rounded-full px-6 min-w-[44px] ${SIZE_CLASSNAME[size]} ${VARIANT_CLASSNAME[variant]} ${isDisabled && !loading ? "opacity-50" : ""}`}
         disabled={isDisabled}
         onPress={handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         testID={testID}
       >
+        {loading ? <ActivityIndicator color={variant === "dark" || variant === "danger" ? "#FFFFFF" : colors.ink} size="small" /> : null}
         <Text className={`font-sans-semibold text-base ${VARIANT_TEXT_CLASSNAME[variant]}`}>
           {label}
         </Text>

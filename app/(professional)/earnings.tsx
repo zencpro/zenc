@@ -9,9 +9,11 @@ import { ColumnChart } from "../../src/components/charts/ColumnChart";
 import { DonutChart } from "../../src/components/charts/DonutChart";
 import { SERVICE_SLICE_COLORS } from "../../src/components/charts/geometry";
 import { EmptyState } from "../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { StatTile } from "../../src/components/domain/StatTile";
+import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
@@ -114,9 +116,8 @@ export default function ProfessionalReportsScreen() {
 
           <View className="w-full max-w-[420px] gap-3">
             {report ? <Button label={t("csv.export")} onPress={() => void exportCsv()} size="sm" testID="report-export" variant="outline" /> : null}
-            {exportFailed ? <Text className="text-sm font-sans text-danger-500">{t("csv.exportError")}</Text> : null}
             {current.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {current.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(current.error, t, t("professional.reports.loadError"))}</Text> : null}
+            {current.error ? <ErrorRetry message={errorMessage(current.error, t, t("professional.reports.loadError"))} onRetry={() => void current.refetch()} testID="earnings-retry" /> : null}
             {report && totals ? (
               <>
                 <View className="flex-row flex-wrap gap-3">
@@ -190,6 +191,7 @@ export default function ProfessionalReportsScreen() {
               </>
             ) : null}
             <Text className="text-xs font-sans text-neutral-500">{t("professional.reports.note")}</Text>
+            <Toast message={t("csv.exportError")} onDismiss={() => setExportFailed(false)} testID="earnings-export-toast" variant="error" visible={exportFailed} />
           </View>
         </View>
       </RefreshableScrollView>

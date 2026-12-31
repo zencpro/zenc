@@ -365,3 +365,28 @@ test("somebody who became a client meanwhile is in the list on coming back to th
   await page.getByRole("tab", { name: "Customers" }).click();
   await expect(page.getByTestId("client-row-c2")).toBeVisible();
 });
+
+test("losing the connection does not take the screens away: the tab stays open with what it had", async ({ page }) => {
+  let offline = false;
+
+  await signIn(page, professionalUserId);
+  await mockProfessionalRest(page, async (route, url) => {
+    if (offline) return route.abort().then(() => true);
+    if (url.pathname.endsWith("/rpc/list_my_customers")) return json(route, clientRows).then(() => true);
+  });
+
+  await page.goto("/clients");
+  await expect(page.getByTestId("client-row-c1")).toBeVisible();
+  offline = true;
+  // The agenda asks for the profile again, and that fails.
+  await page.getByRole("tab", { name: "Agenda" }).click();
+  // Several requests fail; which one first varies, but the screen shows a single card.
+  const cards = page.locator('[data-testid$="-retry"]:visible');
+  await expect(cards).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.getByTestId("agenda-day-picker")).toBeVisible();
+  await expect(page.getByText("Unable to load your profile.")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Customers" }).click();
+  await expect(page).toHaveURL(/\/clients$/);
+  await expect(page.getByTestId("client-row-c1")).toBeVisible();
+  await expect(page.getByTestId("clients-retry")).toBeVisible({ timeout: 15_000 });
+});

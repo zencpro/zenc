@@ -95,7 +95,7 @@ test.describe("with self-booking off", () => {
     await page.getByTestId("appointment-card-appointment-upcoming").click();
     await expect(page.getByTestId("appointment-reschedule-appointment-upcoming")).toHaveCount(0);
     await page.getByTestId("appointment-cancel-appointment-upcoming").click();
-    await page.getByTestId("appointment-cancel-confirm-appointment-upcoming").click();
+    await page.getByTestId("confirm-dialog-confirm").click();
     await expect(page.getByText("Appointment cancelled.")).toBeVisible();
     expect(cancelled).toBe(true);
   });

@@ -11,10 +11,12 @@ import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { Toast } from "../../components/domain/Toast";
 import { Screen } from "../../components/ui/Screen";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
+import { invalidateAgendaEffects } from "../appointments/agenda-query-keys";
 import { endPackage, getCustomerPackage, setPackagePaid } from "./api";
 import { PackageDetail } from "./PackageDetail";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
+import { useConfirmation } from "../../lib/use-confirmation";
 import { useRefreshAll } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
 
@@ -28,24 +30,23 @@ export function PackageDetailScreen({ bookPath, role }: { bookPath: string; role
   const { supabase } = useSupabaseSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
-  const [confirmEnd, setConfirmEnd] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
-  const refresh = () => {
+  const refresh = (customerId?: string | null) => {
     void queryClient.invalidateQueries({ queryKey: ["package-detail", id] });
     void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
-    void queryClient.invalidateQueries({ queryKey: ["owner-agenda"] });
+    invalidateAgendaEffects(queryClient, customerId);
   };
   const paid = useMutation({
-    mutationFn: (value: boolean) => setPackagePaid(supabase, id ?? "", value),
+    mutationFn: (input: { customerId: string; id: string; value: boolean }) => setPackagePaid(supabase, input.id, input.value),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.packages.saveError")), variant: "error" }),
-    onSuccess: refresh,
+    onSuccess: (_data, input) => refresh(input.customerId),
   });
   const end = useMutation({
-    mutationFn: () => endPackage(supabase, id ?? ""),
+    mutationFn: (target: { customerId: string; id: string }) => endPackage(supabase, target.id),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.packages.saveError")), variant: "error" }),
-    onSettled: () => setConfirmEnd(false),
-    onSuccess: refresh,
+    onSuccess: (_data, target) => refresh(target.customerId),
   });
+  const confirmEnd = useConfirmation<{ customerId: string; id: string }>(end.isPending);
 
   return (
     <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
@@ -60,8 +61,8 @@ export function PackageDetailScreen({ bookPath, role }: { bookPath: string; role
                 busy={paid.isPending || end.isPending}
                 detail={detail.data}
                 onBookNext={() => router.push({ params: { id: detail.data.id }, pathname: bookPath as never })}
-                onEnd={role === "owner" ? () => setConfirmEnd(true) : undefined}
-                onTogglePaid={role === "owner" ? () => paid.mutate(detail.data.paidAt === null) : undefined}
+                onEnd={role === "owner" ? () => confirmEnd.ask({ customerId: detail.data.customerId, id: detail.data.id }) : undefined}
+                onTogglePaid={role === "owner" ? () => paid.mutate({ customerId: detail.data.customerId, id: detail.data.id, value: detail.data.paidAt === null }) : undefined}
                 role={role}
               />
             ) : null}
@@ -74,10 +75,10 @@ export function PackageDetailScreen({ bookPath, role }: { bookPath: string; role
         busy={end.isPending}
         cancelLabel={t("common.cancel")}
         confirmLabel={t("owner.packages.endConfirm")}
-        onCancel={() => setConfirmEnd(false)}
-        onConfirm={() => end.mutate()}
+        onCancel={confirmEnd.cancel}
+        onConfirm={() => confirmEnd.confirm((target) => end.mutate(target))}
         title={t("owner.packages.endTitle")}
-        visible={confirmEnd}
+        visible={confirmEnd.target !== null}
       />
     </Screen>
   );

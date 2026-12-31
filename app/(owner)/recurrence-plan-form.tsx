@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { RadioBlock } from "../../src/components/domain/RadioBlock";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -25,7 +26,11 @@ import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { centsToReaisInput, parseReaisToCents } from "../../src/lib/money";
 import { useBack } from "../../src/lib/navigation/use-back";
+import { useConfirmation } from "../../src/lib/use-confirmation";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
+
+type PlanPayload = { active: boolean; id: string | null; name: string; priceCents: number; serviceId: string; weeks: number };
+type SavedPlan = { id: string; name: string; priceCents: number; serviceId: string; weeks: number };
 
 // Create (no `id`) or edit (`?id=`) a recurrence plan.
 export default function RecurrencePlanFormScreen() {
@@ -66,13 +71,21 @@ export default function RecurrencePlanFormScreen() {
   const valid = serviceId !== null && nameValid && priceCents !== null && weeksValid;
 
   const save = useMutation({
-    mutationFn: (active: boolean) => saveRecurrencePlan(supabase, { active, id: id ?? null, name, priceCents: priceCents ?? 0, serviceId: serviceId ?? "", weeks }),
+    mutationFn: (payload: PlanPayload) => saveRecurrencePlan(supabase, payload),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("owner.plans.saveError")), variant: "error" }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["owner-recurrence-plans"] });
       if (id) setFeedback({ message: t("owner.plans.saved"), variant: "success" });
       else router.navigate({ params: { saved: "1" }, pathname: "/recurrence-plans" });
     },
+  });
+  const deactivateConfirm = useConfirmation<SavedPlan>(save.isPending);
+  const savedSnapshot = (target: NonNullable<typeof plan>): SavedPlan => ({
+    id: target.id,
+    name: target.name ?? "",
+    priceCents: target.priceCents,
+    serviceId: target.serviceId,
+    weeks: target.weeks,
   });
 
   const loading = shop.isLoading || catalog.isLoading || plans.isLoading;
@@ -100,13 +113,34 @@ export default function RecurrencePlanFormScreen() {
                 </View>
                 <IntegerInput {...field(2)} label={t("owner.plans.every")} maxDigits={2} onChangeValue={setWeeksText} placeholder={t("examples.weeks")} testID="plan-weeks" value={weeksText} />
                 {priceCents !== null && weeksValid ? <Text className="text-sm font-sans-medium text-ink" testID="plan-summary">{recurrencePriceText(t, priceCents, weeks)}</Text> : null}
-                <Button disabled={!valid || save.isPending} label={t("owner.plans.save")} onPress={() => save.mutate(plan ? plan.active : true)} testID="plan-save" />
+                <Button
+                  disabled={!valid || save.isPending}
+                  label={t("owner.plans.save")}
+                  onPress={() => save.mutate({ active: plan ? plan.active : true, id: id ?? null, name, priceCents: priceCents ?? 0, serviceId: serviceId ?? "", weeks })}
+                  testID="plan-save"
+                />
                 {plan ? (
-                  <Button disabled={save.isPending} label={plan.active ? t("common.deactivate") : t("common.activate")} onPress={() => save.mutate(!plan.active)} testID="plan-toggle" variant={plan.active ? "danger" : "primary"} />
+                  <Button
+                    disabled={save.isPending}
+                    label={plan.active ? t("common.deactivate") : t("common.activate")}
+                    onPress={() => (plan.active ? deactivateConfirm.ask(savedSnapshot(plan)) : save.mutate({ ...savedSnapshot(plan), active: true }))}
+                    testID="plan-toggle"
+                    variant={plan.active ? "danger" : "primary"}
+                  />
                 ) : null}
               </>
             ) : null}
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} variant={feedback?.variant ?? "info"} visible={feedback !== null} />
+            <ConfirmDialog
+              body={t("confirm.deactivatePlan.body")}
+              busy={save.isPending}
+              cancelLabel={t("common.cancel")}
+              confirmLabel={t("common.deactivate")}
+              onCancel={deactivateConfirm.cancel}
+              onConfirm={() => deactivateConfirm.confirm((saved) => save.mutate({ ...saved, active: false }, { onSettled: deactivateConfirm.cancel }))}
+              title={t("confirm.deactivatePlan.title")}
+              visible={deactivateConfirm.target !== null}
+            />
           </View>
         </View>
       </KeyboardAwareScrollView>

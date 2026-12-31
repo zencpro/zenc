@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { EmptyState } from "../../../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../../src/components/domain/SkeletonLoader";
 import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
@@ -90,7 +91,13 @@ export default function BookTimeScreen() {
                 <SkeletonBlock height={56} width={320} />
               </>
             ) : null}
-            {availability.error ? <Text className="text-sm font-sans text-danger-500">{t("book.timesError")}</Text> : null}
+            {availability.error ? (
+              <ErrorRetry
+                message={t("book.timesError")}
+                onRetry={() => void availability.refetch()}
+                testID="book-time-retry"
+              />
+            ) : null}
             {!availability.isLoading && !availability.error && slots.length === 0 ? (todayPassed ? <EmptyState subtitle={t("staffOverride.todayPassedHint")} title={t("staffOverride.todayPassed")} /> : <EmptyState title={t("book.noTimes")} />) : null}
             {slots.length > 0 ? <TimeSlotPicker onSelectSlot={selectSlot} slots={slots} /> : null}
           </View>

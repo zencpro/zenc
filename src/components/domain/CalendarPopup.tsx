@@ -10,10 +10,12 @@ import { formatDateLabel } from "../../lib/i18n/format";
 
 export type CalendarPopupProps = {
   disabledDates?: readonly string[];
+  markedDates?: readonly string[];
   max?: string;
   min?: string;
   onClose: () => void;
   onSelect: (date: string) => void;
+  selectableDates?: readonly string[];
   title: string;
   value: string;
   visible: boolean;
@@ -21,7 +23,7 @@ export type CalendarPopupProps = {
 
 // A centred floating calendar (the project's pop-up style: X top-right, tap outside closes). Unlike the inline MonthCalendar it has
 // no booking window: it shows any month between `min` and `max` (both optional), so it can also pick past dates.
-export function CalendarPopup({ disabledDates = [], max, min, onClose, onSelect, title, value, visible }: CalendarPopupProps) {
+export function CalendarPopup({ disabledDates = [], markedDates = [], max, min, onClose, onSelect, selectableDates = [], title, value, visible }: CalendarPopupProps) {
   const colors = useColors();
   const { t } = useTranslation();
   const language = useLanguage();
@@ -36,7 +38,9 @@ export function CalendarPopup({ disabledDates = [], max, min, onClose, onSelect,
   const grid = buildMonthGrid(month, language);
   const canGoBack = !min || addMonths(month, -1) >= min.slice(0, 7);
   const canGoForward = !max || addMonths(month, 1) <= max.slice(0, 7);
-  const isEnabled = (date: string) => !(min && date < min) && !(max && date > max) && !disabledDates.includes(date);
+  const markedSet = new Set(markedDates);
+  const selectableSet = new Set(selectableDates);
+  const isEnabled = (date: string) => ((!(min && date < min) && !(max && date > max)) || selectableSet.has(date)) && !disabledDates.includes(date);
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible>
@@ -100,6 +104,9 @@ export function CalendarPopup({ disabledDates = [], max, min, onClose, onSelect,
                       <Text className={`text-base font-sans-semibold ${selected ? "text-white" : enabled ? "text-ink" : "text-neutral-300"}`} style={{ fontVariant: ["tabular-nums"] }}>
                         {Number(date.slice(8))}
                       </Text>
+                      {markedSet.has(date) ? (
+                        <View className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-primary-400" testID={`date-picker-day-${date}-dot`} />
+                      ) : null}
                     </Pressable>
                   );
                 })}

@@ -11,13 +11,24 @@ describe("ClosedDatesCard", () => {
   beforeAll(async () => i18n.changeLanguage("en"));
   afterEach(() => jest.clearAllMocks());
 
-  it("lists the future closed dates, each with a remove button", async () => {
+  it("lists the future closed dates, each with a remove button that asks for confirmation", async () => {
     const view = await show();
 
     expect(view.getByTestId("shop-closed-2026-12-24")).toBeTruthy();
     await fireEvent.press(view.getByTestId("shop-reopen-2026-12-25"));
+    expect(base.onReopen).not.toHaveBeenCalled();
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
+    await fireEvent.press(view.getByTestId("confirm-dialog-cancel"));
+    expect(base.onReopen).not.toHaveBeenCalled();
+    expect(view.queryByTestId("confirm-dialog")).toBeNull();
 
+    await fireEvent.press(view.getByTestId("shop-reopen-2026-12-25"));
+    await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
     expect(base.onReopen).toHaveBeenCalledWith("2026-12-25");
+    await view.rerender(React.createElement(ClosedDatesCard, { ...base, busy: true }));
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
+    await view.rerender(React.createElement(ClosedDatesCard, { ...base, busy: false }));
+    expect(view.queryByTestId("confirm-dialog")).toBeNull();
   });
 
   it("says so when nothing is closed", async () => {
@@ -48,6 +59,9 @@ describe("ClosedDatesCard", () => {
     await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
 
     expect(base.onClose).toHaveBeenCalledWith("2026-11-25");
+    await view.rerender(React.createElement(ClosedDatesCard, { ...base, busy: true, dates: [] }));
+    expect(view.getByTestId("confirm-dialog")).toBeTruthy();
+    await view.rerender(React.createElement(ClosedDatesCard, { ...base, busy: false, dates: [] }));
     expect(view.queryByTestId("confirm-dialog")).toBeNull();
   });
 

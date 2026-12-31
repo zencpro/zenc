@@ -8,6 +8,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { useLanguage } from "../../i18n/use-language";
 import { formatDateNumeric } from "../../lib/i18n/format";
+import { useConfirmation } from "../../lib/use-confirmation";
 
 export type ClosedDatesCardProps = {
   busy: boolean;
@@ -23,7 +24,8 @@ export function ClosedDatesCard({ busy, dates, disabled, onClose, onReopen, toda
   const { t } = useTranslation();
   const language = useLanguage();
   const [picking, setPicking] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
+  const closeConfirm = useConfirmation<string>(busy);
+  const reopenConfirm = useConfirmation<string>(busy);
 
   return (
     <>
@@ -34,7 +36,7 @@ export function ClosedDatesCard({ busy, dates, disabled, onClose, onReopen, toda
           {dates.map((date) => (
             <View className="flex-row items-center justify-between gap-2" key={date} testID={`shop-closed-${date}`}>
               <Text className="text-base font-sans-medium text-ink" style={{ fontVariant: ["tabular-nums"] }}>{formatDateNumeric(date, language)}</Text>
-              <Button disabled={busy} label={t("owner.shop.reopen")} onPress={() => onReopen(date)} size="sm" testID={`shop-reopen-${date}`} variant="outline" />
+              <Button disabled={busy} label={t("owner.shop.reopen")} onPress={() => reopenConfirm.ask(date)} size="sm" testID={`shop-reopen-${date}`} variant="outline" />
             </View>
           ))}
           <Button disabled={busy || disabled} label={t("owner.shop.closedAdd")} onPress={() => setPicking(true)} testID="shop-closed-add" variant="outline" />
@@ -46,25 +48,33 @@ export function ClosedDatesCard({ busy, dates, disabled, onClose, onReopen, toda
         onClose={() => setPicking(false)}
         onSelect={(date) => {
           setPicking(false);
-          setPicked(date);
+          closeConfirm.ask(date);
         }}
         title={t("owner.shop.closedPickTitle")}
         value={today}
         visible={picking}
       />
       <ConfirmDialog
-        body={t("owner.shop.closedConfirmBody", { date: picked ? formatDateNumeric(picked, language) : "" })}
+        body={t("owner.shop.closedConfirmBody", { date: closeConfirm.target ? formatDateNumeric(closeConfirm.target, language) : "" })}
         busy={busy}
         cancelLabel={t("common.cancel")}
         confirmLabel={t("owner.shop.closedConfirm")}
         confirmVariant="dark"
-        onCancel={() => setPicked(null)}
-        onConfirm={() => {
-          if (picked) onClose(picked);
-          setPicked(null);
-        }}
+        onCancel={closeConfirm.cancel}
+        onConfirm={() => closeConfirm.confirm(onClose)}
         title={t("owner.shop.closedConfirmTitle")}
-        visible={picked !== null}
+        visible={closeConfirm.target !== null}
+      />
+      <ConfirmDialog
+        body={t("confirm.reopenDate.body", { date: reopenConfirm.target ? formatDateNumeric(reopenConfirm.target, language) : "" })}
+        busy={busy}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("owner.shop.reopen")}
+        confirmVariant="dark"
+        onCancel={reopenConfirm.cancel}
+        onConfirm={() => reopenConfirm.confirm(onReopen)}
+        title={t("confirm.reopenDate.title")}
+        visible={reopenConfirm.target !== null}
       />
     </>
   );

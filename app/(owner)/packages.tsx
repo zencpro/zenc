@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -68,7 +69,7 @@ export default function PackagesScreen() {
               </View>
             ) : null}
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {loadError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(loadError, t, t("owner.packages.saveError"))}</Text> : null}
+            {loadError ? <ErrorRetry message={errorMessage(loadError, t, t("packages.customer.loadError"))} testID="packages-retry" /> : null}
             {tab === "catalogue" && packages.data && packages.data.length === 0 ? <EmptyState title={t("owner.packages.empty")} /> : null}
             {tab === "catalogue" ? (packages.data ?? []).map((pkg) => <PackageCard key={pkg.id} onEdit={() => router.push({ params: { id: pkg.id }, pathname: "/package-form" })} pkg={pkg} />) : null}
             {tab === "sold" && sold.data && sold.data.length === 0 ? <EmptyState title={t("owner.packages.soldEmpty")} /> : null}

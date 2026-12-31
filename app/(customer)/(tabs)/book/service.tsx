@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { EmptyState } from "../../../../src/components/domain/EmptyState";
+import { ErrorRetry } from "../../../../src/components/domain/ErrorRetry";
 import { ServiceCard } from "../../../../src/components/domain/ServiceCard";
 import { ScreenHeader } from "../../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../../src/components/domain/SkeletonLoader";
@@ -48,7 +49,11 @@ export default function BookServiceScreen() {
             </>
           ) : null}
           {services.error ? (
-            <Text className="text-sm font-sans text-danger-500">{t("book.servicesError")}</Text>
+            <ErrorRetry
+              message={t("book.servicesError")}
+              onRetry={() => void services.refetch()}
+              testID="book-service-retry"
+            />
           ) : null}
           {!services.isLoading && !services.error && services.data?.length === 0 ? (
             <EmptyState title={t("book.noServices")} />

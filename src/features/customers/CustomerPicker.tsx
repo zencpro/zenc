@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "react-native";
 
+import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { RadioBlock } from "../../components/domain/RadioBlock";
 import { Button } from "../../components/ui/Button";
@@ -89,7 +90,7 @@ export function CustomerPicker({ adding, create, findByName, onAddingChange, onP
       <ContactLookupResult contact={contact} lookup={lookup} onPick={pick} shopId={shopId} />
       {/* Above the list: the list can be longer than the screen. */}
       <Button key={testIDs.add} label={t("owner.appointmentForm.newCustomer")} lock={false} onPress={() => onAddingChange(true)} testID={testIDs.add} variant="outline" />
-      {list.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(list.error, t, t("owner.customers.loadError"))}</Text> : null}
+      {list.error ? <ErrorRetry message={errorMessage(list.error, t, t("owner.customers.loadError"))} testID="customer-picker-retry" /> : null}
       {noMatch ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDs.list}-empty`}>{t("common.noCustomerMatch")}</Text> : null}
       <RadioBlock items={customers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => choose(candidate), selected: candidate.id === selectedId }))} testID={testIDs.list} />
       <ConfirmDialog

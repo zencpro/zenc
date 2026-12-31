@@ -21,7 +21,8 @@ export function errorMessage(error: unknown, t: (key: never, options?: Record<st
 
   const code = (error as { code?: unknown } | null)?.code;
 
-  if (typeof code === "string") {
+  // "..._REQUEST_FAILED" only says that something unknown failed (no internet, mostly): the screen knows better what it was doing.
+  if (typeof code === "string" && !(code.endsWith("_REQUEST_FAILED") && fallback)) {
     for (const group of GROUPS) {
       if (Object.prototype.hasOwnProperty.call(en.errors[group], code)) {
         return t(`errors.${group}.${code}` as never);

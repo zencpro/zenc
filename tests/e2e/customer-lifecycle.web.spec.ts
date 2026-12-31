@@ -46,10 +46,10 @@ test("the agenda marks the appointment day and lets a customer cancel with confi
 
   await page.getByTestId("appointment-card-appointment-upcoming").click();
   await page.getByTestId("appointment-cancel-appointment-upcoming").click();
-  await expect(page.getByTestId("appointment-cancel-confirm-appointment-upcoming")).toBeVisible();
+  await expect(page.getByTestId("confirm-dialog-confirm")).toBeVisible();
   expect(cancelPayload).toBeNull();
 
-  await page.getByTestId("appointment-cancel-confirm-appointment-upcoming").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect(page.getByText("Appointment cancelled.")).toBeVisible();
   expect(cancelPayload).toEqual({ appointment_id: "appointment-upcoming" });
 });
@@ -233,7 +233,7 @@ test("deleting the account is blocked while appointments are upcoming", async ({
 
   await page.goto("/me/privacy");
   await page.getByTestId("profile-delete").click();
-  await page.getByTestId("profile-delete-confirm").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
 
   await expect(page.getByText(/Cancel your upcoming appointments/)).toBeVisible();
 });

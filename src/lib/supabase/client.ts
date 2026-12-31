@@ -3,6 +3,7 @@ import { Platform, type PlatformOSType } from "react-native";
 
 import { createKeyValueStorage, type WebStorage } from "../key-value-storage";
 import { createBrowserCookieStorage } from "./cookie-storage";
+import { withReadTimeout } from "./read-timeout";
 
 type PublicSupabaseConfig = {
   publishableKey: string;
@@ -51,6 +52,9 @@ export function getSupabaseBrowserClient() {
 
   browserClient = createClient(url, publishableKey, {
     auth: buildSupabaseAuthOptions(),
+    // The library's own three hidden retries are off: how often to ask again is decided in one place (retryQuery).
+    db: { retry: false },
+    global: { fetch: withReadTimeout((input, init) => fetch(input, init)) },
   });
 
   return browserClient;

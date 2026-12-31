@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { ErrorRetry } from "../src/components/domain/ErrorRetry";
 import { ConfirmDialog } from "../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../src/components/domain/EmptyState";
 import { ScreenHeader } from "../src/components/domain/ScreenHeader";
@@ -70,7 +71,7 @@ export default function InviteScreen() {
               </>
             ) : null}
             {invites.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
-            {invites.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(invites.error, t, t("team.invite.error"))}</Text> : null}
+            {invites.error ? <ErrorRetry message={errorMessage(invites.error, t, t("team.invite.error"))} testID="invite-retry" /> : null}
             {declined ? <Text accessibilityRole="alert" className="text-base font-sans-semibold text-ink" testID="invite-declined">{t("team.invite.declined", { shop: declined })}</Text> : null}
             {invites.data?.length === 0 ? (
               <>

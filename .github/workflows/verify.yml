@@ -21,6 +21,9 @@ jobs:
 
       - uses: supabase/setup-cli@v3
 
+      # Supabase's ports (55420-55429, see config.toml) are in the range Linux gives to outgoing connections: a download could be holding one when the
+      # database starts (deploys #52 and #61 failed like that).
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55420-55429
       - run: npm ci
       - run: npx supabase start
       - run: npm run verify

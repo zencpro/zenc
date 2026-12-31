@@ -107,6 +107,7 @@ test("the owner edits a plan and deactivates it with the red button", async ({ p
 
   await expect(page.getByTestId("plan-toggle")).toHaveCSS("background-color", "rgb(220, 59, 48)");
   await page.getByTestId("plan-toggle").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
   await expect.poll(() => (calls.saves as Array<{ target_active: boolean }>).at(-1)?.target_active).toBe(false);
 });
 
