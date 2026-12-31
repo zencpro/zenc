@@ -380,7 +380,9 @@ test("losing the connection does not take the screens away: the tab stays open w
   offline = true;
   // The agenda asks for the profile again, and that fails.
   await page.getByRole("tab", { name: "Agenda" }).click();
-  await expect(page.getByTestId("professional-agenda-retry")).toBeVisible({ timeout: 15_000 });
+  // Several requests fail; which one first varies, but the screen shows a single card.
+  const cards = page.locator('[data-testid$="-retry"]:visible');
+  await expect(cards).toHaveCount(1, { timeout: 15_000 });
   await expect(page.getByTestId("agenda-day-picker")).toBeVisible();
   await expect(page.getByText("Unable to load your profile.")).toHaveCount(0);
   await page.getByRole("tab", { name: "Customers" }).click();
