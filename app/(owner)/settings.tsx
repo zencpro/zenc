@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Info, Lock, Scissors, Settings, ShieldCheck, User } from "lucide-react-native";
+import { BriefcaseBusiness, Info, Lock, Settings, ShieldCheck, User } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
@@ -7,6 +7,7 @@ import { ScrollView, Text, View } from "react-native";
 import { Avatar } from "../../src/components/domain/Avatar";
 import { MenuBlock } from "../../src/components/domain/MenuBlock";
 import { Toast } from "../../src/components/domain/Toast";
+import { Card } from "../../src/components/ui/Card";
 import { Screen } from "../../src/components/ui/Screen";
 import { Toggle } from "../../src/components/ui/Toggle";
 import { useMyProfile } from "../../src/features/account/use-my-profile";
@@ -48,23 +49,25 @@ export default function OwnerSettingsScreen() {
               ]}
             />
 
-            <View className="gap-2 rounded-[20px] border border-neutral-200 bg-surface p-4">
-              <View className="flex-row items-center gap-3">
-                <Scissors color={colors.primary[600]} size={22} />
-                <Text className="flex-1 text-base font-sans-medium text-ink">{t("owner.profile.asProfessional")}</Text>
-                <Toggle
-                  accessibilityLabel={t("owner.profile.asProfessional")}
-                  disabled={asProfessional.isLoading || asProfessional.toggle.isPending}
-                  onValueChange={(on) => asProfessional.toggle.mutate(on, { onError: (caught) => setError(errorMessage(caught, t, t("owner.professionals.updateError"))), onSuccess: (result) => setCopied((result?.copied ?? 0) > 0) })}
-                  testID="owner-as-professional"
-                  value={asProfessional.active}
-                />
+            <Card variant="outlined">
+              <View className="gap-2">
+                <View className="flex-row items-center gap-3">
+                  <BriefcaseBusiness color={colors.primary[600]} size={22} />
+                  <Text className="flex-1 text-base font-sans-medium text-ink">{t("owner.profile.asProfessional")}</Text>
+                  <Toggle
+                    accessibilityLabel={t("owner.profile.asProfessional")}
+                    disabled={asProfessional.isLoading || asProfessional.toggle.isPending}
+                    onValueChange={(on) => asProfessional.toggle.mutate(on, { onError: (caught) => setError(errorMessage(caught, t, t("owner.professionals.updateError"))), onSuccess: (result) => setCopied((result?.copied ?? 0) > 0) })}
+                    testID="owner-as-professional"
+                    value={asProfessional.active}
+                  />
+                </View>
+                <Text className="text-xs font-sans text-neutral-600">{t("owner.profile.asProfessionalHint")}</Text>
               </View>
-              <Text className="text-xs font-sans text-neutral-600">{t("owner.profile.asProfessionalHint")}</Text>
-            </View>
+            </Card>
             {asProfessional.active && asProfessional.professionalId ? <OwnerProfessionalGuide professionalId={asProfessional.professionalId} /> : null}
             {asProfessional.active && asProfessional.professionalId ? (
-              <MenuBlock items={[{ icon: Scissors, key: "my-professional", label: t("owner.profile.myProfessional"), onPress: () => router.push({ params: { id: asProfessional.professionalId ?? "" }, pathname: "/professional-profile" }) }]} />
+              <MenuBlock items={[{ icon: BriefcaseBusiness, key: "my-professional", label: t("owner.profile.myProfessional"), onPress: () => router.push({ params: { id: asProfessional.professionalId ?? "" }, pathname: "/professional-profile" }) }]} />
             ) : null}
 
             <MenuBlock

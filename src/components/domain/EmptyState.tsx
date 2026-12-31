@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { Text, View } from "react-native";
-import { Scissors } from "lucide-react-native";
+import { Calendar } from "lucide-react-native";
 
 import { useColors } from "../../lib/design/theme/ThemeProvider";
 import { Button } from "../ui/Button";
@@ -15,7 +15,7 @@ export type EmptyStateProps = {
 };
 
 export function EmptyState({
-  icon: Icon = Scissors,
+  icon: Icon = Calendar,
   title,
   subtitle,
   actionLabel,

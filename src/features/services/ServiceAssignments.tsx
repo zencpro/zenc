@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
 import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
 import { IntegerInput, MoneyInput } from "../../components/ui/MaskedInputs";
 import { errorMessage } from "../../i18n/errors";
 import { centsToReaisInput, parseReaisToCents } from "../../lib/money";
@@ -70,39 +71,41 @@ export function ServiceAssignments({ professionalServices, professionals, onFeed
         const effectiveMinutes = assignment?.durationOverrideMinutes ?? service.durationMinutes;
 
         return (
-          <View className="gap-2 rounded-2xl border border-neutral-200 p-3" key={professional.id} testID={`assignment-${service.id}-${professional.id}`}>
-            <Text className="text-base font-sans-semibold text-ink">{professional.name}</Text>
-            <Text className="text-sm font-sans text-neutral-600">
-              {offered ? t("owner.services.assignmentSummary", { minutes: effectiveMinutes, price: effectivePrice }) : t("owner.services.notOffered")}
-            </Text>
-            <View className="flex-row flex-wrap gap-2">
-              {offered && assignment ? (
-                <>
-                  <Button disabled={busy} label={t("owner.services.overrideEdit")} onPress={() => startOverride(assignment)} size="sm" testID={`override-edit-${service.id}-${professional.id}`} variant="outline" />
-                  <Button disabled={busy} label={t("owner.services.unassign")} onPress={() => change.mutate(() => setProfessionalServiceActive(supabase, assignment.id, false))} size="sm" testID={`unassign-${service.id}-${professional.id}`} variant="outline" />
-                </>
-              ) : (
-                <Button
-                  disabled={busy}
-                  label={t("owner.services.assign")}
-                  onPress={() => change.mutateAsync(() => (assignment ? setProfessionalServiceActive(supabase, assignment.id, true) : createProfessionalService(supabase, { professionalId: professional.id, serviceId: service.id, shopId }))).catch(() => undefined)}
-                  size="sm"
-                  testID={`assign-${service.id}-${professional.id}`}
-                />
-              )}
-            </View>
-            {overrideId !== null && overrideId === assignment?.id ? (
-              <View className="gap-2">
-                {service.priceOnRequest ? null : <MoneyInput label={t("owner.services.overridePrice")} onChangeValue={setOverridePrice} testID="override-price" value={overridePrice} />}
-                <IntegerInput label={t("owner.services.overrideDuration")} maxDigits={4} onChangeValue={setOverrideDuration} placeholder={t("examples.minutes")} testID="override-duration" value={overrideDuration} />
-                <Text className="text-xs font-sans text-neutral-500">{t("owner.services.overrideHint")}</Text>
-                <View className="flex-row gap-2">
-                  <Button disabled={busy} label={t("owner.services.overrideSave")} onPress={() => saveOverride.mutate()} size="sm" testID="override-save" />
-                  <Button label={t("common.cancel")} onPress={() => setOverrideId(null)} size="sm" variant="outline" />
-                </View>
+          <Card key={professional.id} testID={`assignment-${service.id}-${professional.id}`} variant="outlined">
+            <View className="gap-2">
+              <Text className="text-base font-sans-semibold text-ink">{professional.name}</Text>
+              <Text className="text-sm font-sans text-neutral-600">
+                {offered ? t("owner.services.assignmentSummary", { minutes: effectiveMinutes, price: effectivePrice }) : t("owner.services.notOffered")}
+              </Text>
+              <View className="flex-row flex-wrap gap-2">
+                {offered && assignment ? (
+                  <>
+                    <Button disabled={busy} label={t("owner.services.overrideEdit")} onPress={() => startOverride(assignment)} size="sm" testID={`override-edit-${service.id}-${professional.id}`} variant="outline" />
+                    <Button disabled={busy} label={t("owner.services.unassign")} onPress={() => change.mutate(() => setProfessionalServiceActive(supabase, assignment.id, false))} size="sm" testID={`unassign-${service.id}-${professional.id}`} variant="outline" />
+                  </>
+                ) : (
+                  <Button
+                    disabled={busy}
+                    label={t("owner.services.assign")}
+                    onPress={() => change.mutateAsync(() => (assignment ? setProfessionalServiceActive(supabase, assignment.id, true) : createProfessionalService(supabase, { professionalId: professional.id, serviceId: service.id, shopId }))).catch(() => undefined)}
+                    size="sm"
+                    testID={`assign-${service.id}-${professional.id}`}
+                  />
+                )}
               </View>
-            ) : null}
-          </View>
+              {overrideId !== null && overrideId === assignment?.id ? (
+                <View className="gap-2">
+                  {service.priceOnRequest ? null : <MoneyInput label={t("owner.services.overridePrice")} onChangeValue={setOverridePrice} testID="override-price" value={overridePrice} />}
+                  <IntegerInput label={t("owner.services.overrideDuration")} maxDigits={4} onChangeValue={setOverrideDuration} placeholder={t("examples.minutes")} testID="override-duration" value={overrideDuration} />
+                  <Text className="text-xs font-sans text-neutral-500">{t("owner.services.overrideHint")}</Text>
+                  <View className="flex-row gap-2">
+                    <Button disabled={busy} label={t("owner.services.overrideSave")} onPress={() => saveOverride.mutate()} size="sm" testID="override-save" />
+                    <Button label={t("common.cancel")} onPress={() => setOverrideId(null)} size="sm" variant="outline" />
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          </Card>
         );
       })}
     </View>

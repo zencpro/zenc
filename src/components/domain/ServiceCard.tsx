@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from "react-native";
-import { Clock, Scissors } from "lucide-react-native";
+import { Clock } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
 import { useColors } from "../../lib/design/theme/ThemeProvider";
@@ -38,19 +38,16 @@ export function ServiceCard({
   const cardClass = `flex-row items-center justify-between rounded-[20px] p-4 ${selected ? "bg-primary-50 border-[1.5px] border-primary-400" : "bg-neutral-50"}`;
   const content = (
     <>
-      <View className="flex-row items-center gap-2">
-        <Scissors color={colors.neutral[600]} size={16} />
-        <View>
-          <Text className="text-base font-sans-semibold text-ink">{name}</Text>
-          <View className="flex-row items-center gap-1">
-            <Clock color={colors.neutral[500]} size={14} />
-            <Text
-              className="text-xs font-sans text-neutral-500"
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
-              {durationMinutes} min
-            </Text>
-          </View>
+      <View>
+        <Text className="text-base font-sans-semibold text-ink">{name}</Text>
+        <View className="flex-row items-center gap-1">
+          <Clock color={colors.neutral[500]} size={14} />
+          <Text
+            className="text-xs font-sans text-neutral-500"
+            style={{ fontVariant: ["tabular-nums"] }}
+          >
+            {durationMinutes} min
+          </Text>
         </View>
       </View>
       <Text

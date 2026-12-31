@@ -49,13 +49,15 @@ export function PackageDetail({ busy = false, detail, onBookItem, onBookNext, on
 
       <View className="gap-2" testID="package-progress">
         {detail.items.map((item) => (
-          <View className="flex-row items-center justify-between gap-3 rounded-2xl bg-neutral-50 px-4 py-3" key={item.itemId} testID={`progress-${item.serviceId}`}>
-            <Text className="flex-1 text-base font-sans-medium text-ink">{item.serviceName}</Text>
-            <Text className="text-base font-sans-semibold text-ink" testID={`progress-count-${item.serviceId}`}>{item.completed}/{item.quantity}</Text>
-            {onBookItem && detail.status === "active" && item.remaining > 0 ? (
-              <Button disabled={busy} label={t("packages.customer.book")} onPress={() => onBookItem(item)} size="sm" testID={`package-book-item-${item.serviceId}`} variant="outline" />
-            ) : null}
-          </View>
+          <Card key={item.itemId} testID={`progress-${item.serviceId}`} variant="flat">
+            <View className="flex-row items-center justify-between gap-3">
+              <Text className="flex-1 text-base font-sans-medium text-ink">{item.serviceName}</Text>
+              <Text className="text-base font-sans-semibold text-ink" testID={`progress-count-${item.serviceId}`}>{item.completed}/{item.quantity}</Text>
+              {onBookItem && detail.status === "active" && item.remaining > 0 ? (
+                <Button disabled={busy} label={t("packages.customer.book")} onPress={() => onBookItem(item)} size="sm" testID={`package-book-item-${item.serviceId}`} variant="outline" />
+              ) : null}
+            </View>
+          </Card>
         ))}
       </View>
 
@@ -65,13 +67,15 @@ export function PackageDetail({ busy = false, detail, onBookItem, onBookNext, on
         const when = formatInstantInShopTime(new Date(appointment.startsAt), detail.shopTimezone);
 
         return (
-          <View className="gap-1 rounded-2xl border border-neutral-200 bg-surface px-4 py-3" key={appointment.id} testID={`package-appointment-${appointment.id}`}>
-            <View className="flex-row items-center justify-between gap-2">
-              <Text className="text-base font-sans-semibold text-ink">{formatDateNumeric(when.localDate, language)} {when.localTime}</Text>
-              <StatusBadge status={appointment.status} />
+          <Card key={appointment.id} testID={`package-appointment-${appointment.id}`} variant="outlined">
+            <View className="gap-1">
+              <View className="flex-row items-center justify-between gap-2">
+                <Text className="text-base font-sans-semibold text-ink">{formatDateNumeric(when.localDate, language)} {when.localTime}</Text>
+                <StatusBadge status={appointment.status} />
+              </View>
+              <Text className="text-sm font-sans text-neutral-600">{appointment.serviceName} · {appointment.professionalName}</Text>
             </View>
-            <Text className="text-sm font-sans text-neutral-600">{appointment.serviceName} · {appointment.professionalName}</Text>
-          </View>
+          </Card>
         );
       })}
 

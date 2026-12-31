@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
+import { Card } from "../../components/ui/Card";
 import { Screen } from "../../components/ui/Screen";
 
 export type BookingType = "package" | "plan" | "service";
@@ -26,13 +27,16 @@ export function BookingTypeStep({ onBack, onChoose, role }: { onBack: () => void
             {OPTIONS[role].map((type) => (
               <Pressable
                 accessibilityRole="button"
-                className="gap-1 rounded-[20px] border border-neutral-200 bg-surface p-4"
                 key={type}
                 onPress={() => onChoose(type)}
                 testID={`booking-type-${type}`}
               >
-                <Text className="text-base font-sans-semibold text-ink">{t(`bookingType.${type}`)}</Text>
-                <Text className="text-sm font-sans text-neutral-600">{t(`bookingType.${type}Hint`)}</Text>
+                <Card variant="outlined">
+                  <View className="gap-1">
+                    <Text className="text-base font-sans-semibold text-ink">{t(`bookingType.${type}`)}</Text>
+                    <Text className="text-sm font-sans text-neutral-600">{t(`bookingType.${type}Hint`)}</Text>
+                  </View>
+                </Card>
               </Pressable>
             ))}
           </View>

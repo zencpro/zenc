@@ -50,7 +50,7 @@ export function AgendaCard({ actions, awaitingPrice = false, appointmentId, busy
           {subtitle ? <Text className="text-sm font-sans text-neutral-600">{subtitle}</Text> : null}
           {awaitingPrice ? (
             <View className="flex-row self-start rounded-full bg-warning-400/30 px-3 py-1" testID={`${testPrefix}-price-tag-${appointmentId}`}>
-              <Text className="text-xs font-sans-semibold text-ink">{t("professional.agenda.priceTag")}</Text>
+              <Text className="text-xs font-sans-semibold text-ink">{t("agendaCard.priceTag")}</Text>
             </View>
           ) : null}
           {packageName ? (
@@ -61,9 +61,9 @@ export function AgendaCard({ actions, awaitingPrice = false, appointmentId, busy
         </Pressable>
         {hasActions ? (
           <View className="flex-row flex-wrap gap-2">
-            {actions.confirm ? <Button disabled={busy} label={t(awaitingPrice ? "professional.agenda.setPriceAndConfirm" : "professional.agenda.confirm")} onPress={onConfirm} size="sm" testID={`${testPrefix}-confirm-${appointmentId}`} /> : null}
-            {actions.complete ? <Button disabled={busy} label={t("professional.agenda.complete")} onPress={onComplete} size="sm" testID={`${testPrefix}-complete-${appointmentId}`} /> : null}
-            {actions.noShow ? <Button disabled={busy} label={t("professional.agenda.noShow")} onPress={onNoShow} size="sm" testID={`${testPrefix}-noshow-${appointmentId}`} variant="outline" /> : null}
+            {actions.confirm ? <Button disabled={busy} label={t(awaitingPrice ? "agendaCard.setPriceAndConfirm" : "agendaCard.confirm")} onPress={onConfirm} size="sm" testID={`${testPrefix}-confirm-${appointmentId}`} /> : null}
+            {actions.complete ? <Button disabled={busy} label={t("agendaCard.complete")} onPress={onComplete} size="sm" testID={`${testPrefix}-complete-${appointmentId}`} /> : null}
+            {actions.noShow ? <Button disabled={busy} label={t("agendaCard.noShow")} onPress={onNoShow} size="sm" testID={`${testPrefix}-noshow-${appointmentId}`} variant="outline" /> : null}
           </View>
         ) : null}
       </View>
