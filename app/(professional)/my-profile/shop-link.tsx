@@ -15,7 +15,7 @@ export default function ProfessionalShopLinkScreen() {
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("shopLinkScreen.titleProfessional")} />
+            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("shopLinkScreen.title")} />
             <ShopLinkCard audience="professional" />
           </View>
         </View>

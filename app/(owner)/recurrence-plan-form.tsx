@@ -12,6 +12,7 @@ import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
+import { Card } from "../../src/components/ui/Card";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { IntegerInput, MoneyInput } from "../../src/components/ui/MaskedInputs";
 import { Screen } from "../../src/components/ui/Screen";
@@ -105,14 +106,18 @@ export default function RecurrencePlanFormScreen() {
                 <CategorySections groups={groupByCategory(services, (service) => service.id, categories.data ?? [], t("categories.other"))}>
                   {(group) => <RadioBlock items={group.map((service) => ({ below: <CategoryTags categories={categories.data ?? []} serviceId={service.id} />, key: `plan-service-${service.id}`, label: service.name, onPress: () => setServiceId(service.id), selected: service.id === serviceId }))} />}
                 </CategorySections>
-                <Input {...field(0)} error={nameTouched && !nameValid ? t("owner.plans.nameRequired") : undefined} label={t("owner.plans.name")} onChangeText={(value) => { setNameTouched(true); setName(value.slice(0, 60)); }} placeholder={t("examples.planTitle")} testID="plan-name" value={name} />
-                <MoneyInput {...field(1)} label={t("owner.plans.price")} onChangeValue={setPriceText} testID="plan-price" value={priceText} />
-                <View className="flex-row gap-2">
-                  <Button label={t("owner.plans.quickMonthly")} onPress={() => setWeeksText("1")} size="sm" testID="plan-weeks-1" variant={weeksText === "1" ? "dark" : "outline"} />
-                  <Button label={t("owner.plans.quickBiweekly")} onPress={() => setWeeksText("2")} size="sm" testID="plan-weeks-2" variant={weeksText === "2" ? "dark" : "outline"} />
-                </View>
-                <IntegerInput {...field(2)} label={t("owner.plans.every")} maxDigits={2} onChangeValue={setWeeksText} placeholder={t("examples.weeks")} testID="plan-weeks" value={weeksText} />
-                {priceCents !== null && weeksValid ? <Text className="text-sm font-sans-medium text-ink" testID="plan-summary">{recurrencePriceText(t, priceCents, weeks)}</Text> : null}
+                <Card>
+                  <View className="gap-4">
+                    <Input {...field(0)} error={nameTouched && !nameValid ? t("owner.plans.nameRequired") : undefined} label={t("owner.plans.name")} onChangeText={(value) => { setNameTouched(true); setName(value.slice(0, 60)); }} placeholder={t("examples.planTitle")} testID="plan-name" value={name} />
+                    <MoneyInput {...field(1)} label={t("owner.plans.price")} onChangeValue={setPriceText} testID="plan-price" value={priceText} />
+                    <View className="flex-row gap-2">
+                      <Button label={t("owner.plans.quickWeekly")} onPress={() => setWeeksText("1")} size="sm" testID="plan-weeks-1" variant={weeksText === "1" ? "dark" : "outline"} />
+                      <Button label={t("owner.plans.quickBiweekly")} onPress={() => setWeeksText("2")} size="sm" testID="plan-weeks-2" variant={weeksText === "2" ? "dark" : "outline"} />
+                    </View>
+                    <IntegerInput {...field(2)} label={t("owner.plans.every")} maxDigits={2} onChangeValue={setWeeksText} placeholder={t("examples.weeks")} testID="plan-weeks" value={weeksText} />
+                    {priceCents !== null && weeksValid ? <Text className="text-sm font-sans-medium text-ink" testID="plan-summary">{recurrencePriceText(t, priceCents, weeks)}</Text> : null}
+                  </View>
+                </Card>
                 <Button
                   disabled={!valid || save.isPending}
                   label={t("owner.plans.save")}

@@ -4,6 +4,7 @@ import { Platform, Share, Text, View } from "react-native";
 
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
 import { shopBaseDomain } from "./host";
 import { useMyShop } from "./my-shop";
 import { QrCode, qrSize } from "./QrCode";
@@ -40,10 +41,12 @@ export function ShopLinkCard({ audience }: { audience: "owner" | "professional" 
   return (
     <View className="gap-4">
       <Text className="text-base font-sans text-neutral-700">{t(audience === "owner" ? "shopLinkScreen.introOwner" : "shopLinkScreen.introProfessional")}</Text>
-      <View className="items-center gap-4 rounded-[20px] border border-neutral-200 bg-surface p-4">
-        <QrCode accessibilityLabel={t("shopLinkScreen.qrLabel")} matrix={matrix} size={qrSize(matrix.length, 240)} />
-        <Text className="text-center text-lg font-display-semibold text-ink" selectable testID="shop-link-url">{link.display}</Text>
-      </View>
+      <Card variant="outlined">
+        <View className="items-center gap-4">
+          <QrCode accessibilityLabel={t("shopLinkScreen.qrLabel")} matrix={matrix} size={qrSize(matrix.length, 240)} />
+          <Text className="text-center text-lg font-display-semibold text-ink" selectable testID="shop-link-url">{link.display}</Text>
+        </View>
+      </Card>
       <Button label={t("shopLinkScreen.share")} onPress={() => void share()} testID="shop-link-share" />
       {isWeb ? <Button label={t("shopLinkScreen.copy")} onPress={() => void copy()} testID="shop-link-copy" variant="outline" /> : null}
       {isWeb ? <Button label={t("shopLinkScreen.download")} onPress={() => void download()} testID="shop-link-download" variant="outline" /> : null}
