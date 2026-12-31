@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { BackHandler, Platform } from "react-native";
 
 import { useOptionalCurrentShop } from "../../features/shops/CurrentShopProvider";
-import { useMyWorkPlace } from "../../features/shops/my-shop";
+import { useAtOwnShop } from "../../features/shops/use-at-own-shop";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { HISTORY_ROUTES, parentOf, routePattern } from "./parents";
 
@@ -13,9 +13,7 @@ const STACK_FOLDERS = new Set(["clients", "my-profile", "owner-profile"]);
 function useOwnCustomerPanel(): "/agenda" | "/my-agenda" | null {
   const segments = useSegments();
   const { profile } = useSupabaseSession();
-  const shopCtx = useOptionalCurrentShop();
-  const mine = useMyWorkPlace();
-  const atOwnShop = Boolean(mine.data?.slug && shopCtx?.slug && mine.data.slug === shopCtx.slug);
+  const atOwnShop = useAtOwnShop();
 
   if (segments[0] !== "(customer)" || !atOwnShop) return null;
   if (profile?.role === "owner") return "/agenda";

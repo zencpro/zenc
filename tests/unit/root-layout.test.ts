@@ -34,6 +34,7 @@ jest.mock("../../src/features/auth/session", () => ({
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
   CurrentShopProvider: ({ children }: { children: unknown }) => children,
   useCurrentShop: () => mockShopState,
+  useOptionalCurrentShop: () => mockShopState,
 }));
 jest.mock("../../src/features/legal/use-pending-legal", () => ({ usePendingLegal: (...args: unknown[]) => mockUsePendingLegal(...(args as [])) }));
 jest.mock("../../src/features/shops/my-shop", () => ({

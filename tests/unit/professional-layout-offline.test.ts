@@ -19,6 +19,7 @@ jest.mock("expo-router", () => {
   return {
     Tabs,
     useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
+    usePathname: () => "/my-agenda",
     useRouter: () => ({ navigate: jest.fn(), push: jest.fn() }),
   };
 });
@@ -28,7 +29,10 @@ jest.mock("../../src/lib/navigation/use-back", () => ({ useHardwareBack: jest.fn
 jest.mock("../../src/features/professionals/api", () => ({ getMyProfessionalProfile: () => mockProfile() }));
 const mockSession = { profile: { role: "professional", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } };
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => mockSession }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "s1" } }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: { id: "s1" } });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
 
 import ProfessionalLayout from "../../app/(professional)/_layout";
 import { DomainError } from "../../src/lib/errors/domain-errors";

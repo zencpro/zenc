@@ -24,7 +24,10 @@ jest.mock("expo-image-manipulator", () => ({ manipulateAsync: jest.fn(), SaveFor
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn(), useHardwareBack: () => undefined }));
 jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "customer", userId: "u1" }, session: mockSession, supabase: mockSupabase }) }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShop, status: "ready" }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: mockShop, status: "ready" });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: mockProfile }) }));
 jest.mock("../../src/features/notifications/use-push-registration", () => ({ usePushRegistration: () => undefined }));
 jest.mock("../../src/features/install/InstallPrompt", () => ({ InstallPrompt: () => null }));

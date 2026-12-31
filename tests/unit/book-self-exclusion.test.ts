@@ -27,9 +27,10 @@ jest.mock("../../src/providers/AppProviders", () => ({
     supabase: { from: (...args: unknown[]) => mockFrom(...args), rpc: jest.fn().mockResolvedValue({ data: [], error: null }) },
   }),
 }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
-  useCurrentShop: () => ({ shop: { categories: [], id: "shop-1", name: "Studio", selfBooking: true, slug: "studio" }, status: "ready" }),
-}));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: { categories: [], id: "shop-1", name: "Studio", selfBooking: true, slug: "studio" }, status: "ready" });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
 jest.mock("../../src/features/shops/use-shop-info", () => ({
   useShopInfo: () => ({ hours: [], shop: { categories: [], id: "shop-1", name: "Studio", selfBooking: true, slug: "studio" } }),
 }));

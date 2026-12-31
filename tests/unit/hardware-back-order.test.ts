@@ -11,6 +11,12 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), canGoBack: () => true, dismissTo: jest.fn(), navigate: mockNavigate, replace: jest.fn() }),
   useSegments: () => mockSegments,
 }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "owner", userId: "u1" }, session: { user: { id: "u1" } }, supabase: {} }),
+}));
+jest.mock("../../src/features/shops/my-shop", () => ({
+  useMyWorkPlace: () => ({ data: null, isError: false }),
+}));
 
 import { useHardwareBack } from "../../src/lib/navigation/use-back";
 import { useStepBack } from "../../src/lib/navigation/use-step-back";

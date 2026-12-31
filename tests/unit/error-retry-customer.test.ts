@@ -74,7 +74,7 @@ const show = async (node: React.ReactElement, client = makeClient()) => {
 function queryResult(result: { data: unknown; error: unknown }) {
   const api: Record<string, unknown> = {};
 
-  for (const method of ["select", "eq", "in", "gte", "lt", "or", "order", "range", "limit", "retry"]) api[method] = () => api;
+  for (const method of ["select", "eq", "is", "in", "gte", "lt", "or", "order", "range", "limit", "retry"]) api[method] = () => api;
   api.then = (resolve: (value: unknown) => void) => resolve(result);
 
   return api;
@@ -159,7 +159,7 @@ describe("customer screens — confirmations, errors and refresh", () => {
       await fireEvent.press(screen.getByTestId("confirm-dialog-confirm"));
 
       await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(1));
-      expect(mockRpc).toHaveBeenCalledWith("cancel_appointment", { appointment_id: "a2" });
+      expect(mockRpc).toHaveBeenCalledWith("cancel_appointment", { appointment_id: "a2", p_as_customer: true });
       await waitFor(() => expect(screen.getByTestId("confirm-dialog-confirm").props.accessibilityState?.disabled).toBe(true));
       expect(screen.getByTestId("confirm-dialog-cancel").props.accessibilityState?.disabled).toBe(true);
       await fireEvent.press(screen.getByTestId("confirm-dialog-cancel"));

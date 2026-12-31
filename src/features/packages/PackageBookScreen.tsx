@@ -9,6 +9,7 @@ import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { EmptyState } from "../../components/domain/EmptyState";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
+import { WorkConflictBanner } from "../../components/domain/WorkConflictNotice";
 import { bookPackageItem, getCustomerPackage } from "./api";
 import { PackageBookingSteps } from "./BookingSteps";
 import { NoProfessionalHint } from "./NoProfessionalHint";
@@ -65,6 +66,7 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
         }}
         onExit={back}
         reviewTitle={hideCustomer ? t("packages.customer.reviewTitleBook") : undefined}
+        reviewWarning={hideCustomer ? ({ durationMinutes, startsAt }) => <WorkConflictBanner durationMinutes={durationMinutes} startsAt={startsAt} /> : undefined}
         signIn={!hideCustomer}
         staff={!hideCustomer}
         summary={[...(hideCustomer ? [] : [[t("owner.packages.customerLabel"), detail.data.customerName] as [string, string]]), [t("packages.summaryPackage"), detail.data.name]]}

@@ -37,7 +37,10 @@ export function createBandRouterMock(
   };
 }
 
-export const defaultShopMock = { useCurrentShop: () => ({ shop: { id: "shop-1" }, status: "ready" }) };
+export const defaultShopMock = {
+  useCurrentShop: () => ({ shop: { id: "shop-1" }, status: "ready" }),
+  useOptionalCurrentShop: () => ({ shop: { id: "shop-1" }, status: "ready" }),
+};
 export const defaultUnreadMock = { useUnreadCount: () => ({ data: 0 }) };
 export const createSessionMock = (overrides?: Record<string, unknown>) => ({
   profile: { role: "owner", userId: "u1" },

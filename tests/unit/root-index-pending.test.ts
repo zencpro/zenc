@@ -20,7 +20,10 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: mockRole ? { role: mockRole } : null, session: mockRole ? { user: { id: "u1" } } : null, supabase: {} }) }));
 jest.mock("../../src/features/booking/pending-booking", () => ({ readPendingBookingHref: (...args: unknown[]) => mockReadPending(...args) }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShopStatus === "ready" ? { id: "s1", slug: mockShopSlug } : null, slug: mockShopStatus === "ready" ? mockShopSlug : null, status: mockShopStatus }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: mockShopStatus === "ready" ? { id: "s1", slug: mockShopSlug } : null, slug: mockShopStatus === "ready" ? mockShopSlug : null, status: mockShopStatus });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
 jest.mock("../../src/features/shops/my-shop", () => ({
   ...jest.requireActual("../../src/features/shops/my-shop"),
   useMyWorkPlace: () => mockWorkPlace,

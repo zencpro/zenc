@@ -80,6 +80,8 @@ import { WorkConflictNotice } from "../../src/components/domain/WorkConflictNoti
 import { getMyWorkConflict, useWorkConflict } from "../../src/features/account/use-work-conflict";
 import { RescheduleFlow } from "../../src/features/appointments/RescheduleFlow";
 import { PackageBookingSteps } from "../../src/features/packages/BookingSteps";
+import { PackageBookScreen } from "../../src/features/packages/PackageBookScreen";
+import { PackageRequestScreen } from "../../src/features/packages/customer/PackageRequestScreen";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import i18n from "../../src/i18n";
 
@@ -218,5 +220,93 @@ describe("cross-business work conflict warning", () => {
 
     await waitFor(() => expect(view.getByTestId("work-conflict-notice")).toBeTruthy());
     expect(view.getByTestId("recurrence-send").props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  it("shows non-blocking conflict warning on PackageRequestScreen review step", async () => {
+    mockParams = { packageId: "p1" };
+    mockRpc.mockImplementation(async (name: string) => {
+      if (name === "my_work_conflict") {
+        return { data: [{ ends_at: conflictEndsAt, has_conflict: true, starts_at: "2099-08-17T12:15:00Z" }], error: null };
+      }
+      if (name === "list_active_packages") {
+        return { data: [{ active: true, description: null, id: "p1", items: [{ price_cents: 5000, quantity: 1, service_id: "sA", service_name: "Cut" }], name: "Bundle", normal_cents: 5000, price_cents: 4500, validity_days: 60 }], error: null };
+      }
+      return { data: [], error: null };
+    });
+    const eq = jest.fn().mockReturnValue({
+      eq: jest.fn().mockResolvedValue({
+        data: [{ active: true, duration_override_minutes: 45, id: "ps1", professional_id: "b1", professionals: { active: true, archived_at: null, name: "Ana" }, service_id: "sA", services: { active: true, duration_minutes: 30, name: "Cut" } }],
+        error: null,
+      }),
+    });
+    mockSessionState = { ...mockSessionState, supabase: { from: () => ({ select: () => ({ eq }) }), rpc: mockRpc } };
+
+    const view = await render(React.createElement(PackageRequestScreen), { wrapper: makeWrapper() });
+    await fireEvent.press(await view.findByText("Cut"));
+    await fireEvent.press(await view.findByText("Ana"));
+    await fireEvent.press(await view.findByTestId("stub-date"));
+    await fireEvent.press(await view.findByTestId("stub-time"));
+
+    await waitFor(() => expect(view.getByTestId("work-conflict-notice")).toBeTruthy());
+    expect(mockRpc).toHaveBeenCalledWith("my_work_conflict", {
+      p_ends_at: "2099-08-17T12:45:00.000Z",
+      p_starts_at: "2099-08-17T12:00:00Z",
+    });
+    expect(view.getByTestId("package-request-confirm").props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  it("shows non-blocking conflict warning on PackageBookScreen only when hideCustomer is true", async () => {
+    mockParams = { id: "cp1" };
+    mockRpc.mockImplementation(async (name: string) => {
+      if (name === "my_work_conflict") {
+        return { data: [{ ends_at: conflictEndsAt, has_conflict: true, starts_at: "2099-08-17T12:15:00Z" }], error: null };
+      }
+      return {
+        data: {
+          activated_at: "2026-12-01T10:00:00Z",
+          appointments: [],
+          customer_id: "c1",
+          customer_name: "Ana Souza",
+          expires_on: "2099-09-01",
+          id: "cp1",
+          items: [{ booked: 0, completed: 0, item_id: "i1", quantity: 1, remaining: 1, service_id: "sA", service_name: "Cut" }],
+          name: "Bundle",
+          no_show_count: 0,
+          package_id: "p1",
+          paid_at: null,
+          price_cents: 4500,
+          remaining_total: 1,
+          status: "active",
+          total_units: 1,
+          validity_days: 60,
+        },
+        error: null,
+      };
+    });
+    const choices = [{ durationMinutes: 45, professionalId: "b1", professionalName: "Ana", professionalServiceId: "ps1", serviceId: "sA", serviceName: "Cut" }];
+
+    const customerView = await render(
+      React.createElement(PackageBookScreen, { choices, choicesError: null, choicesLoading: false, detailPath: "/me/package", hideCustomer: true }),
+      { wrapper: makeWrapper() },
+    );
+    await fireEvent.press(await customerView.findByText("Cut"));
+    await fireEvent.press(await customerView.findByText("Ana"));
+    await fireEvent.press(await customerView.findByTestId("stub-date"));
+    await fireEvent.press(await customerView.findByTestId("stub-time"));
+    await waitFor(() => expect(customerView.getByTestId("work-conflict-notice")).toBeTruthy());
+    expect(customerView.getByTestId("package-book-confirm").props.accessibilityState?.disabled).toBeFalsy();
+    await customerView.unmount();
+
+    mockRpc.mockClear();
+    const staffView = await render(
+      React.createElement(PackageBookScreen, { choices, choicesError: null, choicesLoading: false, detailPath: "/package-detail" }),
+      { wrapper: makeWrapper() },
+    );
+    await fireEvent.press(await staffView.findByText("Cut"));
+    await fireEvent.press(await staffView.findByText("Ana"));
+    await fireEvent.press(await staffView.findByTestId("stub-date"));
+    await fireEvent.press(await staffView.findByTestId("stub-time"));
+    expect(staffView.queryByTestId("work-conflict-notice")).toBeNull();
+    expect(mockRpc).not.toHaveBeenCalledWith("my_work_conflict", expect.anything());
   });
 });
