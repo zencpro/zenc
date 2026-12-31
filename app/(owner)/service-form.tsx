@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -125,7 +126,7 @@ export default function OwnerServiceFormScreen() {
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.services.editTitle") : t("owner.services.newTitle")} />
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} testID="service-toast" variant={feedback?.variant ?? "info"} visible={feedback !== null} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
-            {catalog.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(catalog.error, t, t("owner.services.loadError"))}</Text> : null}
+            {catalog.error ? <ErrorRetry message={errorMessage(catalog.error, t, t("owner.services.loadError"))} testID="service-form-retry" /> : null}
             {id && catalog.data && !service ? <EmptyState title={t("owner.services.notFound")} /> : null}
 
             {!id || service ? (

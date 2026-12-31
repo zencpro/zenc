@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Tabs } from "expo-router";
 import { CalendarDays, Coins, User, Users } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 import { BottomTabBar } from "../../src/components/domain/BottomTabBar";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
-import { Button } from "../../src/components/ui/Button";
 import { Screen } from "../../src/components/ui/Screen";
 import { selectTab } from "../../src/lib/navigation/select-tab";
 import { getMyProfessionalProfile } from "../../src/features/professionals/api";
@@ -43,12 +43,15 @@ export default function ProfessionalLayout() {
   usePushRegistration(Boolean(professional.data));
   useHardwareBack();
 
-  if (professional.isError) {
+  // Only what leaves nothing to show takes the screens away: no profile yet, or an account that is no longer linked. A refresh that failed (no
+  // internet) keeps them, or the tabs would unmount and the person would lose their place.
+  if (professional.isError && (!professional.data || (professional.error as { code?: string }).code === "PROFESSIONAL_NOT_LINKED")) {
     return (
       <Screen className="flex-1 bg-canvas">
-        <View className="flex-1 items-center justify-center gap-4 p-5">
-          <Text className="text-base font-sans text-danger-500">{errorMessage(professional.error, t, t("professional.profile.loadError"))}</Text>
-          <Button label={t("common.tryAgain")} onPress={() => void professional.refetch()} />
+        <View className="flex-1 items-center justify-center p-5">
+          <View className="w-full max-w-[420px]">
+            <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} testID="professional-layout-retry" />
+          </View>
         </View>
       </Screen>
     );

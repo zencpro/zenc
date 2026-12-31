@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { Avatar } from "../../src/components/domain/Avatar";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
@@ -99,7 +100,7 @@ export default function OwnerProfessionalProfileScreen() {
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.professionals.profileTitle")} />
             {professionals.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-            {professionals.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(professionals.error, t, t("owner.professionals.loadError"))}</Text> : null}
+            {professionals.error ? <ErrorRetry message={errorMessage(professionals.error, t, t("owner.professionals.loadError"))} testID="professional-profile-retry" /> : null}
             {professionals.data && !professional ? <EmptyState title={t("owner.professionals.notFound")} /> : null}
 
             {professional ? (

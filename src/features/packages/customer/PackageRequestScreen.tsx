@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ErrorRetry } from "../../../components/domain/ErrorRetry";
 import { EmptyState } from "../../../components/domain/EmptyState";
 import { ScreenHeader } from "../../../components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../../components/domain/ServiceCard";
@@ -47,7 +48,7 @@ export function PackageRequestScreen() {
                 <SkeletonBlock height={96} width={320} />
               </>
             ) : null}
-            {failure ? <Text className="text-sm font-sans text-danger-500">{errorMessage(failure, t, t("packages.customer.loadError"))}</Text> : null}
+            {failure ? <ErrorRetry message={errorMessage(failure, t, t("packages.customer.loadError"))} testID="package-request-retry" /> : null}
             {!loading && !failure && !pkg ? (
               <>
                 <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.request")} />

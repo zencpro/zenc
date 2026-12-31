@@ -82,6 +82,8 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   const { monthEnd, monthStart } = monthBounds(selectedDate);
 
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", profile?.userId] });
+  // With the profile already here, a refresh that failed changes nothing on the screen.
+  const profileError = professional.data ? null : professional.error;
   const dotYears = useMemo(() => agendaDateYears(selectedDate, today, true), [selectedDate, today]);
   const dotDates = useQueries({
     combine: (results) => [...new Set(results.flatMap((result) => result.data ?? []))].sort(),
@@ -110,7 +112,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
     queryKey: ["professional-slots", professional.data?.id, shortest?.professionalServiceId, selectedDate],
   });
 
-  const showSlots = withinBookingWindow && agenda.isSuccess;
+  const showSlots = withinBookingWindow && agenda.data !== undefined;
   const activeSlots = useMemo(() => (showSlots ? (slots.data ?? []) : []), [showSlots, slots.data]);
   const pending = useMemo(() => pendingClosure(pendingAgenda.data ?? [], now), [now, pendingAgenda.data]);
   const grouped = useMemo(() => groupByLocalDate(agenda.data ?? []), [agenda.data]);
@@ -252,16 +254,16 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
           <View className="w-full max-w-[420px]">
             <Button label={t("professional.agenda.book")} onPress={() => router.push((mode === "owner" ? "/book-type" : "/professional-book-type") as never)} testID="professional-new-booking" />
           </View>
-          {professional.error ? (
+          {profileError ? (
             <View className="w-full max-w-[420px]">
               <ErrorRetry
-                message={errorMessage(professional.error, t, t("professional.agenda.loadError"))}
+                message={errorMessage(profileError, t, t("professional.agenda.loadError"))}
                 onRetry={() => void professional.refetch()}
                 testID="professional-profile-retry"
               />
             </View>
           ) : null}
-          {!professional.error && (pending.length > 0 || pendingAgenda.error) ? (
+          {!profileError && (pending.length > 0 || pendingAgenda.error) ? (
             <View className="w-full max-w-[420px] gap-3" testID="professional-pending-closure">
               <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">
                 {t("professional.agenda.pendingTitle")}
@@ -288,7 +290,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
               today={today}
             />
           </View>
-          {professional.error ? null : (
+          {profileError ? null : (
             <>
               {/* Without the day's appointments its zeros would be a wrong answer, not an empty day. */}
               {agenda.error && !agenda.data ? null : <View className="w-full max-w-[420px]">

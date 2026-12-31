@@ -1,16 +1,25 @@
+import { QueryClientContext } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react-native";
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
 import { useColors } from "../../lib/design/theme/ThemeProvider";
 import { Button } from "../ui/Button";
 
-export type ErrorRetryProps = { message: string; onRetry: () => void; testID?: string };
+export type ErrorRetryProps = {
+  message: string;
+  // Default: asks again for everything on screen that failed.
+  onRetry?: () => void;
+  testID?: string;
+};
 
 // What every screen shows when something did not load: what failed, and the way to ask again. A card of its own, so it is not missed above old data.
 export function ErrorRetry({ message, onRetry, testID }: ErrorRetryProps) {
   const colors = useColors();
   const { t } = useTranslation();
+  const queryClient = useContext(QueryClientContext);
+  const retryFailed = () => void queryClient?.refetchQueries({ predicate: (query) => query.state.status === "error", type: "active" });
 
   return (
     <View accessibilityLiveRegion="polite" accessibilityRole="alert" className="w-full gap-4 rounded-[20px] border border-danger-500 bg-danger-50 p-4" testID={testID}>
@@ -20,7 +29,7 @@ export function ErrorRetry({ message, onRetry, testID }: ErrorRetryProps) {
         </View>
         <Text className="flex-1 text-base font-sans-semibold text-ink">{message}</Text>
       </View>
-      <Button label={t("common.tryAgain")} onPress={onRetry} variant="dark" />
+      <Button label={t("common.tryAgain")} onPress={onRetry ?? retryFailed} variant="dark" />
     </View>
   );
 }

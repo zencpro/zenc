@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, Text, View } from "react-native";
 
+import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -72,7 +73,7 @@ export function PartnersSection() {
   return (
     <View className="gap-3">
       <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("team.partners.title")}</Text>
-      {partners.error ? <Text className="text-sm font-sans text-danger-500">{errorMessage(partners.error, t, t("team.partners.error"))}</Text> : null}
+      {partners.error ? <ErrorRetry message={errorMessage(partners.error, t, t("team.partners.error"))} testID="partners-retry" /> : null}
       {list.map((partner) => (
         <Card key={partner.userId} testID={`partner-${partner.userId}`} variant="outlined">
           <View className="gap-2">

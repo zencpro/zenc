@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { Toast } from "../../src/components/domain/Toast";
+import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { Button } from "../../src/components/ui/Button";
 import { Screen } from "../../src/components/ui/Screen";
 import { SignOutButton } from "../../src/features/account/SignOutButton";
@@ -42,12 +43,13 @@ export default function OwnerSetupScreen() {
   });
   const go = (pathname: string) => () => router.push({ params: FROM_SETUP, pathname } as never);
 
-  if (status.isError) {
+  if (status.isError && !status.data) {
     return (
       <Screen className="flex-1 bg-canvas">
-        <View className="flex-1 items-center justify-center gap-4 p-5">
-          <Text className="text-base font-sans text-danger-500">{t("setup.loadError")}</Text>
-          <Button label={t("common.tryAgain")} onPress={() => void refetch()} />
+        <View className="flex-1 items-center justify-center p-5">
+          <View className="w-full max-w-[420px]">
+            <ErrorRetry message={t("setup.loadError")} onRetry={() => void refetch()} testID="setup-retry" />
+          </View>
         </View>
       </Screen>
     );

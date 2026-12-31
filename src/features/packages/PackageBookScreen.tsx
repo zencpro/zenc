@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { ErrorRetry } from "../../components/domain/ErrorRetry";
 import { EmptyState } from "../../components/domain/EmptyState";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
@@ -46,7 +47,7 @@ export function PackageBookScreen({ choices, choicesError, choicesLoading, detai
                 <SkeletonBlock height={96} width={320} />
               </>
             ) : null}
-            {detail.error || choicesError ? <Text className="text-sm font-sans text-danger-500">{errorMessage(detail.error ?? choicesError, t, t("owner.packages.bookNextError"))}</Text> : null}
+            {detail.error || choicesError ? <ErrorRetry message={errorMessage(detail.error ?? choicesError, t, t("packages.customer.loadError"))} testID="package-book-retry" /> : null}
             {detail.data && !choicesLoading && options.length === 0 ? (
               <>
                 <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.bookNext")} />
