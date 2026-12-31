@@ -1,14 +1,13 @@
 import type { Page } from "@playwright/test";
 
-import { addLocalDays } from "../../src/lib/dates/calendar-strip-days";
-import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 import { expect, test } from "./fixtures";
 import { appointmentRow, isHistoryQuery, json, mockCustomerRest, professionalId, professionalServiceId, shopId, signInAsCustomer } from "./customer-helpers";
 
 const OWNER_ID = "55555555-5555-4555-8555-555555555555";
 const PRO_USER_ID = "66666666-6666-4666-8666-666666666666";
-const TODAY = formatInstantInShopTime(new Date()).localDate;
-const TOMORROW = addLocalDays(TODAY, 1);
+// The middle of a month: "tomorrow" is always on the month in front.
+const PINNED = new Date("2026-09-15T12:00:00-03:00");
+const TOMORROW = "2026-09-16";
 const SLOT_START = `${TOMORROW}T12:00:00Z`;
 const SLOT = { ends_at: `${TOMORROW}T12:30:00Z`, local_date: TOMORROW, local_time: "09:00:00", starts_at: SLOT_START };
 const active = (page: Page, testId: string) => page.locator(`[data-testid="${testId}"]:not([aria-hidden="true"] *)`);
@@ -65,14 +64,13 @@ async function mockPro(page: Page) {
 
 async function pickTomorrow(page: Page) {
   const day = page.getByTestId(`month-calendar-day-${TOMORROW}`);
-  if (!(await day.isVisible())) {
-    await page.getByTestId("month-calendar-next").click();
-  }
   await day.click();
   await expect(day).toHaveClass(/bg-ink/);
 }
 
 test.describe("notifications origin return", () => {
+  test.beforeEach(({ page }) => page.clock.setFixedTime(PINNED));
+
   test("customer bell in mid-booking returns to the same date step with the picked day", async ({ page }) => {
     await signInAsCustomer(page);
     await mockCustomerRest(page, async (route, url) => {
