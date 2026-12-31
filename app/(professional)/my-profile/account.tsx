@@ -21,7 +21,10 @@ export default function ProfessionalAccountScreen() {
       isLoading={Boolean(profile.isLoading || professional.isLoading)}
       loadError={profile.error ?? professional.error}
       // Customers see the professional card photo from professionals.avatar_url, so keep it synced with server bio.
-      onAvatarUploaded={(publicUrl) => updateMyProfessionalProfile(supabase, { avatarUrl: publicUrl, bio: professional.data?.bio ?? null })}
+      onAvatarUploaded={async (publicUrl) => {
+        if (!professional.data) throw new Error("Professional profile not loaded.");
+        await updateMyProfessionalProfile(supabase, { avatarUrl: publicUrl, bio: professional.data.bio });
+      }}
       onRetry={() => {
         if (profile.error) void profile.refetch();
         if (professional.error) void professional.refetch();

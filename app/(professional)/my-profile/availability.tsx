@@ -153,10 +153,10 @@ export default function ProfessionalAvailabilityScreen() {
               </Card>
             ) : null}
 
-            {lunch.error ? <ErrorRetry message={errorMessage(lunch.error, t, t("professional.availability.loadError"))} onRetry={() => void lunch.refetch()} testID="availability-lunch-retry" /> : null}
             <LunchBreakCard
-              busy={busy}
+              busy={busy || lunch.data === undefined || Boolean(lunch.error)}
               lunch={lunch.data ?? null}
+              notice={lunch.error ? <ErrorRetry message={errorMessage(lunch.error, t, t("professional.availability.loadError"))} onRetry={() => void lunch.refetch()} testID="availability-lunch-retry" /> : null}
               onFeedback={(message, variant) => setFeedback({ message, variant })}
             />
 

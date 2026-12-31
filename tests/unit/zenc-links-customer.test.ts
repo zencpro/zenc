@@ -64,7 +64,7 @@ describe("an item the business booked on a join nothing confirmed", () => {
 
     expect(view.queryByTestId("appointment-reschedule-a1")).toBeNull();
     expect(view.queryByTestId("appointment-cancel-a1")).toBeNull();
-    expect(view.getByText("Marcado pelo estabelecimento. Para mudar, fale com o estabelecimento.")).toBeTruthy();
+    expect(view.getByText("Marcado pelo estabelecimento. Para mudar, fale com ele.")).toBeTruthy();
     expect(view.getByTestId("shop-whatsapp")).toBeTruthy();
     expect(view.queryByTestId("shop-call")).toBeNull();
     expect(view.getByTestId("appointment-calendar-a1")).toBeTruthy();

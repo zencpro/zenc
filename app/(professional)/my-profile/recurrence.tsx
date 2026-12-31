@@ -96,6 +96,8 @@ export default function ProfessionalRecurrenceScreen() {
     },
   });
 
+  const waitingCount = (requests.data?.length ?? 0) + (cancellations.data?.length ?? 0);
+  const requestsLabel = waitingCount > 0 ? t("recurrence.requestsTabCount", { count: waitingCount }) : t("recurrence.requestsTab");
   const tabButton = (key: Tab, label: string) => (
     <Button key={key} label={label} onPress={() => setTab(key)} size="sm" testID={`recurring-tab-${key}`} variant={tab === key ? "dark" : "outline"} />
   );
@@ -106,24 +108,25 @@ export default function ProfessionalRecurrenceScreen() {
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.hub.menu.recurrence")} />
+            {professional.error ? <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} testID="recurrence-profile-retry" /> : null}
+            {requests.error ? <ErrorRetry message={errorMessage(requests.error, t, t("loadFailed.planRequests"))} onRetry={() => void requests.refetch()} testID="recurrence-requests-retry" /> : null}
+            {cancellations.error ? <ErrorRetry message={errorMessage(cancellations.error, t, t("loadFailed.planCancellations"))} onRetry={() => void cancellations.refetch()} testID="recurrence-cancellations-retry" /> : null}
+            {plans.error ? <ErrorRetry message={errorMessage(plans.error, t, t("loadFailed.plans"))} onRetry={() => void plans.refetch()} testID="recurrence-plans-retry" /> : null}
             <View className="flex-row gap-2">
-              {tabButton("requests", t("recurrence.requestsTab"))}
+              {tabButton("requests", requestsLabel)}
               {tabButton("active", t("recurrence.activeTab"))}
             </View>
-            {professional.error ? <ErrorRetry message={errorMessage(professional.error, t, t("professional.profile.loadError"))} onRetry={() => void professional.refetch()} testID="recurrence-profile-retry" /> : null}
 
             {tab === "requests" ? (
               <>
                 {requests.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-                {requests.error ? <ErrorRetry message={errorMessage(requests.error, t, t("loadFailed.planRequests"))} onRetry={() => void requests.refetch()} testID="recurrence-requests-retry" /> : null}
                 {!professional.error && !requests.error && !cancellations.error && requests.data && cancellations.data && requests.data.length === 0 && cancellations.data.length === 0 ? <EmptyState title={t("recurrence.noRequests")} /> : null}
                 {(requests.data ?? []).map((request) => (
                   <RequestCard busy={decide.isPending} key={request.id} onDecide={(accept) => decide.mutate({ accept, id: request.id })} request={request} />
                 ))}
-                {(cancellations.data ?? []).length > 0 || Boolean(cancellations.error) ? (
+                {(cancellations.data ?? []).length > 0 ? (
                   <View className="gap-3">
-                    {cancellations.data?.length ? <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.cancellationTitle")}</Text> : null}
-                    {cancellations.error ? <ErrorRetry message={errorMessage(cancellations.error, t, t("loadFailed.planCancellations"))} onRetry={() => void cancellations.refetch()} testID="recurrence-cancellations-retry" /> : null}
+                    <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.cancellationTitle")}</Text>
                     {(cancellations.data ?? []).map((request) => (
                       <CancellationCard busy={decideCancel.isPending} key={request.seriesId} onDecide={(accept) => decideCancel.mutate({ accept, seriesId: request.seriesId })} request={request} />
                     ))}
@@ -136,8 +139,7 @@ export default function ProfessionalRecurrenceScreen() {
               <>
                 <Button label={t("recurrence.addManual")} onPress={() => router.push("/professional-recurrence-manual")} size="sm" testID="recurring-manual" variant="outline" />
                 {plans.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
-                {plans.error ? <ErrorRetry message={errorMessage(plans.error, t, t("loadFailed.plans"))} onRetry={() => void plans.refetch()} testID="recurrence-plans-retry" /> : null}
-                {!plans.error && plans.data && activePlans.length === 0 ? <EmptyState title={t("recurrence.empty")} /> : null}
+                {!plans.error && plans.data && activePlans.length === 0 ? <EmptyState title={t("recurrence.emptyActive")} /> : null}
                 {activePlans.length > 0 ? (
                   <View className="gap-3">
                     <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("recurrence.myPlansTitle")}</Text>

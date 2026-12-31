@@ -281,7 +281,7 @@ export function toDomainError(error: { code?: string; details?: string | null; m
     case "P0064":
       return new DomainError("TEAM_LAST_PARTNER", "The business needs at least one partner.");
     case "P0029":
-      return new DomainError("REPORT_FORBIDDEN", "Only the shop owner can see this report.");
+      return new DomainError("REPORT_FORBIDDEN", "Only the business owner can see this report.");
     default:
       return new DomainError("BOOKING_REQUEST_FAILED", "Unable to create the appointment.");
   }

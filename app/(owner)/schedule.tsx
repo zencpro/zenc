@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,7 +30,7 @@ import {
   listOwnerWorkingPeriods,
 } from "../../src/features/schedule/api";
 import { copyShopHoursToProfessional } from "../../src/features/schedule/copy-shop-hours";
-import { LunchBreakCard } from "../../src/features/schedule/LunchBreakCard";
+import { LUNCH_SAVE_MUTATION_KEY, LunchBreakCard } from "../../src/features/schedule/LunchBreakCard";
 import type { ScheduleOverrideInput, ScheduleOverrideKind } from "../../src/features/schedule/types";
 import { assertNoOverlappingWorkingPeriod, parseScheduleOverrideInput, parseWorkingPeriodInput } from "../../src/features/schedule/validation";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
@@ -167,6 +167,7 @@ export default function OwnerScheduleScreen() {
   });
   const removeConfirm = useConfirmation<{ body: string; job: () => Promise<void>; title: string }>(remove.isPending);
 
+  const savingLunch = useIsMutating({ mutationKey: LUNCH_SAVE_MUTATION_KEY }) > 0;
   const busy = addPeriod.isPending || addOverride.isPending || remove.isPending || copyShopHours.isPending;
   const submitOverride = () => {
     if (busy) return;
@@ -195,12 +196,12 @@ export default function OwnerScheduleScreen() {
                 testID="owner-schedule-retry"
               />
             ) : null}
-            {lunches.error ? <ErrorRetry message={errorMessage(lunches.error, t, t("owner.schedule.loadError"))} onRetry={() => void lunches.refetch()} testID="owner-schedule-lunch-retry" /> : null}
+            {!isSelf && lunches.error ? <ErrorRetry message={errorMessage(lunches.error, t, t("owner.schedule.loadError"))} onRetry={() => void lunches.refetch()} testID="owner-schedule-lunch-retry" /> : null}
             {!shop.error && shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
 
             <View className="flex-row flex-wrap gap-2">
               {professionals.map((professional: OwnerProfessional) => (
-                <Button disabled={addOverride.isPending} key={professional.id} label={selectable(professional.name, professional.id === selectedProfessionalId)} onPress={() => { setSelectedProfessionalId(professional.id); resetWarning(); }} size="sm" testID={`schedule-professional-${professional.id}`} variant={professional.id === selectedProfessionalId ? "dark" : "outline"} />
+                <Button disabled={addOverride.isPending || savingLunch} key={professional.id} label={selectable(professional.name, professional.id === selectedProfessionalId)} onPress={() => { setSelectedProfessionalId(professional.id); resetWarning(); }} size="sm" testID={`schedule-professional-${professional.id}`} variant={professional.id === selectedProfessionalId ? "dark" : "outline"} />
               ))}
             </View>
             {!loadError && data.data && !selectedProfessional ? <Text className="text-sm font-sans text-neutral-600">{t("owner.schedule.noProfessional")}</Text> : null}
@@ -231,8 +232,9 @@ export default function OwnerScheduleScreen() {
                 ) : null}
                 {isSelf ? (
                   <LunchBreakCard
-                    busy={busy || !lunches.data}
+                    busy={busy || lunches.data === undefined || Boolean(lunches.error)}
                     lunch={lunch ? { end: lunch.end, start: lunch.start } : null}
+                    notice={lunches.error ? <ErrorRetry message={errorMessage(lunches.error, t, t("owner.schedule.loadError"))} onRetry={() => void lunches.refetch()} testID="owner-schedule-lunch-retry" /> : null}
                     onFeedback={(message, variant) => setFeedback({ message, variant })}
                     testID="owner-schedule-lunch"
                   />

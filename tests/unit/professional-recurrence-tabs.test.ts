@@ -98,7 +98,7 @@ describe("professional recurrence tabs", () => {
     await waitFor(() => expect(view.getByTestId("request-reject-rq1")).toBeTruthy());
     expect(view.getByTestId("recurring-tab-requests").props.className).toContain("bg-ink");
     expect(view.getByTestId("recurring-tab-active").props.className).toContain("bg-transparent");
-    expect(view.getByTestId("recurring-tab-requests").props.accessibilityLabel).toBe(i18n.t("recurrence.requestsTab"));
+    expect(view.getByTestId("recurring-tab-requests").props.accessibilityLabel).toBe(i18n.t("recurrence.requestsTabCount", { count: 2 }));
     expect(view.getByTestId("recurring-tab-active").props.accessibilityLabel).toBe(i18n.t("recurrence.activeTab"));
 
     expect(view.getByTestId("cancellation-accept-s2")).toBeTruthy();
@@ -124,11 +124,39 @@ describe("professional recurrence tabs", () => {
     expect(ordered.map((node) => node.props.testID)).toEqual(["recurring-manual", "my-series-s1"]);
   });
 
-  it("shows empty state in active tab when there are no active plans", async () => {
+  it("shows emptyActive state in active tab when there are no active plans", async () => {
     const view = await renderScreen();
     await fireEvent.press(view.getByTestId("recurring-tab-active"));
-    await waitFor(() => expect(view.getByText(i18n.t("recurrence.empty"))).toBeTruthy());
+    await waitFor(() => expect(view.getByText(i18n.t("recurrence.emptyActive"))).toBeTruthy());
+    expect(view.getByTestId("recurring-tab-requests").props.accessibilityLabel).toBe(i18n.t("recurrence.requestsTab"));
     expect(view.getByTestId("recurring-manual")).toBeTruthy();
+  });
+
+  it("shows a load error of any of the three lists above the tabs on both tabs", async () => {
+    jest.mocked(listMyRecurrenceSeries).mockRejectedValueOnce(new Error("plans fail"));
+    const view = await renderScreen();
+
+    await waitFor(() => expect(view.getByTestId("recurrence-plans-retry")).toBeTruthy());
+    const jsonRequests = JSON.stringify(view.toJSON());
+    expect(jsonRequests.indexOf("recurrence-plans-retry")).toBeLessThan(jsonRequests.indexOf("recurring-tab-requests"));
+
+    await fireEvent.press(view.getByTestId("recurring-tab-active"));
+    expect(view.getByTestId("recurrence-plans-retry")).toBeTruthy();
+    const jsonActive = JSON.stringify(view.toJSON());
+    expect(jsonActive.indexOf("recurrence-plans-retry")).toBeLessThan(jsonActive.indexOf("recurring-tab-requests"));
+    await view.unmount();
+
+    jest.mocked(listRecurrenceRequests).mockRejectedValueOnce(new Error("req fail"));
+    jest.mocked(listCancellationRequests).mockRejectedValueOnce(new Error("cancel fail"));
+    const twoErr = await renderScreen();
+    await waitFor(() => expect(twoErr.getAllByTestId(/-retry$/)).toHaveLength(1));
+    expect(twoErr.getByText(i18n.t("loadFailed.several"))).toBeTruthy();
+    const jsonBoth = JSON.stringify(twoErr.toJSON());
+    expect(jsonBoth.indexOf(i18n.t("loadFailed.several"))).toBeLessThan(jsonBoth.indexOf("recurring-tab-requests"));
+
+    await fireEvent.press(twoErr.getByTestId("recurring-tab-active"));
+    expect(twoErr.getAllByTestId(/-retry$/)).toHaveLength(1);
+    expect(twoErr.getByText(i18n.t("loadFailed.several"))).toBeTruthy();
   });
 
   it("shows empty state in requests tab even if active plans exist", async () => {

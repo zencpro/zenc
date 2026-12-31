@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { Text } from "react-native";
 
 const SHOP_ID = "11111111-1111-4111-8111-111111111111";
 const OWNER_USER_ID = "owner-user-1";
@@ -87,7 +88,7 @@ describe("LunchBreakCard", () => {
     expect(view.getByTestId("lunch-end").props.value).toBe("12:30");
   });
 
-  it("clears typed values only after invalidations settle on save", async () => {
+  it("clears typed values only after invalidations settle on save, showing different server values afterward", async () => {
     const client = makeClient();
     const pending = deferred<void>();
     const invalidateSpy = jest.spyOn(client, "invalidateQueries").mockImplementation((filters) => {
@@ -109,18 +110,22 @@ describe("LunchBreakCard", () => {
     await fireEvent.press(view.getByTestId("lunch-save"));
 
     await waitFor(() => expect(onFeedback).toHaveBeenCalledWith(i18n.t("professional.availability.lunchSaved"), "success"));
-    expect(view.getByTestId("lunch-start").props.value).toBe("11:30");
-    expect(view.getByTestId("lunch-end").props.value).toBe("12:30");
 
-    // Simulate refreshed lunch prop arriving before clearing typed.
+    // Different server values arrive while refetch is still pending: typed values must stay.
     await view.rerender(
       React.createElement(
         QueryClientProvider,
         { client },
-        React.createElement(LunchBreakCard, { lunch: { end: "12:30", start: "11:30" }, onFeedback }),
+        React.createElement(LunchBreakCard, { lunch: { end: "14:00", start: "13:00" }, onFeedback }),
       ),
     );
-    pending.resolve();
+    expect(view.getByTestId("lunch-start").props.value).toBe("11:30");
+    expect(view.getByTestId("lunch-end").props.value).toBe("12:30");
+
+    await act(async () => {
+      pending.resolve();
+      await pending.promise;
+    });
 
     await waitFor(() => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-lunch"] });
@@ -128,19 +133,78 @@ describe("LunchBreakCard", () => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["professional-slots"] });
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["available-slots"] });
     });
-    expect(view.getByTestId("lunch-start").props.value).toBe("11:30");
-    expect(view.getByTestId("lunch-end").props.value).toBe("12:30");
+    // Now server values show because typed matched what was sent.
+    await waitFor(() => expect(view.getByTestId("lunch-start").props.value).toBe("13:00"));
+    expect(view.getByTestId("lunch-end").props.value).toBe("14:00");
+  });
 
-    // After typed is cleared, changing prop directly reflects server data again.
+  it("keeps fields edited while save runs and forgets only fields still matching what was sent", async () => {
+    const client = makeClient();
+    const pending = deferred<void>();
+    jest.spyOn(client, "invalidateQueries").mockImplementation((filters) => {
+      if (Array.isArray(filters?.queryKey) && filters.queryKey[0] === "owner-lunch") return pending.promise;
+
+      return Promise.resolve();
+    });
+    const onFeedback = jest.fn();
+    const view = await render(
+      React.createElement(
+        QueryClientProvider,
+        { client },
+        React.createElement(LunchBreakCard, { lunch: { end: "13:00", start: "12:00" }, onFeedback }),
+      ),
+    );
+
+    await fireEvent.changeText(view.getByTestId("lunch-start"), "11:30");
+    await fireEvent.changeText(view.getByTestId("lunch-end"), "12:30");
+    await fireEvent.press(view.getByTestId("lunch-save"));
+    await waitFor(() => expect(onFeedback).toHaveBeenCalled());
+
+    await fireEvent.changeText(view.getByTestId("lunch-start"), "11:45");
     await view.rerender(
       React.createElement(
         QueryClientProvider,
         { client },
-        React.createElement(LunchBreakCard, { lunch: { end: "15:00", start: "14:00" }, onFeedback }),
+        React.createElement(LunchBreakCard, { lunch: { end: "14:00", start: "13:00" }, onFeedback }),
       ),
     );
-    expect(view.getByTestId("lunch-start").props.value).toBe("14:00");
-    expect(view.getByTestId("lunch-end").props.value).toBe("15:00");
+
+    await act(async () => {
+      pending.resolve();
+      await pending.promise;
+    });
+
+    await waitFor(() => expect(view.getByTestId("lunch-end").props.value).toBe("14:00"));
+    expect(view.getByTestId("lunch-start").props.value).toBe("11:45");
+  });
+
+  it("makes time fields non-editable when busy and places notice between heading and card", async () => {
+    const client = makeClient();
+    const view = await render(
+      React.createElement(
+        QueryClientProvider,
+        { client },
+        React.createElement(LunchBreakCard, {
+          busy: true,
+          lunch: null,
+          notice: React.createElement(Text, { testID: "lunch-notice" }, "Retry here"),
+          onFeedback: jest.fn(),
+          testID: "lunch-card",
+        }),
+      ),
+    );
+
+    expect(view.getByTestId("lunch-start").props.editable).toBe(false);
+    expect(view.getByTestId("lunch-end").props.editable).toBe(false);
+    expect(view.getByTestId("lunch-save")).toBeDisabled();
+
+    const json = JSON.stringify(view.toJSON());
+    const headingIdx = json.indexOf(i18n.t("schedule.lunchTitle"));
+    const noticeIdx = json.indexOf("lunch-notice");
+    const cardIdx = json.indexOf("lunch-card");
+    expect(headingIdx).toBeGreaterThan(-1);
+    expect(headingIdx).toBeLessThan(noticeIdx);
+    expect(noticeIdx).toBeLessThan(cardIdx);
   });
 
   it("validates HH:MM and start < end, saves, and invalidates all lunch and slot keys", async () => {
@@ -252,5 +316,56 @@ describe("owner/schedule.tsx own lunch break", () => {
     expect(view.queryByTestId("owner-schedule-lunch")).toBeNull();
     expect(view.queryByTestId("lunch-start")).toBeNull();
     expect(view.queryByTestId("lunch-save")).toBeNull();
+  });
+
+  it("disables switching professionals while saving own lunch break", async () => {
+    const saveGate = deferred<void>();
+    jest.mocked(setMyLunchBreak).mockReturnValueOnce(saveGate.promise as never);
+    jest.mocked(listOwnerProfessionals).mockResolvedValue([
+      { active: true, id: OWNER_PRO_ID, name: "Dona", userId: OWNER_USER_ID },
+      { active: true, id: OTHER_PRO_ID, name: "Bia", userId: "other-user-1" },
+    ] as never);
+    jest.mocked(listShopLunchBreaks).mockResolvedValue([
+      { end: "13:00", professionalId: OWNER_PRO_ID, start: "12:00" },
+    ]);
+
+    const view = await render(React.createElement(QueryClientProvider, { client: makeClient() }, React.createElement(OwnerScheduleScreen)));
+    await waitFor(() => expect(view.getByTestId("lunch-save")).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId("lunch-save"));
+    await waitFor(() => expect(setMyLunchBreak).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(view.getByTestId(`schedule-professional-${OTHER_PRO_ID}`)).toBeDisabled());
+
+    await act(async () => {
+      saveGate.resolve();
+      await saveGate.promise;
+    });
+    await waitFor(() => expect(view.getByTestId(`schedule-professional-${OTHER_PRO_ID}`)).not.toBeDisabled());
+  });
+
+  it("marks lunch card busy when refresh fails and places retry between heading and card", async () => {
+    const client = makeClient();
+    jest.mocked(listOwnerProfessionals).mockResolvedValue([
+      { active: true, id: OWNER_PRO_ID, name: "Dona", userId: OWNER_USER_ID },
+    ] as never);
+    jest.mocked(listShopLunchBreaks)
+      .mockResolvedValueOnce([{ end: "13:00", professionalId: OWNER_PRO_ID, start: "12:00" }])
+      .mockRejectedValueOnce(new Error("lunch refresh failed"));
+
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(OwnerScheduleScreen)));
+    await waitFor(() => expect(view.getByTestId("lunch-start").props.value).toBe("12:00"));
+    expect(view.getByTestId("lunch-start").props.editable).not.toBe(false);
+
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["owner-lunch"] });
+    });
+    await waitFor(() => expect(view.getByTestId("owner-schedule-lunch-retry")).toBeTruthy());
+    expect(view.getByTestId("lunch-start").props.editable).toBe(false);
+    expect(view.getByTestId("lunch-end").props.editable).toBe(false);
+    expect(view.getByTestId("lunch-save")).toBeDisabled();
+
+    const json = JSON.stringify(view.toJSON());
+    expect(json.indexOf(i18n.t("schedule.lunchTitle"))).toBeLessThan(json.indexOf("\"owner-schedule-lunch-retry\""));
+    expect(json.indexOf("\"owner-schedule-lunch-retry\"")).toBeLessThan(json.indexOf("\"owner-schedule-lunch\""));
   });
 });

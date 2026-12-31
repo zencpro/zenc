@@ -38,8 +38,14 @@ export function useAvatarUpload({ avatarPath, invalidateKeys, onError, onInvalid
       const path = await uploadMyAvatar(supabase, session!.user.id, data, "image/jpeg", avatarPath ?? null);
 
       if (onUploaded) {
-        const publicUrl = supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl;
-        await onUploaded(publicUrl);
+        try {
+          const publicUrl = supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl;
+          await onUploaded(publicUrl);
+        } catch (caught) {
+          // The new photo is already stored and the old one may be gone, so never keep the stale URL.
+          void queryClient.invalidateQueries({ queryKey: ["my-profile"] });
+          throw caught;
+        }
       }
 
       return "saved" as const;

@@ -91,6 +91,20 @@ function treeContainsTestID(node: unknown, target: string): boolean {
   return Array.isArray(element.children) && element.children.some((child) => treeContainsTestID(child, target));
 }
 
+type Fiber = { memoizedProps?: Record<string, unknown>; return?: Fiber | null };
+
+// Calls what the screen gave to the Button, twice in one frame: the Button has a lock of its own, which would hide a missing guard in the screen.
+async function pressTwiceSameFrame(instance: unknown) {
+  let fiber = (instance as { unstable_fiber?: Fiber | null }).unstable_fiber;
+  while (fiber && !(typeof fiber.memoizedProps?.label === "string" && typeof fiber.memoizedProps.onPress === "function")) fiber = fiber.return;
+  const press = fiber?.memoizedProps?.onPress as (() => void) | undefined;
+  if (!press) throw new Error("No Button found");
+  await act(async () => {
+    press();
+    press();
+  });
+}
+
 describe("AccountDetailsScreen and role account adapters", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));
 
@@ -126,21 +140,68 @@ describe("AccountDetailsScreen and role account adapters", () => {
     } as never);
   });
 
-  it("loading shows skeleton and disables Save", async () => {
+  it("loading shows skeleton at size 96 and disables Save", async () => {
     const view = await render(wrap(React.createElement(AccountDetailsScreen, baseProps({ isLoading: true, ready: false }))));
 
-    expect(view.getByTestId("account-avatar-skeleton", { includeHiddenElements: true })).toBeTruthy();
+    const avatarSkeleton = view.getByTestId("account-avatar-skeleton", { includeHiddenElements: true });
+    expect(avatarSkeleton).toBeTruthy();
+    expect(avatarSkeleton.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ height: 96, width: 96 })]));
     expect(view.getByTestId("profile-fields-skeleton", { includeHiddenElements: true })).toBeTruthy();
     expect(view.getByTestId("owner-save").props.accessibilityState?.disabled).toBe(true);
   });
 
-  it("load error renders ErrorRetry and calls onRetry", async () => {
+  it("avatar uses default size 96", async () => {
+    const view = await render(wrap(React.createElement(AccountDetailsScreen, baseProps())));
+
+    expect(view.getByTestId("account-avatar-image").props.style).toMatchObject({ height: 96, width: 96 });
+  });
+
+  it("load error renders ErrorRetry with shared profile.loadError and calls onRetry", async () => {
     const onRetry = jest.fn();
     const view = await render(wrap(React.createElement(AccountDetailsScreen, baseProps({ loadError: new Error("boom"), onRetry }))));
 
     expect(view.getByTestId("account-retry")).toBeTruthy();
+    expect(view.getByText(i18n.t("profile.loadError"))).toBeTruthy();
     await fireEvent.press(view.getByText("Tentar de novo"));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables photo avatar and button while record is not ready or photo is uploading", async () => {
+    const notReady = await render(wrap(React.createElement(AccountDetailsScreen, baseProps({ isLoading: false, ready: false }))));
+
+    expect(notReady.getByTestId("account-avatar").props.accessibilityState?.disabled).toBe(true);
+    expect(notReady.getByTestId("account-change-photo").props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(notReady.getByTestId("account-avatar"));
+    await fireEvent.press(notReady.getByTestId("account-change-photo"));
+    expect(uploadMyAvatar).not.toHaveBeenCalled();
+    await notReady.unmount();
+
+    const uploadGate = deferred<string>();
+    jest.mocked(uploadMyAvatar).mockReturnValueOnce(uploadGate.promise);
+    const uploading = await render(wrap(React.createElement(AccountDetailsScreen, baseProps())));
+
+    await fireEvent.press(uploading.getByTestId("account-avatar"));
+    await waitFor(() => expect(uploadMyAvatar).toHaveBeenCalledTimes(1));
+    expect(uploading.getByTestId("account-avatar").props.accessibilityState?.disabled).toBe(true);
+    expect(uploading.getByTestId("account-change-photo").props.accessibilityState?.disabled).toBe(true);
+
+    await act(async () => {
+      uploadGate.resolve("u1/avatar-1.jpg");
+      await uploadGate.promise;
+    });
+  });
+
+  it("disables photo when professional record failed to load and never calls updateMyProfessionalProfile", async () => {
+    jest.mocked(getMyProfessionalProfile).mockRejectedValueOnce(new Error("pro load failed"));
+    const view = await render(wrap(React.createElement(ProfessionalAccountScreen)));
+
+    await waitFor(() => expect(view.getByTestId("account-retry")).toBeTruthy());
+    expect(view.getByTestId("account-avatar").props.accessibilityState?.disabled).toBe(true);
+    expect(view.getByTestId("account-change-photo").props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(view.getByTestId("account-avatar"));
+    await fireEvent.press(view.getByTestId("account-change-photo"));
+    expect(uploadMyAvatar).not.toHaveBeenCalled();
+    expect(updateMyProfessionalProfile).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -158,7 +219,7 @@ describe("AccountDetailsScreen and role account adapters", () => {
     expect(view.getByTestId(fieldId).props.value).toBe(typedValue);
   });
 
-  it("save waits for invalidations before clearing typed", async () => {
+  it("save waits for invalidations before clearing typed, and keeps fields edited while save runs", async () => {
     const client = makeClient();
     const invalidateGate = deferred<void>();
     const invalidateSpy = jest.spyOn(client, "invalidateQueries").mockReturnValue(invalidateGate.promise);
@@ -166,19 +227,23 @@ describe("AccountDetailsScreen and role account adapters", () => {
     const view = await render(wrap(React.createElement(AccountDetailsScreen, baseProps({ onSave, stored: { fullName: "Ana Old", nickname: "A" } })), client));
 
     await fireEvent.changeText(view.getByTestId("owner-full-name"), "Ana Edited");
+    await fireEvent.changeText(view.getByTestId("owner-nickname"), "Nick Sent");
     await fireEvent.press(view.getByTestId("owner-save"));
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalledTimes(1));
 
-    // Updated server data arrives while invalidation is still pending: typed text stays.
-    await view.rerender(wrap(React.createElement(AccountDetailsScreen, baseProps({ onSave, stored: { fullName: "Ana Server", nickname: "A" } })), client));
-    expect(view.getByTestId("owner-full-name").props.value).toBe("Ana Edited");
+    // User edits fullName again while refetch is still pending; nickname stays at the sent value.
+    await fireEvent.changeText(view.getByTestId("owner-full-name"), "Ana Newer");
+    await view.rerender(wrap(React.createElement(AccountDetailsScreen, baseProps({ onSave, stored: { fullName: "Ana Server", nickname: "Server Nick" } })), client));
+    expect(view.getByTestId("owner-full-name").props.value).toBe("Ana Newer");
+    expect(view.getByTestId("owner-nickname").props.value).toBe("Nick Sent");
 
     await act(async () => {
       invalidateGate.resolve();
       await invalidateGate.promise;
     });
 
-    await waitFor(() => expect(view.getByTestId("owner-full-name").props.value).toBe("Ana Server"));
+    await waitFor(() => expect(view.getByTestId("owner-nickname").props.value).toBe("Server Nick"));
+    expect(view.getByTestId("owner-full-name").props.value).toBe("Ana Newer");
   });
 
   it("ignores double tap and same-frame Enter submit", async () => {
@@ -203,10 +268,7 @@ describe("AccountDetailsScreen and role account adapters", () => {
     onSave.mockReturnValueOnce(saveGate2.promise);
     const saveButton = view.getByTestId("profile-save");
 
-    await act(async () => {
-      void fireEvent.press(saveButton);
-      void fireEvent.press(saveButton);
-    });
+    await pressTwiceSameFrame(saveButton);
     expect(onSave).toHaveBeenCalledTimes(2);
     await act(async () => {
       saveGate2.resolve();
@@ -283,6 +345,19 @@ describe("AccountDetailsScreen and role account adapters", () => {
     }));
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-profile"] }));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-professional-profile"] });
+  });
+
+  it("invalidates my-profile and shows error when photo uploaded but professional card update fails", async () => {
+    jest.mocked(updateMyProfessionalProfile).mockRejectedValueOnce(new Error("card sync failed"));
+    const client = makeClient();
+    const invalidateSpy = jest.spyOn(client, "invalidateQueries");
+    const view = await render(wrap(React.createElement(ProfessionalAccountScreen), client));
+
+    await waitFor(() => expect(view.getByTestId("professional-name").props.children).toBe("Bia Pro"));
+    await fireEvent.press(view.getByTestId("account-avatar"));
+
+    await waitFor(() => expect(view.getByText(i18n.t("profile.account.photoError"))).toBeTruthy());
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-profile"] });
   });
 
   it("invalid avatar size shows photoInvalid and does not upload", async () => {

@@ -127,6 +127,8 @@ export default function MonthlyCustomersScreen() {
   const busy = decide.isPending || change.isPending || decideCancel.isPending;
   const loading = shop.isLoading || data.isLoading;
   const loadError = shop.error ?? data.error;
+  const waitingCount = (requests.data?.length ?? 0) + (cancellations.data?.length ?? 0);
+  const requestsLabel = waitingCount > 0 ? t("recurrence.requestsTabCount", { count: waitingCount }) : t("recurrence.requestsTab");
   const tabButton = (key: Tab, label: string) => (
     <Button key={key} label={label} onPress={() => setTab(key)} size="sm" testID={`recurring-tab-${key}`} variant={tab === key ? "dark" : "outline"} />
   );
@@ -139,7 +141,7 @@ export default function MonthlyCustomersScreen() {
             <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.recurring.title")} />
             <Button label={t("owner.recurring.conflictsLink")} onPress={() => router.push("/recurrence-conflicts")} size="sm" testID="recurrence-conflicts-link" variant="outline" />
             <View className="flex-row gap-2">
-              {tabButton("requests", t("recurrence.requestsTab"))}
+              {tabButton("requests", requestsLabel)}
               {tabButton("active", t("recurrence.activeTab"))}
             </View>
 

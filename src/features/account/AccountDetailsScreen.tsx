@@ -151,11 +151,20 @@ export function AccountDetailsScreen({
     onSettled: () => {
       inFlightRef.current = false;
     },
-    onSuccess: async () => {
+    onSuccess: async (_data, sent) => {
       setFeedback({ message: t(savedMessageKey), variant: "success" });
       // Refetch before clearing typed text so old server values never flash back.
       await Promise.all(invalidateKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-      setTyped({});
+      // Keep any field edited again while the save or refetch was running.
+      setTyped((current) => {
+        const next = { ...current };
+        if (next.fullName === sent.fullName) delete next.fullName;
+        if (next.nickname === sent.nickname) delete next.nickname;
+        if (next.phone === sent.phone) delete next.phone;
+        if (next.bio === sent.bio) delete next.bio;
+
+        return next;
+      });
     },
   });
 
@@ -167,6 +176,10 @@ export function AccountDetailsScreen({
     save.mutate({ bio, fullName, nickname, phone });
   };
 
+  const photoDisabled = isLoading || !ready || photo.isPending;
+  const changePhoto = () => {
+    if (!photoDisabled) photo.mutate();
+  };
   const saveDisabled = isLoading || save.isPending || !ready || (role === "owner" && fullName.trim().length === 0);
 
   return (
@@ -178,25 +191,25 @@ export function AccountDetailsScreen({
 
             <View className="items-center gap-2 py-2">
               {isLoading ? (
-                <SkeletonCircle size={88} testID="account-avatar-skeleton" />
+                <SkeletonCircle size={96} testID="account-avatar-skeleton" />
               ) : (
                 <>
                   <Avatar
                     accessibilityLabel={t("profile.account.changePhoto")}
                     busy={photo.isPending}
+                    disabled={photoDisabled}
                     name={role === "customer" ? fullName : avatarName}
-                    onPress={() => photo.mutate()}
-                    size={88}
+                    onPress={changePhoto}
                     testID="account-avatar"
                     uri={avatarUri}
                   />
-                  <Button label={t("profile.account.changePhoto")} onPress={() => photo.mutate()} size="sm" variant="ghost" />
+                  <Button disabled={photoDisabled} label={t("profile.account.changePhoto")} onPress={changePhoto} size="sm" testID="account-change-photo" variant="ghost" />
                 </>
               )}
             </View>
 
             {loadError ? (
-              <ErrorRetry message={errorMessage(loadError, t, t("professional.profile.loadError"))} onRetry={onRetry} testID="account-retry" />
+              <ErrorRetry message={errorMessage(loadError, t, t("profile.loadError"))} onRetry={onRetry} testID="account-retry" />
             ) : null}
 
             <Card testID="profile-fields-card">
