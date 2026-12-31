@@ -5,6 +5,7 @@ import type { ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Image, Linking, ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ProfessionalCard } from "../../components/domain/ProfessionalCard";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { formatPriceBRL, ServiceCard } from "../../components/domain/ServiceCard";
@@ -13,7 +14,6 @@ import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
 import { TabScreen } from "../../components/domain/TabScreen";
 import { Button } from "../../components/ui/Button";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
-import { Screen } from "../../components/ui/Screen";
 import { isValidUuid } from "../booking/pending-booking";
 import { telUrl, whatsappUrl } from "../clients/format";
 import { SHOP_CATEGORIES } from "../directory/categories";
@@ -83,9 +83,9 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
     if (mode === "visitor") return <TabScreen>{content}</TabScreen>;
 
     return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <BandScreen bottomInset left="back" onBack={back}>
         {content}
-      </Screen>
+      </BandScreen>
     );
   }
 
@@ -103,7 +103,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
         <View className="items-center gap-4 p-5">
           {mode === "business" ? (
             <View className="w-full max-w-[420px]">
-              <ScreenHeader backLabel={t("common.back")} onBack={back} title={shop.name} />
+              <ScreenHeader title={shop.name} />
             </View>
           ) : (
             <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{shop.name}</Text>
@@ -202,8 +202,8 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
   if (mode === "visitor") return <TabScreen>{body}</TabScreen>;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen bottomInset left="back" onBack={back}>
       {body}
-    </Screen>
+    </BandScreen>
   );
 }

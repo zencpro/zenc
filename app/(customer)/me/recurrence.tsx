@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { BandScreen } from "../../../src/components/domain/BandScreen";
 import { ProfessionalCard } from "../../../src/components/domain/ProfessionalCard";
 import { BottomActionBar } from "../../../src/components/domain/BottomActionBar";
 import { ConfirmDialog } from "../../../src/components/domain/ConfirmDialog";
@@ -18,7 +19,6 @@ import { Toast } from "../../../src/components/domain/Toast";
 import { Button } from "../../../src/components/ui/Button";
 import { Card } from "../../../src/components/ui/Card";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
-import { Screen } from "../../../src/components/ui/Screen";
 import type { AvailableSlot } from "../../../src/features/availability/types";
 import { listPublicProfessionals } from "../../../src/features/professionals/api";
 import { useWeekdaySlots } from "../../../src/features/recurrence/customer-flow/use-weekday-slots";
@@ -202,11 +202,11 @@ export default function CustomerRecurrenceScreen() {
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen bottomInset left="back" onBack={goBack} signIn={false}>
       <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: showBar ? 140 : 24 }} onRefresh={pullRefresh.onRefresh} refreshing={pullRefresh.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={goBack} title={t("recurrence.title")} />
+            <ScreenHeader title={t("recurrence.title")} />
             {flowStep ? (
               <StepBar
                 canSelect={(key) => trail.includes(key as Step)}
@@ -334,6 +334,6 @@ export default function CustomerRecurrenceScreen() {
         title={t("confirm.cancelRequest.title")}
         visible={cancelRequestDialog.target !== null}
       />
-    </Screen>
+    </BandScreen>
   );
 }

@@ -2,10 +2,10 @@ import type { PropsWithChildren } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { ShopContactButtons, ShopInfoCard } from "../../components/domain/ShopInfoCard";
 import { TabScreen } from "../../components/domain/TabScreen";
-import { Screen } from "../../components/ui/Screen";
 import { useBack } from "../../lib/navigation/use-back";
 import { useCurrentShop } from "./CurrentShopProvider";
 import { useShopInfo } from "./use-shop-info";
@@ -52,16 +52,16 @@ export function SelfBookingGate({ children, tab = false }: PropsWithChildren<{ t
   }
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen bottomInset left="back" onBack={back}>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("tabs.book")} />
+            <ScreenHeader title={t("tabs.book")} />
             <SelfBookingOffNotice />
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </BandScreen>
   );
 }
 

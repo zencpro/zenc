@@ -6,13 +6,13 @@ import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { z } from "zod";
 
+import { BandScreen } from "../../../../src/components/domain/BandScreen";
 import { BookingSummary } from "../../../../src/components/domain/BookingSummary";
 import { ScreenHeader } from "../../../../src/components/domain/ScreenHeader";
 import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
 import { Toast } from "../../../../src/components/domain/Toast";
 import { Button } from "../../../../src/components/ui/Button";
 import { Input } from "../../../../src/components/ui/Input";
-import { Screen } from "../../../../src/components/ui/Screen";
 import { useBookAsCustomer } from "../../../../src/features/account/use-book-as-customer";
 import { bookAppointment } from "../../../../src/features/appointments/api";
 import { MAX_BOOKING_NOTES_LENGTH } from "../../../../src/features/appointments/staff-book/types";
@@ -190,11 +190,11 @@ export default function BookReviewScreen() {
   };
 
   return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+    <BandScreen left="back" onBack={back} signIn={false}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled" testID="booking-review-scroll">
         <View className="items-center gap-4 p-5">
           <View className="w-full max-w-[420px]">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.reviewTitle")} />
+            <ScreenHeader title={t("book.reviewTitle")} />
           </View>
           <StepIndicator current="review" ids={{ categoryId, professionalId, professionalServiceId, serviceId, localDate, shopId }} />
           {option && professional && localDate ? (
@@ -235,6 +235,6 @@ export default function BookReviewScreen() {
         </View>
       </KeyboardAwareScrollView>
       {profile?.role === "customer" ? <RecordsFoundNotice /> : null}
-    </Screen>
+    </BandScreen>
   );
 }
