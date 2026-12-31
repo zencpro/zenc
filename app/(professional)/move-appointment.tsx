@@ -85,7 +85,7 @@ export default function MoveAppointmentScreen() {
 
   if (loading || loadError || !appointment) {
     return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "bottom", "left", "right"]}>
+      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
         <View className="flex-1 items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
             <ScreenHeader backLabel={t("common.back")} onBack={() => goToAgenda()} title={t("reschedule.dateTitle")} />
@@ -122,6 +122,7 @@ export default function MoveAppointmentScreen() {
           </View>
         </Card>
       )}
+      edges={["top", "left", "right"]}
       initialDate={current.localDate}
       onExit={() => goToAgenda()}
       onMoved={(startsAt) => {
