@@ -9,10 +9,11 @@ jest.mock("expo-router", () => ({
   usePathname: () => "/profile",
   useRouter: () => ({ push: jest.fn() }),
 }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ session: { user: { email: "a@b.c" } }, supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ session: { user: { email: "a@b.c", id: "u1" } }, supabase: {} }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "s1" } }) }));
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: { avatarUrl: null, fullName: "Ana", nickname: "" } }) }));
 jest.mock("../../src/features/customers/api", () => ({ listMyCustomers: jest.fn().mockResolvedValue([]) }));
+jest.mock("../../src/features/shops/my-shop", () => ({ useMyWorkPlace: () => ({ data: null }) }));
 jest.mock("../../src/features/install/InstallPrompt", () => {
   const { Text } = jest.requireActual("react-native");
 
@@ -20,6 +21,7 @@ jest.mock("../../src/features/install/InstallPrompt", () => {
 });
 
 import CustomerProfileScreen from "../../app/(customer)/(tabs)/profile";
+import { listMyCustomers } from "../../src/features/customers/api";
 import i18n from "../../src/i18n";
 
 const client = () => new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } });
@@ -50,5 +52,11 @@ describe("customer profile", () => {
     const view = await show();
 
     expect(view.queryByTestId("profile-signout")).toBeNull();
+  });
+
+  it("queries listMyCustomers scoped to the signed-in user", async () => {
+    await show();
+
+    expect(listMyCustomers).toHaveBeenCalledWith({}, "s1", "u1");
   });
 });

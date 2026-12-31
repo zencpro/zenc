@@ -1,17 +1,20 @@
 import { useRouter } from "expo-router";
-import { BriefcaseBusiness, Info, Lock, Settings, ShieldCheck, User } from "lucide-react-native";
+import { BriefcaseBusiness, CalendarPlus, Info, Lock, Settings, ShieldCheck, Store, User } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "../../src/components/domain/Avatar";
-import { MenuBlock } from "../../src/components/domain/MenuBlock";
+import { MenuBlock, type MenuRowItem } from "../../src/components/domain/MenuBlock";
 import { TabScreen } from "../../src/components/domain/TabScreen";
 import { Toast } from "../../src/components/domain/Toast";
 import { Card } from "../../src/components/ui/Card";
 import { Toggle } from "../../src/components/ui/Toggle";
 import { useMyProfile } from "../../src/features/account/use-my-profile";
 import { useOwnerAsProfessional } from "../../src/features/professionals/owner/use-owner-as-professional";
+import { useSetupPending } from "../../src/features/setup/use-setup-pending";
+import { canLeaveBusiness } from "../../src/features/shops/can-leave-business";
+import { useOpenHub } from "../../src/features/shops/use-open-hub";
 import { errorMessage } from "../../src/i18n/errors";
 import { useColors } from "../../src/lib/design/theme/ThemeProvider";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
@@ -22,12 +25,18 @@ export default function OwnerSettingsScreen() {
   const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
+  const openHub = useOpenHub();
+  const setupPending = useSetupPending();
   const { profile: sessionProfile, session } = useSupabaseSession();
   const profile = useMyProfile();
   const asProfessional = useOwnerAsProfessional();
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const name = profile.data?.nickname || profile.data?.fullName || sessionProfile?.fullName || t("owner.settings.ownerFallback");
+  const topItems: MenuRowItem[] = [
+    ...(canLeaveBusiness() ? [{ icon: CalendarPlus, key: "book-for-me", label: t("staffMenu.bookForMe"), onPress: openHub }] : []),
+    ...(!setupPending ? [{ icon: Store, key: "view-my-business", label: t("staffMenu.viewMyBusiness"), onPress: () => router.push("/business" as never) }] : []),
+  ];
 
   return (
     <TabScreen>
@@ -41,6 +50,8 @@ export default function OwnerSettingsScreen() {
               <Text className="text-sm font-sans text-neutral-600">{session?.user.email}</Text>
               <Text className="text-xs font-sans-medium uppercase text-primary-600">{t("owner.roles.owner")}</Text>
             </View>
+
+            {topItems.length > 0 ? <MenuBlock items={topItems} /> : null}
 
             <MenuBlock
               items={[

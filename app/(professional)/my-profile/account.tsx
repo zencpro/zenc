@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { AccountDetailsScreen } from "../../../src/features/account/AccountDetailsScreen";
+import { updateMyProfile } from "../../../src/features/account/api";
+import { phoneDigits } from "../../../src/features/account/phone";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
 import { getMyProfessionalProfile, updateMyProfessionalProfile } from "../../../src/features/professionals/api";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 
-const INVALIDATE_KEYS = [["my-professional-profile"]] as const;
+const INVALIDATE_KEYS = [["my-professional-profile"], ["my-profile"]] as const;
 
 export default function ProfessionalAccountScreen() {
   const { profile: sessionProfile, supabase } = useSupabaseSession();
   const profile = useMyProfile();
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", sessionProfile?.userId] });
+  const storedPhone = phoneDigits(profile.data?.phone ?? "");
 
   return (
     <AccountDetailsScreen
@@ -27,14 +30,25 @@ export default function ProfessionalAccountScreen() {
       }}
       onRetry={() => {
         if (profile.error) void profile.refetch();
-        if (professional.error) void professional.refetch();
+        if (professional.error) void profile.refetch();
       }}
-      onSave={(draft) => updateMyProfessionalProfile(supabase, { avatarUrl: professional.data?.avatarUrl ?? null, bio: draft.bio ?? null })}
-      ready={Boolean(professional.data)}
+      onSave={async (draft) => {
+        if (!profile.data || !professional.data) return;
+        if ((draft.phone ?? "") !== storedPhone) {
+          // Save phone before bio so PHONE_TAKEN aborts cleanly without touching the professional card.
+          await updateMyProfile(supabase, {
+            fullName: profile.data.fullName || professional.data.name,
+            nickname: profile.data.nickname ?? null,
+            phone: draft.phone?.trim() || null,
+          });
+        }
+        await updateMyProfessionalProfile(supabase, { avatarUrl: professional.data.avatarUrl ?? null, bio: draft.bio ?? null });
+      }}
+      ready={Boolean(profile.data && professional.data)}
       role="professional"
       savedMessageKey="professional.profile.saved"
       saveErrorKey="professional.profile.saveError"
-      stored={{ bio: professional.data?.bio ?? "", fullName: professional.data?.name ?? "" }}
+      stored={{ bio: professional.data?.bio ?? "", fullName: professional.data?.name ?? "", phone: storedPhone }}
       testPrefix="professional"
     />
   );

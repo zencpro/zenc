@@ -11,9 +11,11 @@ import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { TabScreen } from "../../components/domain/TabScreen";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { listMyCustomers } from "../customers/api";
+import { MyWorkCard } from "../hub/MyWorkCard";
 import { InstallPrompt } from "../install/InstallPrompt";
 import { canLeaveBusiness } from "../shops/can-leave-business";
 import { useCurrentShop } from "../shops/CurrentShopProvider";
+import { useMyWorkPlace } from "../shops/my-shop";
 import { useOpenHub } from "../shops/use-open-hub";
 import { useMyProfile } from "./use-my-profile";
 
@@ -23,9 +25,20 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
   const openHub = useOpenHub();
   const { session, supabase } = useSupabaseSession();
   const profile = useMyProfile();
-  const shopId = useCurrentShop().shop?.id ?? "";
-  const customers = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyCustomers(supabase, shopId), queryKey: ["my-customers", shopId] });
+  const workPlace = useMyWorkPlace();
+  const currentShop = useCurrentShop().shop;
+  const shopId = currentShop?.id ?? "";
+  const userId = session?.user.id ?? "";
+  const customers = useQuery({ enabled: Boolean(shopId && userId), queryFn: () => listMyCustomers(supabase, shopId, userId), queryKey: ["my-customers", userId, shopId] });
   const name = profile.data?.nickname || profile.data?.fullName || customers.data?.[0]?.fullName || "";
+  const atOwnShop = Boolean(
+    workPlace.data && currentShop && (currentShop.slug ? currentShop.slug === workPlace.data.slug : currentShop.id === workPlace.data.shopId),
+  );
+  const showMyWork = Boolean(workPlace.data && (atOwnShop || canLeaveBusiness()));
+  const openMyWork = () => {
+    if (!workPlace.data || !atOwnShop) return;
+    router.replace((workPlace.data.role === "professional" ? "/my-agenda" : "/agenda") as never);
+  };
 
   const body = (
       <ScrollView className="flex-1">
@@ -44,6 +57,10 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
               <Text accessibilityRole={showHeader ? undefined : "header"} className="pt-3 text-2xl font-display-bold text-ink">{name}</Text>
               <Text className="text-sm font-sans text-neutral-600">{session?.user.email}</Text>
             </View>
+
+            {showMyWork && workPlace.data ? (
+              <MyWorkCard onPress={atOwnShop ? openMyWork : undefined} testID="menu-my-work" workPlace={workPlace.data} />
+            ) : null}
 
             <MenuBlock
               items={[
