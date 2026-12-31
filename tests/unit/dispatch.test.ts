@@ -170,6 +170,36 @@ describe("dispatcher: web", () => {
       expect.objectContaining({ url: "https://zencpro.app/appointments" }),
     );
   });
+
+  it("routes personal web push for an owner or professional to /appointments, not the work panel", async () => {
+    for (const role of ["owner", "professional"]) {
+      const sendWeb = jest.fn(async () => ({ status: 201 }));
+      const { dispatch } = deps({ sendWeb });
+
+      await dispatch([web("a", "https://shop-a.zencpro.app", { event_type: "appointment.confirmed", recipient_role: role })]);
+
+      expect(sendWeb).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ url: "https://shop-a.zencpro.app/appointments" }),
+      );
+    }
+  });
+
+  it("routes work web push by recipient role", async () => {
+    const cases: Array<[string, string]> = [
+      ["owner", "https://shop-a.zencpro.app/agenda"],
+      ["professional", "https://shop-a.zencpro.app/my-agenda"],
+    ];
+
+    for (const [role, url] of cases) {
+      const sendWeb = jest.fn(async () => ({ status: 201 }));
+      const { dispatch } = deps({ sendWeb });
+
+      await dispatch([web("a", "https://shop-a.zencpro.app", { event_type: "staff.booked", recipient_role: role })]);
+
+      expect(sendWeb).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ url }));
+    }
+  });
 });
 
 describe("dispatcher: several tokens for one notification", () => {
@@ -298,6 +328,18 @@ describe("reminder e-mails", () => {
     await dispatch([emailRow()]);
 
     expect(sent[0]).toContain("https://shop-a.zencpro.app/appointments");
+  });
+
+  it("always includes the Ver meus agendamentos button for staff reminder emails", async () => {
+    for (const role of ["owner", "professional"]) {
+      const sent: string[] = [];
+      const { dispatch } = deps({ sendEmail: async (email) => { sent.push(email.html); return { ok: true }; } });
+
+      await dispatch([emailRow({ recipient_role: role })]);
+
+      expect(sent[0]).toContain("Ver meus agendamentos");
+      expect(sent[0]).toContain("https://shop-a.zencpro.app/appointments");
+    }
   });
 
   it("a failed send marks the row failed so it is retried, and sends no push", async () => {
