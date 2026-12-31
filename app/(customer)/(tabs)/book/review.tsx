@@ -15,6 +15,7 @@ import { Input } from "../../../../src/components/ui/Input";
 import { Screen } from "../../../../src/components/ui/Screen";
 import { useBookAsCustomer } from "../../../../src/features/account/use-book-as-customer";
 import { bookAppointment } from "../../../../src/features/appointments/api";
+import { MAX_BOOKING_NOTES_LENGTH } from "../../../../src/features/appointments/staff-book/types";
 import { getAvailableSlotsQueryOptions } from "../../../../src/features/availability/query";
 import {
   clearPendingBooking,
@@ -35,7 +36,7 @@ import { formatDateNumeric } from "../../../../src/lib/i18n/format";
 import { useBack } from "../../../../src/lib/navigation/use-back";
 import { useSupabaseSession } from "../../../../src/providers/AppProviders";
 
-const notesSchema = z.object({ notes: z.string().trim().max(500) });
+const notesSchema = z.object({ notes: z.string().trim().max(MAX_BOOKING_NOTES_LENGTH) });
 // The button is disabled until a time is chosen, so this is only a safety net; it is mapped to text in onError.
 const NO_SLOT_SELECTED = "NO_SLOT_SELECTED";
 const LOST_SLOT_CODES = new Set(["SLOT_UNAVAILABLE", "INVALID_BOOKING_START", "BOOKING_WINDOW_CLOSED"]);

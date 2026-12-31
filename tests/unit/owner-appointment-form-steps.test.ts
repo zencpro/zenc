@@ -24,7 +24,10 @@ jest.mock("../../src/features/services/api", () => ({
     { active: true, id: "ps2", professionalId: "p2", serviceId: "s1" },
     { active: true, id: "ps3", professionalId: "p1", serviceId: "s2" },
   ]),
-  listOwnerServices: jest.fn().mockResolvedValue([{ active: true, id: "s1", name: "Haircut" }, { active: true, id: "s2", name: "Beard" }]),
+  listOwnerServices: jest.fn().mockResolvedValue([
+    { active: true, durationMinutes: 30, id: "s1", name: "Haircut", priceCents: 4000, priceOnRequest: false },
+    { active: true, durationMinutes: 20, id: "s2", name: "Beard", priceCents: 2500, priceOnRequest: false },
+  ]),
 }));
 
 import OwnerAppointmentFormScreen from "../../app/(owner)/appointment-form";
@@ -53,10 +56,10 @@ describe("owner appointment form: service then professional", () => {
   it("lists each service once, without professionals", async () => {
     const view = await toServiceStep();
 
-    expect(view.getByText("Haircut")).toBeTruthy();
-    expect(view.getByText("Beard")).toBeTruthy();
+    expect(view.getByTestId("option-s1")).toHaveTextContent("Haircut · 30 min · R$ 40,00");
+    expect(view.getByTestId("option-s2")).toHaveTextContent("Beard · 20 min · R$ 25,00");
     expect(view.queryByText(/Bruno/)).toBeNull();
-    expect(view.getByTestId("step-label").props.children).toContain("Step 2 of 7");
+    expect(view.getByTestId("step-label").props.children).toContain("Step 2 of 6");
   });
 
   describe("with categories", () => {
@@ -79,13 +82,13 @@ describe("owner appointment form: service then professional", () => {
 
       expect(view.getByTestId("category-card-c1")).toHaveTextContent("Hair · 1 service");
       expect(view.getByTestId("category-card-all")).toHaveTextContent("See all services");
-      expect(view.queryByText("Haircut")).toBeNull();
-      expect(label(view)).toContain("Step 2 of 8");
+      expect(view.queryByTestId("option-s1")).toBeNull();
+      expect(label(view)).toContain("Step 2 of 7");
 
       await fireEvent.press(view.getByTestId("category-card-c1"));
-      expect(view.getByTestId("owner-service-list")).toHaveTextContent("Haircut");
-      expect(view.queryByText("Beard")).toBeNull();
-      expect(label(view)).toContain("Step 3 of 8");
+      expect(view.getByTestId("owner-service-list")).toHaveTextContent("Haircut · 30 min · R$ 40,00");
+      expect(view.queryByTestId("option-s2")).toBeNull();
+      expect(label(view)).toContain("Step 3 of 7");
     });
 
     it("lists every service once, alphabetical, under Ver todos", async () => {
@@ -108,7 +111,7 @@ describe("owner appointment form: service then professional", () => {
       expect(view.getByTestId("category-card-c1")).toBeTruthy();
 
       await fireEvent.press(view.getByTestId("category-card-c1"));
-      await fireEvent.press(view.getByText("Haircut"));
+      await fireEvent.press(view.getByTestId("option-s1"));
       await fireEvent.press(view.getByLabelText("Category"));
       expect(view.getByTestId("category-card-c1")).toBeTruthy();
     });
@@ -116,7 +119,7 @@ describe("owner appointment form: service then professional", () => {
     it("forgets the picked service when it is not in the newly chosen category", async () => {
       const view = await toCards();
       await fireEvent.press(view.getByTestId("category-card-c1"));
-      await fireEvent.press(view.getByText("Haircut"));
+      await fireEvent.press(view.getByTestId("option-s1"));
       await fireEvent.press(view.getByLabelText("Category"));
 
       await fireEvent.press(view.getByTestId("category-card-c2"));
@@ -130,17 +133,17 @@ describe("owner appointment form: service then professional", () => {
   it("then offers only the professionals who offer the chosen service", async () => {
     const view = await toServiceStep();
 
-    await fireEvent.press(view.getByText("Haircut"));
+    await fireEvent.press(view.getByTestId("option-s1"));
     expect(view.getByTestId("owner-professional-list")).toBeTruthy();
     expect(view.getByText("Bruno")).toBeTruthy();
     expect(view.getByText("Caio")).toBeTruthy();
-    expect(view.getByTestId("step-label").props.children).toContain("Step 3 of 7");
+    expect(view.getByTestId("step-label").props.children).toContain("Step 3 of 6");
   });
 
   it("a service one professional offers lists only that professional", async () => {
     const view = await toServiceStep();
 
-    await fireEvent.press(view.getByText("Beard"));
+    await fireEvent.press(view.getByTestId("option-s2"));
 
     expect(view.getByText("Bruno")).toBeTruthy();
     expect(view.queryByText("Caio")).toBeNull();
@@ -149,11 +152,11 @@ describe("owner appointment form: service then professional", () => {
   it("choosing the professional moves to the date step (the usual calendar)", async () => {
     const view = await toServiceStep();
 
-    await fireEvent.press(view.getByText("Haircut"));
+    await fireEvent.press(view.getByTestId("option-s1"));
     await fireEvent.press(view.getByText("Caio"));
 
     expect(view.getByTestId("month-calendar")).toBeTruthy();
-    expect(view.getByTestId("step-label").props.children).toContain("Step 4 of 7");
+    expect(view.getByTestId("step-label").props.children).toContain("Step 4 of 6");
   });
 
   describe("the new-customer form inside step 1", () => {
@@ -206,7 +209,7 @@ describe("owner appointment form: service then professional", () => {
     ]);
     const view = await toServiceStep();
 
-    expect(view.getByText("Haircut")).toBeTruthy();
-    expect(view.queryByText("Beard")).toBeNull();
+    expect(view.getByTestId("option-s1")).toHaveTextContent("Haircut · 30 min · R$ 40,00");
+    expect(view.queryByTestId("option-s2")).toBeNull();
   });
 });

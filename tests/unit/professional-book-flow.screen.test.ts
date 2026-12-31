@@ -359,6 +359,22 @@ describe("the professional's stepped booking", () => {
       client.clear();
     });
 
+    it("remounts when from=new-client changes for the same customerId", async () => {
+      mockParams = { customerId: "c8" };
+      jest.mocked(getMyClient).mockRejectedValueOnce(new DomainError("CUSTOMER_UNAVAILABLE", "gone"));
+      const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { retry: false } } });
+      client.setQueryData(["picked-customer-name", "c8"], "Joana Colega");
+      const tree = () => React.createElement(QueryClientProvider, { client }, React.createElement(ProfessionalBookScreen));
+      const view = await render(tree());
+
+      await waitFor(() => expect(view.getByTestId("professional-book-customer-not-found")).toBeTruthy());
+
+      mockParams = { customerId: "c8", from: "new-client" };
+      await view.rerender(tree());
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      client.clear();
+    });
+
     it("a conflict on the tapped slot shows why and opens the date step", async () => {
       mockParams = { ...slot, from: "type" };
       jest.mocked(bookAsProfessional).mockRejectedValue(new DomainError("SLOT_UNAVAILABLE", "taken"));

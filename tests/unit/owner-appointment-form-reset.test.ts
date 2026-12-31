@@ -38,7 +38,7 @@ jest.mock("../../src/features/professionals/api", () => ({ listOwnerProfessional
 jest.mock("../../src/features/customers/api", () => ({ listOwnerCustomers: jest.fn().mockResolvedValue([{ active: true, email: null, fullName: "Ana Customer", id: "c1" }]) }));
 jest.mock("../../src/features/services/api", () => ({
   listOwnerProfessionalServices: jest.fn().mockResolvedValue([{ active: true, id: "ps1", professionalId: "p1", serviceId: "s1" }]),
-  listOwnerServices: jest.fn().mockResolvedValue([{ active: true, id: "s1", name: "Haircut" }]),
+  listOwnerServices: jest.fn().mockResolvedValue([{ active: true, durationMinutes: 30, id: "s1", name: "Haircut", priceCents: 4000, priceOnRequest: false }]),
 }));
 
 import OwnerAppointmentFormScreen from "../../app/(owner)/appointment-form";

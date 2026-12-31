@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
+jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useRouter: () => ({ navigate: jest.fn() }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { bookingWindowDays: 30, id: "s" } }), useOptionalCurrentShop: () => null }));
 // The steps stand in for the real ones here (their own tests cover them): the time step reports an instant, with or without the confirmation.

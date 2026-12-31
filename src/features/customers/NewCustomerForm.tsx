@@ -61,7 +61,7 @@ export function NewCustomerForm({ busy = false, findByName, initial, onCreate, o
 
   return (
     <>
-      {showHeading ? <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("professionalBook.newCustomer")}</Text> : null}
+      {showHeading ? <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("staffBook.newCustomer")}</Text> : null}
       <View className="gap-3">
         <PhoneInput {...field(0)} label={t("professional.agenda.bookPhone")} onChangeValue={setPhone} testID={`${testIDPrefix}-phone`} value={phone} />
         <ContactLookupResult contact={contact} explain lookup={lookup} onPick={(customer) => onUseContact?.(customer)} shopId={shopId} />

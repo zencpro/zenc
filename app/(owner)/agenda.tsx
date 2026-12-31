@@ -73,7 +73,7 @@ export default function OwnerAgendaScreen() {
   const language = useLanguage();
   const pull = useRefreshAll();
   const router = useRouter();
-  const { created, date, moved, open } = useLocalSearchParams<{ created?: string; date?: string; moved?: string; open?: string }>();
+  const { booked, date, moved, open } = useLocalSearchParams<{ booked?: string; date?: string; moved?: string; open?: string }>();
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
   const shop = useOwnerShopId();
@@ -83,12 +83,12 @@ export default function OwnerAgendaScreen() {
   const today = formatInstantInShopTime(now).localDate;
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   // Coming back from the new-appointment steps after a successful booking: confirm it here, once.
-  const createdParam = single(created);
+  const bookedParam = single(booked);
   useEffect(() => {
-    if (!createdParam) return;
-    setFeedback({ message: t("owner.appointmentForm.created"), variant: "success" });
-    router.setParams({ created: undefined });
-  }, [createdParam]);
+    if (!bookedParam) return;
+    setFeedback({ message: t("staffBook.booked"), variant: "success" });
+    router.setParams({ booked: undefined });
+  }, [bookedParam]);
   // Coming back from the move screen after a successful move: confirm it here, once.
   const movedParam = single(moved);
   useEffect(() => {

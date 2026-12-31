@@ -130,7 +130,7 @@ export function ProfessionalAgenda({ header, mode = "professional" }: { header?:
   // Coming back from the booking flow after a successful booking: confirm it here, once.
   useEffect(() => {
     if (!booked) return;
-    setFeedback({ message: t("professional.agenda.bookSuccess"), variant: "success" });
+    setFeedback({ message: t("staffBook.booked"), variant: "success" });
     router.setParams({ booked: undefined });
   }, [booked]);
   const earned = useQuery({

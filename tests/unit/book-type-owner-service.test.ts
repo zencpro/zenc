@@ -32,7 +32,10 @@ jest.mock("../../src/features/services/api", () => ({
     { active: true, id: "ps2", professionalId: "p2", serviceId: "s1" },
     { active: true, id: "ps3", professionalId: "p1", serviceId: "s2" },
   ]),
-  listOwnerServices: jest.fn().mockResolvedValue([{ active: true, id: "s1", name: "Haircut" }, { active: true, id: "s2", name: "Beard" }]),
+  listOwnerServices: jest.fn().mockResolvedValue([
+    { active: true, durationMinutes: 30, id: "s1", name: "Haircut", priceCents: 4000, priceOnRequest: false },
+    { active: true, durationMinutes: 20, id: "s2", name: "Beard", priceCents: 2500, priceOnRequest: false },
+  ]),
 }));
 // The calendar and the times are covered elsewhere: stubs that continue, and pick a fixed time.
 jest.mock("../../src/features/availability/steps", () => {
@@ -85,31 +88,31 @@ describe.each(Object.keys(ways) as Array<keyof typeof ways>)("OWNER > Agendar > 
 
     await waitFor(() => expect(view.getByTestId("owner-customer-search")).toBeTruthy());
     // The category step is counted once the categories have loaded.
-    await atStep(view, "Passo 1 de 8 · Cliente");
+    await atStep(view, "Passo 1 de 7 · Cliente");
 
     // The new-customer form is part of step 1: Back closes only it.
     await fireEvent.press(view.getByTestId("owner-new-customer"));
     expect(view.queryByTestId("owner-customer-search")).toBeNull();
     await press();
     expect(view.getByTestId("owner-customer-search")).toBeTruthy();
-    await atStep(view, "Passo 1 de 8 · Cliente");
+    await atStep(view, "Passo 1 de 7 · Cliente");
 
     await fireEvent.press(await view.findByText("Ana Customer"));
     await waitFor(() => expect(view.getByTestId("category-card-c1")).toBeTruthy());
-    await atStep(view, "Passo 2 de 8 · Categoria");
+    await atStep(view, "Passo 2 de 7 · Categoria");
     await fireEvent.press(await view.findByTestId("category-card-c1"));
-    await atStep(view, "Passo 3 de 8 · Serviço");
-    await fireEvent.press(await view.findByText("Haircut"));
-    await atStep(view, "Passo 4 de 8 · Profissional");
+    await atStep(view, "Passo 3 de 7 · Serviço");
+    await fireEvent.press(await view.findByTestId("option-s1"));
+    await atStep(view, "Passo 4 de 7 · Profissional");
     await fireEvent.press(await view.findByText("Bruno"));
-    await atStep(view, "Passo 5 de 8 · Data");
+    await atStep(view, "Passo 5 de 7 · Data");
     await fireEvent.press(view.getByTestId("stub-date"));
-    await atStep(view, "Passo 6 de 8 · Horário");
+    await atStep(view, "Passo 6 de 7 · Horário");
     await fireEvent.press(view.getByTestId("stub-time"));
-    await atStep(view, "Passo 7 de 8 · Revisão");
+    await atStep(view, "Passo 7 de 7 · Revisão");
 
     // Back, one step at a time, down to the first step.
-    for (const expected of ["Passo 6 de 8 · Horário", "Passo 5 de 8 · Data", "Passo 4 de 8 · Profissional", "Passo 3 de 8 · Serviço", "Passo 2 de 8 · Categoria", "Passo 1 de 8 · Cliente"]) {
+    for (const expected of ["Passo 6 de 7 · Horário", "Passo 5 de 7 · Data", "Passo 4 de 7 · Profissional", "Passo 3 de 7 · Serviço", "Passo 2 de 7 · Categoria", "Passo 1 de 7 · Cliente"]) {
       await press();
       await atStep(view, expected);
     }

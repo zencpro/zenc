@@ -70,11 +70,11 @@ export function CustomerPicker({ adding, create, findByName, onAddingChange, onP
         <NewCustomerForm busy={save.isPending} findByName={findByName} initial={prefillFrom(term)} onCreate={(input) => save.mutate(input)} onUse={(match) => pick({ id: match.id, name: match.fullName })} onUseContact={pick} shopId={shopId} testIDPrefix={testIDs.form} />
         {save.error ? (
           <>
-            <Text className="text-sm font-sans text-danger-500">{errorMessage(save.error, t, t("owner.appointmentForm.newCustomerError"))}</Text>
+            <Text className="text-sm font-sans text-danger-500">{errorMessage(save.error, t, t("staffBook.newCustomerError"))}</Text>
             {isPhoneRefusal(save.error) ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDs.form}-shared-phone`}>{t("staffField.sharedPhone")}</Text> : null}
           </>
         ) : null}
-        <Button key={testIDs.back} label={t("owner.appointmentForm.pickFromList")} lock={false} onPress={() => { save.reset(); onAddingChange(false); }} testID={testIDs.back} variant="ghost" />
+        <Button key={testIDs.back} label={t("staffBook.pickFromList")} lock={false} onPress={() => { save.reset(); onAddingChange(false); }} testID={testIDs.back} variant="ghost" />
       </>
     );
   }
@@ -89,7 +89,7 @@ export function CustomerPicker({ adding, create, findByName, onAddingChange, onP
       <SearchInput label={t("staffField.label")} onChangeText={setTerm} placeholder={t("staffField.placeholder")} showLabel testID={testIDs.search} value={term} />
       <ContactLookupResult contact={contact} lookup={lookup} onPick={pick} shopId={shopId} />
       {/* Above the list: the list can be longer than the screen. */}
-      <Button key={testIDs.add} label={t("owner.appointmentForm.newCustomer")} lock={false} onPress={() => onAddingChange(true)} testID={testIDs.add} variant="outline" />
+      <Button key={testIDs.add} label={t("staffBook.newCustomer")} lock={false} onPress={() => onAddingChange(true)} testID={testIDs.add} variant="outline" />
       {list.error ? <ErrorRetry message={errorMessage(list.error, t, t("owner.customers.loadError"))} testID="customer-picker-retry" /> : null}
       {noMatch ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDs.list}-empty`}>{t("common.noCustomerMatch")}</Text> : null}
       <RadioBlock items={customers.map((candidate) => ({ key: candidate.id, label: candidate.fullName, onPress: () => choose(candidate), selected: candidate.id === selectedId }))} testID={testIDs.list} />

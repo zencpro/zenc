@@ -164,7 +164,7 @@ test("a professional books a known client again from the client screen", async (
   await expect(page.getByTestId("professional-book-summary")).toContainText("Ana Souza");
   await page.getByTestId("professional-book-confirm").click();
 
-  await expect(page.getByText("Appointment booked.")).toBeVisible();
+  await expect(page.getByText("Appointment created.")).toBeVisible();
   expect(bookPayload).toMatchObject({ professional_service_id: "bs1", customer_id: "c1", source: "professional" });
   expect(calls).not.toContain("professional_find_or_create_customer");
 });
