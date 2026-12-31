@@ -113,6 +113,7 @@ export function RootNavigator() {
 }
 
 initMonitoring();
+if (typeof window !== "undefined") (window as Window & { __zencBooted?: boolean }).__zencBooted = true;
 
 function RootLayout() {
   return (

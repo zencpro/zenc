@@ -22,8 +22,10 @@ describe("app/+html.tsx", () => {
     expect(html).toContain("width=device-width");
   });
 
-  it("captures the install prompt before the bundle runs and renders the app body", () => {
+  it("installs asset recovery before the install capture script and renders the app body", () => {
+    expect(html).toContain("zenc.assetReloadAt");
     expect(html).toContain("__zencInstallPromptEvent");
+    expect(html.indexOf("zenc.assetReloadAt")).toBeLessThan(html.indexOf("__zencInstallPromptEvent"));
     expect(html).toContain('<div id="app"></div>');
   });
 });

@@ -19,6 +19,9 @@ describe("app/+html.tsx renders what Expo Router hands it", () => {
     const html = renderToStaticMarkup(React.createElement(Root, null, React.createElement("div", { id: "root" })));
 
     expect(html).toContain('<link href="/_expo/static/css/app.css" rel="stylesheet"/>');
+    expect(html.indexOf("zenc.assetReloadAt")).toBeGreaterThan(-1);
+    expect(html.indexOf("zenc.assetReloadAt")).toBeLessThan(html.indexOf("/_expo/static/css/app.css"));
+    expect(html.indexOf("zenc.assetReloadAt")).toBeLessThan(html.indexOf("/_expo/static/js/web/entry.js"));
     expect(html.indexOf('<div id="root">')).toBeLessThan(html.indexOf("/_expo/static/js/web/entry.js"));
     expect(html).toContain('<body class="from-expo">');
   });

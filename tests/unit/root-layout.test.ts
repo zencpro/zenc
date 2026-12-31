@@ -58,6 +58,10 @@ describe("RootNavigator font gate", () => {
     mockedStack.mockClear();
   });
 
+  it("marks the window as booted when the root layout module loads", () => {
+    expect((window as Window & { __zencBooted?: boolean }).__zencBooted).toBe(true);
+  });
+
   it("shows the loading view when fonts have not finished loading", async () => {
     mockedUseFonts.mockReturnValue([false, null] as never);
     mockedUseSupabaseSession.mockReturnValue({
