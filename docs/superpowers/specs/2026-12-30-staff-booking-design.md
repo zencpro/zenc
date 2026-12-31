@@ -1,7 +1,7 @@
 # Block 3 Design — Shared Staff Booking Flow & RescheduleFlow Polish
 
 Date: 2026-12-30
-Status: reviewed by the orchestrator, waiting for the product owner. No code changed.
+Status: APPROVED by the product owner on 2026-12-30. Section 0 wins.
 Model: `docs/superpowers/specs/2026-12-30-actions-warnings-design.md`
 Audit findings covered: P19 (verified), P20, P21, P22, P23, P24, P25 (already fixed), P26 (note), P27, P28; Section C items 3, 6 (booking/reschedule boxes), 8.
 
