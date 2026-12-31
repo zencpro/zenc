@@ -1,7 +1,7 @@
 # Block 4 Design — My Details, Owner Lunch Break, App Words & Leftovers
 
 Date: 2026-12-30
-Status: DRAFT for product owner review (last block of role consistency work).
+Status: APPROVED by the product owner on 2026-12-30 (last block of role consistency work).
 Models: `docs/superpowers/specs/2026-12-30-staff-booking-design.md`, `docs/superpowers/specs/2026-12-30-actions-warnings-design.md`
 Audit source: `docs/superpowers/specs/2026-12-30-role-consistency-audit.md` (written before blocks 1–3 merged).
 
@@ -17,7 +17,11 @@ Audit source: `docs/superpowers/specs/2026-12-30-role-consistency-audit.md` (wri
 6. P26 and P60 need no change. P29 gets a comment, nothing else.
 7. The list of tests in section 8 is not complete for the words of section 5: whoever changes a text looks for the old one in `tests/`, all three languages.
 8. Each part runs in its own worktree on top of Part 0. Playwright and the join are the orchestrator's.
-9. Questions Q1 (label of the agenda switch), Q2 (icon) and the tabs of the professional's plans (P37, P38) wait for the product owner.
+9. Product owner, 2026-12-30: APPROVED, with these answers. Q1: "Equipe" / "Team" / "Equipo". Q3: keep. The professional's plans get the tabs "Pedidos" and
+   "Ativos" (P37), with the button on top of "Ativos" (P38).
+10. Q2, icons (this replaces Sparkles everywhere below): the Services menu rows of the owner and of the professional use `ClipboardList`; what is about
+    serving as a professional in the owner's `settings.tsx` uses `BriefcaseBusiness`; `ServiceCard` has NO icon (remove the icon and its gap, nothing else of
+    the layout); `EmptyState` and `AppointmentCard` use `Calendar`. No `Scissors` is left in `app/` or `src/`.
 
 ---
 
