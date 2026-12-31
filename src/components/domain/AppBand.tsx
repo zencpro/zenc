@@ -15,7 +15,9 @@ import { enterBand } from "./band-status-bar";
 import { NotificationBell } from "./NotificationBell";
 import { Wordmark } from "./Wordmark";
 
-export function AppBand() {
+export type AppBandProps = { bell?: boolean };
+
+export function AppBand({ bell = true }: AppBandProps = {}) {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -42,7 +44,7 @@ export function AppBand() {
           {showHubLink ? <HubLogo accessibilityLabel={t("hub.logoLinkLabel")} maxFontSizeMultiplier={1.3} scheme="dark" size={24} /> : <Wordmark maxFontSizeMultiplier={1.3} scheme="dark" size={24} />}
         </View>
         <View className="relative z-10 flex-row items-center">
-          {isVisitor ? <HubSignInButton compact maxFontSizeMultiplier={1.3} onPress={() => router.navigate("/login")} testID="visitor-sign-in" /> : <NotificationBell maxFontSizeMultiplier={1.3} tone="dark" />}
+          {isVisitor ? <HubSignInButton compact maxFontSizeMultiplier={1.3} onPress={() => router.navigate("/login")} testID="visitor-sign-in" /> : bell ? <NotificationBell maxFontSizeMultiplier={1.3} tone="dark" /> : null}
         </View>
       </View>
     </View>

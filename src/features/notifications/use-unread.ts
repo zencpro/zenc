@@ -16,5 +16,6 @@ export function useUnreadCount() {
     queryFn: () => countUnread(supabase, shopId),
     queryKey: ["notifications-unread", profile?.userId, shopId],
     refetchInterval: 30_000,
+    staleTime: 20_000,
   });
 }

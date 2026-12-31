@@ -9,7 +9,11 @@ const calls: Array<[string, unknown[]]> = [];
 let mockRows: unknown[] = [];
 
 const business = (n: number, extra: Record<string, unknown> = {}) => ({ address_cep: null, address_city: "Recife", address_city_ibge: null, address_complement: null, address_district: null, address_number: null, address_state: null, address_street: `Rua ${n}`, id: `shop${n}`, name: `Loja ${n}`, phone: n === 2 ? "8133334444" : null, self_booking_enabled: true, slug: `loja-${n}`, timezone: "America/Sao_Paulo", whatsapp: null, ...extra });
-const row = (n: number, extra: Record<string, unknown> = {}) => ({ created_at: "2099-01-01T00:00:00Z", customer_id: "c1", ends_at: `2099-01-0${n}T13:30:00Z`, id: `a${n}`, notes: null, occupied_until: `2099-01-0${n}T13:30:00Z`, professional_buffer_minutes_snapshot: 0, professional_id: `p${n}`, professional_service_id: `ps${n}`, professionals: { name: `Pro ${n}` }, service_duration_minutes_snapshot: 30, service_id: "s", service_name_snapshot: `Corte ${n}`, service_price_cents_snapshot: 1000, shop_id: `shop${n}`, shops: business(n), source: "customer", starts_at: `2099-01-0${n}T13:00:00Z`, status: "scheduled", updated_at: "2099-01-01T00:00:00Z", ...extra });
+const nearDay = (daysAhead: number) => new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10);
+const row = (n: number, extra: Record<string, unknown> = {}) => {
+  const day = nearDay(n + 1);
+  return { created_at: `${day}T00:00:00Z`, customer_id: "c1", ends_at: `${day}T13:30:00Z`, id: `a${n}`, notes: null, occupied_until: `${day}T13:30:00Z`, professional_buffer_minutes_snapshot: 0, professional_id: `p${n}`, professional_service_id: `ps${n}`, professionals: { name: `Pro ${n}` }, service_duration_minutes_snapshot: 30, service_id: "s", service_name_snapshot: `Corte ${n}`, service_price_cents_snapshot: 1000, shop_id: `shop${n}`, shops: business(n), source: "customer", starts_at: `${day}T13:00:00Z`, status: "scheduled", updated_at: `${day}T00:00:00Z`, ...extra };
+};
 
 // A query builder that records every filter and answers with the rows.
 const builder = () => {
@@ -42,7 +46,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   calls.length = 0;
   mockRows = [row(1), row(2)];
-  mockRpc.mockResolvedValue({ data: [row(2, { status: "cancelled" })], error: null });
+  mockRpc.mockImplementation((name: string) =>
+    Promise.resolve({ data: name === "count_unread_notifications" ? 0 : [row(2, { status: "cancelled" })], error: null }),
+  );
 });
 
 describe("where an action of another business goes", () => {

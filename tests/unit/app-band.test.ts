@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 import { Platform, StyleSheet, Text } from "react-native";
 
@@ -12,7 +12,9 @@ let mockProfile: { role: string; userId: string } | null = null;
 let mockSession: { user: { id: string } } | null = null;
 let mockFocusCleanup: (() => void) | void;
 let mockFocusCallback: (() => void | (() => void)) | null = null;
+let mockFocusCallbacks: Array<() => void | (() => void)> = [];
 let mockRunFocusEffect = true;
+const mockSeenStatuses: string[] = [];
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => mockInsets,
@@ -20,8 +22,12 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("expo-status-bar", () => ({ StatusBar: (props: { style?: string }) => mockStatusBar(props) }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void | (() => void)) => {
+    const { useEffect, useRef } = jest.requireActual("react");
+    const indexRef = useRef(null as number | null);
+    if (indexRef.current === null) indexRef.current = mockFocusCallbacks.length;
+    mockFocusCallbacks[indexRef.current] = callback;
     mockFocusCallback = callback;
-    jest.requireActual("react").useEffect(() => {
+    useEffect(() => {
       if (!mockRunFocusEffect) return undefined;
       mockFocusCleanup = callback();
       return () => {
@@ -57,7 +63,9 @@ import i18n from "../../src/i18n";
 
 function StatusProbe() {
   const light = useBandStatusLight();
-  return React.createElement(Text, { testID: "status-probe" }, light ? "light" : "dark");
+  const status = light ? "light" : "dark";
+  mockSeenStatuses.push(status);
+  return React.createElement(Text, { testID: "status-probe" }, status);
 }
 
 const flushMicrotasks = async () => {
@@ -100,6 +108,8 @@ describe("AppBand and TabScreen", () => {
     mockSession = null;
     mockFocusCleanup = undefined;
     mockFocusCallback = null;
+    mockFocusCallbacks = [];
+    mockSeenStatuses.length = 0;
     mockRunFocusEffect = true;
   });
 
@@ -119,26 +129,54 @@ describe("AppBand and TabScreen", () => {
   it("visitor on web sees arrow, logo link, decorative wordmark, Entrar button, fixed #171412 bg, and top inset", async () => {
     const view = await show();
 
-    const bandStyle = StyleSheet.flatten(view.getByTestId("shop-hub-band").props.style);
+    const band = view.getByTestId("shop-hub-band");
+    const bandStyle = StyleSheet.flatten(band.props.style);
     expect(bandStyle.backgroundColor).toBe(DEFAULT_COLORS.ink);
     expect(bandStyle.paddingTop).toBe(24);
     expect(bandStyle.width).toBe("100%");
 
+    const row = band.children[0] as unknown as { children: unknown[]; props: { className: string } };
+    expect(row.props.className).toContain("min-h-14");
+    const [leftSlot, centerSlot, rightSlot] = row.children as Array<{ props: { className: string; testID?: string } }>;
+    expect(leftSlot.props.className).toContain("z-10");
+    expect(centerSlot.props.className).toContain("z-0");
+    expect(rightSlot.props.className).toContain("z-10");
+    expect(leftSlot.props.testID).toBe("hub-band-back");
+    expect(within(centerSlot as never).getByTestId("back-to-hub")).toBeTruthy();
+    expect(within(rightSlot as never).getByTestId("visitor-sign-in")).toBeTruthy();
+
     const arrow = view.getByTestId("hub-band-back");
     expect(arrow.props.accessibilityRole).toBe("link");
     expect(arrow.props.accessibilityLabel).toBe(i18n.t("hub.backToHub"));
+    const chevronWrap = arrow.children[0] as unknown as { props: { style: { marginLeft?: number } } };
+    expect(StyleSheet.flatten(chevronWrap.props.style)?.marginLeft).toBe(-8);
     expect(view.getByTestId("icon-chevron-left").props.color).toBe(DEFAULT_COLORS.white);
 
     const logo = view.getByTestId("back-to-hub");
     expect(logo.props.accessibilityRole).toBe("link");
     expect(logo.props.accessibilityLabel).toBe(i18n.t("hub.logoLinkLabel"));
+    expect(logo.props.hitSlop).toBeUndefined();
     expect(StyleSheet.flatten(view.getByTestId("wordmark-dot", { includeHiddenElements: true }).props.style).backgroundColor).toBe(WORDMARK_COLOR.dark);
+    expect(view.getByText("ZENC", { includeHiddenElements: true }).props.maxFontSizeMultiplier).toBe(1.3);
 
     const wordmark = view.getByTestId("wordmark", { includeHiddenElements: true });
     expect(wordmark.props.accessible).toBe(false);
     expect(wordmark.props.importantForAccessibility).toBe("no-hide-descendants");
 
     const signIn = view.getByTestId("visitor-sign-in");
+    expect(signIn.props.className).toContain("min-h-[44px]");
+    expect(StyleSheet.flatten(signIn.props.style).opacity).toBe(1);
+    const target = { measure: jest.fn() };
+    const pressEvent = { currentTarget: target, nativeEvent: { identifier: 1, locationX: 0, locationY: 0, pageX: 0, pageY: 0, target: 1, timestamp: 0, touches: [] }, persist: jest.fn(), target, timeStamp: 0 };
+    await act(async () => {
+      signIn.props.onResponderGrant(pressEvent);
+    });
+    expect(StyleSheet.flatten(signIn.props.style).opacity).toBe(0.7);
+    await act(async () => {
+      signIn.props.onResponderRelease(pressEvent);
+    });
+    await waitFor(() => expect(StyleSheet.flatten(signIn.props.style).opacity).toBe(1));
+    expect(within(signIn).getByText(i18n.t("visitor.signIn")).props.maxFontSizeMultiplier).toBe(1.3);
     await fireEvent.press(signIn);
     expect(mockNavigate).toHaveBeenCalledWith("/login");
     expect(mockPush).not.toHaveBeenCalled();
@@ -174,7 +212,11 @@ describe("AppBand and TabScreen", () => {
     expect(view.queryByTestId("hub-band-back")).toBeNull();
     expect(view.queryByTestId("back-to-hub")).toBeNull();
     expect(view.queryByTestId("visitor-sign-in")).toBeNull();
-    expect(view.getByTestId("wordmark")).toBeTruthy();
+    expect(view.queryAllByRole("link")).toHaveLength(0);
+    const wordmark = view.getByTestId("wordmark");
+    expect(wordmark.props.accessibilityRole).toBe("image");
+    expect(wordmark.props.accessibilityLabel).toBe(i18n.t("common.appName"));
+    expect(wordmark.props.onPress).toBeUndefined();
     expect(view.getByTestId("notification-bell")).toBeTruthy();
     await waitFor(() => expect(view.getByTestId("notification-badge")).toBeTruthy());
   });
@@ -196,7 +238,11 @@ describe("AppBand and TabScreen", () => {
     const visitor = await show();
     expect(visitor.queryByTestId("hub-band-back")).toBeNull();
     expect(visitor.queryByTestId("back-to-hub")).toBeNull();
-    expect(visitor.getByTestId("wordmark")).toBeTruthy();
+    const visitorWordmark = visitor.getByTestId("wordmark");
+    expect(visitorWordmark.props.accessibilityRole).toBe("image");
+    expect(visitorWordmark.props.accessibilityLabel).toBe(i18n.t("common.appName"));
+    expect(visitorWordmark.props.onPress).toBeUndefined();
+    expect(visitor.queryAllByRole("link")).toHaveLength(0);
     expect(visitor.getByTestId("visitor-sign-in")).toBeTruthy();
     await visitor.unmount();
 
@@ -205,7 +251,11 @@ describe("AppBand and TabScreen", () => {
     const customer = await show();
     expect(customer.queryByTestId("hub-band-back")).toBeNull();
     expect(customer.queryByTestId("back-to-hub")).toBeNull();
-    expect(customer.getByTestId("wordmark")).toBeTruthy();
+    const customerWordmark = customer.getByTestId("wordmark");
+    expect(customerWordmark.props.accessibilityRole).toBe("image");
+    expect(customerWordmark.props.accessibilityLabel).toBe(i18n.t("common.appName"));
+    expect(customerWordmark.props.onPress).toBeUndefined();
+    expect(customer.queryAllByRole("link")).toHaveLength(0);
     expect(customer.getByTestId("notification-bell")).toBeTruthy();
     await waitFor(() => expect(customer.getByTestId("notification-badge")).toBeTruthy());
     await customer.unmount();
@@ -256,5 +306,107 @@ describe("AppBand and TabScreen", () => {
     const view = await show();
 
     expect(view.getByTestId("status-probe").props.children).toBe("dark");
+  });
+
+  it("mounted without focus never enters the status bar store", async () => {
+    mockRunFocusEffect = false;
+    const view = await show();
+
+    expect(view.getByTestId("status-probe").props.children).toBe("dark");
+    await view.unmount();
+  });
+
+  it("unmounted while focused leaves the status bar store", async () => {
+    const view = await show();
+    expect(view.getByTestId("status-probe").props.children).toBe("light");
+
+    await view.unmount();
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    const probe = await render(React.createElement(StatusProbe));
+    expect(probe.getByTestId("status-probe").props.children).toBe("dark");
+  });
+
+  it("follows insets.top going 0, 24, 0 while focused", async () => {
+    mockInsets = { bottom: 0, left: 0, right: 0, top: 0 };
+    const view = await show();
+    expect(view.getByTestId("status-probe").props.children).toBe("dark");
+
+    mockInsets = { bottom: 0, left: 0, right: 0, top: 24 };
+    await view.rerender(
+      React.createElement(
+        QueryClientProvider,
+        { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) },
+        React.createElement(React.Fragment, null, React.createElement(StatusProbe), React.createElement(AppBand)),
+      ),
+    );
+    expect(view.getByTestId("status-probe").props.children).toBe("light");
+
+    mockInsets = { bottom: 0, left: 0, right: 0, top: 0 };
+    await view.rerender(
+      React.createElement(
+        QueryClientProvider,
+        { client: new QueryClient({ defaultOptions: { queries: { gcTime: 0, retry: false } } }) },
+        React.createElement(React.Fragment, null, React.createElement(StatusProbe), React.createElement(AppBand)),
+      ),
+    );
+    await act(async () => {
+      await flushMicrotasks();
+    });
+    expect(view.getByTestId("status-probe").props.children).toBe("dark");
+  });
+
+  it("hands over focus between two bands without flashing dark", async () => {
+    mockRunFocusEffect = false;
+    const view = await show(
+      React.createElement(React.Fragment, null, React.createElement(AppBand), React.createElement(AppBand)),
+    );
+    expect(mockFocusCallbacks).toHaveLength(2);
+    expect(view.getByTestId("status-probe").props.children).toBe("dark");
+
+    let releaseA: (() => void) | void;
+    let releaseB: (() => void) | void;
+    await act(async () => {
+      releaseA = mockFocusCallbacks[0]();
+    });
+    expect(view.getByTestId("status-probe").props.children).toBe("light");
+    mockSeenStatuses.length = 0;
+
+    await act(async () => {
+      if (typeof releaseA === "function") releaseA();
+      releaseB = mockFocusCallbacks[1]();
+      await flushMicrotasks();
+    });
+    expect(view.getByTestId("status-probe").props.children).toBe("light");
+    expect(mockSeenStatuses).not.toContain("dark");
+
+    await act(async () => {
+      if (typeof releaseB === "function") releaseB();
+      await flushMicrotasks();
+    });
+    expect(view.getByTestId("status-probe").props.children).toBe("dark");
+  });
+
+  it("stays dark in the demo environment even while focused behind the status bar", async () => {
+    process.env.EXPO_PUBLIC_APP_ENV = "dev";
+    const view = await show();
+
+    expect(view.getByTestId("status-probe").props.children).toBe("dark");
+  });
+
+  it("hides the bell and skips unread polling when bell is false", async () => {
+    mockProfile = { role: "professional", userId: "pro-1" };
+    mockSession = { user: { id: "pro-1" } };
+    const view = await show(
+      React.createElement(TabScreen, { bell: false }, React.createElement(Text, null, "Gate")),
+    );
+
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("wordmark")).toBeTruthy();
+    expect(view.queryByTestId("notification-bell")).toBeNull();
+    expect(view.getByText("Gate")).toBeTruthy();
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 });

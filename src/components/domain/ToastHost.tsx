@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { shadows } from "../../lib/design/shadows";
+import { APP_BAND_HEIGHT } from "./band-status-bar";
 import type { ToastVariant } from "./Toast";
 
 export type ToastEntry = {
@@ -79,7 +80,7 @@ export function ToastHost({ children }: PropsWithChildren) {
         {children}
         <View
           pointerEvents="none"
-          style={[styles.overlay, { top: insets.top + 12 }]}
+          style={[styles.overlay, { top: insets.top + APP_BAND_HEIGHT + 12 }]}
           testID="toast-host"
         >
           {current ? (

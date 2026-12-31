@@ -301,6 +301,7 @@ test("after saving on a long list and small phone viewport, the confirmation sho
   await expect(toast).toBeInViewport();
   const box = await toast.boundingBox();
   expect(box).not.toBeNull();
+  expect(box?.y ?? -1).toBeGreaterThanOrEqual(68);
   expect(box?.y ?? Infinity).toBeLessThan(120);
 });
 

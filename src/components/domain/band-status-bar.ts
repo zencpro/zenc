@@ -2,6 +2,9 @@ import { useSyncExternalStore } from "react";
 
 import { isDemoEnvironment } from "../../lib/demo";
 
+// Matches min-h-14 in AppBand so overlays (like ToastHost) clear the band without importing it.
+export const APP_BAND_HEIGHT = 56;
+
 let activeCount = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((fn) => fn());

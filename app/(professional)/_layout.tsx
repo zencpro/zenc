@@ -48,7 +48,7 @@ export default function ProfessionalLayout() {
   // internet) keeps them, or the tabs would unmount and the person would lose their place.
   if (professional.isError && (!professional.data || (professional.error as { code?: string }).code === "PROFESSIONAL_NOT_LINKED")) {
     return (
-      <TabScreen>
+      <TabScreen bell={false}>
         <Screen className="flex-1" edges={["bottom"]}>
           <View className="flex-1 items-center justify-center p-5">
             <View className="w-full max-w-[420px]">
@@ -62,7 +62,7 @@ export default function ProfessionalLayout() {
 
   if (!professional.data) {
     return (
-      <TabScreen>
+      <TabScreen bell={false}>
         <Screen className="flex-1" edges={["bottom"]}>
           <View className="items-center gap-3 p-5">
             <SkeletonBlock height={56} width={320} />
