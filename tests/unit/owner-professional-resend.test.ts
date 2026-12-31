@@ -78,7 +78,7 @@ describe("owner professional profile, resending the invite", () => {
     await fireEvent.press(view.getByTestId("professional-invite-resend"));
 
     await waitFor(() => expect(view.getByTestId("professional-invite-status")).toHaveTextContent("Muitos e-mails enviados agora. Tente de novo em alguns minutos."));
-    expect(i18n.getFixedT("en")("errors.codes.PROFESSIONAL_INVITE_RATE_LIMITED")).toMatch(/Too many e-mails/);
+    expect(i18n.getFixedT("en")("errors.codes.PROFESSIONAL_INVITE_RATE_LIMITED")).toMatch(/Too many emails/);
     expect(i18n.getFixedT("es")("errors.codes.PROFESSIONAL_INVITE_RATE_LIMITED")).toMatch(/Demasiados correos/);
   });
 });

@@ -120,7 +120,7 @@ test("with no plans at all the plan step says so, and completed steps lead back"
 
   await page.goto("/me/recurrence");
   await page.getByTestId("recurrence-request").click();
-  await expect(page.getByText("The shop has no recurrence plans yet.")).toBeVisible();
+  await expect(page.getByText("The business has no recurrence plans yet.")).toBeVisible();
   await expect(page.getByTestId("step-label")).toHaveText("Step 1 of 6 · Plan");
 });
 

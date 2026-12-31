@@ -113,7 +113,7 @@ test("a professional reads how they are paid, read-only", async ({ page }) => {
 
   await page.goto("/my-profile/compensation");
   await expect(page.getByTestId("professional-compensation")).toContainText("Commission: 40% of each completed service.");
-  await expect(page.getByText("Set by the shop owner.")).toBeVisible();
+  await expect(page.getByText("Set by the business owner.")).toBeVisible();
 });
 
 test("a professional sees their weekly working hours, read-only", async ({ page }) => {

@@ -102,7 +102,7 @@ test("an authenticated owner can add and remove schedule records", async ({ page
 
   await page.goto("/schedule");
 
-  await expect(page.getByRole("heading", { name: "Owner schedule" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Schedule" })).toBeVisible();
   await expect(page.getByText("Selected professional: Browser Professional")).toBeVisible();
   await expect(page.getByRole("button", { name: "Browser Professional (selected)" })).toBeVisible();
 

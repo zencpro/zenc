@@ -42,7 +42,7 @@ test.describe("the owner", () => {
     await page.getByTestId("shop-self-booking").click();
     await page.getByTestId("shop-save").click();
 
-    await expect(page.getByText("Shop details saved.")).toBeVisible();
+    await expect(page.getByText("Business details saved.")).toBeVisible();
     expect(patch).toMatchObject({ self_booking_enabled: false });
   });
 });

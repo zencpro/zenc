@@ -43,7 +43,7 @@ describe("MenuBlock", () => {
   it("renders a row per item and fires its onPress", async () => {
     const onPress = jest.fn();
     const view = await render(React.createElement(MenuBlock, {
-      items: [{ icon: User, key: "account", label: "My data", onPress }, { icon: User, key: "security", label: "Security", onPress: jest.fn() }],
+      items: [{ icon: User, key: "account", label: "My details", onPress }, { icon: User, key: "security", label: "Security", onPress: jest.fn() }],
     }));
 
     expect(view.getByText("Security")).toBeTruthy();

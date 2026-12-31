@@ -219,7 +219,7 @@ test.describe("serving as a professional copies the shop hours once and guides w
       { end_time: "18:00", professional_id: myProfessionalId, shop_id: shop, start_time: "09:00", weekday: 1 },
       { end_time: "18:00", professional_id: myProfessionalId, shop_id: shop, start_time: "09:00", weekday: 2 },
     ]);
-    await expect(page.getByText("We copied the shop hours for you.")).toBeVisible();
+    await expect(page.getByText("We copied the business hours for you.")).toBeVisible();
     await expect(page.getByTestId("owner-guide-hours")).toHaveCount(0);
   });
 

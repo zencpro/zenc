@@ -400,7 +400,7 @@ describe("customer screens — confirmations, errors and refresh", () => {
 
       expect(await screen.findByTestId("recurrence-plans-retry")).toBeTruthy();
       expect(screen.getByText("Não foi possível carregar os planos.")).toBeTruthy();
-      expect(screen.queryByText("A loja ainda não tem planos de recorrência.")).toBeNull();
+      expect(screen.queryByText("O estabelecimento ainda não tem planos de recorrência.")).toBeNull();
       const requestsBeforeRetry = requestAttempts;
 
       await fireEvent.press(screen.getByText("Tentar de novo"));

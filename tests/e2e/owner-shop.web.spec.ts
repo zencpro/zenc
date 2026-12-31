@@ -90,7 +90,7 @@ test("saving writes only the booking settings and turns a break into two periods
   await expect(page.getByTestId("shop-day-1")).toBeVisible();
   await page.getByTestId("shop-save").click();
 
-  await expect(page.getByText("Shop details saved.")).toBeVisible();
+  await expect(page.getByText("Business details saved.")).toBeVisible();
   expect(calls.contact).toEqual({ booking_window_days: 30, self_booking_enabled: true });
   expect(calls.hours).toEqual({ p_periods: [{ end: "12:00", start: "09:00", weekday: 1 }, { end: "18:00", start: "14:00", weekday: 1 }] });
 });

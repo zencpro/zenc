@@ -63,7 +63,7 @@ async function mockOwnerRest(page: Page, serves: boolean, calls: Record<string, 
   });
 }
 
-test("the Loja | Minha agenda switch only appears while the owner serves as a professional", async ({ page }) => {
+test("the Equipe | Minha agenda switch only appears while the owner serves as a professional", async ({ page }) => {
   await signInAsOwner(page);
   await mockOwnerRest(page, true);
   await page.goto("/agenda");

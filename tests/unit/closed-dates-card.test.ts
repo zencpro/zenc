@@ -55,7 +55,7 @@ describe("ClosedDatesCard", () => {
 
     expect(base.onClose).not.toHaveBeenCalled();
     expect(view.getByTestId("confirm-dialog")).toBeTruthy();
-    expect(view.getByText("The shop will be closed on 2026-11-25 for every professional. Customers will not be able to book that day.")).toBeTruthy();
+    expect(view.getByText("The business will be closed on 2026-11-25 for every professional. Customers will not be able to book that day.")).toBeTruthy();
     await fireEvent.press(view.getByTestId("confirm-dialog-confirm"));
 
     expect(base.onClose).toHaveBeenCalledWith("2026-11-25");
