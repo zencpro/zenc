@@ -25,7 +25,7 @@ test("the profile tab is a hub of blocks that open each inner screen", async ({ 
     await page.getByTestId(`menu-${key}`).click();
     await expect(page).toHaveURL(url);
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
-    await page.getByTestId("back").click();
+    await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
     await expect(page).toHaveURL(/\/profile$/);
   }
 
@@ -57,8 +57,7 @@ test("security is a menu that opens the dedicated password screen", async ({ pag
   await expect(page).toHaveURL(/\/me\/security\/password$/);
   await expect(page.getByRole("heading", { name: "Password" })).toBeVisible();
   await expect(page.getByTestId("security-current")).toBeVisible();
-  // The Security menu stays mounted under the Password screen, so the top screen's back button is the last one.
-  await page.getByTestId("back").last().click();
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
   await expect(page).toHaveURL(/\/me\/security$/);
 });
 
@@ -189,8 +188,7 @@ test("leaving the language screen without confirming keeps the language", async 
   await page.goto("/me/settings");
   await page.getByTestId("menu-language").click();
   await page.getByTestId("option-pt").click();
-  // The Settings screen stays mounted under this one in the Stack, so take the back button of the top screen.
-  await page.getByTestId("back").last().click();
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
 
   await expect(page).toHaveURL(/\/me\/settings$/);
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();

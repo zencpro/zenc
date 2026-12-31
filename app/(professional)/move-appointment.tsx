@@ -122,7 +122,7 @@ export default function MoveAppointmentScreen() {
           </View>
         </Card>
       )}
-      edges={["top", "left", "right"]}
+      bottomInset={false}
       initialDate={current.localDate}
       onExit={() => goToAgenda()}
       onMoved={(startsAt) => {

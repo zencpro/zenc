@@ -268,6 +268,9 @@ test.describe("shop page back-to-hub link", () => {
       await page.setViewportSize({ height: 640, width: 320 });
 
       await page.goto(address);
+      const band = page.locator('[data-testid="shop-hub-band"]:not([aria-hidden="true"] *)');
+      await expect(band.getByTestId("back")).toBeVisible();
+      await expect(band.getByTestId("back-to-hub")).toHaveCount(0);
       await page.getByTestId(way).click();
       await expect(page).toHaveURL("http://localhost:4173/");
       await expect(page.getByTestId("hub-search-box")).toBeVisible();

@@ -24,6 +24,7 @@ import { formatDateNumeric } from "../../lib/i18n/format";
 import { formatPriceBRL } from "../../components/domain/ServiceCard";
 import { formatDayMonth } from "../payouts/format";
 import { NOTIFICATION_PATHS, safeInternalHref } from "../../lib/navigation/return-origin";
+import { stepHistory } from "../../lib/navigation/step-history";
 import { useBack } from "../../lib/navigation/use-back";
 import { keepFreshFlowOnce } from "../../lib/navigation/use-fresh-on-focus";
 import { useConfirmation } from "../../lib/use-confirmation";
@@ -55,8 +56,10 @@ export default function NotificationsScreen() {
       return;
     }
     if (role === "customer") {
-      if (router.canGoBack()) router.back();
-      else router.dismissTo(origin as never);
+      if (router.canGoBack()) {
+        stepHistory.expectRouterBack();
+        router.back();
+      } else router.dismissTo(origin as never);
 
       return;
     }

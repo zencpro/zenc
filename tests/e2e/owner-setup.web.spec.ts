@@ -76,7 +76,7 @@ test("a step opens the existing screen and the checklist shows the progress when
 
   // What the owner saved on that screen: details and hours are now done on the server.
   state.missing = state.missing.filter((step) => step !== "details" && step !== "hours");
-  await page.getByTestId("back").click();
+  await page.locator('[data-testid="back"]:not([aria-hidden="true"] *)').click();
   await expect(page).toHaveURL(/\/setup/);
   await expect(page.getByTestId("setup-progress")).toHaveText("2 de 5 etapas obrigatórias");
   await expect(page.getByTestId("setup-step-details-done")).toBeVisible();
