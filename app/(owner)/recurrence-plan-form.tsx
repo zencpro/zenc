@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { RadioBlock } from "../../src/components/domain/RadioBlock";
@@ -15,7 +16,6 @@ import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { IntegerInput, MoneyInput } from "../../src/components/ui/MaskedInputs";
-import { Screen } from "../../src/components/ui/Screen";
 import { listRecurrencePlans, saveRecurrencePlan } from "../../src/features/recurrence/plans-api";
 import { recurrencePriceText } from "../../src/features/recurrence/price-text";
 import { CategorySections } from "../../src/features/services/CategorySections";
@@ -92,11 +92,11 @@ export default function RecurrencePlanFormScreen() {
   const loading = shop.isLoading || catalog.isLoading || plans.isLoading;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.plans.editTitle") : t("owner.plans.newTitle")} />
+            <ScreenHeader title={id ? t("owner.plans.editTitle") : t("owner.plans.newTitle")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {id && plans.data && !plan ? <EmptyState title={t("owner.plans.notFound")} /> : null}
 
@@ -149,6 +149,6 @@ export default function RecurrencePlanFormScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

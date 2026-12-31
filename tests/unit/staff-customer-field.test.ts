@@ -12,7 +12,7 @@ const mockReplace = jest.fn();
 const mockSetParams = jest.fn();
 let mockParams: Record<string, string> = {};
 
-jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: mockReplace, setParams: mockSetParams }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useGlobalSearchParams: () => mockParams, useLocalSearchParams: () => mockParams, usePathname: () => "/customer-form", useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: mockReplace, setParams: mockSetParams }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);

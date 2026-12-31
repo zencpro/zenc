@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -11,7 +12,6 @@ import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { FabAdd } from "../../src/components/ui/FabAdd";
-import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { listCustomerPackages, listPackages } from "../../src/features/packages/api";
 import { PackageCard } from "../../src/features/packages/PackageCard";
@@ -52,11 +52,11 @@ export default function PackagesScreen() {
   const loadError = shop.error ?? current.error;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.title")} />
+            <ScreenHeader title={t("owner.packages.title")} />
             <View className="flex-row gap-2">
               <Button label={t("owner.packages.tabCatalogue")} onPress={() => setTab("catalogue")} size="sm" testID="packages-tab-catalogue" variant={tab === "catalogue" ? "dark" : "outline"} />
               <Button label={t("owner.packages.tabSold")} onPress={() => setTab("sold")} size="sm" testID="packages-tab-sold" variant={tab === "sold" ? "dark" : "outline"} />
@@ -79,6 +79,6 @@ export default function PackagesScreen() {
         </View>
       </RefreshableScrollView>
       <FabAdd label={tab === "catalogue" ? t("owner.packages.add") : t("owner.packages.sell")} onPress={() => router.push(tab === "catalogue" ? "/package-form" : "/package-sell")} testID={tab === "catalogue" ? "packages-add" : "packages-sell"} />
-    </Screen>
+    </BandScreen>
   );
 }

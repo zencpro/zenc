@@ -16,6 +16,8 @@ jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack 
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "s1" }, status: "ready" }) }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]),
+  useGlobalSearchParams: () => ({}),
+  usePathname: () => "/invite",
   useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({ profile: mockProfile, refreshProfile: mockRefreshProfile, session: mockSession, supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }),

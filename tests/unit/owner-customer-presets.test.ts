@@ -40,7 +40,9 @@ jest.mock("expo-router", () => {
         };
       }, [effect]);
     },
+    useGlobalSearchParams: () => mockParams,
     useLocalSearchParams: () => mockParams,
+    usePathname: () => "/",
     useRouter: () => ({ back: mockBack, navigate: mockNavigate, push: mockPush, replace: mockReplace }),
   };
 });

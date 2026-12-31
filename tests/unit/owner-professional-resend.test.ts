@@ -9,8 +9,10 @@ import i18n from "../../src/i18n";
 import { DomainError } from "../../src/lib/errors/domain-errors";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: "p1" }), useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }) }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("expo-router", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createBandRouterMock({ params: { id: "p1" } }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: {} }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock);
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/setup/from-setup", () => ({ useFromSetup: () => ({ returnToSetup: jest.fn() }) }));
 jest.mock("../../src/features/professionals/api", () => ({ inviteProfessional: jest.fn(), setProfessionalActive: jest.fn(), updateProfessional: jest.fn() }));

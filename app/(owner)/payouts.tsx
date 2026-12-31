@@ -3,12 +3,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../src/components/domain/Toast";
-import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { deleteProfessionalPayout, getPayoutOverview, listProfessionalPayouts, recordProfessionalPayout } from "../../src/features/payouts/api";
 import { PayoutCard } from "../../src/features/payouts/owner/PayoutCard";
@@ -61,11 +61,11 @@ export default function OwnerPayoutsScreen() {
   });
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("payouts.title")} />
+            <ScreenHeader title={t("payouts.title")} />
             {overview.isLoading ? <SkeletonBlock height={120} width={320} /> : null}
             {overview.error ? <ErrorRetry message={errorMessage(overview.error, t, t("loadFailed.payouts"))} onRetry={() => void overview.refetch()} testID="payouts-retry" /> : null}
             {!overview.error && overview.data?.length === 0 ? <EmptyState title={t("payouts.empty")} /> : null}
@@ -78,6 +78,6 @@ export default function OwnerPayoutsScreen() {
           </View>
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

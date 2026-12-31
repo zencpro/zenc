@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
@@ -13,7 +14,6 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { Input } from "../../src/components/ui/Input";
-import { Screen } from "../../src/components/ui/Screen";
 import {
   createServiceCategory,
   deleteServiceCategory,
@@ -96,11 +96,11 @@ function Categories() {
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.categories.title")} />
+            <ScreenHeader title={t("owner.categories.title")} />
             {shop.isLoading || categories.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? <ErrorRetry message={errorMessage(loadError, t, t("owner.services.loadError"))} testID="service-categories-retry" /> : null}
             {shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
@@ -185,6 +185,6 @@ function Categories() {
         title={t("owner.categories.deleteTitle", { name: removing?.name ?? "" })}
         visible={Boolean(removing)}
       />
-    </Screen>
+    </BandScreen>
   );
 }

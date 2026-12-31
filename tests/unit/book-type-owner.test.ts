@@ -9,8 +9,18 @@ const mockBack = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: (...args: unknown[]) => mockPush(...args) }) }));
+jest.mock("expo-router", () => {
+  const base = (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createBandRouterMock();
+
+  return {
+    ...base,
+    useRouter: () => ({ ...(base.useRouter as () => Record<string, unknown>)(), push: (...args: unknown[]) => mockPush(...args) }),
+  };
+});
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock() }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock);
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 
 describe("the owner's type step", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));

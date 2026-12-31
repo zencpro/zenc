@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
@@ -16,7 +17,6 @@ import { Card } from "../../src/components/ui/Card";
 import { Toggle } from "../../src/components/ui/Toggle";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { IntegerInput, MoneyInput } from "../../src/components/ui/MaskedInputs";
-import { Screen } from "../../src/components/ui/Screen";
 import { createService, setServiceActive, setServiceStandard, updateService } from "../../src/features/services/api";
 import { setServiceCategories } from "../../src/features/services/categories";
 import { CategoryPicker } from "../../src/features/services/CategoryPicker";
@@ -119,11 +119,11 @@ export default function OwnerServiceFormScreen() {
   const saveLabel = id ? t("owner.services.save") : t("owner.services.add");
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.services.editTitle") : t("owner.services.newTitle")} />
+            <ScreenHeader title={id ? t("owner.services.editTitle") : t("owner.services.newTitle")} />
             <Toast message={feedback?.message ?? ""} onDismiss={() => setFeedback(null)} testID="service-toast" variant={feedback?.variant ?? "info"} visible={feedback !== null} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {catalog.error ? <ErrorRetry message={errorMessage(catalog.error, t, t("owner.services.loadError"))} testID="service-form-retry" /> : null}
@@ -167,6 +167,6 @@ export default function OwnerServiceFormScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

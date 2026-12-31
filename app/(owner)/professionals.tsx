@@ -6,6 +6,7 @@ import { Text, View } from "react-native";
 
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { Avatar } from "../../src/components/domain/Avatar";
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
@@ -14,7 +15,6 @@ import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { FabAdd } from "../../src/components/ui/FabAdd";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
-import { Screen } from "../../src/components/ui/Screen";
 import { setProfessionalActive } from "../../src/features/professionals/api";
 import { PartnersSection } from "../../src/features/team/PartnersSection";
 import { PendingInvites } from "../../src/features/team/PendingInvites";
@@ -83,11 +83,11 @@ export default function OwnerProfessionalsScreen() {
   );
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <RefreshableScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }} onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.professionals.title")} />
+            <ScreenHeader title={t("owner.professionals.title")} />
             <PartnersSection />
             <PendingInvites />
             <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("owner.professionals.listTitle")}</Text>
@@ -107,6 +107,6 @@ export default function OwnerProfessionalsScreen() {
         </View>
       </RefreshableScrollView>
       <FabAdd label={t("owner.professionals.add")} onPress={() => router.push("/professional-new")} />
-    </Screen>
+    </BandScreen>
   );
 }

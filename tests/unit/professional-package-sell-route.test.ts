@@ -15,7 +15,9 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({
   useFocusEffect: jest.fn(),
+  useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
+  usePathname: () => "/professional-package-sell",
   useRouter: () => ({ navigate: (...args: unknown[]) => mockNavigate(...args), replace: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));

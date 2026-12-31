@@ -30,7 +30,7 @@ jest.mock("expo-router", () => {
 
   Stack.Screen = () => null;
 
-  return { Stack, useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ dismissAll: jest.fn(), navigate: jest.fn(), push: mockPush, replace: jest.fn() }), useSegments: () => [] };
+  return { Stack, useFocusEffect: () => undefined, useGlobalSearchParams: () => mockParams, useLocalSearchParams: () => mockParams, usePathname: () => "/me/packages", useRouter: () => ({ dismissAll: jest.fn(), navigate: jest.fn(), push: mockPush, replace: jest.fn() }), useSegments: () => [] };
 });
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn(), useHardwareBack: () => undefined }));
 jest.mock("../../src/lib/navigation/use-step-back", () => ({ useStepBack: () => undefined }));

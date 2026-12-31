@@ -11,7 +11,9 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 jest.mock("expo-router", () => ({
   // Planos listens for Android Back while focused.
   useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => ({}),
   useLocalSearchParams: () => ({}),
+  usePathname: () => "/home",
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), setParams: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));

@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
-import { Screen } from "../../src/components/ui/Screen";
 import { findCustomersByName, listOwnerCustomers, ownerFindOrCreateCustomer } from "../../src/features/customers/api";
 import { listPackages } from "../../src/features/packages/api";
 import { PackageSellFlow, type SellCustomer } from "../../src/features/packages/PackageSellFlow";
@@ -43,10 +43,10 @@ function OwnerPackageSellBody({ customerId }: { customerId?: string }) {
 
   if (customerId && !fixedCustomer) {
     return (
-      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      <BandScreen left="back" onBack={back}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.packages.sellTitles.package")} />
+            <ScreenHeader title={t("owner.packages.sellTitles.package")} />
             {shop.isLoading || customers.isLoading ? (
               <View testID="package-sell-loading">
                 <SkeletonBlock height={96} width={320} />
@@ -67,7 +67,7 @@ function OwnerPackageSellBody({ customerId }: { customerId?: string }) {
             ) : null}
           </View>
         </View>
-      </Screen>
+      </BandScreen>
     );
   }
 

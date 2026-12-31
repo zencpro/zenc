@@ -80,6 +80,7 @@ jest.mock("../../src/features/owner-reports/rent", () => ({
 jest.mock("../../src/features/reports/api", () => ({ getMyProfessionalReport: jest.fn() }));
 jest.mock("../../src/features/account/export-file", () => ({ saveExportFile: jest.fn() }));
 jest.mock("../../src/features/notifications/inbox-api", () => ({
+  countUnread: jest.fn().mockResolvedValue(0),
   deleteNotifications: jest.fn(),
   listNotifications: jest.fn(),
   markRead: jest.fn(),

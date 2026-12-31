@@ -9,10 +9,15 @@ const mockBack = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({
-  ...(jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createBandRouterMock({ router: { replace: mockReplace } }),
-  useLocalSearchParams: () => mockParams,
-}));
+jest.mock("expo-router", () => {
+  const base = (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createBandRouterMock();
+
+  return {
+    ...base,
+    useLocalSearchParams: () => mockParams,
+    useRouter: () => ({ ...(base.useRouter as () => Record<string, unknown>)(), replace: (...args: unknown[]) => mockReplace(...args) }),
+  };
+});
 let mockGeneration = 0;
 jest.mock("../../src/lib/navigation/use-fresh-on-focus", () => ({ useFreshOnFocus: () => ({ generation: mockGeneration, restart: jest.fn() }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));

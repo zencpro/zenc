@@ -228,7 +228,9 @@ describe("RescheduleFlow edges, keyboard scroll, and summary card", () => {
   ])("%s omits bottom edge on early return and loaded flow", async (_name, Screen, emptyParams, loadedParams) => {
     mockParams = emptyParams;
     const emptyView = await render(wrap(React.createElement(Screen)));
-    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["top", "left", "right"]);
+    expect(emptyView.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["left", "right"]);
+    expect(rootStyle(emptyView)).not.toHaveProperty("paddingTop");
     expect(rootStyle(emptyView)).not.toHaveProperty("paddingBottom");
 
     mockScreenEdges.length = 0;

@@ -8,6 +8,8 @@ const mockShop = { categories: [] as string[], coverPath: null as string | null,
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => ({}),
+  usePathname: () => "/manage",
   useRouter: () => ({ push: mockPush }),
 }));
 jest.mock("../../src/providers/AppProviders", () => ({

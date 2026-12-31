@@ -8,6 +8,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { Avatar } from "../../src/components/domain/Avatar";
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -16,7 +17,6 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { Input } from "../../src/components/ui/Input";
-import { Screen } from "../../src/components/ui/Screen";
 import { inviteProfessional, setProfessionalActive, updateProfessional } from "../../src/features/professionals/api";
 import { ProfessionalServicesEditor } from "../../src/features/professionals/owner/ProfessionalServicesEditor";
 import { CompensationEditor } from "../../src/features/professionals/owner/CompensationEditor";
@@ -94,11 +94,11 @@ export default function OwnerProfessionalProfileScreen() {
   const status = !professional?.userId ? "owner.professionals.statusNone" : signedIn ? "owner.professionals.statusActive" : "owner.professionals.statusInvited";
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled" onContentSizeChange={(_, height) => setPageHeight(height)} ref={scrollRef}>
         <View className="items-center p-5" onStartShouldSetResponderCapture={() => { touched.current = id; return false; }}>
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.professionals.profileTitle")} />
+            <ScreenHeader title={t("owner.professionals.profileTitle")} />
             {professionals.isLoading ? <SkeletonBlock height={96} width={320} /> : null}
             {professionals.error ? <ErrorRetry message={errorMessage(professionals.error, t, t("owner.professionals.loadError"))} testID="professional-profile-retry" /> : null}
             {professionals.data && !professional ? <EmptyState title={t("owner.professionals.notFound")} /> : null}
@@ -167,6 +167,6 @@ export default function OwnerProfessionalProfileScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }
