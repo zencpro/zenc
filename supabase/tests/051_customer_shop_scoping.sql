@@ -51,8 +51,8 @@ values
   ('fb000000-0000-0000-0000-000000000003', 'payout_paid', '{}', 't51-pro'),
   ('fb000000-0000-0000-0000-000000000002', 'recurrence_accepted', '{}', 't51-customer');
 
-select is((select shop_id from public.notifications where event_key = 't51-owner'), 'fb100000-0000-0000-0000-000000000001'::uuid, 'an owner notification gets their shop');
-select is((select shop_id from public.notifications where event_key = 't51-pro'), 'fb100000-0000-0000-0000-000000000001'::uuid, 'a professional notification gets their shop');
+select is((select shop_id from public.notifications where event_key = 't51-owner'), null::uuid, 'an owner notification with no shop stays unscoped');
+select is((select shop_id from public.notifications where event_key = 't51-pro'), null::uuid, 'a professional notification with no shop stays unscoped');
 select is((select shop_id from public.notifications where event_key = 't51-customer'), null::uuid, 'a customer notification with no appointment stays unscoped');
 
 -- list_my_recurrence_requests filter: one request in shop A is listed for A (and unfiltered), never for B

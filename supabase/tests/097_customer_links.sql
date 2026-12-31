@@ -154,5 +154,20 @@ select is(pg_temp.run('select * from public.customer_links'), '42501', 'nobody r
 select is(pg_temp.run(format('select pg_temp.book(1, %L, 11)', pg_temp.id(3, 27))), 'P0008', 'a stranger books nothing');
 select is((pg_temp.rec(pg_temp.id(3, 27))).user_id, null, 'and joins nothing');
 
+-- A confirmed staff account from Shop B is linked by link_for_staff in Shop A (by email and by phone).
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.signup(29, '81911110029');
+update public.profiles set role = 'professional' where user_id = pg_temp.u(29);
+insert into public.professionals (id, shop_id, user_id, name) values (pg_temp.id(2, 29), pg_temp.id(1, 2), pg_temp.u(29), 'Pro B');
+select pg_temp.walkin(1, 28, null, 't97-2@example.com'), pg_temp.walkin(1, 29, '81911110029');
+select pg_temp.as_user(pg_temp.u(1));
+select pg_temp.book(1, pg_temp.id(3, 28), 12), pg_temp.book(1, pg_temp.id(3, 29), 13);
+select is((pg_temp.rec(pg_temp.id(3, 28))).user_id, pg_temp.u(2), 'staff booking links a Shop B owner by confirmed email');
+select is(pg_temp.links(pg_temp.id(3, 28)), 'email', 'as an email link');
+select is((pg_temp.rec(pg_temp.id(3, 29))).user_id, pg_temp.u(29), 'staff booking links a Shop B professional by phone');
+select is(pg_temp.links(pg_temp.id(3, 29)), 'phone', 'as a phone link');
+reset role;
+
 select * from finish();
 rollback;

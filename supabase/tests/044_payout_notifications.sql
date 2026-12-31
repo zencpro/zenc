@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(17);
 
 create function pg_temp.today() returns date language sql as $$ select (now() at time zone 'America/Sao_Paulo')::date $$;
 create function pg_temp.at_local(h integer, m integer) returns timestamptz language sql as $$
@@ -58,6 +58,9 @@ select is(
   (select count(*)::int from public.notification_outbox where event_type = 'payout.due' and recipient_user_id = 'b1000000-0000-0000-0000-000000000001'),
   1, 'and queues the push'
 );
+select is((select shop_id from public.notifications where kind = 'payout_due' and user_id = 'b1000000-0000-0000-0000-000000000001'), 'b1100000-0000-0000-0000-000000000001'::uuid, 'payout_due carries shop_id');
+select is((select audience from public.notifications where kind = 'payout_due' and user_id = 'b1000000-0000-0000-0000-000000000001'), 'work', 'payout_due has work audience');
+select is((select payload ->> 'shop_id' from public.notification_outbox where event_type = 'payout.due' and recipient_user_id = 'b1000000-0000-0000-0000-000000000001'), 'b1100000-0000-0000-0000-000000000001', 'payout.due push payload carries shop_id');
 select is(public.enqueue_payout_due_notifications(pg_temp.at_local(9, 30)), 0, 'running again the same day creates nothing');
 
 select is((select count(*)::int from public.payout_due_professionals('b1100000-0000-0000-0000-000000000001', pg_temp.today())), 1, 'A is due before being paid');
@@ -78,6 +81,9 @@ select is(
   (select count(*)::int from public.notification_outbox where event_type = 'payout.paid' and recipient_user_id = 'b1000000-0000-0000-0000-000000000002'),
   1, 'with a push'
 );
+select is((select shop_id from public.notifications where kind = 'payout_paid' and user_id = 'b1000000-0000-0000-0000-000000000002'), 'b1100000-0000-0000-0000-000000000001'::uuid, 'payout_paid carries shop_id');
+select is((select audience from public.notifications where kind = 'payout_paid' and user_id = 'b1000000-0000-0000-0000-000000000002'), 'work', 'payout_paid has work audience');
+select is((select payload ->> 'shop_id' from public.notification_outbox where event_type = 'payout.paid' and recipient_user_id = 'b1000000-0000-0000-0000-000000000002'), 'b1100000-0000-0000-0000-000000000001', 'payout.paid push payload carries shop_id');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000001', true);

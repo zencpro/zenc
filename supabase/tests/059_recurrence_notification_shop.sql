@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(24);
 
 -- Two shops, each with its own owner (one owner per shop). A user can be a professional in ONE shop only (professionals_user_id_key),
 -- so the professional works in shop A; one person IS a customer in BOTH shops (that is the case that is broken today).
@@ -51,6 +51,8 @@ select is((select shop_id from public.notifications where user_id = 'f9000000-00
   'the professional gets the request notice in the shop of the request (a guard: the guess is right today because a professional has one shop)');
 select is((select shop_id from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000001' and kind = 'recurrence_requested'), 'f9100000-0000-0000-0000-000000000001'::uuid,
   'the owner gets the request notice in the shop of the request');
+select is((select count(*)::int from public.notifications where kind = 'recurrence_requested' and audience = 'work'), 2,
+  'recurrence_requested notices have work audience');
 
 select is((select payload ->> 'shop_id' from public.notification_outbox where recipient_user_id = 'f9000000-0000-0000-0000-000000000003' and event_type = 'recurrence.requested'), 'f9100000-0000-0000-0000-000000000001',
   'the push of a recurrence event carries the shop (so it goes to that shop''s own address)');
@@ -65,6 +67,8 @@ insert into t59_ids select 'series', id from public.recurrence_series where cust
 
 select is((select shop_id from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000004' and kind = 'recurrence_accepted'), 'f9100000-0000-0000-0000-000000000001'::uuid,
   'the customer''s "accepted" notice carries the shop of the request');
+select is((select audience from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000004' and kind = 'recurrence_accepted'), 'personal',
+  'recurrence_accepted has personal audience');
 
 -- as the customer: shop A's inbox shows it, shop B's does not (the app lists shop_id = X or null)
 set local role authenticated;
@@ -82,6 +86,8 @@ select is((select shop_id from public.notifications where user_id = 'f9000000-00
   'the professional gets the cancellation request in the right shop');
 select is((select shop_id from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000001' and kind = 'recurrence_cancel_requested'), 'f9100000-0000-0000-0000-000000000001'::uuid,
   'the owner gets the cancellation request in the right shop');
+select is((select count(*)::int from public.notifications where kind = 'recurrence_cancel_requested' and audience = 'work'), 2,
+  'recurrence_cancel_requested notices have work audience');
 
 set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
@@ -90,6 +96,8 @@ select public.decide_series_cancellation((select id from t59_ids where name = 's
 reset role;
 select is((select shop_id from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000004' and kind = 'recurrence_cancel_declined'), 'f9100000-0000-0000-0000-000000000001'::uuid,
   'the customer''s "declined" notice carries the shop');
+select is((select audience from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000004' and kind = 'recurrence_cancel_declined'), 'personal',
+  'recurrence_cancel_declined has personal audience');
 
 -- cancel again and accept (the series ends), then the owner creates a new series by hand for the customer
 set local role authenticated;
@@ -101,6 +109,8 @@ select public.decide_series_cancellation((select id from t59_ids where name = 's
 reset role;
 select is((select shop_id from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000004' and kind = 'recurrence_cancel_accepted'), 'f9100000-0000-0000-0000-000000000001'::uuid,
   'the customer''s "cancellation accepted" notice carries the shop');
+select is((select audience from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000004' and kind = 'recurrence_cancel_accepted'), 'personal',
+  'recurrence_cancel_accepted has personal audience');
 
 set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
@@ -109,14 +119,17 @@ select count(*) from public.create_recurrence_for_customer('f9200000-0000-0000-0
 reset role;
 select is((select shop_id from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000004' and event_key like 'recman:%'), 'f9100000-0000-0000-0000-000000000001'::uuid,
   'a series created by hand notifies the customer in the right shop');
+select is((select audience from public.notifications where user_id = 'f9000000-0000-0000-0000-000000000004' and event_key like 'recman:%'), 'personal',
+  'manual series notice has personal audience');
 
 -- nothing recurrence-related is left without a shop, anywhere
 select is((select count(*)::int from public.notifications where kind like 'recurrence\_%' and shop_id is null), 0, 'no recurrence notification is unscoped');
 
 -- the function itself: only the new signature, and not callable by clients
-select has_function('public', 'add_inbox_event', array['uuid', 'uuid', 'text', 'jsonb', 'text', 'text'], 'add_inbox_event has the shop parameter');
-select hasnt_function('public', 'add_inbox_event', array['uuid', 'text', 'jsonb', 'text', 'text'], 'the old add_inbox_event signature is gone');
-select is(has_function_privilege('authenticated', 'public.add_inbox_event(uuid, uuid, text, jsonb, text, text)', 'execute'), false, 'clients cannot call add_inbox_event');
+select has_function('public', 'add_inbox_event', array['uuid', 'uuid', 'text', 'jsonb', 'text', 'text', 'text'], 'add_inbox_event has the audience parameter');
+select hasnt_function('public', 'add_inbox_event', array['uuid', 'uuid', 'text', 'jsonb', 'text', 'text'], 'the old 6-arg add_inbox_event signature is gone');
+select is(has_function_privilege('authenticated', 'public.add_inbox_event(uuid, uuid, text, jsonb, text, text, text)', 'execute'), false, 'clients cannot call add_inbox_event');
+select is(has_function_privilege('anon', 'public.add_inbox_event(uuid, uuid, text, jsonb, text, text, text)', 'execute'), false, 'anon cannot call add_inbox_event');
 
 select * from finish();
 rollback;
