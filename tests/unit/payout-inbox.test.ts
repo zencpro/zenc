@@ -20,9 +20,14 @@ describe("payout notifications in the inbox", () => {
       ],
       error: null,
     }) });
-    const supabase = { from: () => ({ select: () => ({ or: () => ({ order }) }) }) };
+    const or = jest.fn().mockReturnValue({ order });
+    const eq = jest.fn().mockReturnValue({ or, order });
+    const supabase = { from: () => ({ select: () => ({ eq }) }) };
 
-    const items = await listNotifications(supabase as never, "s1");
+    const items = await listNotifications(supabase as never, "s1", 50, "work");
+
+    expect(eq).toHaveBeenCalledWith("audience", "work");
+    expect(or).toHaveBeenCalledWith("shop_id.eq.s1,shop_id.is.null");
 
     expect(items[0].params).toMatchObject({ professionalNames: "Ana, Caio +2" });
     expect(items[1].params).toMatchObject({ amountCents: 7000, paidOn: "2026-10-27" });

@@ -89,6 +89,7 @@ describe("useUnreadCount", () => {
     });
     expect(first.result.current.data).toBe(2);
     expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledWith("count_unread_notifications", { p_audience: "personal", p_shop_id: null });
 
     await act(async () => {
       await jest.advanceTimersByTimeAsync(5_000);

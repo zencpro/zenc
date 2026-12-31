@@ -32,7 +32,8 @@ export default function OwnerCustomersScreen() {
   const pull = useRefreshAll();
   const router = useRouter();
   const back = useBack();
-  const { supabase } = useSupabaseSession();
+  const { session, supabase } = useSupabaseSession();
+  const userId = session?.user.id ?? null;
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
   const { saved } = useLocalSearchParams<{ saved?: string }>();
@@ -53,13 +54,17 @@ export default function OwnerCustomersScreen() {
 
   const loading = shop.isLoading || customers.isLoading;
   const loadError = shop.error ?? customers.error;
+  const visible = useMemo(
+    () => (customers.data ?? []).filter((customer: Customer) => !userId || customer.userId !== userId),
+    [customers.data, userId],
+  );
   const shown = useMemo(
-    () => (customers.data ?? []).filter((customer: Customer) => matchesCustomerQuery(customer, search)),
-    [customers.data, search],
+    () => visible.filter((customer: Customer) => matchesCustomerQuery(customer, search)),
+    [visible, search],
   );
   const ready = !loading && !loadError && shop.data !== null && customers.data !== undefined;
-  const isEmpty = ready && customers.data.length === 0;
-  const noMatch = ready && customers.data.length > 0 && search.trim() !== "" && shown.length === 0;
+  const isEmpty = ready && visible.length === 0;
+  const noMatch = ready && visible.length > 0 && search.trim() !== "" && shown.length === 0;
 
   const badge = (customer: Customer) => {
     if (customer.anonymizedAt) return ` ${t("customers.removed")}`;

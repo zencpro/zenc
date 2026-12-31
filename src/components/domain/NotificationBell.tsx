@@ -3,7 +3,7 @@ import { Bell } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
-import { notificationsPath } from "../../features/notifications/inbox-route";
+import { notificationsPath, routeAudience } from "../../features/notifications/inbox-route";
 import { useUnreadCount } from "../../features/notifications/use-unread";
 import { DEFAULT_COLORS } from "../../lib/design/colors";
 import { useColors } from "../../lib/design/theme/ThemeProvider";
@@ -24,7 +24,8 @@ export function NotificationBell({ maxFontSizeMultiplier, tone = "light" }: Noti
   if (!profile) return null;
 
   const openNotifications = () => {
-    const target = notificationsPath(profile.role ?? "customer");
+    const audience = routeAudience(pathname);
+    const target = audience === "work" ? notificationsPath(profile.role === "professional" ? "professional" : "owner") : "/notifications";
     const origin = safeInternalHref(currentHref(pathname, params), NOTIFICATION_PATHS);
     const href = origin ? `${target}?from=${encodeURIComponent(origin)}` : target;
 

@@ -144,6 +144,15 @@ describe("owner customers list", () => {
     expect(noMatch.queryByTestId("customers-empty")).toBeNull();
   });
 
+  it("excludes the signed-in owner's own record from the list", async () => {
+    const ownRecord: Customer = { ...activeCustomer, fullName: "Owner Self", id: "c-self", userId: "u1" };
+    jest.mocked(listOwnerCustomers).mockResolvedValue([ownRecord, activeCustomer]);
+    const view = await renderList();
+
+    await waitFor(() => expect(view.getByTestId("owner-customer-c1")).toBeTruthy());
+    expect(view.queryByTestId("owner-customer-c-self")).toBeNull();
+  });
+
   it("shows ErrorRetry on load error and retries the failed query", async () => {
     jest.mocked(listOwnerCustomers).mockRejectedValueOnce(new Error("network"));
     const view = await renderList();

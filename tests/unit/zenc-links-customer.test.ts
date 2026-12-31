@@ -128,7 +128,7 @@ describe("records found at sign-in", () => {
     await waitFor(() => expect(view.getByText("Encontramos agendamentos para você")).toBeTruthy());
     await act(async () => { await fireEvent.press(view.getByTestId("confirm-dialog-confirm")); });
     expect(mockPush).toHaveBeenCalledWith("/appointments");
-    await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("mark_notifications_read", { p_shop_id: null, target_ids: ["n1"] }));
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("mark_notifications_read", { p_audience: "personal", p_shop_id: null, target_ids: ["n1"] }));
   });
 
   it("says nothing once read", async () => {
@@ -142,7 +142,7 @@ describe("records found at sign-in", () => {
   it("keeps the account that booked next to the record's name in the staff inbox", async () => {
     mockRows = [{ appointment_id: "a1", created_at: "2099-01-01T00:00:00Z", id: "n2", kind: "appointment_booked", params: { booked_by_account: "Marina A.", customer_name: "Maria" }, read_at: null, shops: null }];
 
-    expect((await listNotifications(mockSupabase as never, "shop1"))[0].params).toMatchObject({ bookedByAccount: "Marina A.", customerName: "Maria" });
+    expect((await listNotifications(mockSupabase as never, "shop1", 50, "work"))[0].params).toMatchObject({ bookedByAccount: "Marina A.", customerName: "Maria" });
     expect(i18n.t("links.nameWithAccount", { account: "Marina A.", name: "Maria" })).toBe("Maria (agendado pela conta Marina A.)");
   });
 
