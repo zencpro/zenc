@@ -7,7 +7,7 @@ import React from "react";
 import CustomerAccountScreen from "../../app/(customer)/me/account";
 import OwnerAccountScreen from "../../app/(owner)/owner-profile/account";
 import ProfessionalAccountScreen from "../../app/(professional)/my-profile/account";
-import { changeEmail, updateMyProfile, updateMyStaffProfile, uploadMyAvatar } from "../../src/features/account/api";
+import { changeEmail, updateMyProfile, uploadMyAvatar } from "../../src/features/account/api";
 import { AccountDetailsScreen } from "../../src/features/account/AccountDetailsScreen";
 import type { AccountDetailsProps, AccountDraft } from "../../src/features/account/AccountDetailsScreen";
 import { listMyCustomers } from "../../src/features/customers/api";
@@ -37,7 +37,6 @@ jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: ()
 jest.mock("../../src/features/account/api", () => ({
   changeEmail: jest.fn(),
   updateMyProfile: jest.fn(),
-  updateMyStaffProfile: jest.fn(),
   uploadMyAvatar: jest.fn(),
 }));
 jest.mock("../../src/features/professionals/api", () => ({
@@ -129,7 +128,6 @@ describe("AccountDetailsScreen and role account adapters", () => {
       shopId: "shop1",
     });
     jest.mocked(listMyCustomers).mockResolvedValue([]);
-    jest.mocked(updateMyStaffProfile).mockResolvedValue(undefined);
     jest.mocked(updateMyProfessionalProfile).mockResolvedValue(undefined);
     jest.mocked(updateMyProfile).mockResolvedValue(undefined);
     jest.mocked(uploadMyAvatar).mockResolvedValue("u1/avatar-1.jpg");
@@ -312,7 +310,6 @@ describe("AccountDetailsScreen and role account adapters", () => {
     await fireEvent.press(view.getByTestId("owner-save"));
 
     await waitFor(() => expect(updateMyProfile).toHaveBeenCalledWith(mockSupabase, { fullName: "Olivia Owner", nickname: "Liv", phone: "11977776666" }));
-    expect(updateMyStaffProfile).not.toHaveBeenCalled();
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-profile"] }));
     expect(invalidateSpy).toHaveBeenCalledTimes(1);
   });

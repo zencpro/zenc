@@ -30,7 +30,7 @@ export default function ProfessionalAccountScreen() {
       }}
       onRetry={() => {
         if (profile.error) void profile.refetch();
-        if (professional.error) void profile.refetch();
+        if (professional.error) void professional.refetch();
       }}
       onSave={async (draft) => {
         if (!profile.data || !professional.data) return;

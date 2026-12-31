@@ -634,14 +634,14 @@ test.describe("dual-role panel lifecycle and notifications", () => {
     });
 
     await page.goto(`${OWN_SHOP_URL}agenda`);
-    await openOwnerCard(page);
+    await openOwnerCard(page, "appt-panel");
     await page.getByTestId("owner-cancel-appt-panel").click();
     await page.getByTestId("confirm-dialog-confirm").click();
     await expect.poll(() => cancelPayload).toEqual({ appointment_id: "appt-panel" });
     expect("p_as_customer" in cancelPayload!).toBe(false);
 
     await page.goto(`${OWN_SHOP_URL}agenda`);
-    await openOwnerCard(page);
+    await openOwnerCard(page, "appt-panel");
     await page.getByTestId("owner-move-appt-panel").click();
     await active(page, "move-continue").click();
     await active(page, "time-slot-15:00").click();
@@ -923,6 +923,8 @@ test.describe("dual-role offline, setup, and no-flash", () => {
       const path = url.pathname;
 
       if (path.endsWith("/shops") && (url.searchParams.get("slug") ?? "").startsWith("eq.")) return await json(route, [OWN_SHOP]);
+      // Every agreement accepted, the business one too (the others of this group leave it out on purpose).
+      if (path.endsWith("/consents")) return await json(route, Object.entries(LEGAL_VERSIONS).map(([kind, version]) => ({ kind, version })));
       if (path.endsWith("/rpc/get_my_work_place")) {
         requested = true;
         await gate;

@@ -20,19 +20,21 @@ export async function getMyWorkPlace(supabase: Pick<SupabaseClient, "rpc">): Pro
   return row ? { professionalId: row.professional_id, role: row.role, shopId: row.shop_id, shopName: row.shop_name, slug: row.slug } : null;
 }
 
-// No retries: a failed lookup must not hold anybody behind a spinner; `toWorkPlaceState` tells it from "works nowhere".
+// No retries, and a screen that opens does not ask again after a failure (coming back to the app or to the internet does): a failed lookup
+// must not hold anybody behind a spinner. `toWorkPlaceState` tells it from "works nowhere".
 export function useMyWorkPlace() {
   const { profile, supabase } = useSupabaseSession();
   const staff = profile?.role === "owner" || profile?.role === "professional";
 
-  return useQuery({ enabled: staff, queryFn: () => getMyWorkPlace(supabase), queryKey: ["my-work-place", profile?.userId], retry: false, staleTime: 5 * 60_000 });
+  return useQuery({ enabled: staff, queryFn: () => getMyWorkPlace(supabase), queryKey: ["my-work-place", profile?.userId], retry: false, retryOnMount: false, staleTime: 5 * 60_000 });
 }
 
-export function toWorkPlaceState(staff: boolean, query: { data?: MyWorkPlace | null; isError: boolean }): WorkPlaceState {
+export function toWorkPlaceState(staff: boolean, query: { data?: MyWorkPlace | null; errorUpdateCount?: number; isError: boolean }): WorkPlaceState {
   if (!staff) return "none";
   if (query.data !== undefined) return query.data ? "ready" : "none";
 
-  return query.isError ? "error" : "loading";
+  // Asked again after a failure it is "pending" once more, but the person is already in: still "error".
+  return query.isError || (query.errorUpdateCount ?? 0) > 0 ? "error" : "loading";
 }
 
 export const getMyShop = getMyWorkPlace;

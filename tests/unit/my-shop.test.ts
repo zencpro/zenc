@@ -27,4 +27,9 @@ describe("toWorkPlaceState", () => {
     expect(toWorkPlaceState(true, { isError: true })).toBe("error");
     expect(toWorkPlaceState(true, { data: place, isError: true })).toBe("ready");
   });
+
+  it("a lookup that failed once stays failed while it is asked again: nobody goes back to the spinner", () => {
+    expect(toWorkPlaceState(true, { errorUpdateCount: 1, isError: false })).toBe("error");
+    expect(toWorkPlaceState(true, { data: place, errorUpdateCount: 1, isError: false })).toBe("ready");
+  });
 });
