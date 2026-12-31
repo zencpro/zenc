@@ -103,21 +103,23 @@ test("the owner account tab is a profile hub with the same sections as the other
   await expect(page).toHaveURL(/\/language/);
 });
 
-test("My data edits name and nickname with the save button at the end of the page", async ({ page }) => {
+test("My details edits name and nickname with Save right below the fields", async ({ page }) => {
   const calls: Record<string, unknown> = {};
 
   await signInAsOwner(page);
   await mockOwnerRest(page, { calls, linked: false });
 
   await page.goto("/owner-profile/account");
+  await expect(page.getByRole("heading", { name: "My details" })).toBeVisible();
   await expect(page.getByTestId("owner-full-name")).toHaveValue("Olivia Owner");
   await expect(page.getByTestId("owner-nickname")).toHaveValue("Liv");
   await page.getByTestId("owner-full-name").fill("Olivia O. Owner");
   await page.getByTestId("account-change-email").click();
 
+  await expect(page.getByTestId("owner-save")).toHaveText("Save");
   const save = await page.getByTestId("owner-save").boundingBox();
   const sendLink = await page.getByTestId("account-send-link").boundingBox();
-  expect(save && sendLink && save.y > sendLink.y).toBe(true);
+  expect(save && sendLink && save.y < sendLink.y).toBe(true);
 
   await page.getByTestId("owner-save").click();
   await expect.poll(() => calls.profile).toEqual({ p_full_name: "Olivia O. Owner", p_nickname: "Liv" });

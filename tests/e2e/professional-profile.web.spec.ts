@@ -154,7 +154,7 @@ test("back from a profile sub-screen returns to the profile hub, also after a co
   await expect(page).toHaveURL(/\/my-profile$/);
 });
 
-test("the save profile button is the last control of My details", async ({ page }) => {
+test("the Save button sits below the fields and above the email card in My details", async ({ page }) => {
   await signIn(page, professionalUserId);
   await mockProfessionalRest(page);
 
@@ -162,10 +162,11 @@ test("the save profile button is the last control of My details", async ({ page 
   await page.getByTestId("account-change-email").click();
   await expect(page.getByTestId("account-send-link")).toBeVisible();
 
+  await expect(page.getByTestId("professional-save")).toHaveText("Save");
   const save = await page.getByTestId("professional-save").boundingBox();
   const sendLink = await page.getByTestId("account-send-link").boundingBox();
 
-  expect(save && sendLink && save.y > sendLink.y).toBe(true);
+  expect(save && sendLink && save.y < sendLink.y).toBe(true);
 });
 
 test("the professional hub shows the install card", async ({ page }) => {
