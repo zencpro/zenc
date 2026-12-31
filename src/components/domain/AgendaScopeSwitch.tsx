@@ -4,7 +4,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { useOwnerAsProfessional } from "../../features/professionals/owner/use-owner-as-professional";
 
-// Loja | Minha agenda: only for an owner who also serves as a professional.
+// Equipe | Minha agenda: only for an owner who also serves as a professional.
 export function AgendaScopeSwitch({ scope }: { scope: "mine" | "store" }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -25,7 +25,7 @@ export function AgendaScopeSwitch({ scope }: { scope: "mine" | "store" }) {
   );
 
   return (
-    <View className="w-full flex-row gap-2" testID="agenda-scope">
+    <View className="w-full max-w-[420px] flex-row gap-2" testID="agenda-scope">
       {pill("store", t("owner.agenda.scopeStore"))}
       {pill("mine", t("owner.agenda.scopeMine"))}
     </View>
