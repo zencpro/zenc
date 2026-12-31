@@ -10,6 +10,17 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-31-dual-role-design.md` (Section 0 wins over Rulings D1–D8, which win over sections a–l). Live DB reference: `.review-tmp/functions.sql`, `.review-tmp/policies.txt`, `.review-tmp/triggers.txt`.
 
+## Orchestrator's rulings on this plan (they win over every task below)
+
+N1. **Everything a customer's screen lists is asked for the person, not left to the policies:** an owner may read every customer (and more) of the own business. Each query and function used by the screens of `(customer)`, the hub and the notices is checked one by one, with a test that signs in as the owner of that business: agenda, history, packages, plans, requests, records, recents. The plan found `listMyCustomers`; look for others.
+N2. The texts of Contract 12 are committed BEFORE the four parallel parts start, so that each part compiles and tests the real texts.
+N3. "Agendar para mim" stays visible during the setup; "Ver meu estabelecimento" does not.
+N4. The role on the card is written as the app writes it on Conta (`settings.tsx`), same style.
+N5. `isWorkPath` is not a list kept by hand in two places: a test reads the folders of `app/(owner)` and `app/(professional)` and fails when a route is missing.
+N6. Commands: `npx eslint app src tests` (never a path with parentheses).
+
+---
+
 ## Global Constraints
 
 - **Scope (0.13):** Web gets full dual-role navigation. Installed native app stays locked to its single configured business (`canLeaveBusiness()` is `Platform.OS === "web"`). No Google/WhatsApp/two-business-staff changes.
