@@ -4,12 +4,12 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../../components/domain/BandScreen";
 import { ErrorRetry } from "../../../components/domain/ErrorRetry";
 import { EmptyState } from "../../../components/domain/EmptyState";
 import { ScreenHeader } from "../../../components/domain/ScreenHeader";
 import { formatPriceBRL } from "../../../components/domain/ServiceCard";
 import { SkeletonBlock } from "../../../components/domain/SkeletonLoader";
-import { Screen } from "../../../components/ui/Screen";
 import { errorMessage } from "../../../i18n/errors";
 import { useBack } from "../../../lib/navigation/use-back";
 import { useSupabaseSession } from "../../../providers/AppProviders";
@@ -37,52 +37,44 @@ export function PackageRequestScreen() {
   const loading = catalogue.isLoading || choices.isLoading;
   const failure = catalogue.error ?? choices.error;
 
+  if (pkg && options.length > 0) {
+    return (
+      <PackageBookingSteps
+        before={failure ? <ErrorRetry message={errorMessage(failure, t, t("packages.customer.loadError"))} testID="package-request-retry" /> : undefined}
+        bottomInset
+        choices={options}
+        confirmLabel={t("packages.customer.request")}
+        errorFallback={t("packages.customer.requestError")}
+        onConfirm={async (booking) => {
+          await bookAsCustomer(() => requestPackage(supabase, { notes: booking.notes, packageId: pkg.id, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt }));
+          void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
+          void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
+          void queryClient.invalidateQueries({ queryKey: ["appointments"] });
+          router.replace({ params: { requested: "1" }, pathname: "/me/packages" } as never);
+        }}
+        onExit={back}
+        reviewNote={t("packages.customer.reviewNote")}
+        reviewTitle={t("packages.customer.reviewTitleRequest")}
+        signIn={false}
+        summary={[[t("packages.summaryPackage"), pkg.name], [t("packages.customer.total"), formatPriceBRL(pkg.priceCents)]]}
+        testIDPrefix="package-request"
+      />
+    );
+  }
+
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen bottomInset left="back" onBack={back} signIn={false}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            {loading ? (
-              <>
-                <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.request")} />
-                <SkeletonBlock height={96} width={320} />
-              </>
-            ) : null}
+            <ScreenHeader title={t("packages.customer.request")} />
+            {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {failure ? <ErrorRetry message={errorMessage(failure, t, t("packages.customer.loadError"))} testID="package-request-retry" /> : null}
-            {!loading && !failure && !pkg ? (
-              <>
-                <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.request")} />
-                <EmptyState title={t("errors.codes.PACKAGE_NOT_AVAILABLE")} />
-              </>
-            ) : null}
-            {pkg && options.length === 0 && !loading ? (
-              <>
-                <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("packages.customer.request")} />
-                <EmptyState title={t("packages.customer.noProfessionals")} />
-              </>
-            ) : null}
-            {pkg && options.length > 0 ? (
-              <PackageBookingSteps
-                choices={options}
-                confirmLabel={t("packages.customer.request")}
-                errorFallback={t("packages.customer.requestError")}
-                onConfirm={async (booking) => {
-                  await bookAsCustomer(() => requestPackage(supabase, { notes: booking.notes, packageId: pkg.id, professionalServiceId: booking.professionalServiceId, startsAt: booking.startsAt }));
-                  void queryClient.invalidateQueries({ queryKey: ["my-packages"] });
-                  void queryClient.invalidateQueries({ queryKey: ["available-slots"] });
-                  void queryClient.invalidateQueries({ queryKey: ["appointments"] });
-                  router.replace({ params: { requested: "1" }, pathname: "/me/packages" } as never);
-                }}
-                onExit={back}
-                reviewNote={t("packages.customer.reviewNote")}
-                reviewTitle={t("packages.customer.reviewTitleRequest")}
-                summary={[[t("packages.summaryPackage"), pkg.name], [t("packages.customer.total"), formatPriceBRL(pkg.priceCents)]]}
-                testIDPrefix="package-request"
-              />
-            ) : null}
+            {!loading && !failure && !pkg ? <EmptyState title={t("errors.codes.PACKAGE_NOT_AVAILABLE")} /> : null}
+            {pkg && options.length === 0 && !loading ? <EmptyState title={t("packages.customer.noProfessionals")} /> : null}
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

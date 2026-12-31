@@ -6,12 +6,21 @@ import { PackageBookingSteps } from "../../src/features/packages/BookingSteps";
 import { hardwareBack } from "./hardware-back";
 import { DomainError } from "../../src/lib/errors/domain-errors";
 
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
+jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => (() => void) | undefined) => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("react").useEffect(callback, [callback]);
   },
+  useGlobalSearchParams: () => ({}),
+  usePathname: () => "/package-book",
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
 }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "owner", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) } }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 jest.mock("../../src/features/availability/steps", () => ({
   DateStep: ({ onContinue }: { onContinue: () => void }) => jest.requireActual("react").createElement(jest.requireActual("react-native").Pressable, { onPress: onContinue, testID: "stub-date" }),
   TimeStep: ({ onContinue, onSelect }: { onContinue: () => void; onSelect: (value: string) => void }) =>
@@ -131,6 +140,26 @@ describe("PackageBookingSteps button lock", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(view.getByTestId("pk-confirm").props.accessibilityState?.disabled).toBe(true);
     await act(async () => { resolveConfirm(); });
+  });
+});
+
+describe("PackageBookingSteps band and back arrow", () => {
+  beforeAll(async () => i18n.changeLanguage("pt"));
+
+  it("renders BandScreen with live back arrow that pops steps and exits on first step", async () => {
+    const onExit = jest.fn();
+    const view = await render(React.createElement(PackageBookingSteps, { choices, confirmLabel: "Vender", errorFallback: "x", onConfirm: jest.fn(), onExit, testIDPrefix: "pk" }));
+
+    expect(view.getAllByTestId("shop-hub-band")).toHaveLength(1);
+    await fireEvent.press(view.getByText("Corte"));
+    expect(view.getByTestId("pk-professional-list")).toBeTruthy();
+
+    await fireEvent.press(view.getByTestId("back"));
+    expect(view.getByTestId("pk-service-list")).toBeTruthy();
+    expect(onExit).not.toHaveBeenCalled();
+
+    await fireEvent.press(view.getByTestId("back"));
+    expect(onExit).toHaveBeenCalledTimes(1);
   });
 });
 

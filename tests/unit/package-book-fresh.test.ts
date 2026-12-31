@@ -9,16 +9,22 @@ const mockFocus: Array<() => void> = [];
 const mockReplace = jest.fn();
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
+jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void) => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("react").useEffect(() => { mockFocus.push(callback); callback(); }, [callback]);
   },
+  useGlobalSearchParams: () => ({}),
   useLocalSearchParams: () => ({ id: "cp1" }),
-  useRouter: () => ({ replace: mockReplace }),
+  usePathname: () => "/package-book",
+  useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({ profile: { role: "owner", userId: "u1" }, session: { user: { id: "u1" } }, supabase: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) } }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 jest.mock("../../src/features/packages/api", () => ({ bookPackageItem: jest.fn(), getCustomerPackage: jest.fn() }));
 // The steps are covered elsewhere: a stub with a step of its own (it starts at "start") and a button that confirms.
 jest.mock("../../src/features/packages/BookingSteps", () => ({

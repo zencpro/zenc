@@ -11,6 +11,9 @@ let mockProfile = { role: "customer", userId: "u1" };
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => ({}),
+  useLocalSearchParams: () => ({}),
+  usePathname: () => "/notifications",
   useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
