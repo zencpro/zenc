@@ -128,3 +128,72 @@ test("an authenticated owner can add and remove schedule records", async ({ page
   await expect(page.getByTestId("confirm-dialog")).toHaveCount(0); // it names what is being removed
   await expect(page.getByText("2026-08-24 · opening · 16:00–18:00")).not.toBeVisible();
 });
+
+test("an owner who serves edits their own lunch break and sees read-only lunch for another professional", async ({ page }) => {
+  const otherProfessionalId = "44444444-4444-4444-8444-444444444444";
+  const lunchBreaks: Array<{ lunch_end: string; lunch_start: string; professional_id: string }> = [
+    { lunch_end: "14:30:00", lunch_start: "13:30:00", professional_id: otherProfessionalId },
+  ];
+  const lunchCalls: unknown[] = [];
+
+  await page.addInitScript(({ nextOwnerId }) => {
+    const now = Math.floor(Date.now() / 1000);
+    const token = `eyJhbGciOiJub25lIn0.${btoa(JSON.stringify({ exp: now + 3600, sub: nextOwnerId }))}.`;
+
+    localStorage.setItem("sb-example-auth-token", JSON.stringify({
+      access_token: token,
+      expires_at: now + 3600,
+      expires_in: 3600,
+      refresh_token: "e2e-refresh-token",
+      token_type: "bearer",
+      user: { id: nextOwnerId },
+    }));
+    localStorage.setItem("sb-127-auth-token", localStorage.getItem("sb-example-auth-token") ?? "");
+  }, { nextOwnerId: ownerId });
+
+  await page.route("**/rest/v1/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const json = (body: unknown) => route.fulfill({
+      body: JSON.stringify(body),
+      contentType: "application/json",
+      status: 200,
+    });
+
+    if (path.endsWith("/rpc/get_current_profile")) return json([{ role: "owner", user_id: ownerId }]);
+    if (path.endsWith("/shops")) return json([{ id: shopId }]);
+    if (path.endsWith("/rpc/list_owner_professionals")) {
+      return json([
+        { active: true, archived_at: null, id: professionalId, name: "Owner Serving", shop_id: shopId, user_id: ownerId },
+        { active: true, archived_at: null, id: otherProfessionalId, name: "Team Member", shop_id: shopId, user_id: null },
+      ]);
+    }
+    if (path.endsWith("/rpc/list_shop_lunch_breaks")) return json(lunchBreaks);
+    if (path.endsWith("/rpc/set_my_lunch_break")) {
+      const body = request.postDataJSON() as { new_end: string | null; new_start: string | null };
+      lunchCalls.push(body);
+      const index = lunchBreaks.findIndex((item) => item.professional_id === professionalId);
+      if (index >= 0) lunchBreaks.splice(index, 1);
+      if (body.new_start && body.new_end) {
+        lunchBreaks.push({ lunch_end: `${body.new_end}:00`, lunch_start: `${body.new_start}:00`, professional_id: professionalId });
+      }
+      return route.fulfill({ status: 204 });
+    }
+    if (path.endsWith("/working_periods") || path.endsWith("/schedule_overrides")) return json([]);
+    await route.abort();
+  });
+
+  await page.goto("/schedule");
+
+  await expect(page.getByTestId("owner-schedule-lunch")).toBeVisible();
+  await expect(page.getByTestId("schedule-lunch")).toHaveCount(0);
+  await page.getByTestId("lunch-start").pressSequentially("1200");
+  await page.getByTestId("lunch-end").pressSequentially("1300");
+  await page.getByTestId("lunch-save").click();
+  await expect.poll(() => lunchCalls).toEqual([{ new_end: "13:00", new_start: "12:00" }]);
+  await expect(page.getByTestId("lunch-remove")).toBeVisible();
+
+  await page.getByTestId(`schedule-professional-${otherProfessionalId}`).click();
+  await expect(page.getByTestId("owner-schedule-lunch")).toHaveCount(0);
+  await expect(page.getByTestId("schedule-lunch")).toContainText("13:30–14:30");
+});
