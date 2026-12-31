@@ -278,3 +278,159 @@ $function$;
 revoke all on function public.get_my_work_place() from public, anon;
 grant execute on function public.get_my_work_place() to authenticated;
 
+CREATE OR REPLACE FUNCTION public.check_customer_phone_owner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  n text;
+  reactivating boolean;
+  existing_name text;
+  account uuid;
+  is_staff boolean;
+begin
+  if not new.active or new.anonymized_at is not null then
+    return new;
+  end if;
+  n := public.normalize_br_phone(new.phone);
+  if n is null then
+    return new;
+  end if;
+  reactivating := tg_op = 'UPDATE' and not old.active and new.active;
+  if tg_op = 'UPDATE' and not reactivating and n is not distinct from public.normalize_br_phone(old.phone) then
+    return new;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('phone:' || new.shop_id || ':' || n, 0));
+
+  -- Own business check: staff writes refuse with P0071; non-staff writes drop the conflicting phone and log phone_conflict.
+  is_staff := public.is_shop_owner(new.shop_id) or public.is_shop_professional(new.shop_id);
+  select c.full_name into existing_name
+  from public.customers c
+  where c.shop_id = new.shop_id
+    and c.id is distinct from new.id
+    and c.active
+    and c.anonymized_at is null
+    and public.normalize_br_phone(c.phone) = n
+  limit 1;
+  if existing_name is not null then
+    if is_staff then
+      raise exception using errcode = 'P0071', message = 'CUSTOMER_PHONE_IN_USE', detail = existing_name;
+    end if;
+    if new.id is not null then
+      insert into public.customer_phone_history (customer_id, user_id, field, old_value, reason)
+      values (new.id, new.user_id, 'phone', new.phone, 'phone_conflict');
+    end if;
+    new.phone := null;
+
+    return new;
+  end if;
+
+  -- Zenc account check: skipped on reactivation, non-staff callers, picked contacts, and trusted same-account writes.
+  -- The trigger never calls count_lookup (raising an exception would roll back the lookup row); it requires a recent lookup_contact row.
+  if reactivating or not is_staff then
+    return new;
+  end if;
+  if coalesce(current_setting('zenc.pick', true), '') = n then
+    return new;
+  end if;
+
+  account := public.account_by_contact(n, null);
+  if new.user_id is not null and new.user_id = account
+    and (coalesce(current_setting('zenc.direct_write', true), '') <> '1' or (tg_op = 'UPDATE' and new.user_id = old.user_id)) then
+    return new;
+  end if;
+
+  if not exists (
+    select 1 from public.zenc_lookups l
+    where l.shop_id = new.shop_id
+      and l.actor = auth.uid()
+      and l.term_hash = public.contact_hash(n)
+      and l.at > clock_timestamp() - interval '1 hour'
+  ) then
+    raise exception using errcode = 'P0070', message = 'LOOKUP_REQUIRED';
+  end if;
+  if account is not null then
+    raise exception using errcode = 'P0072', message = 'PHONE_ZENC_ACCOUNT', detail = public.partial_name(account);
+  end if;
+
+  return new;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.refuse_item(p_appointment_id uuid DEFAULT NULL::uuid, p_package_id uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  actor uuid := auth.uid();
+  rec public.customers%rowtype;
+  link public.customer_links%rowtype;
+  appt public.appointments%rowtype;
+  pkg public.customer_packages%rowtype;
+  series uuid;
+  disputed uuid := p_package_id;
+  appointment_ids uuid[];
+  other uuid;
+begin
+  if p_appointment_id is not null then
+    select a.* into appt from public.appointments a join public.customers c on c.id = a.customer_id and c.user_id = actor
+    where a.id = p_appointment_id and not a.hidden_from_customer;
+    if appt.id is null or public.booked_by_account(appt.id) then
+      raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+    end if;
+    select i.customer_package_id into disputed from public.customer_package_items i where i.id = appt.customer_package_item_id;
+    series := appt.recurrence_series_id;
+  end if;
+  if disputed is not null then
+    select p.* into pkg from public.customer_packages p join public.customers c on c.id = p.customer_id and c.user_id = actor
+    where p.id = disputed and not p.hidden_from_customer;
+    if pkg.id is null or pkg.sold_by_user_id = actor then
+      raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+    end if;
+  end if;
+
+  select c.* into rec from public.customers c where c.id = coalesce(appt.customer_id, pkg.customer_id) and c.user_id = actor;
+  if rec.id is null then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('link:' || rec.shop_id || ':' || actor, 0));
+  select * into rec from public.customers where id = rec.id for update;
+  select * into link from public.customer_links l where l.customer_id = rec.id and l.user_id = actor and l.ended_at is null order by l.id limit 1;
+  if link.id is null then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
+
+  select coalesce(array_agg(a.id), array[]::uuid[]) into appointment_ids from public.appointments a
+  where a.customer_id = rec.id and (a.id = p_appointment_id
+    or (disputed is not null and a.customer_package_item_id in (select i.id from public.customer_package_items i where i.customer_package_id = disputed))
+    or (series is not null and a.recurrence_series_id = series));
+
+  if not public.has_own_activity(rec.id, actor) then
+    -- The whole record goes back to being only the business's, as it typed it.
+    select coalesce(array_agg(a.id), array[]::uuid[]) into appointment_ids from public.appointments a where a.customer_id = rec.id;
+    perform public.drop_notices(actor, appointment_ids, array(select p.id from public.customer_packages p where p.customer_id = rec.id));
+    update public.customers set user_id = null, full_name = link.typed_name, phone = link.typed_phone,
+      email = case when exists (select 1 from public.customers x where x.shop_id = rec.shop_id and x.id <> rec.id and lower(x.email) = lower(link.typed_email)) then null else link.typed_email end,
+      updated_at = clock_timestamp()
+    where id = rec.id;
+    update public.customer_links set ended_at = clock_timestamp(), ended_reason = 'refused' where customer_id = rec.id and ended_at is null;
+    update public.appointments set hidden_from_customer = false where customer_id = rec.id;
+    update public.customer_packages set hidden_from_customer = false where customer_id = rec.id;
+  else
+    perform public.drop_notices(actor, appointment_ids, array[disputed]);
+    insert into public.customers (shop_id, full_name, phone) values (rec.shop_id, link.typed_name, link.typed_phone) returning id into other;
+    update public.recurrence_series set customer_id = other where id = series and customer_id = rec.id;
+    update public.customer_packages set customer_id = other where id = disputed;
+    update public.appointments set customer_id = other where id = any(appointment_ids);
+    insert into public.customer_links (shop_id, customer_id, user_id, matched_by, typed_name, typed_phone, typed_email, ended_at, ended_reason)
+    values (rec.shop_id, other, actor, link.matched_by, link.typed_name, link.typed_phone, link.typed_email, clock_timestamp(), 'refused');
+  end if;
+
+  update public.appointments set refused_at = clock_timestamp() where id = p_appointment_id or (p_appointment_id is null and id = any(appointment_ids));
+end;
+$function$;

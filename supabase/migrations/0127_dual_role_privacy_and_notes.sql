@@ -302,3 +302,79 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.find_customers_by_name(target_name text)
+ RETURNS TABLE(id uuid, full_name text, phone text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  caller_shop uuid;
+  me uuid;
+  needle text := lower(extensions.unaccent(regexp_replace(btrim(coalesce(target_name, '')), '\s+', ' ', 'g')));
+begin
+  select s.id into caller_shop from public.shops s where s.owner_user_id = public.my_primary_user_id() order by s.created_at, s.id limit 1;
+  if caller_shop is null then
+    select p.shop_id, p.id into caller_shop, me from public.professionals p where p.user_id = auth.uid() and p.active;
+  end if;
+  if caller_shop is null then
+    raise exception using errcode = 'P0008', message = 'BOOKING_FORBIDDEN';
+  end if;
+  if needle = '' then
+    return;
+  end if;
+
+  return query
+  select c.id, c.full_name,
+    case
+      when c.phone is null or me is null or c.created_by_professional_id = me
+        or exists (select 1 from public.appointments a where a.customer_id = c.id and a.professional_id = me) then c.phone
+      else '•••• ' || right(c.phone, 4)
+    end
+  from public.customers c
+  where c.shop_id = caller_shop
+    and c.active
+    and c.anonymized_at is null
+    and lower(extensions.unaccent(regexp_replace(btrim(c.full_name), '\s+', ' ', 'g'))) = needle
+  order by c.created_at desc, c.id
+  limit 5;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.professional_search_customers(term text DEFAULT NULL::text)
+ RETURNS TABLE(id uuid, full_name text, email text, phone text, has_account boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  me public.professionals%rowtype;
+  needle text := lower(btrim(coalesce(term, '')));
+  digits text := regexp_replace(coalesce(term, ''), '\D', '', 'g');
+begin
+  select * into me from public.professionals where user_id = auth.uid() and active;
+  if not found then
+    raise exception using errcode = 'P0008', message = 'BOOKING_FORBIDDEN';
+  end if;
+
+  return query
+  select c.id, c.full_name, c.email, c.phone, c.user_id is not null
+  from public.customers c
+  left join lateral (
+    select max(a.starts_at) as last_at
+    from public.appointments a
+    where a.customer_id = c.id and a.professional_id = me.id
+  ) seen on true
+  where c.shop_id = me.shop_id
+    and c.active
+    and (seen.last_at is not null or c.created_by_professional_id = me.id)
+    and (
+      needle = ''
+      or position(needle in lower(c.full_name)) > 0
+      or position(needle in lower(coalesce(c.email, ''))) > 0
+      or (digits <> '' and position(digits in coalesce(c.phone, '')) > 0)
+    )
+  order by coalesce(seen.last_at, c.created_at) desc
+  limit 8;
+end;
+$function$;
