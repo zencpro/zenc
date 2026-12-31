@@ -13,8 +13,8 @@ Rules: simple English; reuse existing components; strict lint; no new dependency
 2. The two adapters are `.tsx` and draw their empty state with JSX, not `createElement`.
 3. A failed refresh never throws away steps already chosen: `adapter.loadError` counts as blocking only while there are no `choices`; with them, the flow
    goes on and the card shows above the step (rule of block 2: what is loaded stays on screen).
-4. `useProfessionalBookingAdapter` does not ask for a client that `from=new-client` handed over by name; it asks in every other case, also when the cache holds
-   an old name for another opening: read the cache only when `presets.from`... is not needed by the flow, so pass it to the adapter from the route (`fromNewClient`).
+4. The route passes `fromNewClient` (`from === "new-client"`) to `useProfessionalBookingAdapter`: only then the name handed over in memory is used and the
+   client is not asked for. In every other opening the client is asked for, even if the cache still holds an old name.
 5. "Voltar" from the first step after a preset, `from=type` and `from=new-client` keeps working through `parents.ts`, which does not change.
 6. Jest: `npx jest --maxWorkers=4`. A test that checks a state after a press waits for it.
 7. RescheduleFlow (section 7 of the spec) is already merged in this branch: do not touch it.
