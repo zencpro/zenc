@@ -52,12 +52,13 @@ export async function listOwnerCustomers(
 }
 
 // The signed-in customer's own row in one shop (an account has one customer row per shop it uses).
-export async function listMyCustomers(supabase: CustomerSupabaseClient, shopId: string) {
-  const { data, error } = await supabase
+export async function listMyCustomers(supabase: CustomerSupabaseClient, shopId: string, userId?: string) {
+  let query = supabase
     .from("customers")
     .select(customerColumns)
-    .eq("shop_id", shopId)
-    .order("full_name", { ascending: true });
+    .eq("shop_id", shopId);
+  if (userId) query = query.eq("user_id", userId);
+  const { data, error } = await query.order("full_name", { ascending: true });
   throwIfError(error);
 
   return (data ?? []).map((row) => toCustomer(row as CustomerRow));

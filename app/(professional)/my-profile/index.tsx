@@ -1,24 +1,31 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { ClipboardList, Clock, Coins, Repeat, Info, Lock, QrCode as QrCodeIcon, Settings, ShieldCheck, User } from "lucide-react-native";
+import { CalendarPlus, ClipboardList, Clock, Coins, Repeat, Info, Lock, QrCode as QrCodeIcon, Settings, ShieldCheck, Store, User } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "../../../src/components/domain/Avatar";
-import { MenuBlock } from "../../../src/components/domain/MenuBlock";
+import { MenuBlock, type MenuRowItem } from "../../../src/components/domain/MenuBlock";
 import { TabScreen } from "../../../src/components/domain/TabScreen";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
 import { getMyProfessionalProfile } from "../../../src/features/professionals/api";
+import { canLeaveBusiness } from "../../../src/features/shops/can-leave-business";
+import { useOpenHub } from "../../../src/features/shops/use-open-hub";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 import { InstallPrompt } from "../../../src/features/install/InstallPrompt";
 
 export default function ProfessionalProfileHub() {
   const router = useRouter();
+  const openHub = useOpenHub();
   const { t } = useTranslation();
   const { profile: sessionProfile, session, supabase } = useSupabaseSession();
   const profile = useMyProfile();
   const professional = useQuery({ queryFn: () => getMyProfessionalProfile(supabase), queryKey: ["my-professional-profile", sessionProfile?.userId] });
   const name = profile.data?.nickname || professional.data?.name || profile.data?.fullName || "";
+  const topItems: MenuRowItem[] = [
+    ...(canLeaveBusiness() ? [{ icon: CalendarPlus, key: "book-for-me", label: t("staffMenu.bookForMe"), onPress: openHub }] : []),
+    { icon: Store, key: "view-my-business", label: t("staffMenu.viewMyBusiness"), onPress: () => router.push("/business" as never) },
+  ];
 
   return (
     <TabScreen>
@@ -39,6 +46,7 @@ export default function ProfessionalProfileHub() {
               <Text className="text-xs font-sans-medium uppercase text-primary-600">{t("professional.hub.role")}</Text>
             </View>
 
+            <MenuBlock items={topItems} />
             <MenuBlock
               items={[
                 { icon: User, key: "account", label: t("profile.menu.account"), onPress: () => router.push("/my-profile/account") },
