@@ -9,6 +9,8 @@ Date: 2026-12-31. Status: APPROVED by the product owner on 2026-12-31. Reference
    pressable, without the arrow; the row in the profile menu does not show either. Both come when the app can open businesses (backlog). One helper says
    "this device can leave the business", used by the band and by the menu.
 3. Open questions 1, 2 and 4 follow the recommendations: no band on `business.tsx`, the band stays fixed, no Worker for now. Question 3: one line.
+9. Status bar icons are white only where the band really is behind them (`insets.top > 0`). Measured on the product owner's phone (Android 17, Expo Go): all insets are 0 and
+   the strip behind the clock is the system's, white. The app cannot paint it there; an installed app draws edge to edge, still to be checked on a real build.
 4. The recovery script also covers the case where the second page is still the old one: the message with the button, never a loop.
 5. The sign-in screen keeps its logo and button as today.
 6. The PR waits for block 4 (this branch is on top of it).

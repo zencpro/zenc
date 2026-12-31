@@ -28,7 +28,8 @@ export function ShopHubBand({ mode }: { mode: "customer" | "visitor" }) {
     return () => setFocused(false);
   }, []));
 
-  const lightStatus = focused && !isDemoEnvironment(process.env.EXPO_PUBLIC_APP_ENV);
+  // White icons only where the band is behind them. Expo Go on Android keeps the app below the status bar (all insets 0): that strip is the system's, white.
+  const lightStatus = focused && insets.top > 0 && !isDemoEnvironment(process.env.EXPO_PUBLIC_APP_ENV);
 
   return (
     <View style={{ backgroundColor: DEFAULT_COLORS.ink, paddingTop: insets.top, width: "100%" }} testID="shop-hub-band">
