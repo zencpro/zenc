@@ -45,7 +45,9 @@ jest.mock("expo-router", () => {
   };
 });
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: {} }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock);
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop-1", error: null, isLoading: false, refetch: jest.fn() }) }));
 jest.mock("../../src/features/customers/staff-api", () => ({
   lookupContact: async () => ({ status: "none" }),
@@ -343,6 +345,8 @@ describe("owner package sell ?customerId preset", () => {
     mockParams = { customerId: "c1" };
     const view = await render(wrap(React.createElement(OwnerPackageSellScreen)));
 
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.getByTestId("back")).toBeTruthy();
     expect(view.getByTestId("package-sell-loading")).toBeTruthy();
     expect(view.queryByTestId("sell-customer-list")).toBeNull();
   });
