@@ -113,6 +113,7 @@ test("an authenticated owner can add and remove schedule records", async ({ page
   await expect(page.getByText("Monday · 09:00–18:00")).toBeVisible();
   await page.getByTestId("period-remove-period-1").click();
   await page.getByTestId("confirm-dialog-confirm").click();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0); // it names what is being removed
   await expect(page.getByText("Monday · 09:00–18:00")).not.toBeVisible();
 
   await page.getByRole("button", { name: "Extra opening" }).click();
@@ -124,5 +125,6 @@ test("an authenticated owner can add and remove schedule records", async ({ page
   await expect(page.getByText("2026-08-24 · opening · 16:00–18:00")).toBeVisible();
   await page.getByTestId("override-remove-override-1").click();
   await page.getByTestId("confirm-dialog-confirm").click();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0); // it names what is being removed
   await expect(page.getByText("2026-08-24 · opening · 16:00–18:00")).not.toBeVisible();
 });
