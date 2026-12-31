@@ -6,7 +6,7 @@ import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { shopBaseDomain } from "./host";
-import { useMyShop } from "./my-shop";
+import { useMyWorkPlace } from "./my-shop";
 import { QrCode, qrSize } from "./QrCode";
 import { qrMatrix } from "./qr";
 import { copyLink, downloadQrPng, shareLink } from "./share-link";
@@ -16,7 +16,7 @@ import { shopLink } from "./shop-link";
 export function ShopLinkCard({ audience }: { audience: "owner" | "professional" }) {
   const { t } = useTranslation();
   const isWeb = Platform.OS === "web";
-  const mine = useMyShop();
+  const mine = useMyWorkPlace();
   const slug = mine.data?.slug;
   const link = useMemo(() => (slug ? shopLink(slug, shopBaseDomain(), isWeb && typeof window !== "undefined" ? window.location : undefined) : null), [isWeb, slug]);
   const matrix = useMemo(() => (link ? qrMatrix(link.url) : null), [link]);

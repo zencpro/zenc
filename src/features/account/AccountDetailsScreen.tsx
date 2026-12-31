@@ -251,7 +251,7 @@ export function AccountDetailsScreen({
                       testID={`${testPrefix}-phone`}
                       value={phone}
                     />
-                    <Text className="-mt-2 text-xs font-sans text-neutral-600">{t("profile.account.phonePrivateHint")}</Text>
+                    {role !== "customer" ? <Text className="-mt-2 text-xs font-sans text-neutral-600">{t("profile.account.phonePrivateHint")}</Text> : null}
                   </>
                 ) : null}
                 <Button disabled={saveDisabled} label={t("profile.save")} onPress={submit} testID={`${testPrefix}-save`} />

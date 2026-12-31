@@ -101,8 +101,8 @@ export async function listCustomerPackages(supabase: Client, input: { customerId
   return rows(await call(supabase, "list_customer_packages", { p_customer_id: input.customerId ?? null, p_shop_id: input.shopId, p_status: input.status ?? null })).map(toSold);
 }
 
-export async function getCustomerPackage(supabase: Client, id: string): Promise<SoldPackageDetail> {
-  const row = (await call(supabase, "get_customer_package", { target_id: id })) as Row;
+export async function getCustomerPackage(supabase: Client, id: string, asCustomer = false): Promise<SoldPackageDetail> {
+  const row = (await call(supabase, "get_customer_package", { target_id: id, ...(asCustomer ? { p_as_customer: true } : {}) })) as Row;
   const sold = toSold(row);
   const appointments = ((row.appointments as Row[] | null) ?? []).map(toAppointment);
 
@@ -146,12 +146,13 @@ export async function requestPackage(supabase: Client, input: { notes?: string; 
   return toSold(requested[0] ?? {});
 }
 
-export async function bookPackageItem(supabase: Client, input: { customerPackageId: string; notes?: string; override?: boolean; professionalServiceId: string; startsAt: string }) {
+export async function bookPackageItem(supabase: Client, input: { asCustomer?: boolean; customerPackageId: string; notes?: string; override?: boolean; professionalServiceId: string; startsAt: string }) {
   await call(supabase, "book_package_item", {
     target_customer_package_id: input.customerPackageId,
     target_notes: input.notes?.trim() || null,
     target_professional_service_id: input.professionalServiceId,
     target_starts_at: input.startsAt,
+    ...(input.asCustomer ? { p_as_customer: true } : {}),
     ...(input.override ? { target_override: true } : {}),
   });
 }

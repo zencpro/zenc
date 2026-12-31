@@ -78,6 +78,8 @@ describe("sold packages", () => {
     expect([detail.noShowCount, detail.remainingTotal, detail.totalUnits]).toEqual([0, 0, 1]);
     expect(detail.appointments).toEqual([{ id: "a1", priceCents: 8000, professionalId: "b1", professionalName: "Ana", serviceId: "s1", serviceName: "Corte", startsAt: "2026-12-03T13:00:00Z", status: "completed" }]);
     expect(rpc).toHaveBeenCalledWith("get_customer_package", { target_id: "cp1" });
+    await getCustomerPackage({ rpc } as never, "cp1", true);
+    expect(rpc).toHaveBeenLastCalledWith("get_customer_package", { p_as_customer: true, target_id: "cp1" });
   });
 
   it("sells, books the next item, marks paid and ends", async () => {
@@ -87,6 +89,8 @@ describe("sold packages", () => {
     expect(rpc).toHaveBeenLastCalledWith("sell_package", { target_customer_id: "c1", target_notes: "Noiva", target_package_id: "p1", target_professional_service_id: "ps1", target_starts_at: "2026-12-03T13:00:00Z" });
     await bookPackageItem({ rpc } as never, { customerPackageId: "cp1", professionalServiceId: "ps2", startsAt: "2026-12-04T13:00:00Z" });
     expect(rpc).toHaveBeenLastCalledWith("book_package_item", { target_customer_package_id: "cp1", target_notes: null, target_professional_service_id: "ps2", target_starts_at: "2026-12-04T13:00:00Z" });
+    await bookPackageItem({ rpc } as never, { asCustomer: true, customerPackageId: "cp1", professionalServiceId: "ps2", startsAt: "2026-12-04T13:00:00Z" });
+    expect(rpc).toHaveBeenLastCalledWith("book_package_item", { p_as_customer: true, target_customer_package_id: "cp1", target_notes: null, target_professional_service_id: "ps2", target_starts_at: "2026-12-04T13:00:00Z" });
     await setPackagePaid({ rpc } as never, "cp1", true);
     expect(rpc).toHaveBeenLastCalledWith("set_package_paid", { target_customer_package_id: "cp1", target_paid: true });
     await endPackage({ rpc } as never, "cp1");

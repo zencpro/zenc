@@ -48,7 +48,7 @@ describe("hub /me/privacy role guard", () => {
 });
 
 describe("listMyCustomers user scoping", () => {
-  it("filters by user_id when userId is provided so owner RLS cannot leak shop customers", async () => {
+  it("always filters by user_id so owner RLS cannot leak shop customers", async () => {
     const calls: Array<[string, unknown[]]> = [];
     const proxy: Record<string, unknown> = new Proxy({}, {
       get: (_target, name: string) => {
@@ -64,10 +64,5 @@ describe("listMyCustomers user scoping", () => {
     await listMyCustomers(client as never, "s1", "u1");
     expect(calls).toContainEqual(["eq", ["shop_id", "s1"]]);
     expect(calls).toContainEqual(["eq", ["user_id", "u1"]]);
-
-    calls.length = 0;
-    await listMyCustomers(client as never, "s1");
-    expect(calls).toContainEqual(["eq", ["shop_id", "s1"]]);
-    expect(calls).not.toContainEqual(["eq", ["user_id", expect.anything()]]);
   });
 });

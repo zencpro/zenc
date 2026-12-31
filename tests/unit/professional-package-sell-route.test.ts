@@ -22,7 +22,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
-jest.mock("../../src/features/shops/my-shop", () => ({ useMyShop: () => ({ data: { shopId: "shop1" }, error: null, isLoading: false }) }));
+jest.mock("../../src/features/shops/my-shop", () => ({ useMyWorkPlace: () => ({ data: { shopId: "shop1" }, error: null, isLoading: false }) }));
 jest.mock("../../src/features/clients/api", () => ({ getMyClient: jest.fn().mockResolvedValue({ customer: { fullName: "Bia Client" } }) }));
 jest.mock("../../src/features/appointments/professional-booking", () => ({ professionalFindOrCreateCustomer: jest.fn() }));
 jest.mock("../../src/features/packages/api", () => ({ listActivePackages: jest.fn().mockResolvedValue([{ active: true, description: null, id: "p1", items: [{ priceCents: 5000, quantity: 1, serviceId: "sA", serviceName: "Corte" }], name: "Noiva", normalCents: 5000, priceCents: 4000, validityDays: null }]), sellPackage: jest.fn() }));

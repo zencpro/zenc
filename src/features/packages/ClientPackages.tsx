@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
 import { Button } from "../../components/ui/Button";
-import { useMyShop } from "../shops/my-shop";
+import { useMyWorkPlace } from "../shops/my-shop";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { listCustomerPackages } from "./api";
 import { SoldPackageCard } from "./SoldPackageCard";
@@ -24,7 +24,7 @@ export function ClientPackages({
   const { t } = useTranslation();
   const router = useRouter();
   const { supabase } = useSupabaseSession();
-  const shop = useMyShop();
+  const shop = useMyWorkPlace();
   const shopId = shop.data?.shopId ?? null;
   const packages = useQuery({ enabled: shopId !== null, queryFn: () => listCustomerPackages(supabase, { customerId, shopId: shopId ?? "" }), queryKey: ["client-packages", shopId, customerId] });
 

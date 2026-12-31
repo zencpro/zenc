@@ -35,7 +35,7 @@ export function MyWorkCard({ onPress, testID = "hub-my-work", workPlace }: Props
   return (
     <Pressable
       accessibilityHint={t("hub.myWork.openPanel")}
-      accessibilityRole="button"
+      accessibilityRole={onPress ? "button" : "link"}
       className="min-h-[56px] flex-row items-center gap-3 rounded-[20px] border border-neutral-200 bg-surface px-4 py-3"
       onPress={openPanel}
       testID={testID}

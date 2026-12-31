@@ -118,8 +118,9 @@ describe("the booking type step", () => {
 });
 
 describe("hub /me parents when there is no shop", () => {
-  it("routes /me to / and /me/* directly to /me when hasShop is false", () => {
+  it("routes /me to / and /me/* and /notifications directly to /me when hasShop is false", () => {
     expect(parentOf("/me", {}, { hasShop: false })).toBe("/");
+    expect(parentOf("/notifications", {}, { hasShop: false })).toBe("/me");
     expect(parentOf("/me/account", {}, { hasShop: false })).toBe("/me");
     expect(parentOf("/me/security", {}, { hasShop: false })).toBe("/me");
     expect(parentOf("/me/settings", {}, { hasShop: false })).toBe("/me");

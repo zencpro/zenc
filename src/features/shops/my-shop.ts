@@ -36,6 +36,3 @@ export function toWorkPlaceState(staff: boolean, query: { data?: MyWorkPlace | n
   // Asked again after a failure it is "pending" once more, but the person is already in: still "error".
   return query.isError || (query.errorUpdateCount ?? 0) > 0 ? "error" : "loading";
 }
-
-export const getMyShop = getMyWorkPlace;
-export const useMyShop = useMyWorkPlace;

@@ -77,8 +77,7 @@ export function ShopGate({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (route.kind !== "redirect") return;
-    const path = route.preservePath ? withShopPath(pathname, window.location.search ?? "") : "/";
-    window.location.replace(shopUrl(route.slug, shopBaseDomain(), window.location, path));
+    window.location.replace(shopUrl(route.slug, shopBaseDomain(), window.location, withShopPath(pathname, window.location.search ?? "")));
   }, [pathname, route]);
 
   if (route.kind === "wait" || route.kind === "redirect") {

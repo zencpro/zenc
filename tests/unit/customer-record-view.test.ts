@@ -38,7 +38,7 @@ jest.mock("../../src/providers/AppProviders", () => ({
   }),
 }));
 jest.mock("../../src/features/shops/my-shop", () => ({
-  useMyShop: () => ({ data: { shopId: "shop-1" }, error: null, isLoading: false }),
+  useMyWorkPlace: () => ({ data: { shopId: "shop-1" }, error: null, isLoading: false }),
 }));
 jest.mock("../../src/features/customers/use-link-marks", () => ({
   useLinkMarks: () => ({
