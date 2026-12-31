@@ -15,7 +15,11 @@ jest.mock("expo-router", () => {
   };
   Tabs.Screen = () => null;
 
-  return { Tabs };
+  return {
+    Tabs,
+    useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
+    useRouter: () => ({ navigate: jest.fn(), push: jest.fn() }),
+  };
 });
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("../../src/features/notifications/use-push-registration", () => ({ usePushRegistration: jest.fn() }));
@@ -23,6 +27,7 @@ jest.mock("../../src/lib/navigation/use-back", () => ({ useHardwareBack: jest.fn
 jest.mock("../../src/features/professionals/api", () => ({ getMyProfessionalProfile: () => mockProfile() }));
 const mockSession = { profile: { role: "professional", userId: "u1" }, supabase: {} };
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => mockSession }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "s1" } }) }));
 
 import ProfessionalLayout from "../../app/(professional)/_layout";
 import { DomainError } from "../../src/lib/errors/domain-errors";

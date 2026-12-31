@@ -26,6 +26,7 @@ jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => mockShop }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop1" } }) }));
 jest.mock("../../src/features/clients/api", () => ({ listMyClients: jest.fn().mockResolvedValue([]) }));
 jest.mock("../../src/features/customers/api", () => ({
   createCustomer: jest.fn(),
@@ -108,6 +109,8 @@ describe("professional clients list prefill", () => {
     mockLookup = { account_name: "Samuel N.", status: "account" };
     const list = await render(wrap(React.createElement(ClientsScreen)));
 
+    expect(list.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(list.queryByTestId("hub-band-back")).toBeNull();
     await fireEvent.changeText(list.getByTestId("client-search"), "81999991234");
     await fireEvent.press(list.getByTestId("fab-add"));
     expect(mockNavigate).toHaveBeenCalledWith("/clients/new");
@@ -165,6 +168,8 @@ describe("professional clients list prefill", () => {
   it("Back then + with a different search (phone, then name) shows the new one only", async () => {
     const list = await render(wrap(React.createElement(ClientsScreen)));
 
+    expect(list.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(list.queryByTestId("hub-band-back")).toBeNull();
     await fireEvent.changeText(list.getByTestId("client-search"), "81999991234");
     await fireEvent.press(list.getByTestId("fab-add"));
     await list.unmount();
@@ -189,6 +194,8 @@ describe("professional clients list prefill", () => {
   it("survives StrictMode double render and clears prefill so a direct open starts empty", async () => {
     const list = await render(wrap(React.createElement(ClientsScreen)));
 
+    expect(list.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(list.queryByTestId("hub-band-back")).toBeNull();
     await fireEvent.changeText(list.getByTestId("client-search"), "81999991234");
     await fireEvent.press(list.getByTestId("fab-add"));
     await list.unmount();

@@ -70,6 +70,19 @@ describe("a business with self-booking off", () => {
 
     expect(screen.getByText(MESSAGE)).toBeTruthy();
     expect(screen.queryByText("form")).toBeNull();
+    expect(screen.queryByTestId("shop-hub-band")).toBeNull();
+    expect(screen.getByTestId("back")).toBeTruthy();
+  });
+
+  it("the booking tab shows the band and plain title without a back arrow", async () => {
+    const { Text } = jest.requireActual("react-native");
+    await show(React.createElement(SelfBookingGate, { tab: true }, React.createElement(Text, null, "form")));
+
+    expect(screen.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(screen.getByRole("header")).toHaveTextContent(i18n.t("tabs.book"));
+    expect(screen.queryByTestId("back")).toBeNull();
+    expect(screen.getByText(MESSAGE)).toBeTruthy();
+    expect(screen.queryByText("form")).toBeNull();
   });
 
   it("appointments: cancel stays, reschedule goes", async () => {

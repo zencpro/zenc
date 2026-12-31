@@ -11,13 +11,12 @@ import { AppointmentSheet } from "../../src/components/domain/AppointmentSheet";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { AgendaScopeSwitch } from "../../src/components/domain/AgendaScopeSwitch";
-import { ScreenTopBar } from "../../src/components/domain/ScreenTopBar";
 import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
+import { TabScreen } from "../../src/components/domain/TabScreen";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { DateField } from "../../src/components/ui/DateField";
-import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { agendaDatesQueryKey, agendaDateYears, listAgendaDates } from "../../src/features/appointments/agenda-dates";
 import { listOwnerAgenda, listOwnerAgendaOverrides } from "../../src/features/appointments/agenda-query";
@@ -213,11 +212,11 @@ export default function OwnerAgendaScreen() {
   const busy = update.isPending;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <TabScreen>
       <RefreshableScrollView as={KeyboardAwareScrollView} bottomOffset={24} onRefresh={pull.onRefresh} refreshing={pull.refreshing} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenTopBar title={t(nav.title)} />
+            <Text accessibilityRole="header" className="text-3xl leading-[44px] font-display-bold text-ink">{t(nav.title)}</Text>
             <AgendaScopeSwitch scope="store" />
             <Button label={t("owner.agenda.newAppointment")} onPress={() => router.push("/book-type")} testID="owner-new-appointment" />
 
@@ -338,6 +337,6 @@ export default function OwnerAgendaScreen() {
           </View>
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </TabScreen>
   );
 }

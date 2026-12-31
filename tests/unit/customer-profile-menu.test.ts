@@ -9,7 +9,10 @@ let mockShop: { id: string } | null = { id: "shop-1" };
 const mockListCustomers = jest.fn<Promise<Array<{ fullName: string }>>, unknown[]>(async () => [{ fullName: "Shop Name" }]);
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useRouter: () => ({ push: mockPush }),
+}));
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({ session: { user: { email: "ana@example.com", id: "u1" } }, supabase: {} }),
 }));
@@ -51,6 +54,7 @@ describe("CustomerProfileMenu", () => {
     for (const key of ["account", "security", "recurrence", "packages", "settings", "privacy", "about"]) {
       expect(view.getByTestId(`menu-${key}`)).toBeTruthy();
     }
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
   });
 
   it("renders all menu items without a shop and makes zero customers query", async () => {
@@ -63,6 +67,7 @@ describe("CustomerProfileMenu", () => {
     await fireEvent.press(view.getByTestId("back"));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(view.queryByTestId("menu-hub")).toBeNull();
+    expect(view.queryByTestId("shop-hub-band")).toBeNull();
   });
 
   it("shows menu-hub only when shop is set and device can leave the business, and opens the hub on press", async () => {

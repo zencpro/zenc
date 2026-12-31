@@ -8,13 +8,13 @@ import { EmptyState } from "../../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../../../src/components/domain/SkeletonLoader";
 import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
+import { TabScreen } from "../../../../src/components/domain/TabScreen";
 import { stepHref } from "../../../../src/features/booking/steps";
 import { useBookingShopId } from "../../../../src/features/booking/use-booking-shop-id";
 import { listPublicProfessionals } from "../../../../src/features/professionals/api";
 import { listShopServiceOfferings } from "../../../../src/features/services/service-offerings";
 import { useRefresh } from "../../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../../src/providers/AppProviders";
-import { Screen } from "../../../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../../../src/components/ui/RefreshableScrollView";
 
 export default function BookProfessionalScreen() {
@@ -46,7 +46,7 @@ export default function BookProfessionalScreen() {
   const refresh = useRefresh([professionals.refetch, ...(serviceId ? [offerings.refetch] : [])]);
 
   return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+    <TabScreen>
       <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} refreshing={refresh.refreshing}>
       <View className="items-center gap-4 p-5">
         <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">
@@ -101,6 +101,6 @@ export default function BookProfessionalScreen() {
         </View>
       </View>
       </RefreshableScrollView>
-    </Screen>
+    </TabScreen>
   );
 }

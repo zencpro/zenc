@@ -250,7 +250,7 @@ test.describe("shop page back-to-hub link", () => {
     await page.setViewportSize({ height: 844, width: 390 });
 
     await page.goto("http://espaco-marina.localhost:4173/");
-    await expect(page.getByTestId("back-to-hub")).toBeVisible();
+    await expect(page.locator('[data-testid="back-to-hub"]:not([aria-hidden="true"] *)')).toBeVisible();
   });
 
   for (const [address, way] of [

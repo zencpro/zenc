@@ -6,7 +6,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "../../../src/components/domain/Avatar";
 import { MenuBlock } from "../../../src/components/domain/MenuBlock";
-import { Screen } from "../../../src/components/ui/Screen";
+import { TabScreen } from "../../../src/components/domain/TabScreen";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
 import { getMyProfessionalProfile } from "../../../src/features/professionals/api";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
@@ -21,7 +21,7 @@ export default function ProfessionalProfileHub() {
   const name = profile.data?.nickname || professional.data?.name || profile.data?.fullName || "";
 
   return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+    <TabScreen>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-6">
@@ -64,6 +64,6 @@ export default function ProfessionalProfileHub() {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </TabScreen>
   );
 }

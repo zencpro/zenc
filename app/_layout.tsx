@@ -27,6 +27,7 @@ import { CurrentShopProvider, useCurrentShop } from "../src/features/shops/Curre
 import { NotificationsPromptGate } from "../src/features/notifications/NotificationsPromptGate";
 import { ShopGate } from "../src/features/shops/ShopGate";
 import { ShopThemeProvider } from "../src/features/shops/ShopThemeProvider";
+import { useBandStatusLight } from "../src/components/domain/band-status-bar";
 import { DemoFrame } from "../src/components/domain/DemoBanner";
 import { ToastHost } from "../src/components/domain/ToastHost";
 import { useColors } from "../src/lib/design/theme/ThemeProvider";
@@ -116,11 +117,15 @@ export function RootNavigator() {
 initMonitoring();
 if (typeof window !== "undefined") (window as Window & { __zencBooted?: boolean }).__zencBooted = true;
 
+function AppStatusBar() {
+  return <StatusBar style={useBandStatusLight() ? "light" : "dark"} />;
+}
+
 function RootLayout() {
   return (
     // Native gestures (MonthCalendar's swipe) need this root; JS responders are cancelled inside the Android pager.
     <GestureHandlerRootView style={styles.root}>
-      <StatusBar style="dark" />
+      <AppStatusBar />
       <AppProviders>
         <CurrentShopProvider>
           <ShopThemeProvider>

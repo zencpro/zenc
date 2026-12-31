@@ -10,6 +10,7 @@ import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { formatPriceBRL, ServiceCard } from "../../components/domain/ServiceCard";
 import { ShopInfoCard } from "../../components/domain/ShopInfoCard";
 import { SkeletonBlock } from "../../components/domain/SkeletonLoader";
+import { TabScreen } from "../../components/domain/TabScreen";
 import { Button } from "../../components/ui/Button";
 import { RefreshableScrollView } from "../../components/ui/RefreshableScrollView";
 import { Screen } from "../../components/ui/Screen";
@@ -23,7 +24,6 @@ import { useBack } from "../../lib/navigation/use-back";
 import { useRefresh } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { SelfBookingOffNotice } from "./SelfBookingOff";
-import { ShopHubBand } from "./ShopHubBand";
 import { shopPhotoUrl } from "./shop-photos";
 import { useShopInfo } from "./use-shop-info";
 
@@ -74,12 +74,17 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
   const refresh = useRefresh([services.refetch, offerings.refetch, professionals.refetch]);
 
   if (!shop) {
+    const content = (
+      <View className="flex-1 items-center p-5">
+        <SkeletonBlock height={180} width={320} />
+      </View>
+    );
+
+    if (mode === "visitor") return <TabScreen>{content}</TabScreen>;
+
     return (
-      <Screen className="flex-1 bg-canvas" edges={mode === "visitor" ? ["left", "right"] : ["top", "left", "right"]}>
-        {mode === "visitor" ? <ShopHubBand mode="visitor" /> : null}
-        <View className="flex-1 items-center p-5">
-          <SkeletonBlock height={180} width={320} />
-        </View>
+      <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+        {content}
       </Screen>
     );
   }
@@ -93,9 +98,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
   const tel = shop.phone ? telUrl(shop.phone) : null;
   const offeringsList = offerings.data ?? [];
 
-  return (
-    <Screen className="flex-1 bg-canvas" edges={mode === "visitor" ? ["left", "right"] : ["top", "left", "right"]}>
-      {mode === "visitor" ? <ShopHubBand mode="visitor" /> : null}
+  const body = (
       <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} ref={scrollRef} refreshing={refresh.refreshing}>
         <View className="items-center gap-4 p-5">
           {mode === "business" ? (
@@ -194,6 +197,13 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
           </View>
         </View>
       </RefreshableScrollView>
+  );
+
+  if (mode === "visitor") return <TabScreen>{body}</TabScreen>;
+
+  return (
+    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+      {body}
     </Screen>
   );
 }

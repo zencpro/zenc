@@ -11,6 +11,7 @@ import { EmptyState } from "../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { ShopContactButtons } from "../../../src/components/domain/ShopInfoCard";
+import { TabScreen } from "../../../src/components/domain/TabScreen";
 import { Toast } from "../../../src/components/domain/Toast";
 import { Button } from "../../../src/components/ui/Button";
 import { groupByLocalDate, markAppointmentDays, stripLength, visibleAppointments } from "../../../src/features/appointments/agenda-view";
@@ -29,7 +30,6 @@ import { useConfirmation } from "../../../src/lib/use-confirmation";
 import { useNow } from "../../../src/lib/use-now";
 import { useRefresh } from "../../../src/lib/use-refresh";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
-import { Screen } from "../../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
 import { RefuseItem } from "../../../src/features/account/RefuseItem";
 import { BusinessContact } from "../../../src/features/shops/BusinessContact";
@@ -188,7 +188,7 @@ function SignedInAgendaScreen() {
   const failed = segment === "upcoming" ? upcoming.error : history.error;
 
   return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+    <TabScreen>
       <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} refreshing={refresh.refreshing}>
         <View className="items-center gap-4 p-5">
           <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">{t("appointments.title")}</Text>
@@ -270,6 +270,6 @@ function SignedInAgendaScreen() {
         title={t("confirm.cancelAppointment.title")}
         visible={cancelDialog.target !== null}
       />
-    </Screen>
+    </TabScreen>
   );
 }

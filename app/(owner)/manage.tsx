@@ -7,7 +7,7 @@ import { HubMissingNotice } from "../../src/features/directory/HubMissingNotice"
 import { hubMissing } from "../../src/features/directory/hub-missing";
 import { useCurrentShop } from "../../src/features/shops/CurrentShopProvider";
 import { MenuBlock } from "../../src/components/domain/MenuBlock";
-import { Screen } from "../../src/components/ui/Screen";
+import { TabScreen } from "../../src/components/domain/TabScreen";
 
 export default function OwnerManageScreen() {
   const { t } = useTranslation();
@@ -17,7 +17,7 @@ export default function OwnerManageScreen() {
   const missing = shop ? hubMissing(shop) : [];
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <TabScreen>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-5">
@@ -47,6 +47,6 @@ export default function OwnerManageScreen() {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </TabScreen>
   );
 }

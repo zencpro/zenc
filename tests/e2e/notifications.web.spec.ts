@@ -1,6 +1,11 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 
 import { appointmentRow, json, mockCustomerRest, signInAsCustomer } from "./customer-helpers";
+
+const active = (page: Page, testId: string) => page.locator(`[data-testid="${testId}"]:not([aria-hidden="true"] *)`);
+const activeHeading = (page: Page) => page.locator('[role="heading"]:not([aria-hidden="true"] *)').first();
 
 const notification = (overrides: Record<string, unknown> = {}) => ({
   appointment_id: "a1",
@@ -30,9 +35,9 @@ test("the bell shows the unread count, opens the list, marks as read and opens t
   });
 
   await page.goto("/home");
-  await expect(page.getByTestId("notification-badge")).toHaveText("2");
+  await expect(active(page, "notification-badge")).toHaveText("2");
 
-  await page.getByTestId("notification-bell").click();
+  await active(page, "notification-bell").click();
   await expect(page).toHaveURL(/\/notifications/);
   await expect(page.getByTestId("notification-n1")).toContainText("Appointment confirmed");
   await expect(page.getByTestId("notification-n1")).toContainText("Browser Cut with Browser Professional");
@@ -66,7 +71,7 @@ test("the owner bell opens the owner's own notifications screen and back returns
   });
 
   await page.goto("/agenda");
-  await page.getByTestId("notification-bell").click();
+  await active(page, "notification-bell").click();
   await expect(page).toHaveURL(/\/owner-notifications/);
   await expect(page.getByTestId("notification-n9")).toContainText("Awaiting confirmation");
   await expect(page.getByTestId("tab-agenda")).toHaveAttribute("aria-selected", "true");
@@ -83,8 +88,8 @@ test("the bell sits at the top-right with the title on a line below it", async (
   });
 
   await page.goto("/home");
-  const bell = await page.getByTestId("notification-bell").boundingBox();
-  const title = await page.getByRole("heading").first().boundingBox();
+  const bell = await active(page, "notification-bell").boundingBox();
+  const title = await activeHeading(page).boundingBox();
 
   expect(bell && title).toBeTruthy();
   expect(bell!.x + bell!.width).toBeGreaterThan(375 - 40); // right edge
@@ -123,7 +128,7 @@ test("tapping an awaiting-confirmation notice opens that appointment on its day 
   });
 
   await page.goto("/agenda");
-  await page.getByTestId("notification-bell").click();
+  await active(page, "notification-bell").click();
   await page.getByTestId("notification-n9").click();
 
   await expect(page.getByTestId("owner-sheet")).toBeVisible();

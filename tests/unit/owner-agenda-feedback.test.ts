@@ -31,11 +31,19 @@ const mockResolveRecurrenceConflict = jest.fn();
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ navigate: mockNavigate, push: mockPush, setParams: mockSetParams }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({
+  useSupabaseSession: () => ({
+    profile: { role: "owner", userId: "o1" },
+    session: { user: { id: "o1" } },
+    supabase: {},
+  }),
+}));
+jest.mock("../../src/features/notifications/use-unread", () => ({ useUnreadCount: () => ({ data: 0 }) }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({
   useOwnerShopId: () => {
     const { useQuery } = jest.requireActual("@tanstack/react-query") as typeof import("@tanstack/react-query");
@@ -154,6 +162,17 @@ const wrap = (element: React.ReactElement, client = createClient()) => ({
 });
 
 beforeAll(async () => i18n.changeLanguage("pt"));
+
+it("renders AppBand without hub arrow and with a single notification bell on owner agenda", async () => {
+  mockListOwnerAgenda.mockResolvedValue([]);
+  mockListOwnerAgendaOverrides.mockResolvedValue([]);
+  mockListAgendaDates.mockResolvedValue([]);
+  const view = await render(wrap(React.createElement(OwnerAgendaScreen)).node);
+
+  expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+  expect(view.queryByTestId("hub-band-back")).toBeNull();
+  expect(view.getAllByTestId("notification-bell")).toHaveLength(1);
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
