@@ -388,6 +388,7 @@ export const es: DeepStringRecord<typeof en> = {
     noServicesOwner: "Ningún profesional tiene servicios para agendar.",
     noServicesPro: "Todavía no tienes servicios para agendar.",
     pickFromList: "Elegir de la lista",
+    serviceGone: "Este servicio ya no está disponible. Elige otro.",
     steps: {
       category: "Categoría",
       customer: "Cliente",

@@ -8,6 +8,11 @@ describe("parsePresets", () => {
     expect(parsePresets({})).toEqual({ customerId: null, localDate: null, localTime: null, startsAt: null, until: null });
     expect(parsePresets({ startsAt: ["a", "b"] }).startsAt).toBeNull();
   });
+
+  it("trims values and treats whitespace-only values as absent", () => {
+    expect(parsePresets({ customerId: "  c1  ", localDate: " 2026-12-10 ", localTime: "   ", startsAt: "\t\n", until: " 2026-12-10T13:00:00Z " }))
+      .toEqual({ customerId: "c1", localDate: "2026-12-10", localTime: null, startsAt: null, until: "2026-12-10T13:00:00Z" });
+  });
 });
 
 describe("presetParams", () => {

@@ -12,7 +12,7 @@ export default function ProfessionalBookScreen() {
   const presets = parsePresets(params);
   const fromNewClient = params.from === "new-client";
 
-  return <ProfessionalBook key={`${generation}-${presets.customerId ?? ""}`} fromNewClient={fromNewClient} onDone={restart} presets={presets} />;
+  return <ProfessionalBook key={`${generation}-${presets.customerId ?? ""}-${fromNewClient}`} fromNewClient={fromNewClient} onDone={restart} presets={presets} />;
 }
 
 function ProfessionalBook({ fromNewClient, onDone, presets }: { fromNewClient: boolean; onDone: () => void; presets: BookingPresets }) {

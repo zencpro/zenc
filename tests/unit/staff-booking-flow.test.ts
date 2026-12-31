@@ -9,6 +9,7 @@ import { bookAsProfessional, professionalFindOrCreateCustomer } from "../../src/
 import { StaffBookingFlow } from "../../src/features/appointments/staff-book/StaffBookingFlow";
 import { staffBookSteps, visibleFlow } from "../../src/features/appointments/staff-book/flow";
 import { MAX_BOOKING_NOTES_LENGTH, STAFF_BOOK_TEST_IDS } from "../../src/features/appointments/staff-book/types";
+import type { StaffBookingAdapter, StaffBookingOption } from "../../src/features/appointments/staff-book/types";
 import { useOwnerBookingAdapter } from "../../src/features/appointments/staff-book/use-owner-booking-adapter";
 import { useProfessionalBookingAdapter } from "../../src/features/appointments/staff-book/use-professional-booking-adapter";
 import type { BookingPresets } from "../../src/features/booking-type/presets";
@@ -91,6 +92,20 @@ jest.mock("../../src/features/availability/steps", () => {
 });
 
 const EMPTY_PRESETS: BookingPresets = { customerId: null, localDate: null, localTime: null, startsAt: null, until: null };
+
+type Fiber = { memoizedProps?: Record<string, unknown>; return?: Fiber | null };
+
+// Calls what the flow gave to the Button, twice in one frame: the Button has a lock of its own, which would hide a missing guard in the flow.
+async function pressTwiceSameFrame(instance: unknown) {
+  let fiber = (instance as { unstable_fiber?: Fiber | null }).unstable_fiber;
+  while (fiber && !(typeof fiber.memoizedProps?.label === "string" && typeof fiber.memoizedProps.onPress === "function")) fiber = fiber.return;
+  const press = fiber?.memoizedProps?.onPress as (() => void) | undefined;
+  if (!press) throw new Error("No Button found");
+  await act(async () => {
+    press();
+    press();
+  });
+}
 
 function OwnerHost({ presets = EMPTY_PRESETS }: { presets?: BookingPresets }) {
   const adapter = useOwnerBookingAdapter(presets.customerId);
@@ -235,8 +250,7 @@ describe("StaffBookingFlow with real adapters", () => {
       const view = await renderHost(React.createElement(OwnerHost));
 
       await walkOwnerToReview(view);
-      await fireEvent.press(view.getByTestId("owner-form-create"));
-      await fireEvent.press(view.getByTestId("owner-form-create"));
+      await pressTwiceSameFrame(view.getByTestId("owner-form-create"));
       expect(bookOwnerAppointment).toHaveBeenCalledTimes(1);
 
       await act(async () => { finish({} as never); });
@@ -251,8 +265,7 @@ describe("StaffBookingFlow with real adapters", () => {
       const view = await renderHost(React.createElement(ProHost));
 
       await walkProToReview(view);
-      await fireEvent.press(view.getByTestId("professional-book-confirm"));
-      await fireEvent.press(view.getByTestId("professional-book-confirm"));
+      await pressTwiceSameFrame(view.getByTestId("professional-book-confirm"));
       expect(bookAsProfessional).toHaveBeenCalledTimes(1);
 
       await act(async () => { finish({} as never); });
@@ -607,7 +620,7 @@ describe("StaffBookingFlow with real adapters", () => {
     });
 
     it("'Alterar data e hora' on review reopens date and time steps", async () => {
-      const slot: BookingPresets = { customerId: null, localDate: "2099-12-10", localTime: "10:00:00", startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:45:00Z" };
+      const slot: BookingPresets = { customerId: null, localDate: "2099-12-10", localTime: "09:00:00", startsAt: "2099-12-10T12:00:00Z", until: "2099-12-10T12:45:00Z" };
       const view = await renderHost(React.createElement(ProHost, { presets: slot }));
 
       await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
@@ -719,9 +732,318 @@ describe("StaffBookingFlow with real adapters", () => {
       await fireEvent.press(view.getByTestId("option-ps1"));
       await fireEvent.press(view.getByTestId("professional-book-change-time"));
       expect(view.getByTestId("stub-date-staff")).toBeTruthy();
+      expect(view.getByTestId("step-review").props.accessibilityState?.disabled).toBe(true);
       await fireEvent.press(view.getByTestId("back"));
       await waitFor(() => expect(view.getByTestId("professional-book-services")).toBeTruthy());
       expect(view.queryByTestId("professional-book-summary")).toBeNull();
+    });
+  });
+
+  describe("review fixes (F1, F2, F6, F7, F8, F9)", () => {
+    const baseOption: StaffBookingOption = {
+      baseDurationMinutes: 30,
+      basePriceCents: 4000,
+      basePriceOnRequest: false,
+      durationMinutes: 30,
+      priceCents: 4000,
+      priceOnRequest: false,
+      professionalId: "p1",
+      professionalName: "Bruno",
+      professionalServiceId: "ps1",
+      serviceId: "s1",
+      serviceName: "Corte",
+    };
+
+    function makeAdapter(overrides: Partial<StaffBookingAdapter> = {}): StaffBookingAdapter {
+      return {
+        agendaPath: "/my-agenda",
+        book: jest.fn().mockResolvedValue({}),
+        categories: [],
+        choices: [baseOption],
+        createCustomer: jest.fn().mockResolvedValue({ id: "c-new", name: "Nova" }),
+        emptyState: null,
+        extraInvalidationKeys: [],
+        findCustomersByName: jest.fn().mockResolvedValue([]),
+        hasProfessionalStep: false,
+        isLoading: false,
+        loadError: null,
+        loadingCategories: false,
+        noShop: false,
+        onRetry: jest.fn(),
+        presetCustomer: { customer: null, error: null, isLoading: false, notFound: false },
+        shopId: null,
+        testPrefix: "professional",
+        ...overrides,
+      };
+    }
+
+    it("F1: owner refresh removing chosen service on review returns to service step, clears time, and shows serviceGone", async () => {
+      const { client, ...view } = await renderHost(React.createElement(OwnerHost));
+
+      await walkOwnerToReview(view);
+      jest.mocked(listOwnerProfessionalServices).mockResolvedValue([ownerLinks[2]] as never);
+      await act(async () => { await client.invalidateQueries({ queryKey: ["owner-appointment-form", "shop-1"] }); });
+
+      await waitFor(() => expect(view.getByTestId("owner-service-list")).toBeTruthy());
+      expect(view.getByTestId("owner-book-error")).toHaveTextContent("Este serviço não está mais disponível. Escolha outro.");
+      expect(view.queryByTestId("option-s1")).toBeNull();
+
+      await fireEvent.press(view.getByTestId("option-s2"));
+      await fireEvent.press(view.getByTestId("option-ps3"));
+      expect(view.getByTestId("stub-date-staff")).toBeTruthy();
+      await fireEvent.press(view.getByTestId("stub-date-continue"));
+      expect(view.getByTestId("stub-time-staff").props.accessibilityLabel).toBe("");
+    });
+
+    it("F1: pro refresh on tapped slot removing chosen service returns to service step and keeps tapped slot", async () => {
+      const slot: BookingPresets = { customerId: null, localDate: "2099-12-10", localTime: "10:00:00", startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:45:00Z" };
+      jest.mocked(listMyProfessionalServices).mockResolvedValue([
+        proServices[0],
+        { active: true, durationMinutes: 30, priceCents: 3500, professionalServiceId: "ps3", serviceId: "s3", serviceName: "Barba" },
+      ] as never);
+      const { client, ...view } = await renderHost(React.createElement(ProHost, { presets: slot }));
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      expect(view.getByTestId("professional-book-summary")).toBeTruthy();
+
+      jest.mocked(listMyProfessionalServices).mockResolvedValue([
+        { ...proServices[0], durationMinutes: 60 },
+        { active: true, durationMinutes: 30, priceCents: 3500, professionalServiceId: "ps3", serviceId: "s3", serviceName: "Barba" },
+      ] as never);
+      await act(async () => { await client.invalidateQueries({ queryKey: ["my-professional-services"] }); });
+
+      await waitFor(() => expect(view.getByTestId("professional-book-services")).toBeTruthy());
+      expect(view.getByTestId("professional-book-error")).toHaveTextContent("Este serviço não está mais disponível. Escolha outro.");
+
+      await fireEvent.press(view.getByTestId("option-ps3"));
+      expect(view.getByTestId("professional-book-summary")).toHaveTextContent(/10:00/);
+    });
+
+    it("F1: does not clear chosen service while loading, errored, saving, or after saved; disables Confirm when choice is null", async () => {
+      let finish: (value: unknown) => void = () => undefined;
+      const book = jest.fn().mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+      const base = makeAdapter({ book });
+      const client = makeClient();
+      const renderAdapter = (adapter: StaffBookingAdapter) =>
+        React.createElement(GestureHandlerRootView, null, React.createElement(QueryClientProvider, { client }, React.createElement(StaffBookingFlow, { adapter, onDone: mockOnDone, presets: EMPTY_PRESETS })));
+
+      const view = await render(renderAdapter(base));
+      await walkProToReview(view);
+
+      await view.rerender(renderAdapter(makeAdapter({ book, choices: [], isLoading: true })));
+      expect(view.getByTestId("professional-book-summary")).toBeTruthy();
+      expect(view.queryByTestId("professional-book-error")).toBeNull();
+      expect(view.getByTestId("professional-book-confirm").props.accessibilityState?.disabled).toBe(true);
+      await fireEvent.press(view.getByTestId("professional-book-confirm"));
+      expect(book).not.toHaveBeenCalled();
+
+      await view.rerender(renderAdapter(makeAdapter({ book, choices: [{ ...baseOption, professionalServiceId: "ps-other", serviceId: "s-other", serviceName: "Outro" }], loadError: new Error("offline") })));
+      expect(view.getByTestId("professional-book-summary")).toBeTruthy();
+      expect(view.queryByTestId("professional-book-error")).toBeNull();
+      expect(view.getByTestId("professional-book-confirm").props.accessibilityState?.disabled).toBe(true);
+
+      await view.rerender(renderAdapter(base));
+      await fireEvent.press(view.getByTestId("professional-book-confirm"));
+      expect(book).toHaveBeenCalledTimes(1);
+      await view.rerender(renderAdapter(makeAdapter({ book, choices: [] })));
+      expect(view.getByTestId("professional-book-summary")).toBeTruthy();
+      expect(view.queryByTestId("professional-book-error")).toBeNull();
+
+      // Settled on purpose: React Query checks a mutation that never ends for ever, and Jest would not exit.
+      await act(async () => { finish({}); });
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
+      expect(view.queryByTestId("professional-book-error")).toBeNull();
+    });
+
+    it("F1: clears chosen service on date and time steps when choice disappears", async () => {
+      const base = makeAdapter();
+      const client = makeClient();
+      const renderAdapter = (adapter: StaffBookingAdapter) =>
+        React.createElement(GestureHandlerRootView, null, React.createElement(QueryClientProvider, { client }, React.createElement(StaffBookingFlow, { adapter, onDone: mockOnDone, presets: EMPTY_PRESETS })));
+
+      const dateView = await render(renderAdapter(base));
+      await waitFor(() => expect(dateView.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(dateView.getByTestId("option-c1"));
+      await fireEvent.press(dateView.getByTestId("option-ps1"));
+      expect(dateView.getByTestId("stub-date-staff")).toBeTruthy();
+      await dateView.rerender(renderAdapter(makeAdapter({ choices: [{ ...baseOption, professionalServiceId: "ps2", serviceId: "s2", serviceName: "Barba" }] })));
+      await waitFor(() => expect(dateView.getByTestId("professional-book-services")).toBeTruthy());
+      expect(dateView.getByTestId("professional-book-error")).toHaveTextContent("Este serviço não está mais disponível. Escolha outro.");
+      await dateView.unmount();
+
+      const timeView = await render(renderAdapter(base));
+      await waitFor(() => expect(timeView.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(timeView.getByTestId("option-c1"));
+      await fireEvent.press(timeView.getByTestId("option-ps1"));
+      await fireEvent.press(timeView.getByTestId("stub-date-continue"));
+      expect(timeView.getByTestId("stub-time-staff")).toBeTruthy();
+      await timeView.rerender(renderAdapter(makeAdapter({ choices: [{ ...baseOption, professionalServiceId: "ps2", serviceId: "s2", serviceName: "Barba" }] })));
+      await waitFor(() => expect(timeView.getByTestId("professional-book-services")).toBeTruthy());
+      expect(timeView.getByTestId("professional-book-error")).toHaveTextContent("Este serviço não está mais disponível. Escolha outro.");
+    });
+
+    it("F2: disarms useStepBack behind preset guard and empty state so Back leaves", async () => {
+      const client = makeClient();
+      const presets: BookingPresets = { ...EMPTY_PRESETS, customerId: "c9" };
+      const renderAdapter = (adapter: StaffBookingAdapter) =>
+        React.createElement(GestureHandlerRootView, null, React.createElement(QueryClientProvider, { client }, React.createElement(StaffBookingFlow, { adapter, onDone: mockOnDone, presets })));
+
+      const guardView = await render(renderAdapter(makeAdapter({ presetCustomer: { customer: { fullName: "Bia", id: "c9" }, error: null, isLoading: false, notFound: false } })));
+      await waitFor(() => expect(guardView.getByTestId("option-ps1")).toBeTruthy());
+      await fireEvent.press(guardView.getByTestId("option-ps1"));
+      expect(guardView.getByTestId("stub-date-staff")).toBeTruthy();
+      await guardView.rerender(renderAdapter(makeAdapter({ presetCustomer: { customer: null, error: null, isLoading: false, notFound: true } })));
+      await waitFor(() => expect(guardView.getByTestId("professional-book-customer-not-found")).toBeTruthy());
+      await act(async () => { expect(back.press()).toBe(false); });
+      await guardView.unmount();
+
+      const emptyView = await render(renderAdapter(makeAdapter({ presetCustomer: { customer: { fullName: "Bia", id: "c9" }, error: null, isLoading: false, notFound: false } })));
+      await waitFor(() => expect(emptyView.getByTestId("option-ps1")).toBeTruthy());
+      await fireEvent.press(emptyView.getByTestId("option-ps1"));
+      expect(emptyView.getByTestId("stub-date-staff")).toBeTruthy();
+      await emptyView.rerender(renderAdapter(makeAdapter({ choices: [], emptyState: React.createElement(React.Fragment, null), presetCustomer: { customer: { fullName: "Bia", id: "c9" }, error: null, isLoading: false, notFound: false } })));
+      await act(async () => { expect(back.press()).toBe(false); });
+    });
+
+    it("F6: picking a different customer clears notes and error; picking the same keeps notes", async () => {
+      const twoCustomersAdapter = makeAdapter({
+        createCustomer: jest.fn().mockResolvedValue({ id: "c2", name: "Beatriz" }),
+      });
+      const client = makeClient();
+      const view = await render(React.createElement(GestureHandlerRootView, null, React.createElement(QueryClientProvider, { client }, React.createElement(StaffBookingFlow, { adapter: twoCustomersAdapter, onDone: mockOnDone, presets: EMPTY_PRESETS }))));
+
+      await walkProToReview(view);
+      await fireEvent.changeText(view.getByTestId("professional-book-notes"), "Nota da Ana");
+
+      await fireEvent.press(view.getByTestId("step-customer"));
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      await fireEvent.press(view.getByTestId("stub-date-continue"));
+      await fireEvent.press(view.getByTestId("stub-time-free"));
+      expect(view.getByTestId("professional-book-notes").props.value).toBe("Nota da Ana");
+
+      jest.mocked(twoCustomersAdapter.book).mockRejectedValueOnce(new DomainError("SLOT_UNAVAILABLE", "taken"));
+      await fireEvent.press(view.getByTestId("professional-book-confirm"));
+      await waitFor(() => expect(view.getByTestId("professional-book-error")).toBeTruthy());
+
+      await fireEvent.press(view.getByTestId("step-customer"));
+      await fireEvent.press(view.getByTestId("professional-book-new-customer"));
+      await fireEvent.changeText(view.getByTestId("professional-book-name"), "Beatriz");
+      await fireEvent.press(view.getByTestId("professional-book-customer-continue"));
+
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+      expect(view.queryByTestId("professional-book-error")).toBeNull();
+      await fireEvent.press(view.getByTestId("option-ps1"));
+      await fireEvent.press(view.getByTestId("stub-date-continue"));
+      await fireEvent.press(view.getByTestId("stub-time-free"));
+      expect(view.getByTestId("professional-book-notes").props.value).toBe("");
+    });
+
+    it("F7: pressing the same option keeps agreed price and duration; a different option resets them", async () => {
+      const proView = await renderHost(React.createElement(ProHost));
+      await walkProToReview(proView, "option-ps2");
+      await fireEvent.changeText(proView.getByTestId("professional-book-price"), "15000");
+      await fireEvent.changeText(proView.getByTestId("professional-book-duration"), "90");
+
+      await fireEvent.press(proView.getByTestId("step-service"));
+      await fireEvent.press(proView.getByTestId("option-ps2"));
+      await fireEvent.press(proView.getByTestId("stub-date-continue"));
+      await fireEvent.press(proView.getByTestId("stub-time-free"));
+      expect(proView.getByTestId("professional-book-price").props.value).toBe("R$ 150,00");
+      expect(proView.getByTestId("professional-book-duration").props.value).toBe("90");
+
+      await fireEvent.press(proView.getByTestId("step-service"));
+      await fireEvent.press(proView.getByTestId("option-ps1"));
+      await fireEvent.press(proView.getByTestId("step-service"));
+      await fireEvent.press(proView.getByTestId("option-ps2"));
+      await fireEvent.press(proView.getByTestId("stub-date-continue"));
+      await fireEvent.press(proView.getByTestId("stub-time-free"));
+      expect(proView.getByTestId("professional-book-price").props.value).toBe("");
+      expect(proView.getByTestId("professional-book-duration").props.value).toBe("60");
+      await proView.unmount();
+
+      const ownerView = await renderHost(React.createElement(OwnerHost));
+      await walkOwnerToReview(ownerView, "option-s2", "option-ps3");
+      await fireEvent.changeText(ownerView.getByTestId("owner-form-price"), "15000");
+      await fireEvent.changeText(ownerView.getByTestId("owner-form-duration"), "90");
+
+      await fireEvent.press(ownerView.getByTestId("step-professional"));
+      await fireEvent.press(ownerView.getByTestId("option-ps3"));
+      await fireEvent.press(ownerView.getByTestId("stub-date-continue"));
+      await fireEvent.press(ownerView.getByTestId("stub-time-free"));
+      expect(ownerView.getByTestId("owner-form-price").props.value).toBe("R$ 150,00");
+      expect(ownerView.getByTestId("owner-form-duration").props.value).toBe("90");
+
+      await fireEvent.press(ownerView.getByTestId("step-service"));
+      await fireEvent.press(ownerView.getByTestId("option-s2"));
+      await fireEvent.press(ownerView.getByTestId("option-ps3"));
+      await fireEvent.press(ownerView.getByTestId("stub-date-continue"));
+      await fireEvent.press(ownerView.getByTestId("stub-time-free"));
+      expect(ownerView.getByTestId("owner-form-price").props.value).toBe("R$ 150,00");
+      expect(ownerView.getByTestId("owner-form-duration").props.value).toBe("90");
+
+      await fireEvent.press(ownerView.getByTestId("step-service"));
+      await fireEvent.press(ownerView.getByTestId("option-s1"));
+      await fireEvent.press(ownerView.getByTestId("step-service"));
+      await fireEvent.press(ownerView.getByTestId("option-s2"));
+      await fireEvent.press(ownerView.getByTestId("option-ps3"));
+      await fireEvent.press(ownerView.getByTestId("stub-date-continue"));
+      await fireEvent.press(ownerView.getByTestId("stub-time-free"));
+      expect(ownerView.getByTestId("owner-form-price").props.value).toBe("");
+      expect(ownerView.getByTestId("owner-form-duration").props.value).toBe("60");
+    });
+
+    it("F8: waits for categories before showing noFit", async () => {
+      const slot: BookingPresets = { customerId: null, localDate: "2099-12-10", localTime: "10:00:00", startsAt: "2099-12-10T13:00:00Z", until: "2099-12-10T13:10:00Z" };
+      jest.mocked(listServiceCategories).mockReturnValueOnce(new Promise(() => undefined));
+      const view = await renderHost(React.createElement(ProHost, { presets: slot }));
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      expect(view.queryByText(i18n.t("staffBook.noFit"))).toBeNull();
+    });
+
+    it("F9: two reads failing at once show one error card only", async () => {
+      jest.mocked(getMyProfessionalProfile).mockRejectedValueOnce(new Error("profile-down"));
+      jest.mocked(listMyProfessionalServices).mockRejectedValueOnce(new Error("services-down"));
+      const view = await renderHost(React.createElement(ProHost));
+
+      await waitFor(() => expect(view.getAllByText(i18n.t("common.tryAgain"))).toHaveLength(1));
+    });
+
+    it("F9: owner professional row shows override when only duration or only price differs", async () => {
+      jest.mocked(listOwnerProfessionals).mockResolvedValueOnce([
+        { active: true, id: "p1", name: "Bruno" },
+        { active: true, id: "p2", name: "Caio" },
+        { active: true, id: "p3", name: "Davi" },
+      ] as never);
+      jest.mocked(listOwnerProfessionalServices).mockResolvedValueOnce([
+        { active: true, durationOverrideMinutes: null, id: "ps1", priceOverrideCents: null, professionalId: "p1", serviceId: "s1" },
+        { active: true, durationOverrideMinutes: 45, id: "ps2", priceOverrideCents: null, professionalId: "p2", serviceId: "s1" },
+        { active: true, durationOverrideMinutes: null, id: "ps3", priceOverrideCents: 5500, professionalId: "p3", serviceId: "s1" },
+      ] as never);
+      const view = await renderHost(React.createElement(OwnerHost));
+
+      await waitFor(() => expect(view.getByTestId("option-c1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-c1"));
+      await waitFor(() => expect(view.getByTestId("option-s1")).toBeTruthy());
+      await fireEvent.press(view.getByTestId("option-s1"));
+      await waitFor(() => expect(view.getByTestId("option-ps1")).toBeTruthy());
+
+      expect(view.getByTestId("option-ps1")).toHaveTextContent(/^Bruno$/);
+      expect(view.getByTestId("option-ps2")).toHaveTextContent("Caio · 45 min · R$ 40,00");
+      expect(view.getByTestId("option-ps3")).toHaveTextContent("Davi · 30 min · R$ 55,00");
+    });
+
+    it("F9: price-on-request review shows 'A combinar'", async () => {
+      const view = await renderHost(React.createElement(OwnerHost));
+
+      await walkOwnerToReview(view, "option-s2", "option-ps3");
+      expect(view.getByTestId("owner-summary")).toHaveTextContent(/A combinar/);
     });
   });
 });

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -127,13 +127,16 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
   // A failed refresh never throws away already-loaded choices: it blocks only while choices are empty.
   const blockingError = Boolean(adapter.loadError) && adapter.choices.length === 0;
 
+  const presetGuard = Boolean(presets.customerId && !adapter.presetCustomer.customer);
+  const stepsVisible = !presetGuard && adapter.emptyState === null;
+
   const goBack = () => {
     if (addingCustomer) setAddingCustomer(false);
     else if (inCategory) setCategoryId(null);
     else if (trail.length > 1) setTrail((existing) => existing.slice(0, -1));
     else back();
   };
-  useStepBack(addingCustomer || inCategory || trail.length > 1, goBack);
+  useStepBack(stepsVisible && (addingCustomer || inCategory || trail.length > 1), goBack);
 
   const chooseCategory = (id: string) => {
     setCategoryId(id);
@@ -146,8 +149,10 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
   const selectOption = (option: StaffBookingOption) => {
     setSelectedServiceId(option.serviceId);
     setSelectedProfessionalServiceId(option.professionalServiceId);
-    setAgreedPrice("");
-    setAgreedDuration(String(option.durationMinutes));
+    if (option.professionalServiceId !== selectedProfessionalServiceId) {
+      setAgreedPrice("");
+      setAgreedDuration(String(option.durationMinutes));
+    }
     if (!slotPreset) setStartsAt(null);
     setError(null);
     go(slotPreset ? "review" : "date");
@@ -198,13 +203,31 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
     },
   });
 
+  // A background refresh can drop the chosen service (deactivated or no longer fits the slot).
+  useEffect(() => {
+    if (adapter.isLoading || adapter.loadError || adapter.noShop || adapter.emptyState !== null) return;
+    if (inFlight.current || book.isPending || book.isSuccess) return;
+    if (step !== "date" && step !== "time" && step !== "review") return;
+    if (selectedProfessionalServiceId === null || choice !== null) return;
+    setSelectedServiceId(null);
+    setSelectedProfessionalServiceId(null);
+    setConfirmedAt(null);
+    if (!slotPreset) setStartsAt(null);
+    setTrail((existing) => {
+      const index = existing.indexOf("service");
+
+      return index >= 0 ? existing.slice(0, index + 1) : existing;
+    });
+    setError(t("staffBook.serviceGone"));
+  }, [adapter.emptyState, adapter.isLoading, adapter.loadError, adapter.noShop, book.isPending, book.isSuccess, choice, selectedProfessionalServiceId, slotPreset, step, t]);
+
   const confirm = (confirmed = confirmationCovers(confirmedAt !== null && confirmedAt === startsAt, agreed)) => {
-    if (!startsAt || !bookedCustomerId || !selectedProfessionalServiceId || inFlight.current || book.isPending || notesTooLong || (onRequest && agreed === null)) return;
+    if (!choice || !startsAt || !bookedCustomerId || !selectedProfessionalServiceId || inFlight.current || book.isPending || notesTooLong || (onRequest && agreed === null)) return;
     inFlight.current = true;
     book.mutate({ confirmed });
   };
 
-  if (presets.customerId && !adapter.presetCustomer.customer) {
+  if (presetGuard) {
     return (
       <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
         <View className="items-center p-5">
@@ -315,6 +338,10 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
                     findByName={adapter.findCustomersByName}
                     onAddingChange={setAddingCustomer}
                     onPick={(picked) => {
+                      if (picked.id !== selectedCustomer?.id) {
+                        setNotes("");
+                        setError(null);
+                      }
                       setSelectedCustomer(picked);
                       setAddingCustomer(false);
                       setCategoryId(null);
@@ -326,7 +353,7 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
                   />
                 ) : null}
 
-                {step === "service" && slotPreset && !adapter.isLoading && adapter.choices.length > 0 && activeChoices.length === 0 ? (
+                {step === "service" && slotPreset && !adapter.isLoading && !adapter.loadingCategories && adapter.choices.length > 0 && activeChoices.length === 0 ? (
                   <>
                     <EmptyState title={t("staffBook.noFit")} />
                     <Button
@@ -346,8 +373,8 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
                       label: serviceRowLabel(option),
                       onPress: () => {
                         if (adapter.hasProfessionalStep) {
+                          if (option.serviceId !== selectedServiceId) setSelectedProfessionalServiceId(null);
                           setSelectedServiceId(option.serviceId);
-                          setSelectedProfessionalServiceId(null);
                           if (!slotPreset) setStartsAt(null);
                           setError(null);
                           go("professional");
@@ -439,7 +466,7 @@ export function StaffBookingFlow({ adapter, onDone, presets }: Props) {
                       value={notes}
                     />
                     <Button
-                      disabled={!startsAt || book.isPending || notesTooLong || (onRequest && agreed === null)}
+                      disabled={!choice || !startsAt || book.isPending || notesTooLong || (onRequest && agreed === null)}
                       label={t("staffBook.confirm")}
                       onPress={() => confirm()}
                       size="lg"

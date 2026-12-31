@@ -389,6 +389,7 @@ export const en = {
     noServicesOwner: "No professional has services to book.",
     noServicesPro: "You have no services to book yet.",
     pickFromList: "Choose from the list",
+    serviceGone: "This service is no longer available. Choose another one.",
     steps: {
       category: "Category",
       customer: "Customer",

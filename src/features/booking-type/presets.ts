@@ -1,7 +1,12 @@
 export type BookingPresets = { customerId: string | null; localDate: string | null; localTime: string | null; startsAt: string | null; until: string | null };
 type Params = Record<string, string | string[] | undefined>;
 
-const text = (value: string | string[] | undefined) => (typeof value === "string" && value !== "" ? value : null);
+const text = (value: string | string[] | undefined) => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+
+  return trimmed === "" ? null : trimmed;
+};
 
 // What the type step passes on to the flow it opens (and takes back on "Voltar"): the tapped free slot and a customer already known.
 export const parsePresets = (params: Params): BookingPresets => ({
