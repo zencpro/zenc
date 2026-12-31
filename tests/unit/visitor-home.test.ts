@@ -166,7 +166,7 @@ describe("visitor home (signed out)", () => {
     }
   });
 
-  it("keeps the visitor band visible while the business is loading, and omits it in business mode", async () => {
+  it("keeps the band visible while the business is loading in both visitor and business modes", async () => {
     mockShop = null;
     const visitor = await render(
       React.createElement(
@@ -184,7 +184,8 @@ describe("visitor home (signed out)", () => {
         React.createElement(ShopProfileView, { mode: "business" }),
       ),
     );
-    expect(business.queryByTestId("shop-hub-band")).toBeNull();
+    expect(business.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(business.getByTestId("back")).toBeTruthy();
   });
 
   it.each([

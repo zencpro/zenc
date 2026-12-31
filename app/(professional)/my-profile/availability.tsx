@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../../src/components/domain/BandScreen";
 import { ConfirmDialog } from "../../../src/components/domain/ConfirmDialog";
 import { ErrorRetry } from "../../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
@@ -11,7 +12,6 @@ import { SkeletonBlock } from "../../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../../src/components/domain/Toast";
 import { Button } from "../../../src/components/ui/Button";
 import { Card } from "../../../src/components/ui/Card";
-import { Screen } from "../../../src/components/ui/Screen";
 import { DateInput, TimeInput } from "../../../src/components/ui/MaskedInputs";
 import { listMyProfessionalAgenda } from "../../../src/features/appointments/professional-agenda";
 import { getMyProfessionalProfile, getMyLunchBreak, listMyWorkingPeriods } from "../../../src/features/professionals/api";
@@ -119,11 +119,11 @@ export default function ProfessionalAvailabilityScreen() {
   const busy = addAbsence.isPending || removeAbsence.isPending;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("professional.hub.menu.availability")} />
+            <ScreenHeader title={t("professional.hub.menu.availability")} />
             {professional.error ? <ErrorRetry message={errorMessage(professional.error, t, t("professional.availability.loadError"))} onRetry={() => void professional.refetch()} testID="availability-professional-retry" /> : null}
 
             {periods.error && !periods.data ? null : (
@@ -219,6 +219,6 @@ export default function ProfessionalAvailabilityScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

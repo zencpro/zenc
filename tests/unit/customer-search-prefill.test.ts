@@ -25,6 +25,7 @@ jest.mock("expo-router", () => ({
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => mockShop }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop1" } }) }));
 jest.mock("../../src/features/clients/api", () => ({ listMyClients: jest.fn().mockResolvedValue([]) }));

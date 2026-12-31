@@ -9,8 +9,10 @@ import { ErrorRetry } from "../../../../src/components/domain/ErrorRetry";
 import { SkeletonBlock } from "../../../../src/components/domain/SkeletonLoader";
 import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
 import { TabScreen } from "../../../../src/components/domain/TabScreen";
+import { savePendingBooking } from "../../../../src/features/booking/pending-booking";
 import { stepHref } from "../../../../src/features/booking/steps";
 import { useBookingShopId } from "../../../../src/features/booking/use-booking-shop-id";
+import { useSpendPendingBooking } from "../../../../src/features/booking/use-spend-pending-booking";
 import { listPublicProfessionals } from "../../../../src/features/professionals/api";
 import { listShopServiceOfferings } from "../../../../src/features/services/service-offerings";
 import { useRefresh } from "../../../../src/lib/use-refresh";
@@ -24,6 +26,7 @@ export default function BookProfessionalScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { supabase } = useSupabaseSession();
+  useSpendPendingBooking();
   const professionals = useQuery({
     enabled: Boolean(shopId),
     queryFn: () => listPublicProfessionals(supabase, shopId),
@@ -44,9 +47,10 @@ export default function BookProfessionalScreen() {
   const isLoading = professionals.isLoading || (Boolean(serviceId) && offerings.isLoading);
 
   const refresh = useRefresh([professionals.refetch, ...(serviceId ? [offerings.refetch] : [])]);
+  const onSignIn = () => savePendingBooking({ step: "professional", shopId, ...(serviceId ? { serviceId } : {}) });
 
   return (
-    <TabScreen>
+    <TabScreen onSignIn={onSignIn}>
       <RefreshableScrollView className="flex-1" onRefresh={refresh.onRefresh} refreshing={refresh.refreshing}>
       <View className="items-center gap-4 p-5">
         <Text accessibilityRole="header" className="w-full max-w-[420px] text-3xl leading-[44px] font-display-bold text-ink">

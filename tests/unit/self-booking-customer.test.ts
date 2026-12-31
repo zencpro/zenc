@@ -70,7 +70,7 @@ describe("a business with self-booking off", () => {
 
     expect(screen.getByText(MESSAGE)).toBeTruthy();
     expect(screen.queryByText("form")).toBeNull();
-    expect(screen.queryByTestId("shop-hub-band")).toBeNull();
+    expect(screen.getByTestId("shop-hub-band")).toBeTruthy();
     expect(screen.getByTestId("back")).toBeTruthy();
   });
 

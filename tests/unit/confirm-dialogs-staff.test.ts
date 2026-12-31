@@ -31,10 +31,12 @@ const mockProfessionalsState = {
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), setParams: jest.fn() }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/lib/dates/shop-time", () => {
   const actual = jest.requireActual("../../src/lib/dates/shop-time");
 
@@ -422,6 +424,15 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
   });
 
   describe("professional/my-profile/availability.tsx", () => {
+    it("renders the dark band with a single back button", async () => {
+      const view = await renderScreen(ProfessionalAvailabilityScreen);
+
+      const band = view.getByTestId("shop-hub-band");
+      expect(view.getAllByTestId("back")).toHaveLength(1);
+      await fireEvent.press(within(band).getByTestId("back"));
+      expect(mockBack).toHaveBeenCalledTimes(1);
+    });
+
     it("confirms before removing lunch or absence and cancels cleanly", async () => {
       const view = await renderScreen(ProfessionalAvailabilityScreen);
       await waitFor(() => expect(view.getByTestId("lunch-remove")).toBeTruthy());
@@ -587,6 +598,10 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
       jest.mocked(listMyServiceOptions).mockResolvedValueOnce([]);
       const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(ProfessionalServicesScreen)));
+      const band = view.getByTestId("shop-hub-band");
+      expect(view.getAllByTestId("back")).toHaveLength(1);
+      await fireEvent.press(within(band).getByTestId("back"));
+      expect(mockBack).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(view.getByText(i18n.t("professional.myServices.empty"))).toBeTruthy());
 
       jest.mocked(listMyServiceOptions).mockRejectedValueOnce(new Error("load failed"));

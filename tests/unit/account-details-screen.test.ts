@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import React from "react";
@@ -16,14 +16,17 @@ import i18n from "../../src/i18n";
 
 const mockGetPublicUrl = jest.fn(() => ({ data: { publicUrl: "https://cdn.example.com/u1/avatar-1.jpg" } }));
 const mockSupabase = { storage: { from: () => ({ getPublicUrl: mockGetPublicUrl }) } };
-const mockSession = { user: { email: "ana@example.com", id: "u1" } };
+let mockSession: { user: { email: string; id: string } } | null = { user: { email: "ana@example.com", id: "u1" } };
+const mockBack = jest.fn();
 let mockProfileState: { data?: Record<string, unknown> | null; error?: unknown; isLoading?: boolean; refetch?: jest.Mock } = {};
 
+jest.mock("expo-router", () => jest.requireActual("./band-mocks").createBandRouterMock());
 jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock("expo-image-manipulator", () => ({ manipulateAsync: jest.fn(), SaveFormat: { JPEG: "jpeg" } }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/providers/AppProviders", () => ({
   useSupabaseSession: () => ({ profile: { role: "professional", userId: "u1" }, session: mockSession, supabase: mockSupabase }),
 }));
@@ -110,6 +113,7 @@ describe("AccountDetailsScreen and role account adapters", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSession = { user: { email: "ana@example.com", id: "u1" } };
     mockProfileState = {
       data: { avatarPath: "u1/old.jpg", avatarUrl: "https://cdn.example.com/u1/old.jpg", fullName: "Ana Souza", nickname: "Ana", phone: "11988887777" },
       error: null,
@@ -422,5 +426,16 @@ describe("AccountDetailsScreen and role account adapters", () => {
     await waitFor(() => expect(changeEmail).toHaveBeenCalledWith(mockSupabase, "nova@example.com"));
     await waitFor(() => expect(view.getByText(i18n.t("profile.account.emailSent", { email: "nova@example.com" }))).toBeTruthy());
     expect(view.queryByTestId("account-new-email")).toBeNull();
+  });
+
+  it("renders the dark band with a single back button and never shows sign-in", async () => {
+    mockSession = null;
+    const view = await render(wrap(React.createElement(AccountDetailsScreen, baseProps())));
+
+    const band = view.getByTestId("shop-hub-band");
+    expect(view.getAllByTestId("back")).toHaveLength(1);
+    expect(within(band).queryByTestId("visitor-sign-in")).toBeNull();
+    await fireEvent.press(within(band).getByTestId("back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });

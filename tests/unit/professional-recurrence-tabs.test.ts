@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 
 import ProfessionalRecurrenceScreen from "../../app/(professional)/my-profile/recurrence";
@@ -10,15 +10,18 @@ import i18n from "../../src/i18n";
 import { formatInstantInShopTime } from "../../src/lib/dates/shop-time";
 
 const mockPush = jest.fn();
+const mockBack = jest.fn();
 const mockSetParams = jest.fn();
 let mockParams: { created?: string } = {};
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ push: mockPush, setParams: mockSetParams }),
 }));
-jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: { role: "professional", userId: "u1" }, supabase: {} }) }));
 jest.mock("../../src/features/professionals/api", () => ({ getMyProfessionalProfile: jest.fn() }));
 jest.mock("../../src/features/recurrence/api", () => ({
@@ -177,5 +180,14 @@ describe("professional recurrence tabs", () => {
     expect(view.getByTestId("recurring-manual")).toBeTruthy();
     expect(view.getByText(i18n.t("owner.recurring.saved"))).toBeTruthy();
     expect(mockSetParams).toHaveBeenCalledWith({ created: undefined });
+  });
+
+  it("renders the dark band with a single back button", async () => {
+    const view = await renderScreen();
+
+    const band = view.getByTestId("shop-hub-band");
+    expect(view.getAllByTestId("back")).toHaveLength(1);
+    await fireEvent.press(within(band).getByTestId("back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });

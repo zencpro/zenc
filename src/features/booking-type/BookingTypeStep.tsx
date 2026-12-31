@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { Card } from "../../components/ui/Card";
-import { Screen } from "../../components/ui/Screen";
 
 export type BookingType = "package" | "plan" | "service";
 
@@ -19,11 +19,11 @@ export function BookingTypeStep({ onBack, onChoose, role }: { onBack: () => void
   const { t } = useTranslation();
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={onBack}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={onBack} title={t("bookingType.title")} />
+            <ScreenHeader title={t("bookingType.title")} />
             {OPTIONS[role].map((type) => (
               <Pressable
                 accessibilityRole="button"
@@ -42,6 +42,6 @@ export function BookingTypeStep({ onBack, onChoose, role }: { onBack: () => void
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

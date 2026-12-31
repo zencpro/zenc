@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 
 const mockRpc = jest.fn();
 const mockPick = jest.fn();
 const mockCreate = jest.fn();
 const mockNavigate = jest.fn();
+const mockBack = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockSetParams = jest.fn();
@@ -13,7 +14,8 @@ let mockParams: Record<string, string> = {};
 
 jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: mockReplace, setParams: mockSetParams }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", isLoading: false }) }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: { id: "shop1" } }) }));
 jest.mock("../../src/features/customers/api", () => ({ createCustomer: jest.fn(), findCustomersByName: jest.fn().mockResolvedValue([]), listOwnerCustomers: jest.fn(), updateCustomer: jest.fn() }));
@@ -378,6 +380,10 @@ describe("the professional's Clientes", () => {
     await list.unmount();
 
     const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(NewClientScreen)));
+    const band = view.getByTestId("shop-hub-band");
+    expect(view.getAllByTestId("back")).toHaveLength(1);
+    await fireEvent.press(within(band).getByTestId("back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
     expect(view.getAllByRole("header")).toHaveLength(1);
     await fireEvent.changeText(view.getByTestId("client-new-name"), "Joana");
     await fireEvent.press(view.getByTestId("client-new-customer-continue"));

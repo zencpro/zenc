@@ -1,11 +1,14 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import React from "react";
+
+const mockBack = jest.fn();
 
 // The staff switch (only with a customer record) reads the database; it has its own test.
 jest.mock("../../src/features/account/CustomerEmailReminders", () => ({ CustomerEmailReminders: () => null }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
-jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
+jest.mock("expo-router", () => jest.requireActual("./band-mocks").createBandRouterMock());
+jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
+jest.mock("../../src/features/notifications/use-unread", () => jest.requireActual("./band-mocks").defaultUnreadMock);
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { id: "client" } }) }));
 jest.mock("../../src/features/auth/api", () => ({ signOut: jest.fn() }));
 jest.mock("../../src/features/account/EmailRemindersSwitch", () => ({
@@ -63,5 +66,15 @@ describe("ProfileSettingsScreen sign out", () => {
     await fireEvent.press(view.getByTestId("profile-signout"));
 
     await waitFor(() => expect(view.getByText("Unable to sign out.")).toBeTruthy());
+  });
+
+  it("renders the dark band with a single back button and never shows sign-in", async () => {
+    const view = await render(React.createElement(ProfileSettingsScreen, { languageHref: "/me/language" }));
+
+    const band = view.getByTestId("shop-hub-band");
+    expect(view.getAllByTestId("back")).toHaveLength(1);
+    expect(within(band).queryByTestId("visitor-sign-in")).toBeNull();
+    await fireEvent.press(within(band).getByTestId("back"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });

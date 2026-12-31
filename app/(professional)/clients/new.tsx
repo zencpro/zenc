@@ -5,10 +5,10 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../../src/components/domain/BandScreen";
 import { ConfirmDialog } from "../../../src/components/domain/ConfirmDialog";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { Card } from "../../../src/components/ui/Card";
-import { Screen } from "../../../src/components/ui/Screen";
 import { professionalFindOrCreateCustomer } from "../../../src/features/appointments/professional-booking";
 import { getMyClient } from "../../../src/features/clients/api";
 import { findCustomersByName } from "../../../src/features/customers/api";
@@ -73,11 +73,11 @@ export default function NewClientScreen() {
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("customers.add")} />
+            <ScreenHeader title={t("customers.add")} />
             <Card>
               <View className="gap-3">
                 <NewCustomerForm
@@ -116,6 +116,6 @@ export default function NewClientScreen() {
         title={t("customers.notMineTitle", { name: notMine?.name ?? "" })}
         visible={notMine !== null}
       />
-    </Screen>
+    </BandScreen>
   );
 }

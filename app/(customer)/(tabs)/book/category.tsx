@@ -2,12 +2,14 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 
+import { BandScreen } from "../../../../src/components/domain/BandScreen";
 import { ScreenHeader } from "../../../../src/components/domain/ScreenHeader";
 import { SkeletonBlock } from "../../../../src/components/domain/SkeletonLoader";
 import { StepIndicator } from "../../../../src/components/domain/StepIndicator";
-import { Screen } from "../../../../src/components/ui/Screen";
+import { savePendingBooking } from "../../../../src/features/booking/pending-booking";
 import { stepHref } from "../../../../src/features/booking/steps";
 import { useBookingShopId } from "../../../../src/features/booking/use-booking-shop-id";
+import { useSpendPendingBooking } from "../../../../src/features/booking/use-spend-pending-booking";
 import { CategoryCards } from "../../../../src/features/services/CategoryCards";
 import { categoryCards } from "../../../../src/features/services/category-step";
 import { useProfessionalServices } from "../../../../src/features/services/use-professional-services";
@@ -21,6 +23,7 @@ export default function BookCategoryScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const back = useBack();
+  useSpendPendingBooking();
   const services = useProfessionalServices(professionalId);
   const categories = useServiceCategories(shopId);
   const loading = !shopId || services.isLoading || categories.pending;
@@ -29,12 +32,14 @@ export default function BookCategoryScreen() {
   // Nothing to choose from: this step does not exist, and Back from the services goes to the professional.
   if (!loading && cards.length === 0) return <Redirect href={stepHref("service", { professionalId, shopId }) as never} />;
 
+  const onSignIn = () => savePendingBooking({ step: "category", shopId, professionalId });
+
   return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+    <BandScreen left="back" onBack={back} onSignIn={onSignIn}>
       <ScrollView className="flex-1">
         <View className="items-center gap-4 p-5">
           <View className="w-full max-w-[420px]">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.categoryTitle")} />
+            <ScreenHeader title={t("book.categoryTitle")} />
           </View>
           <StepIndicator current="category" ids={{ professionalId, shopId }} />
           <View className="w-full max-w-[420px] gap-3">
@@ -49,6 +54,6 @@ export default function BookCategoryScreen() {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

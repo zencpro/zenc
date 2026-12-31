@@ -3,12 +3,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 
+import { BandScreen } from "../../components/domain/BandScreen";
 import { ConfirmDialog } from "../../components/domain/ConfirmDialog";
 import { InfoHint } from "../../components/domain/InfoHint";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { Toast } from "../../components/domain/Toast";
 import { Button } from "../../components/ui/Button";
-import { Screen } from "../../components/ui/Screen";
 import { errorMessage } from "../../i18n/errors";
 import { useBack } from "../../lib/navigation/use-back";
 import { useConfirmation } from "../../lib/use-confirmation";
@@ -52,11 +52,11 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
   const deleteDialog = useConfirmation<true>(remove.isPending);
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back} signIn={false}>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} right={note ? <InfoHint accessibilityLabel={t("common.moreInfo")} body={note} header testID="owner-privacy-hint" title={t("profile.privacy.title")} /> : undefined} title={t("profile.privacy.title")} />
+            <ScreenHeader right={note ? <InfoHint accessibilityLabel={t("common.moreInfo")} body={note} header testID="owner-privacy-hint" title={t("profile.privacy.title")} /> : undefined} title={t("profile.privacy.title")} />
             <LegalLinks kinds={showBusiness ? ["privacy", "terms", "business"] : ["privacy", "terms"]} testIDPrefix="privacy-link" />
             <Button disabled={exportData.isPending} label={t("profile.download")} onPress={() => exportData.mutate()} testID="profile-export" variant="outline" />
             {allowDelete ? (
@@ -76,6 +76,6 @@ export function PrivacyDataScreen({ allowDelete, note, showBusiness = false }: P
         title={t("confirm.deleteAccount.title")}
         visible={deleteDialog.target !== null}
       />
-    </Screen>
+    </BandScreen>
   );
 }

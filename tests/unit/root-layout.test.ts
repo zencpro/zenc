@@ -8,6 +8,9 @@ import { render } from "@testing-library/react-native";
 // transform, ahead of any `const` in this file, regardless of source order.
 // A `const` referenced by the factory would still be uninitialized the
 // first time the factory actually runs.
+const mockReplace = jest.fn();
+let mockShopState: { shop: { id: string } | null; status?: string } = { shop: null };
+
 jest.mock("expo-font", () => ({ useFonts: jest.fn() }));
 jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
 jest.mock("../../src/lib/monitoring/sentry", () => ({ initMonitoring: () => false, withMonitoring: (component: unknown) => component }));
@@ -15,7 +18,7 @@ jest.mock("expo-router", () => ({
   DefaultTheme: { colors: { background: "grey", primary: "blue" } },
   Stack: jest.fn(() => null),
   ThemeProvider: jest.fn(({ children }: { children: unknown }) => children),
-  useRouter: () => ({ replace: jest.fn() }),
+  useRouter: () => ({ replace: mockReplace }),
   useSegments: () => [],
 }));
 jest.mock("react-native-gesture-handler", () => ({
@@ -28,7 +31,7 @@ jest.mock("../../src/features/auth/session", () => ({
 }));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
   CurrentShopProvider: ({ children }: { children: unknown }) => children,
-  useCurrentShop: () => ({ shop: null }),
+  useCurrentShop: () => mockShopState,
 }));
 jest.mock("../../src/features/legal/use-pending-legal", () => ({ usePendingLegal: () => ({ isLoading: false, pending: [] }) }));
 jest.mock("../../src/features/shops/ShopGate", () => ({
@@ -48,6 +51,8 @@ import { StatusBar as MockedStatusBar } from "expo-status-bar";
 import { Stack as MockedStack, ThemeProvider as MockedThemeProvider } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { DEFAULT_COLORS } from "../../src/lib/design/colors";
+import { clearPendingBooking, readPendingBooking, savePendingBooking } from "../../src/features/booking/pending-booking";
+import { resolveAuthRedirect } from "../../src/features/auth/session";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 import RootLayout, { RootNavigator } from "../../app/_layout";
 
@@ -58,6 +63,10 @@ const mockedStack = jest.mocked(MockedStack);
 describe("RootNavigator font gate", () => {
   beforeEach(() => {
     mockedStack.mockClear();
+    mockReplace.mockClear();
+    jest.mocked(resolveAuthRedirect).mockReturnValue(null);
+    mockShopState = { shop: null };
+    clearPendingBooking();
   });
 
   it("marks the window as booted when the root layout module loads", () => {
@@ -134,5 +143,39 @@ describe("RootNavigator font gate", () => {
 
     expect(theme.value.colors.background).toBe(DEFAULT_COLORS.canvas);
     expect(theme.value.colors.primary).toBe("blue");
+  });
+
+  it("holds redirect while shopStatus is loading and there is a pending booking, then checks shopId once ready", async () => {
+    savePendingBooking({
+      localDate: "2099-08-17",
+      professionalId: "22222222-2222-4222-8222-222222222222",
+      professionalServiceId: "33333333-3333-4333-8333-333333333333",
+      shopId: "11111111-1111-4111-8111-111111111111",
+      startsAt: "2099-08-17T12:00:00Z",
+    });
+    jest.mocked(resolveAuthRedirect).mockReturnValue("/home");
+    mockShopState = { shop: null, status: "loading" };
+    mockedUseFonts.mockReturnValue([true, null] as never);
+    mockedUseSupabaseSession.mockReturnValue({
+      isLoading: false, profile: { role: "customer" } as never, refreshProfile: jest.fn(), session: { user: { id: "u1" } } as never, sessionEnded: false, supabase: {} as never,
+    });
+
+    const view = await render(React.createElement(RootNavigator));
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    mockShopState = { shop: { id: "99999999-9999-4999-8999-999999999999" }, status: "ready" };
+    await view.rerender(React.createElement(RootNavigator));
+    expect(readPendingBooking()).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith("/home");
+  });
+
+  it("keeps the loading spinner without a band", async () => {
+    mockedUseFonts.mockReturnValue([false, null] as never);
+    mockedUseSupabaseSession.mockReturnValue({
+      isLoading: false, profile: null, refreshProfile: jest.fn(), session: null, sessionEnded: false, supabase: {} as never,
+    });
+
+    const view = await render(React.createElement(RootNavigator));
+    expect(view.queryByTestId("shop-hub-band")).toBeNull();
   });
 });

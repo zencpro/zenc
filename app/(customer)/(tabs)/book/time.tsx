@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../../../../src/components/domain/BandScreen";
 import { EmptyState } from "../../../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../../../src/components/domain/ScreenHeader";
@@ -13,10 +14,11 @@ import { TimeSlotPicker } from "../../../../src/components/domain/TimeSlotPicker
 import type { TimeSlot } from "../../../../src/components/domain/TimeSlotPicker";
 import { Toast } from "../../../../src/components/domain/Toast";
 import { Button } from "../../../../src/components/ui/Button";
-import { Screen } from "../../../../src/components/ui/Screen";
 import { allSlotsPassed } from "../../../../src/features/availability/api";
 import { getAvailableSlotsQueryOptions } from "../../../../src/features/availability/query";
 import type { AvailableSlot } from "../../../../src/features/availability/types";
+import { isValidIsoInstant, savePendingBooking } from "../../../../src/features/booking/pending-booking";
+import { useSpendPendingBooking } from "../../../../src/features/booking/use-spend-pending-booking";
 import { useLanguage } from "../../../../src/i18n/use-language";
 import { formatInstantInShopTime } from "../../../../src/lib/dates/shop-time";
 import { formatDateNumeric } from "../../../../src/lib/i18n/format";
@@ -29,20 +31,22 @@ function param(value: string | string[] | undefined) {
 }
 
 export default function BookTimeScreen() {
-  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string; serviceId?: string; localDate?: string; slotLost?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; professionalServiceId?: string; serviceId?: string; localDate?: string; slotLost?: string; startsAt?: string }>();
   const categoryId = param(params.categoryId);
   const serviceId = param(params.serviceId);
   const professionalId = param(params.professionalId);
   const professionalServiceId = param(params.professionalServiceId);
   const localDate = param(params.localDate);
   const slotLost = param(params.slotLost);
+  const paramStartsAt = param(params.startsAt);
   const shopId = useBookingShopId();
   const router = useRouter();
   const back = useBack();
   const { t } = useTranslation();
   const language = useLanguage();
   const { supabase } = useSupabaseSession();
-  const [startsAt, setStartsAt] = useState<string | null>(null);
+  useSpendPendingBooking();
+  const [startsAt, setStartsAt] = useState<string | null>(() => (isValidIsoInstant(paramStartsAt) ? paramStartsAt : null));
   const [showSlotLost, setShowSlotLost] = useState(false);
 
   useEffect(() => {
@@ -75,12 +79,24 @@ export default function BookTimeScreen() {
       `/book/review?shopId=${encodeURIComponent(shopId)}&professionalId=${encodeURIComponent(professionalId)}&professionalServiceId=${encodeURIComponent(professionalServiceId)}&localDate=${encodeURIComponent(localDate)}&startsAt=${encodeURIComponent(startsAt ?? "")}${categoryId ? `&categoryId=${encodeURIComponent(categoryId)}` : ""}${serviceId ? `&serviceId=${encodeURIComponent(serviceId)}` : ""}`,
     );
 
+  const onSignIn = () =>
+    savePendingBooking({
+      step: "time",
+      shopId,
+      professionalId,
+      professionalServiceId,
+      localDate,
+      ...(categoryId ? { categoryId } : {}),
+      ...(serviceId ? { serviceId } : {}),
+      ...(startsAt ? { startsAt } : {}),
+    });
+
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back} onSignIn={onSignIn}>
       <ScrollView className="flex-1">
         <View className="items-center gap-4 p-5">
           <View className="w-full max-w-[420px]">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("book.timeTitle")} />
+            <ScreenHeader title={t("book.timeTitle")} />
           </View>
           <StepIndicator current="time" ids={{ categoryId, professionalId, professionalServiceId, serviceId, localDate, shopId }} />
           <Text className="w-full max-w-[420px] text-base font-sans text-neutral-600">{localDate ? formatDateNumeric(localDate, language) : ""}</Text>
@@ -107,6 +123,6 @@ export default function BookTimeScreen() {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </BandScreen>
   );
 }
