@@ -5,10 +5,10 @@ import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Input } from "../../src/components/ui/Input";
-import { Screen } from "../../src/components/ui/Screen";
 import { requestPasswordReset } from "../../src/features/auth/api";
 import { errorMessage } from "../../src/i18n/errors";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
@@ -43,8 +43,10 @@ export default function ForgotPasswordScreen() {
     if (canSubmit) void submit();
   };
 
+  const backToLogin = () => router.dismissTo("/login");
+
   return (
-    <Screen className="flex-1 bg-canvas">
+    <BandScreen bell={false} bottomInset left="back" onBack={backToLogin} signIn={false}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
@@ -63,10 +65,10 @@ export default function ForgotPasswordScreen() {
               onPress={submit}
               size="lg"
             />
-            <Button label={t("auth.reset.backToSignIn")} onPress={() => router.replace("/login")} variant="ghost" />
+            <Button label={t("auth.reset.backToSignIn")} onPress={backToLogin} variant="ghost" />
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

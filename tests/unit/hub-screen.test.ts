@@ -39,6 +39,7 @@ jest.mock("../../src/features/hub/api", () => {
 });
 
 import { View } from "react-native";
+import { clearPendingBooking, readPendingBooking, savePendingBooking } from "../../src/features/booking/pending-booking";
 import { HubScreen } from "../../src/features/hub/HubScreen";
 import i18n from "../../src/i18n";
 
@@ -109,6 +110,24 @@ describe("HubScreen", () => {
     await fireEvent.press(view.getByTestId("hub-sign-in"));
     expect(mockNavigate).toHaveBeenCalledWith("/login");
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("clears pending booking when tapping Entrar on the hub", async () => {
+    savePendingBooking({
+      localDate: "2099-08-17",
+      professionalId: "22222222-2222-4222-8222-222222222222",
+      professionalServiceId: "33333333-3333-4333-8333-333333333333",
+      shopId: "11111111-1111-4111-8111-111111111111",
+      startsAt: "2099-08-17T12:00:00Z",
+    });
+    const view = await show();
+    await waitFor(() => expect(view.getByTestId("hub-sign-in")).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId("hub-sign-in"));
+
+    expect(readPendingBooking()).toBeNull();
+    expect(mockNavigate).toHaveBeenCalledWith("/login");
+    clearPendingBooking();
   });
 
   it("filters cards by category chip", async () => {

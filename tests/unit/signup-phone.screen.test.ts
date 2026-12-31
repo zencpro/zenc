@@ -8,7 +8,14 @@ let mockShopStatus = "ready";
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
 jest.mock("expo-linking", () => ({ createURL: () => "http://app/" }));
-jest.mock("expo-router", () => ({ Redirect: () => null, useRouter: () => ({ push: jest.fn(), replace: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  Redirect: () => null,
+  useFocusEffect: (callback: () => void | (() => void)) => {
+    const { useEffect } = jest.requireActual("react") as typeof import("react");
+    useEffect(() => callback(), [callback]);
+  },
+  useRouter: () => ({ dismissTo: jest.fn(), push: jest.fn(), replace: jest.fn() }),
+}));
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ status: mockShopStatus }) }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: { auth: { signUp: (...args: unknown[]) => mockSignUp(...args) }, rpc: (...args: unknown[]) => mockRpc(...args) } }) }));
 
