@@ -158,7 +158,7 @@ describe("AppBand and TabScreen", () => {
     expect(leftSlot.props.className).toContain("z-10");
     expect(centerSlot.props.className).toContain("z-0");
     expect(rightSlot.props.className).toContain("z-10");
-    expect(leftSlot.props.testID).toBe("hub-band-back");
+    expect(within(leftSlot as never).getByTestId("hub-band-back")).toBeTruthy();
     expect(within(centerSlot as never).getByTestId("back-to-hub")).toBeTruthy();
     expect(within(rightSlot as never).getByTestId("visitor-sign-in")).toBeTruthy();
 
@@ -501,6 +501,18 @@ describe("AppBand and TabScreen", () => {
     expect(back.props.accessibilityLabel).toBe("Back to agenda");
     await fireEvent.press(back);
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the empty place of the arrow on the panel's tabs, or the bell would move to the left", async () => {
+    mockProfile = { role: "owner", userId: "u1" };
+    mockSession = { user: { id: "u1" } };
+    mockMySlug = "alfa";
+    mockSegments = ["(owner)", "agenda"];
+    mockPathname = "/agenda";
+    const view = await show();
+
+    expect(view.queryByTestId("back")).toBeNull();
+    expect(view.getByTestId("band-left").props.className).toContain("w-11");
   });
 
   it("renders left='none' without arrow", async () => {

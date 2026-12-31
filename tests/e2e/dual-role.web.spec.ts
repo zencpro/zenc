@@ -909,6 +909,11 @@ test.describe("dual-role offline, setup, and no-flash", () => {
     await expect(active(page, "tab-home")).toBeVisible();
     await expect(active(page, "tab-agenda")).toHaveCount(0);
   });
+});
+
+// Every agreement accepted (the default): the group above leaves the business one out on purpose.
+test.describe("dual-role panel while the work place loads", () => {
+  test.use({ interceptShops: false, locale: "pt-BR", shop: OWN_SHOP });
 
   test("nothing of the customer side flashes in the panel while work place loads", async ({ page }) => {
     let release!: () => void;
@@ -923,8 +928,6 @@ test.describe("dual-role offline, setup, and no-flash", () => {
       const path = url.pathname;
 
       if (path.endsWith("/shops") && (url.searchParams.get("slug") ?? "").startsWith("eq.")) return await json(route, [OWN_SHOP]);
-      // Every agreement accepted, the business one too (the others of this group leave it out on purpose).
-      if (path.endsWith("/consents")) return await json(route, Object.entries(LEGAL_VERSIONS).map(([kind, version]) => ({ kind, version })));
       if (path.endsWith("/rpc/get_my_work_place")) {
         requested = true;
         await gate;

@@ -41,6 +41,13 @@ const PRO_PROFILE = {
 };
 
 const active = (page: Page, testId: string) => page.locator(`[data-testid="${testId}"]:not([aria-hidden="true"] *)`);
+// The bell sits at the right of the band, with or without an arrow at the left.
+async function expectBellAtTheRight(page: Page) {
+  const bell = (await active(page, "notification-bell").boundingBox())!;
+  const band = (await active(page, "shop-hub-band").boundingBox())!;
+
+  expect(bell.x).toBeGreaterThan(band.x + band.width / 2);
+}
 const activeHeading = (page: Page) => page.locator('[role="heading"]:not([aria-hidden="true"] *)').first();
 
 async function assertInnerBand(page: Page) {
@@ -150,6 +157,7 @@ test.describe("app band across all roles", () => {
       await expect(active(page, "shop-hub-band")).toBeVisible();
       await expect(active(page, "hub-band-back")).toBeVisible();
       await expect(active(page, "notification-bell")).toHaveCount(1);
+      await expectBellAtTheRight(page);
     }
 
     await page.goto(`${SHOP_URL}me`);
@@ -168,6 +176,7 @@ test.describe("app band across all roles", () => {
       await page.goto(`${SHOP_URL}${path}`);
       await expect(active(page, "shop-hub-band")).toBeVisible();
       await expect(active(page, "notification-bell")).toHaveCount(1);
+      await expectBellAtTheRight(page);
       await expect(active(page, "hub-band-back")).toHaveCount(0);
       await expect(active(page, "back-to-hub")).toBeVisible();
 
@@ -189,6 +198,7 @@ test.describe("app band across all roles", () => {
       await page.goto(`${SHOP_URL}${path}`);
       await expect(active(page, "shop-hub-band")).toBeVisible();
       await expect(active(page, "notification-bell")).toHaveCount(1);
+      await expectBellAtTheRight(page);
       await expect(active(page, "hub-band-back")).toHaveCount(0);
       await expect(active(page, "back-to-hub")).toBeVisible();
 

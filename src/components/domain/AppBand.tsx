@@ -45,7 +45,8 @@ export function AppBandFrame({
   return (
     <View style={{ backgroundColor: DEFAULT_COLORS.ink, paddingTop: insets.top, width: "100%" }} testID={testID}>
       <View className="mx-auto min-h-14 w-full max-w-[460px] flex-row items-center justify-between px-5">
-        {left ?? <View className="relative z-10 h-11 w-11" />}
+        {/* Always there, also empty: it keeps the right side at the right. */}
+        <View className="relative z-10 h-11 w-11" testID="band-left">{left}</View>
         <View className="absolute inset-0 z-0 items-center justify-center" pointerEvents="box-none">
           {center}
         </View>
