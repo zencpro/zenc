@@ -1,3 +1,12 @@
+-- Owners cannot edit their own customer record as if it were a client's (0.9).
+drop policy customers_update_owner on public.customers;
+create policy customers_update_owner
+on public.customers
+for update
+to authenticated
+using (public.is_shop_owner(shop_id) and user_id is distinct from (select auth.uid()))
+with check (public.is_shop_owner(shop_id) and user_id is distinct from (select auth.uid()));
+
 CREATE OR REPLACE FUNCTION public.get_owner_customer(target_customer_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -8,7 +17,8 @@ declare
   cust public.customers%rowtype;
 begin
   select * into cust from public.customers where id = target_customer_id;
-  if not found or auth.uid() is null or not coalesce(public.is_shop_owner(cust.shop_id), false) then
+  -- Owners cannot view their own customer record in the panel (0.9).
+  if not found or auth.uid() is null or not coalesce(public.is_shop_owner(cust.shop_id), false) or cust.user_id is not distinct from auth.uid() then
     raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
   end if;
 
@@ -78,6 +88,10 @@ begin
   end if;
 
   select * into cust from public.customers where id = target_customer_id;
+  -- Staff cannot view their own customer record or notes about themselves (0.9).
+  if cust.user_id is not distinct from auth.uid() then
+    raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
+  end if;
 
   return jsonb_build_object(
     'customer', jsonb_build_object(
@@ -131,7 +145,8 @@ begin
   if not found then
     raise exception using errcode = 'P0019', message = 'PROFESSIONAL_NOT_LINKED';
   end if;
-  if not public.is_my_client(target_customer_id) then
+  -- Staff cannot write notes about themselves (0.9).
+  if not public.is_my_client(target_customer_id) or exists (select 1 from public.customers c where c.id = target_customer_id and c.user_id = auth.uid()) then
     raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
   end if;
   if clean is not null and char_length(clean) > 500 then
@@ -168,7 +183,8 @@ begin
     'customers', coalesce((select jsonb_agg(to_jsonb(c) - case when public.record_private(c.id) then array['full_name', 'email', 'phone'] else array[]::text[] end) from public.customers c where c.user_id = actor), '[]'::jsonb),
     'professionals', coalesce((select jsonb_agg(to_jsonb(b)) from public.professionals b where b.user_id = actor), '[]'::jsonb),
     'appointments', coalesce((
-      select jsonb_agg(to_jsonb(a) order by a.starts_at)
+      -- Omit staff-written notes from customer exports (0.9, D5).
+      select jsonb_agg(case when a.source = 'customer' then to_jsonb(a) else to_jsonb(a) - 'notes' end order by a.starts_at)
       from public.appointments a
       join public.customers c on c.id = a.customer_id and c.shop_id = a.shop_id
       where c.user_id = actor and not a.hidden_from_customer
@@ -231,6 +247,8 @@ begin
     where c.shop_id = me.shop_id
       and c.active
       and c.anonymized_at is null
+      -- Hide the caller's own customer record from their client list (0.9).
+      and c.user_id is distinct from auth.uid()
       and (
         c.created_by_professional_id = me.id
         or exists (select 1 from public.appointments x where x.professional_id = me.id and x.customer_id = c.id)
@@ -272,6 +290,8 @@ begin
   left join lateral (select max(a.starts_at) as last_at from public.appointments a
     where a.customer_id = c.id and (me.professional is null or a.professional_id = me.professional)) seen on true
   where c.shop_id = me.shop and c.active and c.anonymized_at is null
+    -- Hide the caller's own customer record from staff search (0.9).
+    and c.user_id is distinct from auth.uid()
     and (me.professional is null or seen.last_at is not null or c.created_by_professional_id = me.professional)
     and (raw_term = ''
       or ' ' || public.normalize_search_text(c.full_name) like all (patterns)

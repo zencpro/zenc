@@ -87,6 +87,13 @@ begin
   if target_source = 'professional' and not professional_actor then
     raise exception using errcode = 'P0008', message = 'BOOKING_FORBIDDEN';
   end if;
+  -- Nobody books with themself as a customer (0.7).
+  if target_source = 'customer' and exists (
+    select 1 from public.professionals b
+    where b.id = target.professional_id and b.user_id = target.customer_user_id
+  ) then
+    raise exception using errcode = 'P0073', message = 'SELF_BOOKING_NOT_ALLOWED';
+  end if;
 
   -- Price on request: a customer books it without a price (the business agrees it at confirmation); the business gives the price right away,
   -- and may give another duration. Any other service takes neither.
@@ -118,7 +125,8 @@ begin
   daily_lock_key := hashtextextended(format('%s:%s:%s', target.shop_id, target_customer_id, local_day), 0);
   perform pg_advisory_xact_lock(daily_lock_key);
 
-  if not (owner_actor or target_source = 'professional') and exists (
+  -- Customer bookings enforce the daily limit even for owners (0.8).
+  if target_source = 'customer' and exists (
     select 1 from public.appointments a
     where a.shop_id = target.shop_id
       and a.customer_id = target_customer_id
@@ -202,6 +210,13 @@ begin
   if bs.id is null or cust.id is null then
     raise exception using errcode = 'P0007', message = 'CUSTOMER_UNAVAILABLE';
   end if;
+  -- Nobody requests a recurring plan with themself (0.7).
+  if exists (
+    select 1 from public.professionals b
+    where b.id = bs.professional_id and b.user_id = auth.uid()
+  ) then
+    raise exception using errcode = 'P0073', message = 'SELF_BOOKING_NOT_ALLOWED';
+  end if;
   if target_replaces_series_id is not null and not exists (
     select 1 from public.recurrence_series s where s.id = target_replaces_series_id and s.customer_id = cust.id and s.active
   ) then
@@ -259,10 +274,11 @@ begin
       if new.source <> 'customer' then
         return new;
       end if;
+    -- Acting as a customer bypasses the staff exemption on UPDATE (0.8).
     elsif new.starts_at = old.starts_at
-      or public.is_shop_owner(new.shop_id)
-      or public.is_own_professional(new.professional_id)
       or not exists (select 1 from public.customers c where c.id = new.customer_id and c.user_id = auth.uid())
+      or (coalesce(current_setting('zenc.acting_as', true), '') <> 'customer'
+        and (public.is_shop_owner(new.shop_id) or public.is_own_professional(new.professional_id)))
     then
       return new;
     end if;
@@ -276,7 +292,9 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.cancel_appointment(appointment_id uuid)
+-- Add p_as_customer so staff cancelling from customer screens follow customer rules (0.8, Q2).
+drop function public.cancel_appointment(uuid);
+CREATE FUNCTION public.cancel_appointment(appointment_id uuid, p_as_customer boolean DEFAULT false)
  RETURNS SETOF appointments
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -307,9 +325,10 @@ begin
 
   owner_actor := public.is_shop_owner(target.shop_id);
   -- The professional who owns the appointment manages it like the owner: no 90-minute lock, no daily limit.
-  staff_actor := owner_actor or exists (
+  -- p_as_customer forces customer rules even for staff (0.8).
+  staff_actor := not coalesce(p_as_customer, false) and (owner_actor or exists (
     select 1 from public.professionals b where b.id = target.professional_id and b.user_id = actor_id and b.active
-  );
+  ));
   if not staff_actor and target.customer_user_id is distinct from actor_id then
     raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
   end if;
@@ -333,7 +352,12 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.reschedule_appointment(appointment_id uuid, new_starts_at timestamp with time zone, target_override boolean DEFAULT false)
+revoke all on function public.cancel_appointment(uuid, boolean) from public, anon;
+grant execute on function public.cancel_appointment(uuid, boolean) to authenticated;
+
+-- Add p_as_customer so staff rescheduling from customer screens follow customer rules (0.8, Q2).
+drop function public.reschedule_appointment(uuid, timestamptz, boolean);
+CREATE FUNCTION public.reschedule_appointment(appointment_id uuid, new_starts_at timestamp with time zone, target_override boolean DEFAULT false, p_as_customer boolean DEFAULT false)
  RETURNS SETOF appointments
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -371,9 +395,10 @@ begin
 
   owner_actor := public.is_shop_owner(target.shop_id);
   -- The professional who owns the appointment manages it like the owner: no 90-minute lock, no daily limit.
-  staff_actor := owner_actor or exists (
+  -- p_as_customer forces customer rules even for staff (0.8).
+  staff_actor := not coalesce(p_as_customer, false) and (owner_actor or exists (
     select 1 from public.professionals b where b.id = target.professional_id and b.user_id = actor_id and b.active
-  );
+  ));
   if not staff_actor and target.customer_user_id is distinct from actor_id then
     raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
   end if;
@@ -455,6 +480,10 @@ begin
   end if;
 
   begin
+    -- Tell enforce_self_booking this reschedule acts as a customer (0.8).
+    if coalesce(p_as_customer, false) then
+      perform set_config('zenc.acting_as', 'customer', true);
+    end if;
     return query
     update public.appointments
     set
@@ -468,12 +497,17 @@ begin
       updated_at = clock_timestamp()
     where id = target.id
     returning *;
+    perform set_config('zenc.acting_as', '', true);
   exception
     when exclusion_violation then
+      perform set_config('zenc.acting_as', '', true);
       raise exception using errcode = 'P0001', message = 'SLOT_UNAVAILABLE';
   end;
 end;
 $function$;
+
+revoke all on function public.reschedule_appointment(uuid, timestamptz, boolean, boolean) from public, anon;
+grant execute on function public.reschedule_appointment(uuid, timestamptz, boolean, boolean) to authenticated;
 
 CREATE OR REPLACE FUNCTION public.set_appointment_price(target_appointment_id uuid, target_price_cents integer, target_duration_minutes integer DEFAULT NULL::integer, target_confirm boolean DEFAULT false, target_override boolean DEFAULT false)
  RETURNS SETOF appointments
@@ -498,6 +532,12 @@ begin
   end if;
 
   if not (public.is_shop_owner(target.shop_id) or public.is_own_professional(target.professional_id)) then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
+  -- A professional cannot price their own legacy self-booking; owners still can (Q6).
+  if not public.is_shop_owner(target.shop_id) and exists (
+    select 1 from public.customers c where c.id = target.customer_id and c.user_id = actor_id
+  ) then
     raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
   end if;
   if target.status not in ('scheduled', 'confirmed') then
@@ -573,6 +613,12 @@ begin
   if not public.is_own_professional(target.professional_id) then
     raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
   end if;
+  -- A professional cannot mark their own legacy self-booking; owners still can (0.8, Q6).
+  if exists (
+    select 1 from public.customers c where c.id = target.customer_id and c.user_id = auth.uid()
+  ) then
+    raise exception using errcode = 'P0010', message = 'APPOINTMENT_FORBIDDEN';
+  end if;
 
   if not (
     (new_status in ('completed', 'no_show') and target.status in ('scheduled', 'confirmed'))
@@ -588,4 +634,33 @@ begin
   returning *;
 end;
 $function$;
+
+-- Non-blocking check for overlapping work bookings using ends_at without buffer (0.10).
+CREATE FUNCTION public.my_work_conflict(p_starts_at timestamptz, p_ends_at timestamptz)
+ RETURNS TABLE(has_conflict boolean, starts_at timestamptz, ends_at timestamptz)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+  with hit as (
+    select a.starts_at, a.ends_at
+    from public.professionals b
+    join public.appointments a on a.professional_id = b.id
+    where b.user_id = auth.uid()
+      and b.active
+      and b.archived_at is null
+      and a.status in ('scheduled', 'confirmed')
+      and a.starts_at < p_ends_at
+      and a.ends_at > p_starts_at
+    order by a.starts_at
+    limit 1
+  )
+  select
+    coalesce((select true from hit), false),
+    (select h.starts_at from hit h),
+    (select h.ends_at from hit h);
+$function$;
+
+revoke all on function public.my_work_conflict(timestamptz, timestamptz) from public, anon;
+grant execute on function public.my_work_conflict(timestamptz, timestamptz) to authenticated;
 
