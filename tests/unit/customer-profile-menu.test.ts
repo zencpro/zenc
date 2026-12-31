@@ -67,7 +67,8 @@ describe("CustomerProfileMenu", () => {
     await fireEvent.press(view.getByTestId("back"));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(view.queryByTestId("menu-hub")).toBeNull();
-    expect(view.queryByTestId("shop-hub-band")).toBeNull();
+    expect(view.getByTestId("shop-hub-band")).toBeTruthy();
+    expect(view.queryByTestId("visitor-sign-in")).toBeNull();
   });
 
   it("shows menu-hub only when shop is set and device can leave the business, and opens the hub on press", async () => {

@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 
+import { BandScreen } from "../../../src/components/domain/BandScreen";
 import { RadioBlock } from "../../../src/components/domain/RadioBlock";
 import { ScreenHeader } from "../../../src/components/domain/ScreenHeader";
 import { Button } from "../../../src/components/ui/Button";
-import { Screen } from "../../../src/components/ui/Screen";
 import type { LanguagePreference } from "../../../src/i18n/language";
 import { useLanguagePreference } from "../../../src/i18n/use-language";
 import { useBack } from "../../../src/lib/navigation/use-back";
@@ -27,11 +27,11 @@ export default function LanguageScreen() {
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back} signIn={false}>
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("profile.settings.language")} />
+            <ScreenHeader title={t("profile.settings.language")} />
             <RadioBlock
               items={LANGUAGE_OPTIONS.map((key) => ({
                 key,
@@ -50,6 +50,6 @@ export default function LanguageScreen() {
           </View>
         </View>
       </ScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

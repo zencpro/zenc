@@ -5,10 +5,10 @@ import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "../../components/domain/Avatar";
+import { BandScreen } from "../../components/domain/BandScreen";
 import { MenuBlock } from "../../components/domain/MenuBlock";
 import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { TabScreen } from "../../components/domain/TabScreen";
-import { Screen } from "../../components/ui/Screen";
 import { useSupabaseSession } from "../../providers/AppProviders";
 import { listMyCustomers } from "../customers/api";
 import { InstallPrompt } from "../install/InstallPrompt";
@@ -31,7 +31,7 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
       <ScrollView className="flex-1">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-6">
-            {showHeader && onClose ? <ScreenHeader backLabel={t("common.back")} onBack={onClose} title={t("tabs.profile")} /> : null}
+            {showHeader && onClose ? <ScreenHeader title={t("tabs.profile")} /> : null}
             <InstallPrompt />
             <View className="items-center gap-1 pt-4">
               <Avatar
@@ -75,8 +75,8 @@ export function CustomerProfileMenu({ onClose, showHeader = false }: { onClose?:
   if (!showHeader) return <TabScreen>{body}</TabScreen>;
 
   return (
-    <Screen edges={["top", "left", "right"]} className="flex-1 bg-canvas">
+    <BandScreen bottomInset left="back" onBack={onClose} signIn={false}>
       {body}
-    </Screen>
+    </BandScreen>
   );
 }
