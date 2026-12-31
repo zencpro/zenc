@@ -17,7 +17,7 @@ jest.mock("expo-router", () => {
 
   Stack.Screen = () => null;
 
-  return { Stack, useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }), useSegments: () => [] };
+  return { Stack, useFocusEffect: () => undefined, useGlobalSearchParams: () => mockParams, useLocalSearchParams: () => mockParams, usePathname: () => "/customer-form", useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }), useSegments: () => [] };
 });
 jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock("expo-image-manipulator", () => ({ manipulateAsync: jest.fn(), SaveFormat: { JPEG: "jpeg" } }));

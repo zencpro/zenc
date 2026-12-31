@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -13,7 +14,6 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
 import { FabAdd } from "../../src/components/ui/FabAdd";
-import { Screen } from "../../src/components/ui/Screen";
 import { listRecurrencePlans, planTitle } from "../../src/features/recurrence/plans-api";
 import { PlanSummary } from "../../src/features/recurrence/PlanSummary";
 import { recurrenceLabel } from "../../src/features/recurrence/pricing";
@@ -43,11 +43,11 @@ export default function RecurrencePlansScreen() {
   const loadError = shop.error ?? plans.error;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96 }}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={t("owner.plans.title")} />
+            <ScreenHeader title={t("owner.plans.title")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? <ErrorRetry message={errorMessage(loadError, t, t("loadFailed.plans"))} testID="recurrence-plans-retry" /> : null}
             {plans.data && plans.data.length === 0 ? <EmptyState title={t("owner.plans.empty")} /> : null}
@@ -71,6 +71,6 @@ export default function RecurrencePlansScreen() {
         </View>
       </ScrollView>
       <FabAdd label={t("owner.plans.add")} onPress={() => router.push("/recurrence-plan-form")} />
-    </Screen>
+    </BandScreen>
   );
 }

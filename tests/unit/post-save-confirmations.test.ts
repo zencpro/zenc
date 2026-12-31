@@ -8,14 +8,21 @@ let mockParams: Record<string, string> = {};
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
-jest.mock("expo-router", () => ({
-  useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(() => callback(), [callback]),
-  useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ navigate: mockNavigate, push: jest.fn(), replace: jest.fn(), setParams: mockSetParams }),
-}));
+jest.mock("expo-router", () => {
+  const base = (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createBandRouterMock();
+
+  return {
+    ...base,
+    useGlobalSearchParams: () => mockParams,
+    useLocalSearchParams: () => mockParams,
+    useRouter: () => ({ ...(base.useRouter as () => Record<string, unknown>)(), navigate: mockNavigate, setParams: mockSetParams }),
+  };
+});
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));
 jest.mock("../../src/features/setup/from-setup", () => ({ useFromSetup: () => ({ carry: (params: object) => params, fromSetup: false, returnToSetup: jest.fn() }) }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: {} }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock);
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop1", error: null, isLoading: false }) }));
 jest.mock("../../src/features/customers/api", () => ({ createCustomer: jest.fn(), findCustomersByName: jest.fn(), listOwnerCustomers: jest.fn(), setCustomerActive: jest.fn(), updateCustomer: jest.fn() }));
 jest.mock("../../src/features/services/api", () => ({ createService: jest.fn(), setServiceActive: jest.fn(), setServiceStandard: jest.fn(), updateService: jest.fn() }));

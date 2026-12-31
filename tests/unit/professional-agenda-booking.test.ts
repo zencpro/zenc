@@ -29,6 +29,7 @@ jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
   useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
+  usePathname: () => "/my-agenda",
   useRouter: () => ({ back: jest.fn(), push: (...args: unknown[]) => mockPush(...args), replace: jest.fn(), setParams: (...args: unknown[]) => mockSetParams(...args) }),
   useSegments: () => [],
 }));

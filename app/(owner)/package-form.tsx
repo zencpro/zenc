@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { ConfirmDialog } from "../../src/components/domain/ConfirmDialog";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { formatPriceBRL } from "../../src/components/domain/ServiceCard";
@@ -15,7 +16,6 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { IntegerInput, MoneyInput } from "../../src/components/ui/MaskedInputs";
-import { Screen } from "../../src/components/ui/Screen";
 import { Toggle } from "../../src/components/ui/Toggle";
 import { listPackages, savePackage, setPackageActive } from "../../src/features/packages/api";
 import { changeQuantity, MAX_QUANTITY, MIN_QUANTITY, normalTotalCents, toggleService, validatePackageForm } from "../../src/features/packages/form";
@@ -108,11 +108,11 @@ export default function PackageFormScreen() {
   const loading = shop.isLoading || catalog.isLoading || packages.isLoading;
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.packages.editTitle") : t("owner.packages.newTitle")} />
+            <ScreenHeader title={id ? t("owner.packages.editTitle") : t("owner.packages.newTitle")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {id && packages.data && !existing ? <EmptyState title={t("owner.packages.notFound")} /> : null}
 
@@ -241,6 +241,6 @@ export default function PackageFormScreen() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

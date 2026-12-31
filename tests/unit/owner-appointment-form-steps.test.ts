@@ -9,10 +9,19 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 const mockPush = jest.fn();
 const mockCategories = jest.fn().mockResolvedValue([]);
 jest.mock("../../src/features/services/categories", () => ({ listServiceCategories: (...args: unknown[]) => mockCategories(...args) }));
-jest.mock("expo-router", () => ({ useFocusEffect: (callback: () => void) => jest.requireActual("react").useEffect(callback, [callback]), useLocalSearchParams: () => ({}), useRouter: () => ({ navigate: jest.fn(), push: mockPush }) }));
+jest.mock("expo-router", () => {
+  const base = (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createBandRouterMock();
+
+  return {
+    ...base,
+    useRouter: () => ({ ...(base.useRouter as () => Record<string, unknown>)(), push: mockPush }),
+  };
+});
 const mockBack = jest.fn();
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
-jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ supabase: {} }) }));
+jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: {} }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ ...(jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock, useOptionalCurrentShop: () => null }));
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => ({ data: "shop-1", error: null, isLoading: false }) }));
 jest.mock("../../src/features/professionals/api", () => ({
   listOwnerProfessionals: jest.fn().mockResolvedValue([{ active: true, id: "p1", name: "Bruno" }, { active: true, id: "p2", name: "Caio" }]),

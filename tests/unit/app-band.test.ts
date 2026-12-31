@@ -35,6 +35,8 @@ jest.mock("expo-router", () => ({
       };
     }, [callback]);
   },
+  useGlobalSearchParams: () => ({}),
+  usePathname: () => "/home",
   useRouter: () => ({ navigate: mockNavigate, push: mockPush }),
 }));
 jest.mock("lucide-react-native", () => {

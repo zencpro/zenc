@@ -16,7 +16,9 @@ jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({
 jest.mock("expo-router", () => ({
   Redirect: ({ href }: { href: string }) => jest.requireActual("react").createElement(jest.requireActual("react-native").Text, { testID: "redirect" }, href),
   useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual("react").useEffect(callback, [callback]),
+  useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
+  usePathname: () => "/book/review",
   useRouter: () => ({ dismissAll: mockDismissAll, navigate: mockNavigate, push: mockPush, replace: mockReplace }),
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => jest.fn() }));

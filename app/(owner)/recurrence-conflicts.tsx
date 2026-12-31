@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, Text, View } from "react-native";
 
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { InfoHint } from "../../src/components/domain/InfoHint";
@@ -12,7 +13,6 @@ import { SkeletonBlock } from "../../src/components/domain/SkeletonLoader";
 import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
-import { Screen } from "../../src/components/ui/Screen";
 import { RefreshableScrollView } from "../../src/components/ui/RefreshableScrollView";
 import { buildWhatsAppRecurrenceConflictUrl, listOwnerRecurrenceConflicts, resolveRecurrenceConflict } from "../../src/features/recurrence/api";
 import type { RecurrenceConflict } from "../../src/features/recurrence/types";
@@ -72,11 +72,11 @@ export default function RecurrenceConflictsScreen() {
   const back = useBack();
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen backLabel={t("owner.conflicts.back")} left="back" onBack={back}>
       <RefreshableScrollView className="flex-1" onRefresh={pull.onRefresh} refreshing={pull.refreshing}>
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("owner.conflicts.back")} onBack={back} right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.conflicts.note")} header testID="conflicts-hint" title={t("owner.conflicts.title")} />} title={t("owner.conflicts.title")} />
+            <ScreenHeader right={<InfoHint accessibilityLabel={t("common.moreInfo")} body={t("owner.conflicts.note")} header testID="conflicts-hint" title={t("owner.conflicts.title")} />} title={t("owner.conflicts.title")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? (
               <ErrorRetry
@@ -119,6 +119,6 @@ export default function RecurrenceConflictsScreen() {
           </View>
         </View>
       </RefreshableScrollView>
-    </Screen>
+    </BandScreen>
   );
 }

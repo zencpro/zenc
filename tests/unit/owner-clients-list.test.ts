@@ -8,10 +8,16 @@ const mockBack = jest.fn();
 let mockParams: Record<string, string> = {};
 let mockShop: { data: string | null; error: unknown; isLoading: boolean; refetch: jest.Mock };
 
-jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ navigate: jest.fn(), push: mockPush, replace: jest.fn(), setParams: mockSetParams }),
-}));
+jest.mock("expo-router", () => {
+  const base = (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createBandRouterMock();
+
+  return {
+    ...base,
+    useGlobalSearchParams: () => mockParams,
+    useLocalSearchParams: () => mockParams,
+    useRouter: () => ({ ...(base.useRouter as () => Record<string, unknown>)(), push: mockPush, setParams: mockSetParams }),
+  };
+});
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));
 jest.mock("../../src/features/shops/use-owner-shop-id", () => ({ useOwnerShopId: () => mockShop }));
@@ -20,8 +26,10 @@ jest.mock("../../src/features/customers/api", () => ({
   setCustomerActive: jest.fn(),
 }));
 jest.mock("../../src/providers/AppProviders", () => ({
-  useSupabaseSession: () => ({ supabase: {} }),
+  useSupabaseSession: () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).createSessionMock({ supabase: {} }),
 }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultShopMock);
+jest.mock("../../src/features/notifications/use-unread", () => (jest.requireActual("./band-mocks") as typeof import("./band-mocks")).defaultUnreadMock);
 
 import OwnerCustomersScreen from "../../app/(owner)/customers";
 import { listOwnerCustomers } from "../../src/features/customers/api";

@@ -17,9 +17,16 @@ jest.mock("expo-router", () => ({
     require("react").useEffect(() => {
       mockFocus.push(callback);
       callback();
+
+      return () => {
+        const index = mockFocus.indexOf(callback);
+        if (index >= 0) mockFocus.splice(index, 1);
+      };
     }, [callback]);
   },
+  useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
+  usePathname: () => "/customers",
   useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: mockReplace, setParams: mockSetParams }),
 }));
 jest.mock("react-native-keyboard-controller", () => ({ KeyboardAwareScrollView: jest.requireActual("react-native").ScrollView }));
@@ -284,7 +291,7 @@ describe("owner customers list to customer-form prefill", () => {
     await waitFor(() => expect(form.getByTestId("customer-name").props.value).toBe("Bia Costa"));
 
     // Simulates returning to the hidden tab later without a new search handover.
-    await act(async () => { mockFocus[mockFocus.length - 1](); });
+    await act(async () => { for (const callback of [...mockFocus]) callback(); });
     await waitFor(() => expect(form.getByTestId("customer-name").props.value).toBe(""));
     await form.unmount();
 
@@ -311,7 +318,7 @@ describe("owner customers list to customer-form prefill", () => {
     await waitFor(() => expect(form.getByTestId("customer-phone").props.value).toBe("(81) 99999-1234"));
 
     // Still used only once on a later visit.
-    await act(async () => { mockFocus[mockFocus.length - 1](); });
+    await act(async () => { for (const callback of [...mockFocus]) callback(); });
     await waitFor(() => expect(form.getByTestId("customer-phone").props.value).toBe(""));
   });
 

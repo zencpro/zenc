@@ -32,7 +32,9 @@ const mockShopInfo = { hours: [], shop: { id: "shop1", name: "Espaço 1", slug: 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
+  useGlobalSearchParams: () => mockParams,
   useLocalSearchParams: () => mockParams,
+  usePathname: () => "/",
   useRouter: () => mockRouter,
 }));
 jest.mock("../../src/lib/navigation/use-back", () => ({ useBack: () => mockBack }));

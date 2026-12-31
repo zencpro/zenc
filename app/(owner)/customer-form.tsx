@@ -6,6 +6,7 @@ import { Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
 import { Avatar } from "../../src/components/domain/Avatar";
+import { BandScreen } from "../../src/components/domain/BandScreen";
 import { EmptyState } from "../../src/components/domain/EmptyState";
 import { ErrorRetry } from "../../src/components/domain/ErrorRetry";
 import { ScreenHeader } from "../../src/components/domain/ScreenHeader";
@@ -18,7 +19,6 @@ import { Card } from "../../src/components/ui/Card";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { useLinkMarks } from "../../src/features/customers/use-link-marks";
 import { PhoneInput } from "../../src/components/ui/MaskedInputs";
-import { Screen } from "../../src/components/ui/Screen";
 import { avatarUrl } from "../../src/features/account/avatar";
 import { phoneDigits, normalizeBrPhone } from "../../src/features/account/phone";
 import { createCustomer, findCustomersByName, listOwnerCustomers, updateCustomer } from "../../src/features/customers/api";
@@ -171,11 +171,11 @@ function CustomerForm() {
   };
 
   return (
-    <Screen className="flex-1 bg-canvas" edges={["top", "left", "right"]}>
+    <BandScreen left="back" onBack={back}>
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            <ScreenHeader backLabel={t("common.back")} onBack={back} title={id ? t("owner.customers.editTitle") : t("owner.customers.newTitle")} />
+            <ScreenHeader title={id ? t("owner.customers.editTitle") : t("owner.customers.newTitle")} />
             {loading ? <SkeletonBlock height={96} width={320} /> : null}
             {loadError ? (
               <ErrorRetry
@@ -233,6 +233,6 @@ function CustomerForm() {
           </View>
         </View>
       </KeyboardAwareScrollView>
-    </Screen>
+    </BandScreen>
   );
 }
