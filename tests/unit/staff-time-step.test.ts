@@ -76,7 +76,7 @@ describe("TimeStep for the staff", () => {
 
     await fireEvent(await screen.findByTestId("show-busy-toggle"), "valueChange", true);
     expect(await screen.findByText("Ana")).toBeTruthy();
-    expect(screen.getByText("2 clients")).toBeTruthy();
+    expect(screen.getByText("2 customers")).toBeTruthy();
     expect(screen.getByTestId("staff-busy-legend")).toBeTruthy();
     expect(screen.getByText("Busy — tap to book anyway")).toBeTruthy();
 

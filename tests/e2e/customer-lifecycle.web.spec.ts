@@ -171,7 +171,7 @@ test("a customer can edit their name and phone", async ({ page }) => {
   });
 
   await page.goto("/me/account");
-  await expect(page.getByRole("heading", { name: "My data" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My details" })).toBeVisible();
   await expect(page.getByLabel("Full name")).toHaveValue("Browser Customer");
 
   await page.getByLabel("Full name").fill("Browser Renamed");

@@ -63,7 +63,7 @@ async function mockOwnerRest(page: Page, serves: boolean, calls: Record<string, 
   });
 }
 
-test("the Loja | Minha agenda switch only appears while the owner serves as a professional", async ({ page }) => {
+test("the Equipe | Minha agenda switch only appears while the owner serves as a professional", async ({ page }) => {
   await signInAsOwner(page);
   await mockOwnerRest(page, true);
   await page.goto("/agenda");
@@ -89,6 +89,10 @@ test("Minha agenda is the professional agenda: Confirmar, pop-up with WhatsApp a
 
   await expect(page).toHaveURL(/\/my-professional-agenda/);
   await expect(page.getByTestId("professional-new-booking")).toBeVisible();
+  // On a wide screen the switch keeps the column of the page (the other agenda stays mounted behind: both are measured).
+  const button = await page.getByTestId("professional-new-booking").boundingBox();
+  const widths = await page.getByTestId("agenda-scope").evaluateAll((all) => all.map((node) => node.getBoundingClientRect().width));
+  expect(Math.max(...widths)).toBeLessThanOrEqual(button?.width ?? 0);
   await expect(page.getByTestId("professional-appointment-appt-1")).toContainText("Ana Customer");
   await page.getByTestId("professional-confirm-appt-1").click();
   await expect.poll(() => calls.status).toEqual({ appointment_id: "appt-1", new_status: "confirmed" });

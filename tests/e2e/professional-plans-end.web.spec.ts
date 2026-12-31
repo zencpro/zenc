@@ -54,6 +54,7 @@ async function openPlans(page: Page, rows: unknown[]) {
 test("the professional sees the active plans of their customers, with no end date, and ends one after confirming", async ({ page }) => {
   const calls = await openPlans(page, [series("s1"), series("s2", { customer_name: "Caio Lima", interval_weeks: 2 }), series("s3", { active: false, customer_name: "Old Customer", ended_at: "2026-09-01T12:00:00Z" })]);
 
+  await page.getByTestId("recurring-tab-active").click();
   await expect(page.getByRole("heading", { name: "Active plans" })).toBeVisible();
   await expect(page.getByText("No end date: it stays active until cancelled.").first()).toBeVisible();
   await expect(page.getByTestId("my-series-s1")).toContainText("Ana Souza");

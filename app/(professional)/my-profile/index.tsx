@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Clock, Coins, Repeat, Info, Lock, QrCode as QrCodeIcon, Scissors, Settings, ShieldCheck, User } from "lucide-react-native";
+import { ClipboardList, Clock, Coins, Repeat, Info, Lock, QrCode as QrCodeIcon, Settings, ShieldCheck, User } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
@@ -28,7 +28,7 @@ export default function ProfessionalProfileHub() {
             <InstallPrompt />
             <View className="items-center gap-1 pt-4">
               <Avatar
-                accessibilityLabel={t("professional.hub.menu.account")}
+                accessibilityLabel={t("profile.menu.account")}
                 name={name}
                 onPress={() => router.push("/my-profile/account")}
                 testID="profile-avatar"
@@ -41,14 +41,14 @@ export default function ProfessionalProfileHub() {
 
             <MenuBlock
               items={[
-                { icon: User, key: "account", label: t("professional.hub.menu.account"), onPress: () => router.push("/my-profile/account") },
+                { icon: User, key: "account", label: t("profile.menu.account"), onPress: () => router.push("/my-profile/account") },
                 { icon: ShieldCheck, key: "security", label: t("profile.menu.security"), onPress: () => router.push("/my-profile/security") },
               ]}
             />
             <MenuBlock
               items={[
                 { icon: QrCodeIcon, key: "shop-link", label: t("professional.hub.menu.linkQr"), onPress: () => router.push("/my-profile/shop-link") },
-                { icon: Scissors, key: "services", label: t("professional.hub.menu.services"), onPress: () => router.push("/my-profile/services") },
+                { icon: ClipboardList, key: "services", label: t("professional.hub.menu.services"), onPress: () => router.push("/my-profile/services") },
                 { icon: Clock, key: "availability", label: t("professional.hub.menu.availability"), onPress: () => router.push("/my-profile/availability") },
                 { icon: Repeat, key: "recurrence", label: t("professional.hub.menu.recurrence"), onPress: () => router.push("/my-profile/recurrence") },
                 { icon: Coins, key: "compensation", label: t("professional.hub.menu.compensation"), onPress: () => router.push("/my-profile/compensation") },

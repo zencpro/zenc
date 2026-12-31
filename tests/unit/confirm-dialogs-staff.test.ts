@@ -462,7 +462,7 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       expect(listMyScheduleOverrides).toHaveBeenCalledTimes(1);
       await periodsView.unmount();
 
-      // Lunch fails alone.
+      // Lunch fails alone: retry shows between heading and card, fields are not editable, retries lunch only.
       jest.mocked(listMyWorkingPeriods).mockClear();
       jest.mocked(getMyLunchBreak).mockClear();
       jest.mocked(listMyScheduleOverrides).mockClear();
@@ -470,6 +470,12 @@ describe("Part D confirmation dialogs, conflict warnings, errors and empty state
       const lunchView = await renderScreen(ProfessionalAvailabilityScreen);
       await waitFor(() => expect(lunchView.getByTestId("availability-lunch-retry")).toBeTruthy());
       expect(within(lunchView.getByTestId("availability-lunch-retry")).getByText(i18n.t("professional.availability.loadError"))).toBeTruthy();
+      expect(lunchView.getByTestId("lunch-start").props.editable).toBe(false);
+      expect(lunchView.getByTestId("lunch-end").props.editable).toBe(false);
+      expect(lunchView.getByTestId("lunch-save")).toBeDisabled();
+      const lunchJson = JSON.stringify(lunchView.toJSON());
+      expect(lunchJson.indexOf(i18n.t("schedule.lunchTitle"))).toBeLessThan(lunchJson.indexOf("availability-lunch-retry"));
+      expect(lunchJson.indexOf("availability-lunch-retry")).toBeLessThan(lunchJson.indexOf("lunch-start"));
       await fireEvent.press(within(lunchView.getByTestId("availability-lunch-retry")).getByRole("button"));
       await waitFor(() => expect(getMyLunchBreak).toHaveBeenCalledTimes(2));
       expect(listMyWorkingPeriods).toHaveBeenCalledTimes(1);

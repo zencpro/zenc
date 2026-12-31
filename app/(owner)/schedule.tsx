@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +30,7 @@ import {
   listOwnerWorkingPeriods,
 } from "../../src/features/schedule/api";
 import { copyShopHoursToProfessional } from "../../src/features/schedule/copy-shop-hours";
+import { LUNCH_SAVE_MUTATION_KEY, LunchBreakCard } from "../../src/features/schedule/LunchBreakCard";
 import type { ScheduleOverrideInput, ScheduleOverrideKind } from "../../src/features/schedule/types";
 import { assertNoOverlappingWorkingPeriod, parseScheduleOverrideInput, parseWorkingPeriodInput } from "../../src/features/schedule/validation";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
@@ -47,7 +48,7 @@ export default function OwnerScheduleScreen() {
   const { t } = useTranslation();
   const language = useLanguage();
   const queryClient = useQueryClient();
-  const { supabase } = useSupabaseSession();
+  const { session, supabase } = useSupabaseSession();
   const { professional: wanted } = useLocalSearchParams<{ professional?: string }>();
   const shop = useOwnerShopId();
   const shopId = shop.data ?? null;
@@ -88,6 +89,8 @@ export default function OwnerScheduleScreen() {
   const selectedPeriods = (data.data?.periods ?? []).filter((period) => period.professionalId === selectedProfessionalId);
   const selectedOverrides = (data.data?.overrides ?? []).filter((override) => override.professionalId === selectedProfessionalId);
   const lunch = lunches.data?.find((item) => item.professionalId === selectedProfessionalId) ?? null;
+  // set_my_lunch_break always writes auth.uid()'s own row, so only show the editor for self.
+  const isSelf = Boolean(session?.user.id) && selectedProfessional?.userId === session?.user.id;
   const showOverrideTimes = overrideKind === "opening" || !isAllDayBlock;
   const overrideInput: ScheduleOverrideInput = {
     endTime: showOverrideTimes ? overrideEndTime : null,
@@ -164,6 +167,7 @@ export default function OwnerScheduleScreen() {
   });
   const removeConfirm = useConfirmation<{ body: string; job: () => Promise<void>; title: string }>(remove.isPending);
 
+  const savingLunch = useIsMutating({ mutationKey: LUNCH_SAVE_MUTATION_KEY }) > 0;
   const busy = addPeriod.isPending || addOverride.isPending || remove.isPending || copyShopHours.isPending;
   const submitOverride = () => {
     if (busy) return;
@@ -192,12 +196,12 @@ export default function OwnerScheduleScreen() {
                 testID="owner-schedule-retry"
               />
             ) : null}
-            {lunches.error ? <ErrorRetry message={errorMessage(lunches.error, t, t("owner.schedule.loadError"))} onRetry={() => void lunches.refetch()} testID="owner-schedule-lunch-retry" /> : null}
+            {!isSelf && lunches.error ? <ErrorRetry message={errorMessage(lunches.error, t, t("owner.schedule.loadError"))} onRetry={() => void lunches.refetch()} testID="owner-schedule-lunch-retry" /> : null}
             {!shop.error && shop.data === null ? <EmptyState title={t("common.noShop")} /> : null}
 
             <View className="flex-row flex-wrap gap-2">
               {professionals.map((professional: OwnerProfessional) => (
-                <Button disabled={addOverride.isPending} key={professional.id} label={selectable(professional.name, professional.id === selectedProfessionalId)} onPress={() => { setSelectedProfessionalId(professional.id); resetWarning(); }} size="sm" testID={`schedule-professional-${professional.id}`} variant={professional.id === selectedProfessionalId ? "dark" : "outline"} />
+                <Button disabled={addOverride.isPending || savingLunch} key={professional.id} label={selectable(professional.name, professional.id === selectedProfessionalId)} onPress={() => { setSelectedProfessionalId(professional.id); resetWarning(); }} size="sm" testID={`schedule-professional-${professional.id}`} variant={professional.id === selectedProfessionalId ? "dark" : "outline"} />
               ))}
             </View>
             {!loadError && data.data && !selectedProfessional ? <Text className="text-sm font-sans text-neutral-600">{t("owner.schedule.noProfessional")}</Text> : null}
@@ -215,16 +219,25 @@ export default function OwnerScheduleScreen() {
                         <View className="flex-row items-center justify-between gap-3" key={key} testID={`schedule-summary-${index + 1}`}>
                           <Text className="text-base font-sans-medium text-ink">{t(`owner.schedule.weekdays.${key}`)}</Text>
                           <Text className="flex-1 text-right text-base font-sans text-neutral-700" style={{ fontVariant: ["tabular-nums"] }}>
-                            {day.length === 0 ? t("owner.schedule.closedDay") : day.map((period) => `${period.startTime}–${period.endTime}`).join(", ")}
+                            {day.length === 0 ? t("schedule.closed") : day.map((period) => `${period.startTime}–${period.endTime}`).join(", ")}
                           </Text>
                         </View>
                       );
                     })}
-                    {lunch ? <Text className="pt-1 text-sm font-sans text-neutral-600" testID="schedule-lunch">{t("professional.availability.lunchTitle")}: {lunch.start}–{lunch.end}</Text> : null}
+                    {lunch && !isSelf ? <Text className="pt-1 text-sm font-sans text-neutral-600" testID="schedule-lunch">{t("schedule.lunchTitle")}: {lunch.start}–{lunch.end}</Text> : null}
                   </View>
                 </Card>
                 {selectedPeriods.length === 0 ? (
                   <Button disabled={busy} label={t("owner.schedule.copyShopHours")} onPress={() => copyShopHours.mutate()} testID="schedule-copy-shop-hours" variant="outline" />
+                ) : null}
+                {isSelf ? (
+                  <LunchBreakCard
+                    busy={busy || lunches.data === undefined || Boolean(lunches.error)}
+                    lunch={lunch ? { end: lunch.end, start: lunch.start } : null}
+                    notice={lunches.error ? <ErrorRetry message={errorMessage(lunches.error, t, t("owner.schedule.loadError"))} onRetry={() => void lunches.refetch()} testID="owner-schedule-lunch-retry" /> : null}
+                    onFeedback={(message, variant) => setFeedback({ message, variant })}
+                    testID="owner-schedule-lunch"
+                  />
                 ) : null}
                 <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t("owner.schedule.periodsTitle", { name: selectedProfessional.name })}</Text>
                 <Card>

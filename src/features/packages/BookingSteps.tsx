@@ -7,6 +7,7 @@ import { ScreenHeader } from "../../components/domain/ScreenHeader";
 import { StepBar } from "../../components/domain/StepBar";
 import { StepError } from "../../components/domain/StepError";
 import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import { errorMessage } from "../../i18n/errors";
 import { useLanguage } from "../../i18n/use-language";
@@ -157,20 +158,22 @@ export function PackageBookingSteps({ choices, confirmLabel, errorFallback, init
 
       {step === "review" ? (
         <>
-          <View className="gap-2 rounded-[20px] bg-neutral-50 p-4" testID={`${testIDPrefix}-summary`}>
-            {[
-              ...summary,
-              [t("book.summary.service"), choice?.serviceName ?? ""],
-              [t("book.summary.professional"), choice?.professionalName ?? ""],
-              [t("book.summary.date"), chosen ? formatDateNumeric(chosen.localDate, language) : ""],
-              [t("book.summary.time"), chosen?.localTime ?? ""],
-            ].map(([label, value]) => (
-              <View className="flex-row justify-between gap-3" key={label}>
-                <Text className="text-sm font-sans text-neutral-600">{label}</Text>
-                <Text className="flex-shrink text-right text-sm font-sans-semibold text-ink">{value}</Text>
-              </View>
-            ))}
-          </View>
+          <Card testID={`${testIDPrefix}-summary`} variant="flat">
+            <View className="gap-2">
+              {[
+                ...summary,
+                [t("book.summary.service"), choice?.serviceName ?? ""],
+                [t("book.summary.professional"), choice?.professionalName ?? ""],
+                [t("book.summary.date"), chosen ? formatDateNumeric(chosen.localDate, language) : ""],
+                [t("book.summary.time"), chosen?.localTime ?? ""],
+              ].map(([label, value]) => (
+                <View className="flex-row justify-between gap-3" key={label}>
+                  <Text className="text-sm font-sans text-neutral-600">{label}</Text>
+                  <Text className="flex-shrink text-right text-sm font-sans-semibold text-ink">{value}</Text>
+                </View>
+              ))}
+            </View>
+          </Card>
           {reviewNote ? <Text className="text-sm font-sans text-neutral-600" testID={`${testIDPrefix}-review-note`}>{reviewNote}</Text> : null}
           <Input label={t("book.notes")} multiline onChangeText={setNotes} placeholder={t("examples.notes")} testID={`${testIDPrefix}-notes`} value={notes} />
           <Button disabled={!startsAt || busy} label={confirmLabel} onPress={() => confirm()} size="lg" testID={`${testIDPrefix}-confirm`} />

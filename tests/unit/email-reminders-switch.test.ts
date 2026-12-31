@@ -33,7 +33,7 @@ describe("EmailRemindersSwitch", () => {
     const { view } = renderSwitch();
     const screen = await view;
 
-    expect(screen.getByText("E-mail reminders")).toBeTruthy();
+    expect(screen.getByText("Email reminders")).toBeTruthy();
     expect(screen.getByTestId("email-reminders-switch").props.value).toBe(true);
   });
 

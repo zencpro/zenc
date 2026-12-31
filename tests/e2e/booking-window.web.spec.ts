@@ -63,7 +63,7 @@ test.describe("the owner's setting", () => {
     await page.getByTestId("window-chip-90").click();
     await expect(page.getByTestId("window-helper")).toContainText("up to 90 days ahead");
     await page.getByTestId("shop-save").click();
-    await expect(page.getByText("Shop details saved.")).toBeVisible();
+    await expect(page.getByText("Business details saved.")).toBeVisible();
     expect(calls.contact.at(-1)).toMatchObject({ booking_window_days: 90 });
     expect(calls.counts).toEqual([]);
   });
@@ -90,7 +90,7 @@ test.describe("the owner's setting", () => {
     await page.getByTestId("window-chip-7").click();
     await page.getByTestId("shop-save").click();
     await page.getByTestId("confirm-dialog-confirm").click();
-    await expect(page.getByText("Shop details saved.")).toBeVisible();
+    await expect(page.getByText("Business details saved.")).toBeVisible();
     expect(calls.contact.at(-1)).toMatchObject({ booking_window_days: 7 });
   });
 
@@ -108,7 +108,7 @@ test.describe("the owner's setting", () => {
 
     await page.getByTestId("window-custom").fill("45");
     await page.getByTestId("shop-save").click();
-    await expect(page.getByText("Shop details saved.")).toBeVisible();
+    await expect(page.getByText("Business details saved.")).toBeVisible();
     expect(calls.contact.at(-1)).toMatchObject({ booking_window_days: 45 });
   });
 });

@@ -102,7 +102,7 @@ test.describe("Portuguese customer", () => {
     await page.getByRole("button", { name: "Corte" }).click();
     await page.getByRole("button", { name: "Continuar", exact: true }).click();
     await page.getByRole("button", { name: "09:00" }).click();
-    await page.getByRole("button", { name: "Ir para o checkout" }).click();
+    await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByRole("button", { name: "Confirmar agendamento" }).click();
 
     await expect(page.getByText("Esse horário não está mais disponível.")).toBeVisible();
@@ -145,7 +145,7 @@ test.describe("Portuguese owner", () => {
     await signInAsOwner(page);
 
     await page.goto("/");
-    await expect(page.getByTestId("tab-revenue")).toHaveAttribute("aria-label", "Receita");
+    await expect(page.getByTestId("tab-revenue")).toHaveAttribute("aria-label", "Faturamento");
     await page.getByTestId("tab-manage").click();
     await expect(page.getByRole("heading", { name: "Gerenciar" })).toBeVisible();
     await expect(page.getByTestId("menu-schedule")).toContainText("Gerenciar horários");

@@ -16,7 +16,7 @@ test("the profile tab is a hub of blocks that open each inner screen", async ({ 
   await expect(page.getByText("Browser Customer")).toBeVisible();
 
   for (const [key, url, heading] of [
-    ["account", /\/me\/account$/, "My data"],
+    ["account", /\/me\/account$/, "My details"],
     ["security", /\/me\/security$/, "Security"],
     ["settings", /\/me\/settings$/, "Settings"],
     ["privacy", /\/me\/privacy$/, "Privacy and data"],

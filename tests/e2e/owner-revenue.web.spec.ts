@@ -373,7 +373,7 @@ test("on a narrow phone the info hints sit in the top-right corner of their tile
   await page.route("**/rest/v1/rpc/get_shop_report", (route) => route.fulfill({ body: JSON.stringify(current), contentType: "application/json", status: 200 }));
   await page.goto("/revenue");
 
-  for (const [container, hint, title] of [["stat-average-ticket", "ticket-hint-info", "Average ticket"], ["stat-shop-income", "package-share-hint-info", "Shop income"], ["professional-row-b2", "rent-hint-b2-info", "Bruno Chair"]] as const) {
+  for (const [container, hint, title] of [["stat-average-ticket", "ticket-hint-info", "Average ticket"], ["stat-shop-income", "package-share-hint-info", "Business income"], ["professional-row-b2", "rent-hint-b2-info", "Bruno Chair"]] as const) {
     const box = (await page.getByTestId(container).boundingBox())!;
     const icon = (await page.getByTestId(hint).boundingBox())!;
     // The right edge of the title's glyphs (the element's own box includes its padding).

@@ -43,7 +43,7 @@ export function PricePrompt({ appointment, busy, confirm, error, onClose, onSubm
         <Pressable className="w-full max-w-[360px] gap-3 rounded-2xl bg-surface p-5" onPress={() => undefined} testID="price-prompt">
           <View className="flex-row items-start justify-between gap-2">
             <View className="flex-1 gap-1">
-              <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t(confirm ? "professional.agenda.setPriceAndConfirm" : "professional.agenda.correctPrice")}</Text>
+              <Text accessibilityRole="header" className="text-xl font-display-semibold text-ink">{t(confirm ? "agendaCard.setPriceAndConfirm" : "professional.agenda.correctPrice")}</Text>
               <Text className="text-sm font-sans text-neutral-600">{appointment.serviceName}</Text>
             </View>
             <Pressable accessibilityLabel={t("agendaCard.close")} accessibilityRole="button" className="h-11 w-11 items-center justify-center" hitSlop={8} onPress={onClose} testID="price-prompt-close">

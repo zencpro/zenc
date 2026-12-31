@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
-import { Calendar, Clock, Scissors } from "lucide-react-native";
+import { Calendar, Clock } from "lucide-react-native";
 
 import { useColors } from "../../lib/design/theme/ThemeProvider";
 import { shadows } from "../../lib/design/shadows";
@@ -57,12 +57,9 @@ export function AppointmentCard({
         <StatusBadge status={status} />
         {priceLabel ? <Text className="text-sm font-sans-semibold text-ink" testID={testID ? `${testID}-price` : undefined}>{priceLabel}</Text> : null}
       </View>
-      <View className="flex-row items-center gap-1.5">
-        <Scissors color={colors.neutral[600]} size={16} />
-        <Text className="text-base font-sans-semibold text-ink">
-          {serviceName} · {professionalName}
-        </Text>
-      </View>
+      <Text className="text-base font-sans-semibold text-ink">
+        {serviceName} · {professionalName}
+      </Text>
       <View className="flex-row items-center gap-1.5">
         <Calendar color={colors.neutral[500]} size={16} />
         <Clock color={colors.neutral[500]} size={16} />

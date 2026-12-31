@@ -61,6 +61,7 @@ export default function ProfessionalServicesScreen() {
                       <View className="flex-1 gap-1">
                         <Text className="text-base font-sans-semibold text-ink">{service.serviceName}</Text>
                         <CategoryTags categories={categories.data ?? []} serviceId={service.serviceId} />
+                        {/* list_my_service_options (0035_standard_services.sql:51) omits price_on_request; priceText treats null priceCents as on-request. */}
                         <Text className="text-sm font-sans text-neutral-600" style={{ fontVariant: ["tabular-nums"] }}>
                           {t("professional.profile.serviceLine", { duration: service.durationMinutes, price: priceText(t, service.priceCents) })}
                         </Text>

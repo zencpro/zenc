@@ -11,11 +11,12 @@ export type AvatarProps = {
   size?: number;
   onPress?: () => void;
   busy?: boolean;
+  disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;
 };
 
-export function Avatar({ name, uri, size = 96, onPress, busy = false, accessibilityLabel, testID }: AvatarProps) {
+export function Avatar({ name, uri, size = 96, onPress, busy = false, disabled = false, accessibilityLabel, testID }: AvatarProps) {
   const colors = useColors();
   const [failed, setFailed] = useState(false);
   const circle = { borderRadius: size / 2, height: size, width: size };
@@ -41,7 +42,7 @@ export function Avatar({ name, uri, size = 96, onPress, busy = false, accessibil
   if (!onPress) return <View testID={testID}>{body}</View>;
 
   return (
-    <Pressable accessibilityLabel={accessibilityLabel} accessibilityRole="button" disabled={busy} onPress={onPress} testID={testID}>
+    <Pressable accessibilityLabel={accessibilityLabel} accessibilityRole="button" disabled={busy || disabled} onPress={onPress} testID={testID}>
       {body}
       <View className="absolute bottom-0 right-0 h-9 w-9 items-center justify-center rounded-full border-2 border-canvas bg-primary-400">
         <Camera color={colors.onPrimary} size={18} />
