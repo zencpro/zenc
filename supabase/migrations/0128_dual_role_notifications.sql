@@ -1,22 +1,118 @@
-CREATE OR REPLACE FUNCTION public.add_inbox_event(target_user uuid, target_shop uuid, target_kind text, target_params jsonb, target_key text, push_event text DEFAULT NULL::text)
+set local lock_timeout = '5s';
+set local statement_timeout = '60s';
+
+-- Single classifier (D3): 'work', 'personal', or null for the 2 dual kinds.
+create function public.notification_audience(p_kind text)
+ returns text
+ language sql
+ immutable
+ set search_path to ''
+as $function$
+  select case p_kind
+    when 'appointment_awaiting_confirmation' then 'work'
+    when 'appointment_booked' then 'work'
+    when 'recurrence_requested' then 'work'
+    when 'recurrence_cancel_requested' then 'work'
+    when 'payout_due' then 'work'
+    when 'payout_paid' then 'work'
+    when 'team_invite_accepted' then 'work'
+    when 'team_invite_declined' then 'work'
+    when 'appointment_confirmed' then 'personal'
+    when 'appointment_booked_for_you' then 'personal'
+    when 'recurrence_accepted' then 'personal'
+    when 'recurrence_rejected' then 'personal'
+    when 'recurrence_cancel_accepted' then 'personal'
+    when 'recurrence_cancel_declined' then 'personal'
+    when 'package_activated' then 'personal'
+    when 'package_ended' then 'personal'
+    when 'records_found' then 'personal'
+    when 'appointment_cancelled' then null
+    when 'appointment_rescheduled' then null
+    else null
+  end;
+$function$;
+revoke all on function public.notification_audience(text) from public, anon, authenticated;
+
+alter table public.notifications add column audience text;
+
+update public.notifications n
+set audience = public.notification_audience(n.kind)
+where n.audience is null and public.notification_audience(n.kind) is not null;
+
+update public.notifications n
+set audience = case
+  when exists (
+    select 1 from public.appointments a
+    join public.customers c on c.id = a.customer_id
+    where a.id = n.appointment_id and c.user_id = n.user_id
+  ) then 'personal'
+  else 'work'
+end
+where n.audience is null and n.kind in ('appointment_cancelled', 'appointment_rescheduled');
+
+-- Any leftover row falls back to personal so set not null cannot fail.
+update public.notifications set audience = 'personal' where audience is null;
+
+alter table public.notifications
+  add constraint notifications_audience_check check (audience in ('work', 'personal')) not valid;
+alter table public.notifications validate constraint notifications_audience_check;
+alter table public.notifications alter column audience set not null;
+
+create index notifications_user_audience_unread_idx on public.notifications (user_id, audience, read_at) where read_at is null;
+create index notifications_user_audience_created_idx on public.notifications (user_id, audience, created_at desc);
+
+-- Runs alphabetically before notifications_set_shop; never raises so a notification cannot break a booking (Q3).
+create function public.notifications_set_audience()
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $function$
+declare
+  classified text := public.notification_audience(new.kind);
+begin
+  if classified is not null then
+    new.audience := classified;
+  elsif new.audience is null then
+    raise warning 'notification kind % has no audience; falling back to personal', new.kind;
+    new.audience := 'personal';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.notifications_set_audience() from public, anon, authenticated;
+
+create trigger notifications_set_audience before insert on public.notifications
+for each row execute function public.notifications_set_audience();
+
+-- Q2/Q4: add target_audience (default null asks notification_audience).
+drop function public.add_inbox_event(uuid, uuid, text, jsonb, text, text);
+create function public.add_inbox_event(target_user uuid, target_shop uuid, target_kind text, target_params jsonb, target_key text, push_event text DEFAULT NULL::text, target_audience text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
+declare
+  -- Only a kind that serves both sides needs the mark: every other key stays as it was, so nothing is announced twice.
+  resolved_audience text := coalesce(public.notification_audience(target_kind), target_audience);
+  effective_key text := case when public.notification_audience(target_kind) is null and target_audience = 'work' then target_key || ':work' else target_key end;
 begin
   if target_user is null or target_user is not distinct from auth.uid() then return; end if;
-  insert into public.notifications (user_id, shop_id, kind, params, event_key) values (target_user, target_shop, target_kind, target_params, target_key)
+  insert into public.notifications (user_id, shop_id, kind, params, event_key, audience) values (target_user, target_shop, target_kind, target_params, effective_key, resolved_audience)
   on conflict (event_key) do nothing;
   if found and push_event is not null then
     insert into public.notification_outbox (event_key, event_type, recipient_user_id, payload)
-    values ('push:' || target_key, push_event, target_user, target_params || jsonb_build_object('shop_id', target_shop))
+    values ('push:' || effective_key, push_event, target_user, target_params || jsonb_build_object('shop_id', target_shop))
     on conflict (event_key) do nothing;
   end if;
 end;
 $function$;
+revoke all on function public.add_inbox_event(uuid, uuid, text, jsonb, text, text, text) from public, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.add_inbox_notification(target_user uuid, target_kind text, appt appointments, key_suffix text DEFAULT ''::text, push_event text DEFAULT NULL::text)
+-- Q2/Q4: add target_audience (default null asks notification_audience).
+drop function public.add_inbox_notification(uuid, text, public.appointments, text, text);
+create function public.add_inbox_notification(target_user uuid, target_kind text, appt appointments, key_suffix text DEFAULT ''::text, push_event text DEFAULT NULL::text, target_audience text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -24,7 +120,9 @@ CREATE OR REPLACE FUNCTION public.add_inbox_notification(target_user uuid, targe
 AS $function$
 declare
   event_params jsonb;
-  inbox_key text := format('%s:%s:%s%s', appt.id, target_kind, target_user, key_suffix);
+  -- Only the two kinds that serve both sides need the mark: the same appointment may be announced to one person as customer and as staff.
+  resolved_audience text := coalesce(public.notification_audience(target_kind), target_audience);
+  inbox_key text := format('%s:%s:%s%s%s', appt.id, target_kind, target_user, key_suffix, case when public.notification_audience(target_kind) is null and target_audience = 'work' then ':work' else '' end);
 begin
   if target_user is null or target_user is not distinct from auth.uid() then
     return;
@@ -54,8 +152,8 @@ begin
     return;
   end if;
 
-  insert into public.notifications (user_id, kind, appointment_id, params, event_key)
-  values (target_user, target_kind, appt.id, event_params, inbox_key)
+  insert into public.notifications (user_id, kind, appointment_id, params, event_key, audience)
+  values (target_user, target_kind, appt.id, event_params, inbox_key, resolved_audience)
   on conflict (event_key) do nothing;
 
   if found and push_event is not null then
@@ -68,6 +166,7 @@ begin
   end if;
 end;
 $function$;
+revoke all on function public.add_inbox_notification(uuid, text, public.appointments, text, text, text) from public, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.appointments_inbox_events()
  RETURNS trigger
@@ -117,19 +216,22 @@ begin
   -- Customer cancelled/rescheduled pushes already come from enqueue_appointment_notification, and an INSERT already
   -- pushes "booked" to the customer; only the scheduled -> confirmed UPDATE is new.
   if customer_kind is not null then
+    -- Explicit audience required for the two dual kinds (cancelled/rescheduled).
     perform public.add_inbox_notification(
       customer_user, customer_kind, new, suffix,
       case when customer_kind = 'appointment_booked_for_you' then 'appointment.booked_for_you'
-        when tg_op = 'UPDATE' and customer_kind = 'appointment_confirmed' then 'appointment.confirmed' end
+        when tg_op = 'UPDATE' and customer_kind = 'appointment_confirmed' then 'appointment.confirmed' end,
+      'personal'
     );
   end if;
 
   if staff_kind is not null then
     push_event := 'staff.' || replace(staff_kind, 'appointment_', '');
-    perform public.add_inbox_notification(professional_user, staff_kind, new, suffix, push_event);
+    -- Explicit work audience for staff rows, including the two dual kinds.
+    perform public.add_inbox_notification(professional_user, staff_kind, new, suffix, push_event, 'work');
     for owner_user in select public.shop_partner_ids(new.shop_id) loop
       if owner_user is distinct from professional_user then
-        perform public.add_inbox_notification(owner_user, staff_kind, new, suffix, push_event);
+        perform public.add_inbox_notification(owner_user, staff_kind, new, suffix, push_event, 'work');
       end if;
     end loop;
   end if;
@@ -172,13 +274,14 @@ begin
     for partner in select public.shop_partner_ids(sh.id) loop
       inbox_key := format('payout_due:%s:%s', partner, local_date);
 
-      insert into public.notifications (user_id, kind, params, event_key)
-      values (partner, 'payout_due', event_params, inbox_key)
+      -- Pass shop_id explicitly now that notifications_set_shop no longer guesses it.
+      insert into public.notifications (user_id, shop_id, kind, params, event_key)
+      values (partner, sh.id, 'payout_due', event_params, inbox_key)
       on conflict (event_key) do nothing;
 
       if found then
         insert into public.notification_outbox (event_key, event_type, recipient_user_id, payload)
-        values ('push:' || inbox_key, 'payout.due', partner, event_params)
+        values ('push:' || inbox_key, 'payout.due', partner, event_params || jsonb_build_object('shop_id', sh.id))
         on conflict (event_key) do nothing;
         created := created + 1;
       end if;
@@ -254,12 +357,13 @@ begin
   if target.user_id is not null and target.user_id is distinct from auth.uid() then
     inbox_key := 'payout_paid:' || result.id;
 
-    insert into public.notifications (user_id, kind, params, event_key)
-    values (target.user_id, 'payout_paid', jsonb_build_object('amount_cents', result.amount_cents, 'paid_on', result.paid_on), inbox_key)
+    -- Pass shop_id explicitly now that notifications_set_shop no longer guesses it.
+    insert into public.notifications (user_id, shop_id, kind, params, event_key)
+    values (target.user_id, sh.id, 'payout_paid', jsonb_build_object('amount_cents', result.amount_cents, 'paid_on', result.paid_on), inbox_key)
     on conflict (event_key) do nothing;
 
     insert into public.notification_outbox (event_key, event_type, recipient_user_id, payload)
-    values ('push:' || inbox_key, 'payout.paid', target.user_id, jsonb_build_object('amount_cents', result.amount_cents, 'paid_on', result.paid_on))
+    values ('push:' || inbox_key, 'payout.paid', target.user_id, jsonb_build_object('amount_cents', result.amount_cents, 'paid_on', result.paid_on, 'shop_id', sh.id))
     on conflict (event_key) do nothing;
   end if;
 
@@ -274,29 +378,35 @@ CREATE OR REPLACE FUNCTION public.notifications_set_shop()
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 begin
+  -- Only fill shop_id from appointment_id; never guess from staff membership.
   if new.shop_id is null and new.appointment_id is not null then
     select shop_id into new.shop_id from public.appointments where id = new.appointment_id;
-  end if;
-  if new.shop_id is null then
-    select m.shop_id into new.shop_id from public.shop_members m where m.user_id = new.user_id;
-  end if;
-  if new.shop_id is null then
-    select p.shop_id into new.shop_id from public.professionals p where p.user_id = new.user_id and p.active limit 1;
   end if;
   return new;
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.count_unread_notifications(p_shop_id uuid DEFAULT NULL::uuid)
+-- Q2: add optional p_audience filter; null preserves old shop-scoped behavior.
+drop function public.count_unread_notifications(uuid);
+create function public.count_unread_notifications(p_shop_id uuid DEFAULT NULL::uuid, p_audience text DEFAULT NULL::text)
  RETURNS integer
  LANGUAGE sql
  STABLE
 AS $function$
   select count(*)::int from public.notifications
-  where user_id = auth.uid() and read_at is null and (p_shop_id is null or shop_id is null or shop_id = p_shop_id);
+  where user_id = auth.uid() and read_at is null
+    and case
+      when p_audience = 'work' then audience = 'work' and (p_shop_id is null or shop_id is null or shop_id = p_shop_id)
+      when p_audience = 'personal' then audience = 'personal'
+      else (p_shop_id is null or shop_id is null or shop_id = p_shop_id)
+    end;
 $function$;
+revoke all on function public.count_unread_notifications(uuid, text) from public, anon;
+grant execute on function public.count_unread_notifications(uuid, text) to authenticated;
 
-CREATE OR REPLACE FUNCTION public.mark_notifications_read(target_ids uuid[] DEFAULT NULL::uuid[], p_shop_id uuid DEFAULT NULL::uuid)
+-- Q2: add optional p_audience filter; null preserves old shop-scoped behavior.
+drop function public.mark_notifications_read(uuid[], uuid);
+create function public.mark_notifications_read(target_ids uuid[] DEFAULT NULL::uuid[], p_shop_id uuid DEFAULT NULL::uuid, p_audience text DEFAULT NULL::text)
  RETURNS integer
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -312,14 +422,22 @@ begin
   update public.notifications
   set read_at = clock_timestamp()
   where user_id = auth.uid() and read_at is null and (target_ids is null or id = any (target_ids))
-    and (p_shop_id is null or shop_id is null or shop_id = p_shop_id);
+    and case
+      when p_audience = 'work' then audience = 'work' and (p_shop_id is null or shop_id is null or shop_id = p_shop_id)
+      when p_audience = 'personal' then audience = 'personal'
+      else (p_shop_id is null or shop_id is null or shop_id = p_shop_id)
+    end;
   get diagnostics changed = row_count;
 
   return changed;
 end;
 $function$;
+revoke all on function public.mark_notifications_read(uuid[], uuid, text) from public, anon;
+grant execute on function public.mark_notifications_read(uuid[], uuid, text) to authenticated;
 
-CREATE OR REPLACE FUNCTION public.delete_notifications(target_ids uuid[] DEFAULT NULL::uuid[], p_shop_id uuid DEFAULT NULL::uuid)
+-- Q2: add optional p_audience filter; null preserves old shop-scoped behavior.
+drop function public.delete_notifications(uuid[], uuid);
+create function public.delete_notifications(target_ids uuid[] DEFAULT NULL::uuid[], p_shop_id uuid DEFAULT NULL::uuid, p_audience text DEFAULT NULL::text)
  RETURNS integer
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -334,10 +452,16 @@ begin
 
   delete from public.notifications
   where user_id = auth.uid() and (target_ids is null or id = any (target_ids))
-    and (p_shop_id is null or shop_id is null or shop_id = p_shop_id);
+    and case
+      when p_audience = 'work' then audience = 'work' and (p_shop_id is null or shop_id is null or shop_id = p_shop_id)
+      when p_audience = 'personal' then audience = 'personal'
+      else (p_shop_id is null or shop_id is null or shop_id = p_shop_id)
+    end;
   get diagnostics removed = row_count;
 
   return removed;
 end;
 $function$;
+revoke all on function public.delete_notifications(uuid[], uuid, text) from public, anon;
+grant execute on function public.delete_notifications(uuid[], uuid, text) to authenticated;
 
