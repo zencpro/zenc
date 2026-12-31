@@ -151,16 +151,6 @@ export function validatePendingBooking(input: Partial<Record<keyof PendingBookin
   };
 }
 
-export function buildReviewHref(choice: ReviewChoice): string {
-  const e = encodeURIComponent;
-  const base = `/book/review?shopId=${e(choice.shopId)}&professionalId=${e(choice.professionalId)}&professionalServiceId=${e(choice.professionalServiceId)}&localDate=${e(choice.localDate)}&startsAt=${e(choice.startsAt)}`;
-
-  if (choice.serviceId) return `${base}&serviceId=${e(choice.serviceId)}`;
-  if (choice.categoryId) return `${base}&categoryId=${e(choice.categoryId)}`;
-
-  return base;
-}
-
 export function buildPendingBookingHref(pending: PendingBookingDraft): string {
   const step = pending.step ?? "review";
   const e = encodeURIComponent;
@@ -180,18 +170,6 @@ export function buildPendingBookingHref(pending: PendingBookingDraft): string {
   if (step !== "professional" && pending.categoryId) parts.push(`categoryId=${e(pending.categoryId)}`);
 
   return `/book/${step}?${parts.join("&")}`;
-}
-
-export function buildEmailConfirmReviewUrl(
-  origin: string,
-  choice: Pick<ReviewChoice, "shopId" | "professionalId" | "professionalServiceId" | "localDate" | "startsAt">,
-  shopSlug?: string | null,
-): string {
-  const e = encodeURIComponent;
-  const path = `/book/review?shopId=${e(choice.shopId)}&professionalId=${e(choice.professionalId)}&professionalServiceId=${e(choice.professionalServiceId)}&localDate=${e(choice.localDate)}&startsAt=${e(choice.startsAt)}`;
-  const shop = shopSlug ? `&shop=${e(shopSlug)}` : "";
-
-  return `${origin.replace(/\/$/, "")}${path}${shop}`;
 }
 
 export function buildEmailConfirmStepUrl(origin: string, pending: PendingBookingDraft, shopSlug?: string | null): string {

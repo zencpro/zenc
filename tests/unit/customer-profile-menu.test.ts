@@ -71,6 +71,7 @@ describe("CustomerProfileMenu", () => {
     expect(view.queryByTestId("menu-hub")).toBeNull();
     expect(view.getByTestId("shop-hub-band")).toBeTruthy();
     expect(view.queryByTestId("visitor-sign-in")).toBeNull();
+    expect(view.getAllByRole("header")).toHaveLength(1);
   });
 
   it("shows menu-hub only when shop is set and device can leave the business, and opens the hub on press", async () => {

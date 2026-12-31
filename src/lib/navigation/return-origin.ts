@@ -1,5 +1,4 @@
 export const NOTIFICATION_PATHS = ["/notifications", "/owner-notifications", "/professional-notifications"] as const;
-export const AUTH_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password"] as const;
 
 const EPHEMERAL_PARAMS = new Set(["slotLost", "booked", "moved", "requested"]);
 

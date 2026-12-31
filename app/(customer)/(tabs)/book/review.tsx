@@ -87,12 +87,12 @@ export default function BookReviewScreen() {
   // Restore notes once (guards against StrictMode double effects) and clear pending storage when resumed signed in.
   const restored = useRef(false);
   useEffect(() => {
-    if (!validChoice || restored.current) return;
+    if (!validChoice || !shopId || restored.current) return;
     restored.current = true;
     const pending = readPendingBooking();
-    if (pending?.notes) setNotes(pending.notes);
+    if (pending?.notes && pending.shopId === shopId) setNotes(pending.notes);
     if (profile?.role === "customer") clearPendingBooking();
-  }, [profile?.role, validChoice]);
+  }, [profile?.role, shopId, validChoice]);
 
   const professionals = useQuery({
     enabled: Boolean(validChoice && shopId),

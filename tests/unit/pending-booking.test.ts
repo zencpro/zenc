@@ -1,8 +1,6 @@
 import {
-  buildEmailConfirmReviewUrl,
   buildEmailConfirmStepUrl,
   buildPendingBookingHref,
-  buildReviewHref,
   buildSignupRedirectUrl,
   clearPendingBooking,
   hasPendingBooking,
@@ -97,21 +95,6 @@ describe("pending booking storage and validation", () => {
     globalThis.localStorage?.setItem(PENDING_BOOKING_KEY, "{not-json");
     expect(readPendingBooking(NOW)).toBeNull();
     expect(globalThis.localStorage?.getItem(PENDING_BOOKING_KEY)).toBeNull();
-  });
-
-  it("builds a choice-only email confirmation URL without notes and adds shop= when given", () => {
-    const choice = { shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE, startsAt: START };
-    const prod = buildEmailConfirmReviewUrl("https://alfa.zencpro.app", choice);
-    expect(prod).toBe(`https://alfa.zencpro.app/book/review?shopId=${SHOP}&professionalId=${PRO}&professionalServiceId=${PS}&localDate=${DATE}&startsAt=${encodeURIComponent(START)}`);
-    expect(prod).not.toContain("notes");
-
-    const dev = buildEmailConfirmReviewUrl("https://zenc-web-dev.zenc.workers.dev", choice, "alfa");
-    expect(dev).toContain("&shop=alfa");
-  });
-
-  it("buildReviewHref encodes every parameter and never puts notes in the URL", () => {
-    const href = buildReviewHref({ shopId: SHOP, professionalId: PRO, professionalServiceId: PS, localDate: DATE, startsAt: START, categoryId: "other" });
-    expect(href).toBe(`/book/review?shopId=${SHOP}&professionalId=${PRO}&professionalServiceId=${PS}&localDate=${DATE}&startsAt=${encodeURIComponent(START)}&categoryId=other`);
   });
 
   it("validates and builds href for every booking step", () => {

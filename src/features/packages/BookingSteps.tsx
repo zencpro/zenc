@@ -33,8 +33,8 @@ export type PackageBooking = { notes: string; override: boolean; professionalSer
 // service > professional > date > time > review. `choices` are the professional services that can be booked; `summary` rows (customer, package...)
 // come first in the review. A failed `onConfirm` (the time may have been taken) returns to the times and shows why at the top, where it is seen
 // without scrolling, until another time is chosen.
-export function PackageBookingSteps({ before, bottomInset = false, choices, confirmLabel, errorFallback, initialServiceId, leading = [], onConfirm, onExit, onLeadingSelect, presetStartsAt, reviewNote, reviewTitle, signIn = true, staff = false, summary = [], testIDPrefix }: {
-  before?: ReactNode;
+export function PackageBookingSteps({ notice, bottomInset = false, choices, confirmLabel, errorFallback, initialServiceId, leading = [], onConfirm, onExit, onLeadingSelect, presetStartsAt, reviewNote, reviewTitle, signIn = true, staff = false, summary = [], testIDPrefix }: {
+  notice?: ReactNode;
   bottomInset?: boolean;
   choices: BookingChoice[];
   confirmLabel: string;
@@ -115,8 +115,8 @@ export function PackageBookingSteps({ before, bottomInset = false, choices, conf
       <KeyboardAwareScrollView bottomOffset={24} className="flex-1" keyboardShouldPersistTaps="handled">
         <View className="items-center p-5">
           <View className="w-full max-w-[420px] gap-4">
-            {before}
             <ScreenHeader title={step === "review" && reviewTitle ? reviewTitle : t(`owner.packages.sellTitles.${step}`)} />
+            {notice}
       <StepBar
         canSelect={(key) => (leading.includes(key as SellStep) ? Boolean(onLeadingSelect) : trail.includes(key as Step))}
         currentKey={step}

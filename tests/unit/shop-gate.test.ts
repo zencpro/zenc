@@ -106,6 +106,17 @@ describe("ShopGate", () => {
     jest.restoreAllMocks();
   });
 
+  it("the logo does nothing for staff, also on the web", async () => {
+    const { Platform } = jest.requireActual("react-native") as typeof import("react-native");
+    setup({ status: "not-found" }, { profile: { role: "owner" }, session: { user: { id: "u" } } });
+    jest.replaceProperty(Platform, "OS", "web");
+    const view = await render(React.createElement(ShopGate, null, child()));
+
+    expect(view.getByTestId("wordmark")).toBeTruthy();
+    expect(view.queryByTestId("back-to-hub")).toBeNull();
+    jest.restoreAllMocks();
+  });
+
   it("shows the closed page for a shop that is not open, without a login or signup action", async () => {
     setup({ shop: { id: "s", name: "Studio Aurora", ready: false, slug: "alfa" } }, {});
     const view = await render(React.createElement(ShopGate, null, child()));

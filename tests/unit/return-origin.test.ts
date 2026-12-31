@@ -1,4 +1,4 @@
-import { AUTH_PATHS, currentHref, NOTIFICATION_PATHS, safeInternalHref } from "../../src/lib/navigation/return-origin";
+import { currentHref, NOTIFICATION_PATHS, safeInternalHref } from "../../src/lib/navigation/return-origin";
 
 describe("return-origin", () => {
   it("safeInternalHref accepts safe internal paths and query strings", () => {
@@ -12,7 +12,6 @@ describe("return-origin", () => {
     expect(safeInternalHref("/notifications", NOTIFICATION_PATHS)).toBeNull();
     expect(safeInternalHref("/owner-notifications?from=/a", NOTIFICATION_PATHS)).toBeNull();
     expect(safeInternalHref("/professional-notifications", NOTIFICATION_PATHS)).toBeNull();
-    expect(safeInternalHref("/login", AUTH_PATHS)).toBeNull();
     expect(safeInternalHref("profile", NOTIFICATION_PATHS)).toBeNull();
     expect(safeInternalHref(undefined, NOTIFICATION_PATHS)).toBeNull();
   });

@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { BandScreen } from "../../../../src/components/domain/BandScreen";
 import { ScreenHeader } from "../../../../src/components/domain/ScreenHeader";
@@ -50,20 +50,23 @@ export default function BookDateScreen() {
 
   return (
     <BandScreen left="back" onBack={back} onSignIn={onSignIn}>
-      <View className="flex-1 items-center gap-6 p-5">
-        <View className="w-full max-w-[420px]">
-          <ScreenHeader title={t("book.dateTitle")} />
+      <ScrollView className="flex-1">
+        <View className="items-center gap-6 p-5">
+          <View className="w-full max-w-[420px]">
+            <ScreenHeader title={t("book.dateTitle")} />
+          </View>
+          <StepIndicator current="date" ids={{ categoryId, professionalId, professionalServiceId, serviceId, shopId }} />
+          <AvailabilityCalendar selection={selection} today={today} />
+          <View className="w-full max-w-[420px]">
+            <Button
+              disabled={!selection.canContinue}
+              label={t("book.continue")}
+              testID="book-date-continue"
+              onPress={() => router.push(stepHref("time", { categoryId, localDate, professionalId, professionalServiceId, serviceId, shopId }) as never)}
+            />
+          </View>
         </View>
-        <StepIndicator current="date" ids={{ categoryId, professionalId, professionalServiceId, serviceId, shopId }} />
-        <AvailabilityCalendar selection={selection} today={today} />
-        <View className="w-full max-w-[420px]">
-          <Button
-            disabled={!selection.canContinue}
-            label={t("book.continue")}
-            onPress={() => router.push(stepHref("time", { categoryId, localDate, professionalId, professionalServiceId, serviceId, shopId }) as never)}
-          />
-        </View>
-      </View>
+      </ScrollView>
     </BandScreen>
   );
 }

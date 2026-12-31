@@ -78,8 +78,8 @@ export function ShopGate({ children }: PropsWithChildren) {
   if (route.kind === "wait" || route.kind === "redirect") {
     return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator /></View>;
   }
-  if (route.kind === "not-found") return <Message body={t("shopGate.notFoundBody")} title={t("shopGate.notFoundTitle")} />;
-  if (route.kind === "error") return <Message action={{ label: t("common.tryAgain"), onPress: retry }} body={t("shopGate.errorBody")} title={t("shopGate.errorTitle")} />;
+  if (route.kind === "not-found") return <Message body={t("shopGate.notFoundBody")} logoLink={!staff} title={t("shopGate.notFoundTitle")} />;
+  if (route.kind === "error") return <Message action={{ label: t("common.tryAgain"), onPress: retry }} body={t("shopGate.errorBody")} logoLink={!staff} title={t("shopGate.errorTitle")} />;
   if (route.kind === "bare") {
     return <Message action={{ label: t("common.signOut"), onPress: () => void signOut(supabase) }} body={t("shopGate.bareBody")} logoLink={false} title={t("shopGate.bareTitle")} />;
   }
@@ -95,6 +95,7 @@ export function ShopGate({ children }: PropsWithChildren) {
         action={action === "sign-out" ? { label: t("common.signOut"), onPress: () => void signOut(supabase), quiet: true } : { label: t("shopGate.staffLogin"), onPress: () => { setStaffEntry(true); setEntry("/login"); }, quiet: true }}
         body={t("shopGate.comingSoonBody", { name: shop?.name ?? "" })}
         footer={<LegalFooter onOpen={setEntry} />}
+        logoLink={!staff}
         title={t("shopGate.comingSoonTitle")}
       />
     );
