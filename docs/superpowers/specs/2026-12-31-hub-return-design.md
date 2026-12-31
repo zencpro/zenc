@@ -1,6 +1,6 @@
 # Return to the Hub, ServiceCard Layout, and Post-Deploy Recovery
 
-Date: 2026-12-31. Status: spec only (no code). References verified against the current worktree.
+Date: 2026-12-31. Status: APPROVED by the product owner on 2026-12-31. References verified against the current worktree.
 
 ## 0. Review (wins over everything below)
 
