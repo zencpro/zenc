@@ -228,7 +228,7 @@ export default function MonthlyCustomersScreen() {
                                   testID={`series-cancel-${item.id}`}
                                   variant="outline"
                                 />
-                                <Button disabled={busy || !item.active} label={t("owner.recurring.endSeries")} onPress={() => confirming.ask({ action: "end", item })} size="sm" testID={`series-end-${item.id}`} variant="danger" />
+                                <Button disabled={busy || !item.active} label={t("recurrence.endPlan")} onPress={() => confirming.ask({ action: "end", item })} size="sm" testID={`series-end-${item.id}`} variant="danger" />
                               </>
                             )}
                           </View>
