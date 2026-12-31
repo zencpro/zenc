@@ -92,6 +92,7 @@ export const en = {
     nicknameOptional: "What should we call you? (optional)",
     phoneOptional: "Phone (optional)",
     tryAgain: "Try again",
+    trying: "Trying…",
   },
   tabs: { agenda: "Agenda", calendar: "Calendar", manage: "Manage", revenue: "Revenue", account: "Account", clients: "Customers", earnings: "Reports", book: "Book", home: "Home", profile: "Profile" },
   status: { cancelled: "Cancelled", completed: "Completed", confirmed: "Confirmed", no_show: "No-show", scheduled: "Scheduled" },

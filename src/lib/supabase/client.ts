@@ -52,6 +52,8 @@ export function getSupabaseBrowserClient() {
 
   browserClient = createClient(url, publishableKey, {
     auth: buildSupabaseAuthOptions(),
+    // The library's own three hidden retries are off: how often to ask again is decided in one place (retryQuery).
+    db: { retry: false },
     global: { fetch: withReadTimeout((input, init) => fetch(input, init)) },
   });
 

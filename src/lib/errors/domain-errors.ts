@@ -1,3 +1,5 @@
+import { readJustTimedOut } from "../supabase/read-timeout";
+
 export type DomainErrorCode =
   | "SLOT_UNAVAILABLE"
   | "DAILY_BOOKING_LIMIT"
@@ -115,9 +117,9 @@ export function isPhoneRefusal(error: unknown): boolean {
 }
 
 // One more try for a bad connection (React Query's default of three kept a screen without internet waiting; the screen offers to try again), none
-// when the server already said no such customer.
+// when the server left a read without an answer or already said no such customer.
 export function retryQuery(failures: number, error: unknown): boolean {
-  return failures < 1 && !(error instanceof DomainError && error.code === "CUSTOMER_UNAVAILABLE");
+  return failures < 1 && !readJustTimedOut() && !(error instanceof DomainError && error.code === "CUSTOMER_UNAVAILABLE");
 }
 
 export function toDomainError(error: { code?: string; details?: string | null; message?: string }): DomainError {

@@ -91,6 +91,7 @@ export const es: DeepStringRecord<typeof en> = {
     nicknameOptional: "Cómo quieres que te llamemos (opcional)",
     phoneOptional: "Teléfono (opcional)",
     tryAgain: "Reintentar",
+    trying: "Intentando…",
   },
   tabs: { agenda: "Agenda", calendar: "Agenda", manage: "Gestionar", revenue: "Ingresos", account: "Cuenta", clients: "Clientes", earnings: "Informes", book: "Reservar", home: "Inicio", profile: "Perfil" },
   status: { cancelled: "Cancelada", completed: "Completada", confirmed: "Confirmada", no_show: "No asistió", scheduled: "Programada" },
