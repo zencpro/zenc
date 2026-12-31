@@ -35,10 +35,10 @@ export function ServiceCard({
 }: ServiceCardProps) {
   const colors = useColors();
   const { t } = useTranslation();
-  const cardClass = `flex-row items-center justify-between rounded-[20px] p-4 ${selected ? "bg-primary-50 border-[1.5px] border-primary-400" : "bg-neutral-50"}`;
+  const cardClass = `flex-row items-center justify-between gap-3 rounded-[20px] p-4 ${selected ? "bg-primary-50 border-[1.5px] border-primary-400" : "bg-neutral-50"}`;
   const content = (
     <>
-      <View>
+      <View className="flex-1 min-w-0">
         <Text className="text-base font-sans-semibold text-ink">{name}</Text>
         <View className="flex-row items-center gap-1">
           <Clock color={colors.neutral[500]} size={14} />
@@ -51,7 +51,8 @@ export function ServiceCard({
         </View>
       </View>
       <Text
-        className="text-xl font-display-bold text-primary-600"
+        className="shrink-0 text-xl font-display-bold text-primary-600"
+        numberOfLines={1}
         style={{ fontVariant: ["tabular-nums"] }}
       >
         {priceLabel ?? (priceCents === null ? t("common.priceOnRequest") : formatPriceBRL(priceCents))}

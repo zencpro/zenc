@@ -42,7 +42,8 @@ describe("neutral icons", () => {
     const nameNode = view.getByText("Standard session");
 
     expect(view.queryByTestId("icon-Scissors")).toBeNull();
-    expect(nameNode.parent?.props.className).toBeUndefined();
+    expect(nameNode.parent?.props.className).toContain("flex-1");
+    expect(nameNode.parent?.props.className).toContain("min-w-0");
     expect(nameNode.parent?.parent?.props.className ?? "").not.toContain("gap-2");
     expect(nameNode).toBeTruthy();
     expect(view.getByText("30 min")).toBeTruthy();
