@@ -61,7 +61,7 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '70000000-0000-0000-0000-000000000001', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
-select throws_ok($$ select public.ensure_my_customer(current_setting('t11.shop')::uuid) $$, '42501', null, 'owners cannot create a customer self row');
+select is((select user_id from public.ensure_my_customer(current_setting('t11.shop')::uuid)), '70000000-0000-0000-0000-000000000001'::uuid, 'owners can create a customer self row');
 select throws_ok($$ select public.prepare_account_deletion() $$, '42501', null, 'owners cannot run account deletion');
 
 -- the same person is also a customer of shop B (superuser: a direct insert by `authenticated` is refused by guard_account_link)

@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(17);
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at)
 values
@@ -43,12 +43,14 @@ insert into public.appointments (
 
 select is((select count(*)::int from public.notifications where user_id = 'e0000000-0000-0000-0000-000000000003' and kind = 'appointment_awaiting_confirmation'), 1, 'professional is told about a new scheduled appointment');
 select is((select count(*)::int from public.notifications where user_id = 'e0000000-0000-0000-0000-000000000001' and kind = 'appointment_awaiting_confirmation'), 1, 'owner is told too');
+select is((select count(*)::int from public.notifications where appointment_id = 'e5000000-0000-0000-0000-000000000001' and kind = 'appointment_awaiting_confirmation' and audience = 'work'), 2, 'awaiting confirmation notices have work audience');
 select is((select count(*)::int from public.notifications where user_id = 'e0000000-0000-0000-0000-000000000002'), 0, 'customer gets nothing for a booking');
 select is((select count(*)::int from public.notification_outbox where appointment_id = 'e5000000-0000-0000-0000-000000000001' and event_type = 'staff.awaiting_confirmation'), 2, 'professional and owner get a push for the new appointment');
 
 update public.appointments set status = 'confirmed' where id = 'e5000000-0000-0000-0000-000000000001';
 
 select is((select count(*)::int from public.notifications where user_id = 'e0000000-0000-0000-0000-000000000002' and kind = 'appointment_confirmed'), 1, 'customer is told about confirmation');
+select is((select audience from public.notifications where user_id = 'e0000000-0000-0000-0000-000000000002' and kind = 'appointment_confirmed'), 'personal', 'confirmation notice has personal audience');
 select is((select count(*)::int from public.notification_outbox where event_type = 'appointment.confirmed' and recipient_user_id = 'e0000000-0000-0000-0000-000000000002'), 1, 'customer gets a confirmation push');
 
 update public.appointments set status = 'cancelled' where id = 'e5000000-0000-0000-0000-000000000001';
@@ -57,6 +59,8 @@ update public.appointments set status = 'cancelled' where id = 'e5000000-0000-00
 set constraints all immediate;
 
 select is((select count(*)::int from public.notifications where kind = 'appointment_cancelled'), 3, 'customer, professional and owner are told about cancellation');
+select is((select count(*)::int from public.notifications where kind = 'appointment_cancelled' and audience = 'work'), 2, 'staff cancellation notices have work audience');
+select is((select count(*)::int from public.notifications where kind = 'appointment_cancelled' and audience = 'personal'), 1, 'customer cancellation notice has personal audience');
 select is((select count(*)::int from public.notification_outbox where appointment_id = 'e5000000-0000-0000-0000-000000000001' and event_type = 'staff.cancelled'), 2, 'professional and owner get a cancellation push');
 select is((select count(*)::int from public.notification_outbox where event_type = 'appointment.cancelled' and recipient_user_id = 'e0000000-0000-0000-0000-000000000002'), 1, 'the customer cancellation push comes only from the existing trigger');
 
