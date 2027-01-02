@@ -16,9 +16,11 @@ import { StepBar } from "../../../src/components/domain/StepBar";
 import { TimeSlotPicker } from "../../../src/components/domain/TimeSlotPicker";
 import type { TimeSlot } from "../../../src/components/domain/TimeSlotPicker";
 import { Toast } from "../../../src/components/domain/Toast";
+import { WorkConflictNotice } from "../../../src/components/domain/WorkConflictNotice";
 import { Button } from "../../../src/components/ui/Button";
 import { Card } from "../../../src/components/ui/Card";
 import { RefreshableScrollView } from "../../../src/components/ui/RefreshableScrollView";
+import { useWorkConflict } from "../../../src/features/account/use-work-conflict";
 import type { AvailableSlot } from "../../../src/features/availability/types";
 import { listPublicProfessionals } from "../../../src/features/professionals/api";
 import { useWeekdaySlots } from "../../../src/features/recurrence/customer-flow/use-weekday-slots";
@@ -36,6 +38,7 @@ import {
 import type { RecurrenceRequest } from "../../../src/features/recurrence/requests-api";
 import { useBookAsCustomer } from "../../../src/features/account/use-book-as-customer";
 import { useCurrentShop } from "../../../src/features/shops/CurrentShopProvider";
+import { useMyWorkPlace } from "../../../src/features/shops/my-shop";
 import { useOpenOnBusiness } from "../../../src/features/shops/open-on-business";
 import { SelfBookingOffNotice, useSelfBookingOff } from "../../../src/features/shops/SelfBookingOff";
 import { errorMessage } from "../../../src/i18n/errors";
@@ -87,8 +90,9 @@ export default function CustomerRecurrenceScreen() {
   const openOn = useOpenOnBusiness();
   const bookAsCustomer = useBookAsCustomer();
 
-  // Plan-first: every professional's plans merged, so one plan lists the professionals that offer it.
-  const professionalList = professionals.data ?? [];
+  // Plan-first: every other professional's plans merged, so one plan lists the professionals that offer it (0.7).
+  const myProId = useMyWorkPlace().data?.professionalId ?? null;
+  const professionalList = (professionals.data ?? []).filter((item) => item.id !== myProId);
   const planQueries = useQueries({
     queries: professionalList.map((item) => ({ queryFn: () => listPlansForProfessional(supabase, item.id), queryKey: ["professional-plans", item.id] })),
   });
@@ -102,6 +106,9 @@ export default function CustomerRecurrenceScreen() {
   const { dates, disabledDays, queries: weekdaySlots } = useWeekdaySlots({ professionalId: professional?.professionalId ?? "", professionalServiceId: professional?.professionalServiceId ?? "", enabled: step === "weekday" && Boolean(professional), today });
   const slots = weekday ? weekdaySlots[weekday - 1].data ?? [] : [];
   const slotRows: TimeSlot[] = slots.map((slot: AvailableSlot) => ({ status: slot.startsAt === startsAt ? "selected" : "free", time: slot.localTime }));
+  const chosenSlot = startsAt ? slots.find((slot: AvailableSlot) => slot.startsAt === startsAt) ?? null : null;
+  const chosenDuration = chosenSlot ? Math.round((Date.parse(chosenSlot.endsAt) - Date.parse(chosenSlot.startsAt)) / 60_000) : null;
+  const workConflict = useWorkConflict(step === "review" ? startsAt : null, chosenDuration);
   const chosen = startsAt ? formatInstantInShopTime(new Date(startsAt)) : null;
 
   const all = requests.data ?? [];
@@ -302,6 +309,7 @@ export default function CustomerRecurrenceScreen() {
                     <Text className="text-sm font-sans text-neutral-700" style={{ fontVariant: ["tabular-nums"] }}>{t("recurrence.startsOn", { date: formatDateNumeric(chosen.localDate, language) })} · {chosen.localTime}</Text>
                   </View>
                 </Card>
+                {workConflict.data?.hasConflict ? <WorkConflictNotice endsAt={workConflict.data.endsAt} /> : null}
                 <Button disabled={send.isPending} label={t("recurrence.send")} onPress={() => send.mutate()} testID="recurrence-send" />
               </>
             ) : null}

@@ -65,7 +65,7 @@ export const pt: DeepStringRecord<typeof en> = {
     partners: { title: "Sócios", you: "você", invite: "Convidar sócio", inviteHint: "Sócio tem o mesmo acesso do dono, inclusive à receita e à equipe.", email: "E-mail do sócio", demote: "Tornar funcionário", remove: "Remover", leave: "Sair do negócio", error: "Não foi possível alterar a equipe.", inviteError: "Não foi possível convidar.", invitedAccount: "Convite enviado para {{email}}. A pessoa precisa aceitar.", invitedNew: "Convite enviado para {{email}}.", confirm: { demote: { title: "Tornar funcionário?", body: "{{name}} deixa de ser sócio e passa a ver só a própria agenda e os ganhos." }, remove: { title: "Remover sócio?", body: "{{name}} perde o acesso ao negócio. A agenda e o histórico ficam." }, leave: { title: "Sair do negócio?", body: "Você perde o acesso a este negócio. A agenda e o histórico ficam." } } },
     pending: { title: "Convites pendentes", level: { partner: "Sócio", professional: "Funcionário" }, expired: "Expirado", resend: "Reenviar", cancel: "Cancelar convite", cancelTitle: "Cancelar o convite?", cancelBody: "{{email}} não poderá mais usar este convite.", error: "Não foi possível atualizar o convite." },
     access: { isPartner: "É sócio do negócio. Para mudar, use a seção Sócios na Equipe.", promote: "Tornar sócio", removeAccess: "Remover acesso", confirm: { promote: { title: "Tornar sócio?", body: "Passa a ter o mesmo acesso do dono, inclusive à receita e à equipe." }, removeAccess: { title: "Remover o acesso?", body: "A conta deixa de entrar neste negócio e o profissional é desativado. Horários já marcados não são cancelados: confira a agenda. O histórico fica, e você pode reativar depois." } } },
-    invite: { declined: "Você recusou o convite de {{shop}}.", title: "Convite para equipe", signInBody: "Entre com a sua conta para ver o convite.", signIn: "Entrar", none: "Nenhum convite pendente para esta conta.", goHome: "Ir para o início", error: "Não foi possível responder ao convite.", accept: "Aceitar", decline: "Recusar", acceptTitle: "Aceitar o convite?", declineTitle: "Recusar o convite?", acceptBody: "Sua conta passa a ser da equipe de {{shop}}. A área de cliente deixa de aparecer e você não poderá fazer novos agendamentos como cliente com esta conta.", declineBody: "{{shop}} será avisado de que você recusou.", bookings_one: "Você tem {{count}} agendamento como cliente.", bookings_other: "Você tem {{count}} agendamentos como cliente.", plans_one: "Você tem {{count}} plano recorrente ativo.", plans_other: "Você tem {{count}} planos recorrentes ativos.", packages_one: "Você tem {{count}} pacote com sessões.", packages_other: "Você tem {{count}} pacotes com sessões.", warningBody: "Eles continuam valendo. Para mudar ou cancelar, fale com cada estabelecimento.", cardTitle: "{{shop}} convidou você para a equipe", cardBody: "Toque para ver, aceitar ou recusar.", as: { partner: "Para ser sócio, com o mesmo acesso do dono.", professional: "Para ser funcionário." } },
+    invite: { declined: "Você recusou o convite de {{shop}}.", title: "Convite para equipe", signInBody: "Entre com a sua conta para ver o convite.", signIn: "Entrar", none: "Nenhum convite pendente para esta conta.", goHome: "Ir para o início", error: "Não foi possível responder ao convite.", accept: "Aceitar", decline: "Recusar", acceptTitle: "Aceitar o convite?", declineTitle: "Recusar o convite?", acceptBody: "Sua conta passa a fazer parte da equipe de {{shop}}. Você continua podendo agendar e gerenciar seus horários pessoais normalmente.", declineBody: "{{shop}} será avisado de que você recusou.", bookings_one: "Você tem {{count}} agendamento como cliente.", bookings_other: "Você tem {{count}} agendamentos como cliente.", plans_one: "Você tem {{count}} plano recorrente ativo.", plans_other: "Você tem {{count}} planos recorrentes ativos.", packages_one: "Você tem {{count}} pacote com sessões.", packages_other: "Você tem {{count}} pacotes com sessões.", warningBody: "Eles continuam na sua agenda pessoal.", cardTitle: "{{shop}} convidou você para a equipe", cardBody: "Toque para ver, aceitar ou recusar.", as: { partner: "Para ser sócio, com o mesmo acesso do dono.", professional: "Para ser funcionário." } },
   },
   common: {
     moreInfo: "Mais informações",
@@ -233,6 +233,7 @@ export const pt: DeepStringRecord<typeof en> = {
     bothConfirm: "Este horário já tem um agendamento e fica fora do horário de atendimento. Agendar mesmo assim?",
   },
   book: {
+    workConflict: { body: "Seu atendimento termina às {{end}}. Você ainda pode confirmar se quiser.", title: "Você já tem um atendimento nesse horário" },
     priceOnRequestNotice: "O estabelecimento vai falar com você pelo WhatsApp para combinar o valor. Seu horário fica guardado, aguardando confirmação.",
     dateUnavailable: "Indisponível nesta data",
     summary: { professional: "Profissional", date: "Data", duration: "Duração", price: "Preço", service: "Serviço", time: "Horário" },
@@ -385,6 +386,7 @@ export const pt: DeepStringRecord<typeof en> = {
     serviceHint: "Um atendimento avulso.",
     title: "O que agendar?",
   },
+  staffMenu: { bookForMe: "Agendar para mim", elsewhere: "Em outro estabelecimento", elsewhereHint: "Procurar na página da Zenc", hereHint: "Onde você trabalha", viewMyBusiness: "Ver meu estabelecimento", whereTitle: "Onde você quer agendar?" },
   staffBook: {
     addProfessionals: "Gerenciar profissionais",
     askForServices: "Peça ao responsável pelo estabelecimento para atribuir seus serviços.",
@@ -494,6 +496,7 @@ export const pt: DeepStringRecord<typeof en> = {
   profile: {
     about: { title: "Sobre", version: "Versão {{version}}" },
     account: {
+      phonePrivateHint: "Privado. Usado quando você agenda como cliente e não aparece no seu perfil público.",
       changeEmail: "Alterar e-mail",
       changePhoto: "Alterar foto",
       emailError: "Não foi possível alterar o e-mail.",
@@ -662,6 +665,7 @@ export const pt: DeepStringRecord<typeof en> = {
     team: "Equipe",
   },
   hub: {
+    myWork: { openPanel: "Abrir painel", title: "Meu trabalho" },
     all: "Todos",
     backToHub: "Ver estabelecimentos na Zenc",
     businessLink: "Tem um negócio? Fale com a Zenc",
@@ -762,7 +766,7 @@ export const pt: DeepStringRecord<typeof en> = {
       shopHoursCopied: "Copiamos o horário do estabelecimento para você.",
       myProfessional: "Meus serviços e horários",
     },
-    roles: { account: "conta", owner: "dono" },
+    roles: { account: "conta", owner: "dono", partner: "sócio", professional: "profissional" },
     hub: {
       manageAgenda: "Gerenciar agenda",
       revenue: "Faturamento",
@@ -1501,6 +1505,7 @@ export const pt: DeepStringRecord<typeof en> = {
       PACKAGE_REQUEST_DUPLICATE: "Você já pediu este pacote e está aguardando a confirmação do estabelecimento.",
       SHOP_NOT_READY: "Este estabelecimento ainda não está aberto para agendamentos.",
       BOOKING_WINDOW_CLOSED: "Esta data ainda não está aberta para agendamento.",
+      SELF_BOOKING_NOT_ALLOWED: "Você não pode agendar com você mesmo.",
       SELF_BOOKING_OFF: "Os agendamentos são feitos pelo estabelecimento.",
       TEAM_OTHER_BUSINESS: "Esta pessoa já faz parte de outro negócio no Zenc.",
       TEAM_ALREADY_MEMBER: "Esta pessoa já faz parte da sua equipe.",

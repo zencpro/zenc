@@ -1,11 +1,12 @@
 import { X } from "lucide-react-native";
+import type { PropsWithChildren } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, Text, View } from "react-native";
 
 import { useColors } from "../../lib/design/theme/ThemeProvider";
 
-// A short explanation in the project's floating window (the AppointmentSheet pattern): a centred card, an X at the top right, a tap outside closes it.
-export function InfoPopup({ body, onClose, testID, title, visible }: { body: string; onClose: () => void; testID: string; title: string; visible: boolean }) {
+// A short explanation, or a short choice (`children`), in the project's floating window (the AppointmentSheet pattern): a centred card, an X at the top right, a tap outside closes it.
+export function InfoPopup({ body, children, onClose, testID, title, visible }: PropsWithChildren<{ body?: string; onClose: () => void; testID: string; title: string; visible: boolean }>) {
   const colors = useColors();
   const { t } = useTranslation();
 
@@ -21,7 +22,8 @@ export function InfoPopup({ body, onClose, testID, title, visible }: { body: str
               <X color={colors.ink} size={22} />
             </Pressable>
           </View>
-          <Text className="text-base font-sans text-neutral-700">{body}</Text>
+          {body ? <Text className="text-base font-sans text-neutral-700">{body}</Text> : null}
+          {children}
         </Pressable>
       </Pressable>
     </Modal>

@@ -11,6 +11,7 @@ import { Toast } from "../../src/components/domain/Toast";
 import { Button } from "../../src/components/ui/Button";
 import { Input, useFieldChain } from "../../src/components/ui/Input";
 import { createProfessional, inviteProfessional } from "../../src/features/professionals/api";
+import { invalidateProfessionalsEffects } from "../../src/features/professionals/owner/invalidate-professionals";
 import { useOwnerShopId } from "../../src/features/shops/use-owner-shop-id";
 import { errorMessage } from "../../src/i18n/errors";
 import { useFromSetup } from "../../src/features/setup/from-setup";
@@ -45,7 +46,7 @@ function NewProfessionalForm() {
   const [status, setStatus] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const leave = () => {
-    void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
+    invalidateProfessionalsEffects(queryClient);
     if (fromSetup) returnToSetup();
     else router.navigate({ params: { saved: "1" }, pathname: "/professionals" });
   };
@@ -74,7 +75,7 @@ function NewProfessionalForm() {
     },
     onError: (caught) => setError(errorMessage(caught, t, t("owner.professionals.saveError"))),
     onSuccess: ({ invited, inviteError }) => {
-      void queryClient.invalidateQueries({ queryKey: ["owner-professionals"] });
+      invalidateProfessionalsEffects(queryClient);
       if (inviteError) {
         setStatus({ message: `${t("owner.professionals.createdInviteFailed")} ${errorMessage(inviteError, t, t("owner.professionals.inviteError"))}`, variant: "error" });
       } else if (invited) {

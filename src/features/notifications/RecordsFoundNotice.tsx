@@ -13,13 +13,13 @@ export function RecordsFoundNotice({ target = "/appointments" }: { target?: stri
   const queryClient = useQueryClient();
   const { profile, supabase } = useSupabaseSession();
   const items = useQuery({
-    enabled: profile?.role === "customer",
-    queryFn: () => listNotifications(supabase, null),
-    queryKey: ["notifications", profile?.userId, null],
+    enabled: Boolean(profile),
+    queryFn: () => listNotifications(supabase, null, 50, "personal"),
+    queryKey: ["notifications", profile?.userId, "personal", null],
   });
   const notice = items.data?.find((item) => item.kind === "records_found" && !item.readAt);
   const read = useMutation({
-    mutationFn: (id: string) => markRead(supabase, [id]),
+    mutationFn: (id: string) => markRead(supabase, [id], undefined, "personal"),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
       void queryClient.invalidateQueries({ queryKey: ["notifications-unread"] });

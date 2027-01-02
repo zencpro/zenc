@@ -6,6 +6,8 @@ const mockReadPending = jest.fn<string | null, unknown[]>(() => mockPending);
 let mockRole: string | null = "customer";
 let mockPending: string | null = null;
 let mockShopStatus = "ready";
+let mockShopSlug: string | null = "alfa";
+let mockWorkPlace: { data?: { slug: string } | null; isError: boolean } = { data: { slug: "alfa" }, isError: false };
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock("expo-router", () => ({
@@ -18,7 +20,14 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("../../src/providers/AppProviders", () => ({ useSupabaseSession: () => ({ profile: mockRole ? { role: mockRole } : null, session: mockRole ? { user: { id: "u1" } } : null, supabase: {} }) }));
 jest.mock("../../src/features/booking/pending-booking", () => ({ readPendingBookingHref: (...args: unknown[]) => mockReadPending(...args) }));
-jest.mock("../../src/features/shops/CurrentShopProvider", () => ({ useCurrentShop: () => ({ shop: mockShopStatus === "ready" ? { id: "s1", slug: "alfa" } : null, slug: mockShopStatus === "ready" ? "alfa" : null, status: mockShopStatus }) }));
+jest.mock("../../src/features/shops/CurrentShopProvider", () => {
+  const value = () => ({ shop: mockShopStatus === "ready" ? { id: "s1", slug: mockShopSlug } : null, slug: mockShopStatus === "ready" ? mockShopSlug : null, status: mockShopStatus });
+  return { useCurrentShop: value, useOptionalCurrentShop: value };
+});
+jest.mock("../../src/features/shops/my-shop", () => ({
+  ...jest.requireActual("../../src/features/shops/my-shop"),
+  useMyWorkPlace: () => mockWorkPlace,
+}));
 const mockHubScreen = jest.fn<React.ReactElement | null, []>(() => null);
 jest.mock("../../src/features/hub/HubScreen", () => ({ HubScreen: () => mockHubScreen() }));
 
@@ -35,6 +44,8 @@ describe("the root after signing in", () => {
     mockHubScreen.mockClear();
     mockHubScreen.mockImplementation(() => React.createElement(View, { testID: "hub-screen" }));
     mockShopStatus = "ready";
+    mockShopSlug = "alfa";
+    mockWorkPlace = { data: { slug: "alfa" }, isError: false };
   });
 
   it("takes a customer with a stored choice back to the review, not to Início", async () => {
@@ -51,22 +62,63 @@ describe("the root after signing in", () => {
     expect(mockRedirect).toHaveBeenCalledWith("/home");
   });
 
-  it("never sends staff to a stored choice", async () => {
+  it("sends staff with a stored choice to the review (0.5)", async () => {
     mockRole = "owner";
     mockPending = REVIEW;
     await render(React.createElement(HomeScreen));
-    expect(mockRedirect).toHaveBeenCalledWith("/agenda");
+    expect(mockRedirect).toHaveBeenCalledWith(REVIEW);
   });
 
-  it("renders the hub when there is no shop slug (signed out or customer)", async () => {
-    mockShopStatus = "no-slug";
-    mockRole = null;
-    const view = await render(React.createElement(HomeScreen));
-    expect(view.getByTestId("hub-screen")).toBeTruthy();
+  it("sends staff at their own shop without a pending booking to their panel", async () => {
+    mockRole = "owner";
+    await render(React.createElement(HomeScreen));
+    expect(mockRedirect).toHaveBeenCalledWith("/agenda");
 
-    mockRole = "customer";
-    const view2 = await render(React.createElement(HomeScreen));
-    expect(view2.getByTestId("hub-screen")).toBeTruthy();
+    mockRedirect.mockClear();
+    mockRole = "professional";
+    await render(React.createElement(HomeScreen));
+    expect(mockRedirect).toHaveBeenCalledWith("/my-agenda");
+  });
+
+  it("sends staff at another shop without a pending booking to /home", async () => {
+    mockShopSlug = "beta";
+    mockRole = "owner";
+    await render(React.createElement(HomeScreen));
+    expect(mockRedirect).toHaveBeenCalledWith("/home");
+
+    mockRedirect.mockClear();
+    mockRole = "professional";
+    await render(React.createElement(HomeScreen));
+    expect(mockRedirect).toHaveBeenCalledWith("/home");
+  });
+
+  it("redirects offline staff (workPlaceError) to their panel", async () => {
+    mockWorkPlace = { data: undefined, isError: true };
+    mockRole = "owner";
+    await render(React.createElement(HomeScreen));
+    expect(mockRedirect).toHaveBeenCalledWith("/agenda");
+
+    mockRedirect.mockClear();
+    mockRole = "professional";
+    await render(React.createElement(HomeScreen));
+    expect(mockRedirect).toHaveBeenCalledWith("/my-agenda");
+  });
+
+  it("waits without redirecting while a staff member's work place is still loading", async () => {
+    mockWorkPlace = { data: undefined, isError: false };
+    mockRole = "owner";
+    await render(React.createElement(HomeScreen));
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("renders the hub when there is no shop slug for visitors, customers, owners and professionals", async () => {
+    mockShopStatus = "no-slug";
+    for (const role of [null, "customer", "owner", "professional"]) {
+      mockRole = role;
+      const view = await render(React.createElement(HomeScreen));
+      expect(view.getByTestId("hub-screen")).toBeTruthy();
+      await view.unmount();
+    }
   });
 
   it("wraps the unknown-role fallback in a logo-only band", async () => {

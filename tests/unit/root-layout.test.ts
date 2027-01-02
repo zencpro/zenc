@@ -9,7 +9,10 @@ import { render } from "@testing-library/react-native";
 // A `const` referenced by the factory would still be uninitialized the
 // first time the factory actually runs.
 const mockReplace = jest.fn();
-let mockShopState: { shop: { id: string } | null; status?: string } = { shop: null };
+let mockSegments: string[] = [];
+let mockShopState: { shop: { id: string; ready?: boolean } | null; slug?: string | null; status?: string } = { shop: null, slug: null };
+let mockWorkPlace: { data?: { slug: string } | null; isError: boolean } = { data: null, isError: false };
+const mockUsePendingLegal = jest.fn(() => ({ isLoading: false, pending: [] }));
 
 jest.mock("expo-font", () => ({ useFonts: jest.fn() }));
 jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
@@ -19,7 +22,7 @@ jest.mock("expo-router", () => ({
   Stack: jest.fn(() => null),
   ThemeProvider: jest.fn(({ children }: { children: unknown }) => children),
   useRouter: () => ({ replace: mockReplace }),
-  useSegments: () => [],
+  useSegments: () => mockSegments,
 }));
 jest.mock("react-native-gesture-handler", () => ({
   GestureHandlerRootView: jest.fn(({ children }: { children: unknown }) => children),
@@ -32,8 +35,13 @@ jest.mock("../../src/features/auth/session", () => ({
 jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
   CurrentShopProvider: ({ children }: { children: unknown }) => children,
   useCurrentShop: () => mockShopState,
+  useOptionalCurrentShop: () => mockShopState,
 }));
-jest.mock("../../src/features/legal/use-pending-legal", () => ({ usePendingLegal: () => ({ isLoading: false, pending: [] }) }));
+jest.mock("../../src/features/legal/use-pending-legal", () => ({ usePendingLegal: (...args: unknown[]) => mockUsePendingLegal(...(args as [])) }));
+jest.mock("../../src/features/shops/my-shop", () => ({
+  ...jest.requireActual("../../src/features/shops/my-shop"),
+  useMyWorkPlace: () => mockWorkPlace,
+}));
 jest.mock("../../src/features/shops/ShopGate", () => ({
   ShopGate: ({ children }: { children: unknown }) => children,
 }));
@@ -64,8 +72,11 @@ describe("RootNavigator font gate", () => {
   beforeEach(() => {
     mockedStack.mockClear();
     mockReplace.mockClear();
+    mockSegments = [];
     jest.mocked(resolveAuthRedirect).mockReturnValue(null);
-    mockShopState = { shop: null };
+    mockShopState = { shop: null, slug: null };
+    mockWorkPlace = { data: null, isError: false };
+    mockUsePendingLegal.mockClear();
     clearPendingBooking();
   });
 
@@ -190,5 +201,93 @@ describe("RootNavigator font gate", () => {
 
     const view = await render(React.createElement(RootNavigator));
     expect(view.queryByTestId("shop-hub-band")).toBeNull();
+  });
+
+  it("keeps pending booking for staff and waits for shop loading before redirecting", async () => {
+    savePendingBooking({
+      localDate: "2099-08-17",
+      professionalId: "22222222-2222-4222-8222-222222222222",
+      professionalServiceId: "33333333-3333-4333-8333-333333333333",
+      shopId: "11111111-1111-4111-8111-111111111111",
+      startsAt: "2099-08-17T12:00:00Z",
+    });
+    jest.mocked(resolveAuthRedirect).mockReturnValue("/book/review");
+    mockShopState = { shop: null, slug: "beta", status: "loading" };
+    mockWorkPlace = { data: { slug: "alfa" }, isError: false };
+    mockedUseFonts.mockReturnValue([true, null] as never);
+    mockedUseSupabaseSession.mockReturnValue({
+      isLoading: false, profile: { role: "owner" } as never, refreshProfile: jest.fn(), session: { user: { id: "u1" } } as never, sessionEnded: false, supabase: {} as never,
+    });
+
+    const view = await render(React.createElement(RootNavigator));
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(readPendingBooking()).not.toBeNull();
+
+    mockShopState = { shop: { id: "11111111-1111-4111-8111-111111111111", ready: true }, slug: "beta", status: "ready" };
+    await view.rerender(React.createElement(RootNavigator));
+    expect(jest.mocked(resolveAuthRedirect).mock.calls.at(-1)?.[0].pendingBookingHref).toContain("/book/review");
+    expect(mockReplace).toHaveBeenCalledWith("/book/review");
+  });
+
+  it("holds redirect while a staff member's work place is still loading, and passes workPlaceError when offline", async () => {
+    jest.mocked(resolveAuthRedirect).mockReturnValue("/");
+    mockShopState = { shop: { id: "s1", ready: true }, slug: "alfa", status: "ready" };
+    mockWorkPlace = { data: undefined, isError: false };
+    mockedUseFonts.mockReturnValue([true, null] as never);
+    mockedUseSupabaseSession.mockReturnValue({
+      isLoading: false, profile: { role: "owner" } as never, refreshProfile: jest.fn(), session: { user: { id: "u1" } } as never, sessionEnded: false, supabase: {} as never,
+    });
+
+    const view = await render(React.createElement(RootNavigator));
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    mockWorkPlace = { data: undefined, isError: true };
+    await view.rerender(React.createElement(RootNavigator));
+    expect(jest.mocked(resolveAuthRedirect).mock.calls.at(-1)?.[0]).toMatchObject({ isOwnShop: false, workPlaceError: true });
+    expect(mockReplace).toHaveBeenCalledWith("/");
+  });
+
+  it("asks for the business agreement only when an owner is at their own open shop (D1)", async () => {
+    mockedUseFonts.mockReturnValue([true, null] as never);
+    mockedUseSupabaseSession.mockReturnValue({
+      isLoading: false, profile: { role: "owner" } as never, refreshProfile: jest.fn(), session: { user: { id: "u1" } } as never, sessionEnded: false, supabase: {} as never,
+    });
+    mockWorkPlace = { data: { slug: "alfa" }, isError: false };
+
+    mockShopState = { shop: { id: "s2", ready: true }, slug: "beta", status: "ready" };
+    const otherView = await render(React.createElement(RootNavigator));
+    expect(mockUsePendingLegal).toHaveBeenLastCalledWith(false);
+    await otherView.unmount();
+
+    mockShopState = { shop: { id: "s1", ready: false }, slug: "alfa", status: "ready" };
+    const setupView = await render(React.createElement(RootNavigator));
+    expect(mockUsePendingLegal).toHaveBeenLastCalledWith(false);
+    await setupView.unmount();
+
+    mockShopState = { shop: { id: "s1", ready: true }, slug: "alfa", status: "ready" };
+    const ownView = await render(React.createElement(RootNavigator));
+    expect(mockUsePendingLegal).toHaveBeenLastCalledWith(true);
+    await ownView.unmount();
+  });
+
+  it("does not call router.replace while ShopGate is redirecting staff from a work path at another address on web", async () => {
+    const { Platform } = jest.requireActual("react-native") as typeof import("react-native");
+    jest.replaceProperty(Platform, "OS", "web");
+    jest.mocked(resolveAuthRedirect).mockReturnValue("/");
+    mockSegments = ["(owner)", "agenda"];
+    mockShopState = { shop: { id: "s2", ready: true }, slug: "beta", status: "ready" };
+    mockWorkPlace = { data: { slug: "alfa" }, isError: false };
+    mockedUseFonts.mockReturnValue([true, null] as never);
+    mockedUseSupabaseSession.mockReturnValue({
+      isLoading: false, profile: { role: "owner" } as never, refreshProfile: jest.fn(), session: { user: { id: "u1" } } as never, sessionEnded: false, supabase: {} as never,
+    });
+
+    const view = await render(React.createElement(RootNavigator));
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    jest.replaceProperty(Platform, "OS", "ios");
+    await view.rerender(React.createElement(RootNavigator));
+    expect(mockReplace).toHaveBeenCalledWith("/");
+    jest.restoreAllMocks();
   });
 });

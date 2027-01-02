@@ -8,7 +8,7 @@ import { getMyClient } from "../../src/features/clients/api";
 import { listActivePackages } from "../../src/features/packages/api";
 import { PackageSellFlow } from "../../src/features/packages/PackageSellFlow";
 import { useMyBookingChoices } from "../../src/features/packages/use-my-booking-choices";
-import { useMyShop } from "../../src/features/shops/my-shop";
+import { useMyWorkPlace } from "../../src/features/shops/my-shop";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
 
 // A professional sells a package: to one of their clients (reached from the client's screen, the customer is fixed) or from "Agendar" (the customer
@@ -18,7 +18,7 @@ export default function ProfessionalPackageSellScreen() {
   const router = useRouter();
   const presets = parsePresets(useLocalSearchParams());
   const customerId = presets.customerId ?? "";
-  const shop = useMyShop();
+  const shop = useMyWorkPlace();
   const shopId = shop.data?.shopId ?? null;
   const client = useQuery({ enabled: customerId !== "", queryFn: () => getMyClient(supabase, customerId), queryKey: ["my-client", customerId] });
   const catalogue = useQuery({ enabled: shopId !== null, queryFn: () => listActivePackages(supabase, shopId ?? ""), queryKey: ["active-packages", shopId] });

@@ -43,14 +43,15 @@ function SignedInCustomerHome() {
   const { t } = useTranslation();
   const { booked } = useLocalSearchParams<{ booked?: string }>();
   const [confirmed, setConfirmed] = useState(false);
-  const { supabase } = useSupabaseSession();
+  const { session, supabase } = useSupabaseSession();
 
   // `booked` is a fresh timestamp after each confirmed booking, so every booking shows the message once.
   useEffect(() => {
     if (booked) setConfirmed(true);
   }, [booked]);
   const shopId = useCurrentShop().shop?.id ?? "";
-  const customers = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyCustomers(supabase, shopId), queryKey: ["my-customers", shopId] });
+  const userId = session?.user.id ?? "";
+  const customers = useQuery({ enabled: Boolean(shopId && userId), queryFn: () => listMyCustomers(supabase, shopId, userId), queryKey: ["my-customers", userId, shopId] });
   // The next appointment of any business; the card below the button is the business of this address.
   const upcoming = useQuery({ queryFn: () => listMyAppointments(supabase, null), queryKey: ["my-appointments", "all", "upcoming"] });
   const toCardProps = useAppointmentCards();

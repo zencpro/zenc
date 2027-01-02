@@ -248,8 +248,10 @@ describe("professional route guard", () => {
     expect(resolveAuthRedirect({ profileRole: "owner", segments: ["(professional)", "earnings"], session })).toBe("/");
   });
 
-  it("keeps professionals out of the owner and customer groups", () => {
-    expect(resolveAuthRedirect({ profileRole: "professional", segments: ["(owner)", "agenda"], session })).toBe("/my-agenda");
-    expect(resolveAuthRedirect({ profileRole: "professional", segments: ["(customer)", "home"], session })).toBe("/my-agenda");
+  it("allows professionals in customer screens and routes owner screens by own shop", () => {
+    expect(resolveAuthRedirect({ isOwnShop: true, profileRole: "professional", segments: ["(owner)", "agenda"], session })).toBe("/my-agenda");
+    expect(resolveAuthRedirect({ isOwnShop: false, profileRole: "professional", segments: ["(owner)", "agenda"], session })).toBe("/");
+    expect(resolveAuthRedirect({ isOwnShop: true, profileRole: "professional", segments: ["(customer)", "home"], session })).toBeNull();
+    expect(resolveAuthRedirect({ isOwnShop: false, profileRole: "professional", segments: ["(customer)", "home"], session })).toBeNull();
   });
 });

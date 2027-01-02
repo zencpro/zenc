@@ -51,7 +51,7 @@ test("the agenda marks the appointment day and lets a customer cancel with confi
 
   await page.getByTestId("confirm-dialog-confirm").click();
   await expect(page.getByText("Appointment cancelled.")).toBeVisible();
-  expect(cancelPayload).toEqual({ appointment_id: "appointment-upcoming" });
+  expect(cancelPayload).toEqual({ appointment_id: "appointment-upcoming", p_as_customer: true });
 });
 
 test("agenda lists all upcoming appointments and the date strip filters them", async ({ page }) => {
@@ -155,7 +155,7 @@ test("a customer can reschedule by picking a new date and time", async ({ page }
   await expect(page).toHaveURL(/\/appointments$/);
   // Returning must pop back to the existing tabs, not push a second tab navigator (and a second tab bar) on top.
   await expect(page.locator('[role="tablist"]')).toHaveCount(1);
-  expect(reschedulePayload).toMatchObject({ appointment_id: "appointment-upcoming", new_starts_at: newStart.toISOString() });
+  expect(reschedulePayload).toMatchObject({ appointment_id: "appointment-upcoming", new_starts_at: newStart.toISOString(), p_as_customer: true });
 });
 
 test("a customer can edit their name and phone", async ({ page }) => {

@@ -76,4 +76,18 @@ describe("the new professional screen starts fresh on every visit", () => {
     await waitFor(() => expect(inviteProfessional).toHaveBeenCalledTimes(2));
     expect(createProfessional).toHaveBeenCalledTimes(1);
   });
+
+  it("invalidates work-place and public catalog keys when a professional is created", async () => {
+    jest.mocked(createProfessional).mockResolvedValue({ id: "p1" } as never);
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(OwnerProfessionalNewScreen)));
+
+    await fireEvent.changeText(view.getByTestId("professional-name-input"), "Caio");
+    await fireEvent.press(view.getByTestId("professional-save"));
+
+    for (const key of ["owner-professionals", "my-work-place", "public-professionals", "public-service-offerings", "customer-booking-choices"]) {
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] }));
+    }
+  });
 });

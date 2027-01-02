@@ -113,5 +113,9 @@ describe("useOwnerAsProfessional: the shop hours are copied once", () => {
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["owner-schedule"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["owner-professionals"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-work-place"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["public-professionals"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["public-service-offerings"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["customer-booking-choices"] });
   });
 });

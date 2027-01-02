@@ -70,25 +70,34 @@ const serviceColumns =
 const professionalServiceColumns =
   "id, shop_id, professional_id, service_id, duration_override_minutes, price_override_cents, active, archived_at";
 
-export async function listPublicServices(
+async function listServices(
   supabase: ServiceSupabaseClient,
   shopId: string,
+  activeOnly: boolean,
 ) {
-  const { data, error } = await supabase
+  const base = supabase
     .from("services")
     .select(serviceColumns)
-    .eq("shop_id", shopId)
+    .eq("shop_id", shopId);
+  const { data, error } = await (activeOnly ? base.eq("active", true) : base)
     .order("name", { ascending: true });
   throwIfError(error);
 
   return (data ?? []).map((row) => toService(row as ServiceRow));
 }
 
-export async function listOwnerServices(
+export function listPublicServices(
   supabase: ServiceSupabaseClient,
   shopId: string,
 ) {
-  return listPublicServices(supabase, shopId);
+  return listServices(supabase, shopId, true);
+}
+
+export function listOwnerServices(
+  supabase: ServiceSupabaseClient,
+  shopId: string,
+) {
+  return listServices(supabase, shopId, false);
 }
 
 export async function createService(

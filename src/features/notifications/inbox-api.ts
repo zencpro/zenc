@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Client = Pick<SupabaseClient, "from" | "rpc">;
 
+export type NotificationAudience = "work" | "personal";
+
 export type InboxKind =
   | "appointment_awaiting_confirmation"
   | "appointment_booked"
@@ -52,10 +54,10 @@ function namesLabel(names: string[], count: number) {
   return `${names.join(", ")}${extra > 0 ? ` +${extra}` : ""}`;
 }
 
-// With a business (staff): its rows plus the unscoped ones. Without (a customer): every business's.
-export async function listNotifications(supabase: Client, shopId: string | null, limit = 50): Promise<InboxItem[]> {
-  const all = supabase.from("notifications").select("id, kind, appointment_id, params, read_at, created_at, shops(name, timezone)");
-  const { data, error } = await (shopId ? all.or(`shop_id.eq.${shopId},shop_id.is.null`) : all).order("created_at", { ascending: false }).limit(limit);
+// Work shows the business's work notices plus unscoped ones (matching the counter); personal spans every business.
+export async function listNotifications(supabase: Client, shopId: string | null, limit = 50, audience: NotificationAudience = "personal"): Promise<InboxItem[]> {
+  const all = supabase.from("notifications").select("id, kind, appointment_id, params, read_at, created_at, shops(name, timezone)").eq("audience", audience);
+  const { data, error } = await (audience === "work" && shopId ? all.or(`shop_id.eq.${shopId},shop_id.is.null`) : all).order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
 
   return ((data ?? []) as unknown as Row[]).map((row) => ({
@@ -83,22 +85,22 @@ export async function listNotifications(supabase: Client, shopId: string | null,
   }));
 }
 
-export async function countUnread(supabase: Pick<SupabaseClient, "rpc">, shopId: string | null) {
-  const { data, error } = await supabase.rpc("count_unread_notifications", { p_shop_id: shopId });
+export async function countUnread(supabase: Pick<SupabaseClient, "rpc">, shopId: string | null, audience: NotificationAudience = "personal") {
+  const { data, error } = await supabase.rpc("count_unread_notifications", { p_audience: audience, p_shop_id: shopId });
   if (error) throw error;
 
   return Number(data ?? 0);
 }
 
-export async function markRead(supabase: Pick<SupabaseClient, "rpc">, ids?: string[], shopId?: string) {
-  const { data, error } = await supabase.rpc("mark_notifications_read", { p_shop_id: shopId ?? null, target_ids: ids ?? null });
+export async function markRead(supabase: Pick<SupabaseClient, "rpc">, ids?: string[], shopId?: string, audience: NotificationAudience = "personal") {
+  const { data, error } = await supabase.rpc("mark_notifications_read", { p_audience: audience, p_shop_id: shopId ?? null, target_ids: ids ?? null });
   if (error) throw error;
 
   return Number(data ?? 0);
 }
 
-export async function deleteNotifications(supabase: Pick<SupabaseClient, "rpc">, ids?: string[], shopId?: string) {
-  const { data, error } = await supabase.rpc("delete_notifications", { p_shop_id: shopId ?? null, target_ids: ids ?? null });
+export async function deleteNotifications(supabase: Pick<SupabaseClient, "rpc">, ids?: string[], shopId?: string, audience: NotificationAudience = "personal") {
+  const { data, error } = await supabase.rpc("delete_notifications", { p_audience: audience, p_shop_id: shopId ?? null, target_ids: ids ?? null });
   if (error) throw error;
 
   return Number(data ?? 0);

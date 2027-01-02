@@ -81,10 +81,26 @@ describe("useProfessionalServices", () => {
     await waitFor(() => expect(result.current.data).toBeDefined());
     expect(mockFrom).toHaveBeenCalledWith("professional_services");
     expect(calls).toContainEqual(["eq", "professional_id", "pro-1"]);
+    expect(calls).toContainEqual(["eq", "active", true]);
     expect(result.current.data).toEqual([
       expect.objectContaining({ durationMinutes: 45, name: "Corte", priceCents: 5500, priceOnRequest: false, professionalServiceId: "ps1", serviceId: "s1" }),
       expect.objectContaining({ durationMinutes: 60, name: "Tranças", priceCents: null, priceOnRequest: true, professionalServiceId: "ps2" }),
     ]);
+  });
+
+  it("omits inactive assignments and inactive services returned to an owner", async () => {
+    table({
+      data: [
+        { active: true, duration_override_minutes: null, id: "ps-ok", price_override_cents: null, service_id: "s1", services: { active: true, duration_minutes: 30, name: "Corte", price_cents: 4000 } },
+        { active: false, duration_override_minutes: null, id: "ps-off", price_override_cents: null, service_id: "s2", services: { active: true, duration_minutes: 30, name: "Barba", price_cents: 3000 } },
+        { active: true, duration_override_minutes: null, id: "ps-svc-off", price_override_cents: null, service_id: "s3", services: { active: false, duration_minutes: 30, name: "Antigo", price_cents: 2000 } },
+      ],
+      error: null,
+    });
+    const { result } = await renderHook(() => useProfessionalServices("pro-1"), { wrapper });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.data?.map((item) => item.professionalServiceId)).toEqual(["ps-ok"]);
   });
 
   it("an assignment whose service cannot be read gets no name and the neutral defaults", async () => {

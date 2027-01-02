@@ -17,6 +17,7 @@ N2. The texts of Contract 12 are committed BEFORE the four parallel parts start,
 N3. "Agendar para mim" stays visible during the setup; "Ver meu estabelecimento" does not.
 N4. The role on the card is written as the app writes it on Conta (`settings.tsx`), same style.
 N5. `isWorkPath` is not a list kept by hand in two places: a test reads the folders of `app/(owner)` and `app/(professional)` and fails when a route is missing.
+N7. **Already done and committed (the base):** Contracts 1, 2, 3 and 12 (`my-shop.ts`, `use-owner-shop-id.ts`, `resolve-slug.ts`, `work-path.ts` with `isWorkPath`, the texts, the error code) and their tests. Read them as they are. "Meu trabalho" has one key, `hub.myWork.title`. `getMyShop` and `useMyShop` are the old names; new code uses `getMyWorkPlace` and `useMyWorkPlace`.
 N6. Commands: `npx eslint app src tests` (never a path with parentheses).
 
 ---

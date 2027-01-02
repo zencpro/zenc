@@ -29,7 +29,9 @@ jest.mock("../../src/features/appointments/professional-booking", () => ({
 }));
 jest.mock("../../src/features/customers/api", () => ({ findCustomersByName: jest.fn().mockResolvedValue([]) }));
 jest.mock("../../src/features/clients/api", () => ({ getMyClient: jest.fn().mockResolvedValue({ customer: { email: null, fullName: "Bia Client", hasAccount: false, id: "c9", phone: null }, stats: { favoriteService: null } }) }));
-jest.mock("../../src/features/shops/my-shop", () => ({ useMyShop: () => ({ data: { shopId: "shop-1" }, error: null, isLoading: false }) }));
+jest.mock("../../src/features/shops/my-shop", () => ({
+  useMyWorkPlace: () => ({ data: { shopId: "shop-1" }, error: null, isLoading: false }),
+}));
 jest.mock("../../src/features/packages/api", () => ({
   listActivePackages: jest.fn().mockResolvedValue([{ active: true, description: null, id: "pk1", items: [{ priceCents: 5000, quantity: 1, serviceId: "s1", serviceName: "Haircut" }], name: "Noiva", normalCents: 5000, priceCents: 4000, validityDays: null }]),
   sellPackage: jest.fn(),

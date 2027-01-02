@@ -66,7 +66,7 @@ export const en = {
     partners: { title: "Partners", you: "you", invite: "Invite a partner", inviteHint: "A partner has the owner's full access, revenue and team included.", email: "Partner's email", demote: "Make staff", remove: "Remove", leave: "Leave the business", error: "Could not change the team.", inviteError: "Could not invite.", invitedAccount: "Invite sent to {{email}}. They need to accept it.", invitedNew: "Invite sent to {{email}}.", confirm: { demote: { title: "Make staff?", body: "{{name}} stops being a partner and sees only their own agenda and earnings." }, remove: { title: "Remove partner?", body: "{{name}} loses access to the business. Agenda and history stay." }, leave: { title: "Leave the business?", body: "You lose access to this business. Agenda and history stay." } } },
     pending: { title: "Pending invites", level: { partner: "Partner", professional: "Staff" }, expired: "Expired", resend: "Resend", cancel: "Cancel invite", cancelTitle: "Cancel the invite?", cancelBody: "{{email}} will not be able to use this invite.", error: "Could not update the invite." },
     access: { isPartner: "A partner of the business. To change it, use Partners in Team.", promote: "Make partner", removeAccess: "Remove access", confirm: { promote: { title: "Make partner?", body: "They get the owner's full access, revenue and team included." }, removeAccess: { title: "Remove access?", body: "The account no longer enters this business and the professional is deactivated. Appointments already booked are not cancelled: check the calendar. History stays, and you can reactivate later." } } },
-    invite: { declined: "You declined the invite from {{shop}}.", title: "Team invite", signInBody: "Sign in with your account to see the invite.", signIn: "Sign in", none: "No pending invite for this account.", goHome: "Go to home", error: "Could not answer the invite.", accept: "Accept", decline: "Decline", acceptTitle: "Accept the invite?", declineTitle: "Decline the invite?", acceptBody: "Your account joins the team of {{shop}}. The customer area goes away and you cannot make new bookings as a customer with this account.", declineBody: "{{shop}} will be told you declined.", bookings_one: "You have {{count}} booking as a customer.", bookings_other: "You have {{count}} bookings as a customer.", plans_one: "You have {{count}} active recurring plan.", plans_other: "You have {{count}} active recurring plans.", packages_one: "You have {{count}} package with sessions left.", packages_other: "You have {{count}} packages with sessions left.", warningBody: "They stay valid. To change or cancel them, talk to each business.", cardTitle: "{{shop}} invited you to the team", cardBody: "Tap to see, accept or decline.", as: { partner: "As a partner, with the owner's full access.", professional: "As staff." } },
+    invite: { declined: "You declined the invite from {{shop}}.", title: "Team invite", signInBody: "Sign in with your account to see the invite.", signIn: "Sign in", none: "No pending invite for this account.", goHome: "Go to home", error: "Could not answer the invite.", accept: "Accept", decline: "Decline", acceptTitle: "Accept the invite?", declineTitle: "Decline the invite?", acceptBody: "Your account joins the team of {{shop}}. You can still book and manage your personal appointments as usual.", declineBody: "{{shop}} will be told you declined.", bookings_one: "You have {{count}} booking as a customer.", bookings_other: "You have {{count}} bookings as a customer.", plans_one: "You have {{count}} active recurring plan.", plans_other: "You have {{count}} active recurring plans.", packages_one: "You have {{count}} package with sessions left.", packages_other: "You have {{count}} packages with sessions left.", warningBody: "They stay in your personal agenda.", cardTitle: "{{shop}} invited you to the team", cardBody: "Tap to see, accept or decline.", as: { partner: "As a partner, with the owner's full access.", professional: "As staff." } },
   },
   common: {
     moreInfo: "More information",
@@ -234,6 +234,7 @@ export const en = {
     bothConfirm: "This time already has an appointment and is outside opening hours. Book anyway?",
   },
   book: {
+    workConflict: { body: "Your work appointment ends at {{end}}. You can still confirm if you want.", title: "You already have a work appointment at this time" },
     priceOnRequestNotice: "The business will contact you on WhatsApp to agree the price. Your time is held, waiting for confirmation.",
     dateUnavailable: "Unavailable on this date",
     summary: { professional: "Professional", date: "Date", duration: "Duration", price: "Price", service: "Service", time: "Time" },
@@ -386,6 +387,7 @@ export const en = {
     serviceHint: "A single appointment.",
     title: "What to book?",
   },
+  staffMenu: { bookForMe: "Book for myself", elsewhere: "At another business", elsewhereHint: "Search on the Zenc page", hereHint: "Where you work", viewMyBusiness: "View my business", whereTitle: "Where do you want to book?" },
   staffBook: {
     addProfessionals: "Manage professionals",
     askForServices: "Ask the person in charge of the business to assign your services.",
@@ -495,6 +497,7 @@ export const en = {
   profile: {
     about: { title: "About", version: "Version {{version}}" },
     account: {
+      phonePrivateHint: "Private. Used when you book as a customer and not shown on your public card.",
       changeEmail: "Change email",
       changePhoto: "Change photo",
       emailError: "Unable to change your email.",
@@ -663,6 +666,7 @@ export const en = {
     team: "Team",
   },
   hub: {
+    myWork: { openPanel: "Open dashboard", title: "My work" },
     all: "All",
     backToHub: "See businesses on Zenc",
     businessLink: "Own a business? Talk to Zenc",
@@ -763,7 +767,7 @@ export const en = {
       shopHoursCopied: "We copied the business hours for you.",
       myProfessional: "My services and hours",
     },
-    roles: { account: "account", owner: "owner" },
+    roles: { account: "account", owner: "owner", partner: "partner", professional: "professional" },
     hub: {
       manageAgenda: "Manage agenda",
       revenue: "Revenue",
@@ -1502,6 +1506,7 @@ export const en = {
       PACKAGE_REQUEST_DUPLICATE: "You already requested this package and are waiting for the business to confirm it.",
       SHOP_NOT_READY: "This business is not open for bookings yet.",
       BOOKING_WINDOW_CLOSED: "This date is not open for booking yet.",
+      SELF_BOOKING_NOT_ALLOWED: "You cannot book with yourself.",
       SELF_BOOKING_OFF: "The business makes the bookings.",
       TEAM_OTHER_BUSINESS: "This person already belongs to another business on Zenc.",
       TEAM_ALREADY_MEMBER: "This person is already on your team.",

@@ -773,5 +773,26 @@ select pg_temp.as_user(pg_temp.u(9));
 select is((select count(*)::int from public.professional_search_customers('Pro C')), 0, 'nor does the search of the professional');
 reset role;
 
+-- 20. A package from the customer's side is the person's own, whoever they work for.
+insert into public.customer_packages (id, shop_id, customer_id, package_id, name, price_cents, status, sold_by_user_id, paid_at) values
+  (pg_temp.id(8, 5), pg_temp.id(1, 1), pg_temp.id(5, 3), pg_temp.id(7, 1), 'Pkg of somebody else', 5000, 'active', pg_temp.u(2), now());
+insert into public.customer_package_items (customer_package_id, shop_id, service_id, quantity, item_total_cents, unit_share_cents) values
+  (pg_temp.id(8, 5), pg_temp.id(1, 1), pg_temp.id(3, 1), 3, 5000, 1667);
+update public.customer_packages set paid_at = now() where id = pg_temp.id(8, 1);
+select pg_temp.as_user(pg_temp.u(1));
+select throws_ok($$ select public.get_customer_package(pg_temp.id(8, 5), true) $$, 'P0048', null, 'an owner does not open the package of a customer from the customer side');
+select throws_ok($$ select * from public.book_package_item(pg_temp.id(8, 5), pg_temp.id(4, 2), pg_temp.local_ts(9, 15, 0), null, false, true) $$, 'P0048', null, 'nor books with it there');
+select is(public.get_customer_package(pg_temp.id(8, 5)) ->> 'paid_at' is not null, true, 'the panel, asking the old way, still opens it with its payment');
+select is(public.get_customer_package(pg_temp.id(8, 1), true) ->> 'paid_at', null, 'the own package is seen as a customer sees it, without the payment');
+select is(public.get_customer_package(pg_temp.id(8, 1), true) ->> 'refusable' is not null, true, 'and opens');
+select pg_temp.as_user(pg_temp.u(5));
+select is(public.get_customer_package(pg_temp.id(8, 5), true) ->> 'id', pg_temp.id(8, 5)::text, 'a plain customer opens theirs');
+select throws_ok($$ select public.get_customer_package(pg_temp.id(8, 1), true) $$, 'P0048', null, 'and not the one of the owner');
+select throws_ok($$ select public.get_customer_package(pg_temp.id(8, 1), false) $$, 'P0048', null, 'whatever they say about who they are');
+select pg_temp.as_anon();
+select throws_ok($$ select public.get_customer_package(pg_temp.id(8, 1), true) $$, '42501', null, 'anon denied get_customer_package');
+select throws_ok($$ select * from public.book_package_item(pg_temp.id(8, 1), pg_temp.id(4, 2), now(), null, false, true) $$, '42501', null, 'anon denied book_package_item');
+reset role;
+
 select * from finish();
 rollback;

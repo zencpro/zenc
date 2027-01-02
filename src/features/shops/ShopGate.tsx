@@ -16,9 +16,10 @@ import { canLeaveBusiness } from "./can-leave-business";
 import { useCurrentShop } from "./CurrentShopProvider";
 import { shopBaseDomain } from "./host";
 import { HubLogo } from "./HubLogo";
-import { useMyShop } from "./my-shop";
+import { toWorkPlaceState, useMyWorkPlace } from "./my-shop";
 import { closedShopAction, closedShopAllows, resolveShopRoute } from "./shop-route";
-import { shopUrl } from "./resolve-slug";
+import { shopUrl, withShopPath } from "./resolve-slug";
+import { isWorkPath } from "./work-path";
 
 function Message({ action, body, footer, logoLink = true, title }: { action?: { label: string; onPress: () => void; quiet?: boolean }; body: string; footer?: ReactNode; logoLink?: boolean; title: string }) {
   const { t } = useTranslation();
@@ -52,17 +53,20 @@ export function ShopGate({ children }: PropsWithChildren) {
   const [entry, setEntry] = useState<string | null>(null);
   // The staff chose to sign in: from then on the login and password recovery are reachable (see closedShopAllows).
   const [staffEntry, setStaffEntry] = useState(false);
-  const mine = useMyShop();
-  const staff = profile?.role === "owner" || profile?.role === "professional";
+  const mine = useMyWorkPlace();
+  const staff = session !== null && (profile?.role === "owner" || profile?.role === "professional");
+  const workPlaceState = toWorkPlaceState(staff, mine);
   const route = resolveShopRoute({
     canRedirect: Platform.OS === "web",
     currentSlug: slug,
-    // Staff whose lookup failed or has no shop must not hang on the spinner: treat both as "no staff shop".
-    mySlug: !staff ? null : mine.isPending ? undefined : mine.data?.slug ?? null,
+    // Staff whose lookup failed or has no shop must not hang on the spinner; workPlaceError keeps them in their panel.
+    mySlug: !staff ? null : workPlaceState === "loading" ? undefined : mine.data?.slug ?? null,
     role: profile?.role ?? null,
     shopReady: shop?.ready,
     signedIn: session !== null,
     status,
+    workPath: isWorkPath(pathname),
+    workPlaceError: workPlaceState === "error",
   });
 
   useEffect(() => {
@@ -72,14 +76,15 @@ export function ShopGate({ children }: PropsWithChildren) {
   }, [entry, pathname, router]);
 
   useEffect(() => {
-    if (route.kind === "redirect") window.location.replace(shopUrl(route.slug, shopBaseDomain(), window.location));
-  }, [route]);
+    if (route.kind !== "redirect") return;
+    window.location.replace(shopUrl(route.slug, shopBaseDomain(), window.location, withShopPath(pathname, window.location.search ?? "")));
+  }, [pathname, route]);
 
   if (route.kind === "wait" || route.kind === "redirect") {
     return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator /></View>;
   }
-  if (route.kind === "not-found") return <Message body={t("shopGate.notFoundBody")} logoLink={!staff} title={t("shopGate.notFoundTitle")} />;
-  if (route.kind === "error") return <Message action={{ label: t("common.tryAgain"), onPress: retry }} body={t("shopGate.errorBody")} logoLink={!staff} title={t("shopGate.errorTitle")} />;
+  if (route.kind === "not-found") return <Message body={t("shopGate.notFoundBody")} logoLink title={t("shopGate.notFoundTitle")} />;
+  if (route.kind === "error") return <Message action={{ label: t("common.tryAgain"), onPress: retry }} body={t("shopGate.errorBody")} logoLink title={t("shopGate.errorTitle")} />;
   if (route.kind === "bare") {
     return <Message action={{ label: t("common.signOut"), onPress: () => void signOut(supabase) }} body={t("shopGate.bareBody")} logoLink={false} title={t("shopGate.bareTitle")} />;
   }
@@ -95,7 +100,7 @@ export function ShopGate({ children }: PropsWithChildren) {
         action={action === "sign-out" ? { label: t("common.signOut"), onPress: () => void signOut(supabase), quiet: true } : { label: t("shopGate.staffLogin"), onPress: () => { setStaffEntry(true); setEntry("/login"); }, quiet: true }}
         body={t("shopGate.comingSoonBody", { name: shop?.name ?? "" })}
         footer={<LegalFooter onOpen={setEntry} />}
-        logoLink={!staff}
+        logoLink
         title={t("shopGate.comingSoonTitle")}
       />
     );

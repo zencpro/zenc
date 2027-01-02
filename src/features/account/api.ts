@@ -31,6 +31,16 @@ export async function ensureMyCustomer(supabase: RpcClient, shopId: string) {
   return toCustomer((await callRpc(supabase, "ensure_my_customer", { p_shop_id: shopId })) as CustomerRow);
 }
 
+// Keys refreshed when walk-in records join an account (claim_my_records or saving a staff phone).
+export const CLAIM_RECORDS_KEYS = [
+  "my-appointments",
+  "my-packages",
+  "my-recurrence-requests",
+  "my-customers",
+  "notifications",
+  "notifications-unread",
+] as const;
+
 // The walk-in history under the account's confirmed e-mail joins it, in every business (no-op when there is nothing).
 export async function claimMyRecords(supabase: RpcClient) {
   return Number((await callRpc(supabase, "claim_my_records")) ?? 0);
@@ -139,9 +149,4 @@ export async function changeEmail(supabase: Pick<SupabaseClient, "auth">, email:
   const { error } = await supabase.auth.updateUser({ email: email.trim() });
 
   if (error) throw new DomainError("ACCOUNT_REQUEST_FAILED", REQUEST_FAILED);
-}
-
-// Staff (owners and professionals) have no customers row, so they use their own profile update.
-export async function updateMyStaffProfile(supabase: RpcClient, input: { fullName: string; nickname: string | null }) {
-  await callRpc(supabase, "update_my_staff_profile", { p_full_name: input.fullName, p_nickname: input.nickname?.trim() || null });
 }

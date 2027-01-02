@@ -3,22 +3,41 @@ import { useEffect, useRef } from "react";
 import { BackHandler, Platform } from "react-native";
 
 import { useOptionalCurrentShop } from "../../features/shops/CurrentShopProvider";
+import { useAtOwnShop } from "../../features/shops/use-at-own-shop";
+import { useSupabaseSession } from "../../providers/AppProviders";
 import { HISTORY_ROUTES, parentOf, routePattern } from "./parents";
 
 const STACK_FOLDERS = new Set(["clients", "my-profile", "owner-profile"]);
+
+// Panel tab that owns the back button when signed-in staff browse their own business's customer side.
+function useOwnCustomerPanel(): "/settings" | "/my-profile" | null {
+  const segments = useSegments();
+  const { profile } = useSupabaseSession();
+  const atOwnShop = useAtOwnShop();
+
+  if (segments[0] !== "(customer)" || !atOwnShop) return null;
+  if (profile?.role === "owner") return "/settings";
+  if (profile?.role === "professional") return "/my-profile";
+
+  return null;
+}
 
 export function useParentHref() {
   const segments = useSegments();
   const params = useGlobalSearchParams();
   const pattern = routePattern(segments);
   const shopCtx = useOptionalCurrentShop();
+  const ownPanel = useOwnCustomerPanel();
   const hasShop = shopCtx ? shopCtx.status !== "no-slug" : true;
 
-  const href = parentOf(pattern, params, { hasShop });
+  const href = parentOf(pattern, params, { hasShop, ownPanel });
   const folder = (segments as string[])[1] ?? "";
   const sameStack = STACK_FOLDERS.has(folder) && href?.split(/[/?]/)[1] === folder;
 
-  return { group: segments[0] as string | undefined, href, pattern, sameStack };
+  // The first step of a booking goes to the home tab: a tab is switched to, never popped to.
+  const otherTab = (segments as string[])[1] === "(tabs)" && href === "/home";
+
+  return { group: segments[0] as string | undefined, href, otherTab, ownPanel, pattern, sameStack };
 }
 
 // Back always goes to the screen's fixed parent, never through the history: after a notification or a tab hop the
@@ -28,11 +47,13 @@ export function useParentHref() {
 // so those pop back to the one already there.
 export function useBack() {
   const router = useRouter();
-  const { group, href, pattern, sameStack } = useParentHref();
+  const { group, href, otherTab, ownPanel, pattern, sameStack } = useParentHref();
 
   return () => {
     if (href) {
-      if (group === "(customer)" || group === "(auth)" || sameStack) router.dismissTo(href as never);
+      const leavingCustomerToPanel = Boolean(ownPanel) && group === "(customer)" && href === ownPanel;
+
+      if ((group === "(customer)" && !leavingCustomerToPanel && !otherTab) || group === "(auth)" || sameStack) router.dismissTo(href as never);
       else router.navigate(href as never);
 
       return;

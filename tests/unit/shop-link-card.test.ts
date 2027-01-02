@@ -6,7 +6,7 @@ import i18n from "../../src/i18n";
 import { ShopLinkCard } from "../../src/features/shops/ShopLinkCard";
 
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
-jest.mock("../../src/features/shops/my-shop", () => ({ useMyShop: () => ({ data: { shopId: "s1", slug: "shop-a" } }) }));
+jest.mock("../../src/features/shops/my-shop", () => ({ useMyWorkPlace: () => ({ data: { shopId: "s1", slug: "shop-a" } }) }));
 
 describe("ShopLinkCard", () => {
   beforeAll(async () => i18n.changeLanguage("pt"));

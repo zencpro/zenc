@@ -30,7 +30,7 @@ export function CustomerPackageScreen() {
   const { supabase } = useSupabaseSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const offHere = useSelfBookingOff();
-  const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
+  const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? "", true), queryKey: ["package-detail", "customer", id] });
   // Booking follows the package's business; whether it books online is answered on its own address.
   const business = detail.data?.shopSlug;
   const bookingOff = offHere && (!business || business === current);

@@ -7,6 +7,7 @@ const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 let mockSession: { user: { id: string } } | null = null;
 let mockProfile: { role: string } | null = null;
+let mockWorkPlace: { data: { professionalId: string | null; role: "owner" | "partner" | "professional"; shopId: string; shopName: string; slug: string } | null } = { data: null };
 const mockListHubShops = jest.fn();
 const mockListMyRecentShops = jest.fn();
 const mockFrom = jest.fn();
@@ -25,6 +26,11 @@ jest.mock("../../src/providers/AppProviders", () => ({
   }),
 }));
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => ({ data: { avatarUrl: null, fullName: "Sofia" } }) }));
+jest.mock("../../src/features/account/PhoneTakenNotice", () => {
+  const { View } = jest.requireActual("react-native");
+  return { PhoneTakenNotice: () => jest.requireActual("react").createElement(View, { testID: "phone-taken-notice" }) };
+});
+jest.mock("../../src/features/shops/my-shop", () => ({ useMyWorkPlace: () => mockWorkPlace }));
 const mockRecordsNotice = jest.fn<React.ReactElement | null, [{ target?: string }]>(() => null);
 jest.mock("../../src/features/notifications/RecordsFoundNotice", () => ({
   RecordsFoundNotice: (props: { target?: string }) => mockRecordsNotice(props),
@@ -84,9 +90,10 @@ describe("HubScreen", () => {
     mockPush.mockReset();
     mockFrom.mockReset();
     mockListHubShops.mockResolvedValue(SHOPS);
-    mockListMyRecentShops.mockResolvedValue(["s2"]);
+    mockListMyRecentShops.mockReset().mockResolvedValue(["s2"]);
     mockSession = null;
     mockProfile = null;
+    mockWorkPlace = { data: null };
     mockRecordsNotice.mockClear();
     mockRecordsNotice.mockImplementation(({ target }: { target?: string }) =>
       React.createElement(View, { accessibilityLabel: target, testID: "records-notice" }),
@@ -148,6 +155,23 @@ describe("HubScreen", () => {
     await waitFor(() => expect(view.getByTestId("hub-recents")).toBeTruthy());
     expect(view.getByTestId("hub-avatar")).toBeTruthy();
     expect(view.getByTestId("hub-recent-studio-lua")).toBeTruthy();
+    expect(view.queryByTestId("hub-my-work")).toBeNull();
+    expect(view.getByTestId("phone-taken-notice")).toBeTruthy();
+    expect(view.getByTestId("records-notice").props.accessibilityLabel).toBe("/me");
+  });
+
+  it("shows MyWorkCard, recents, PhoneTakenNotice, and RecordsFoundNotice for signed-in staff", async () => {
+    mockSession = { user: { id: "u-owner" } };
+    mockProfile = { role: "owner" };
+    mockWorkPlace = { data: { professionalId: "p1", role: "owner", shopId: "s1", shopName: "Espaço Marina", slug: "espaco-marina" } };
+    const view = await show();
+
+    await waitFor(() => expect(view.getByTestId("hub-recents")).toBeTruthy());
+    expect(view.getByTestId("hub-my-work")).toBeTruthy();
+    expect(view.getByText("Meu trabalho")).toBeTruthy();
+    expect(view.getByText("dono")).toBeTruthy();
+    expect(mockListMyRecentShops).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId("phone-taken-notice")).toBeTruthy();
     expect(view.getByTestId("records-notice").props.accessibilityLabel).toBe("/me");
   });
 

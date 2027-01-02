@@ -1,9 +1,10 @@
 import { AccountDetailsScreen } from "../../../src/features/account/AccountDetailsScreen";
-import { updateMyStaffProfile } from "../../../src/features/account/api";
+import { CLAIM_RECORDS_KEYS, updateMyProfile } from "../../../src/features/account/api";
+import { phoneDigits } from "../../../src/features/account/phone";
 import { useMyProfile } from "../../../src/features/account/use-my-profile";
 import { useSupabaseSession } from "../../../src/providers/AppProviders";
 
-const INVALIDATE_KEYS = [["my-profile"]] as const;
+const INVALIDATE_KEYS = [["my-profile"], ...CLAIM_RECORDS_KEYS.map((key) => [key] as const)] as const;
 
 export default function OwnerAccountScreen() {
   const { supabase } = useSupabaseSession();
@@ -18,12 +19,20 @@ export default function OwnerAccountScreen() {
       isLoading={Boolean(profile.isLoading)}
       loadError={profile.error}
       onRetry={() => { void profile.refetch(); }}
-      onSave={(draft) => updateMyStaffProfile(supabase, { fullName: draft.fullName, nickname: draft.nickname ?? null })}
+      onSave={(draft) => updateMyProfile(supabase, {
+        fullName: draft.fullName,
+        nickname: draft.nickname?.trim() || null,
+        phone: draft.phone?.trim() || null,
+      })}
       ready={Boolean(profile.data)}
       role="owner"
       savedMessageKey="profile.saved"
       saveErrorKey="profile.saveError"
-      stored={{ fullName: profile.data?.fullName ?? "", nickname: profile.data?.nickname ?? "" }}
+      stored={{
+        fullName: profile.data?.fullName ?? "",
+        nickname: profile.data?.nickname ?? "",
+        phone: phoneDigits(profile.data?.phone ?? ""),
+      }}
       testPrefix="owner"
     />
   );

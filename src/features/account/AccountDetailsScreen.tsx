@@ -122,7 +122,7 @@ export function AccountDetailsScreen({
   const { t } = useTranslation();
   const back = useBack();
   const queryClient = useQueryClient();
-  const field = useFieldChain(role === "customer" ? 3 : 2);
+  const field = useFieldChain(role === "professional" ? 1 : 3);
   // Fields not touched follow the server, so late data never overwrites what is being typed.
   const [typed, setTyped] = useState<Partial<AccountDraft>>({});
   const [phoneError, setPhoneError] = useState(false);
@@ -170,7 +170,7 @@ export function AccountDetailsScreen({
 
   const submit = () => {
     if (inFlightRef.current || !ready || isLoading) return;
-    if (role === "customer" && phone && phone !== storedPhone && !normalizeBrPhone(phone)) return setPhoneError(true);
+    if (phone && phone !== storedPhone && !normalizeBrPhone(phone)) return setPhoneError(true);
     if (role === "owner" && fullName.trim().length === 0) return;
     inFlightRef.current = true;
     save.mutate({ bio, fullName, nickname, phone });
@@ -237,18 +237,23 @@ export function AccountDetailsScreen({
                   <>
                     <Input {...field(0)} autoCapitalize="words" autoComplete="name" label={t("common.fullName")} maxLength={100} onChangeText={(value) => type({ fullName: value })} placeholder={t("examples.fullName")} testID="profile-name" value={fullName} />
                     <Input {...field(1)} autoCapitalize="words" label={t("common.nicknameOptional")} onChangeText={(value) => type({ nickname: value })} placeholder={t("examples.nickname")} testID="profile-nickname" value={nickname} />
+                  </>
+                )}
+                {!isLoading ? (
+                  <>
                     <PhoneInput
-                      {...field(2)}
+                      {...field(role === "professional" ? 0 : 2)}
                       error={phoneError ? t("auth.validation.phone") : undefined}
                       label={t("common.phoneOptional")}
                       onChangeValue={(value) => { type({ phone: value }); setPhoneError(false); }}
                       onSubmitEditing={() => !save.isPending && ready && submit()}
                       returnKeyType="done"
-                      testID="profile-phone"
+                      testID={`${testPrefix}-phone`}
                       value={phone}
                     />
+                    {role !== "customer" ? <Text className="-mt-2 text-xs font-sans text-neutral-600">{t("profile.account.phonePrivateHint")}</Text> : null}
                   </>
-                )}
+                ) : null}
                 <Button disabled={saveDisabled} label={t("profile.save")} onPress={submit} testID={`${testPrefix}-save`} />
               </View>
             </Card>

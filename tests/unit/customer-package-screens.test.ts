@@ -75,7 +75,8 @@ describe("useCustomerBookingChoices", () => {
       { id: "ps3", professional_id: "b1", professionals: { active: true, archived_at: null, name: "Ana" }, service_id: "sB", services: { active: false, name: "Barba" } },
       { id: "ps4", professional_id: "b3", professionals: { active: true, archived_at: "2026-01-01", name: "Caio" }, service_id: "sA", services: { active: true, name: "Corte" } },
     ];
-    const eq = jest.fn().mockResolvedValue({ data: rows, error: null });
+    const eqActive = jest.fn().mockResolvedValue({ data: rows, error: null });
+    const eq = jest.fn().mockReturnValue({ eq: eqActive });
 
     mockFrom.mockReturnValue({ select: jest.fn().mockReturnValue({ eq }) });
     const { result } = await renderHook(() => useCustomerBookingChoices(), { wrapper: wrap });
@@ -84,6 +85,7 @@ describe("useCustomerBookingChoices", () => {
     expect(result.current.data).toEqual([{ professionalId: "b1", professionalName: "Ana", professionalServiceId: "ps1", serviceId: "sA", serviceName: "Corte" }]);
     expect(mockFrom).toHaveBeenCalledWith("professional_services");
     expect(eq).toHaveBeenCalledWith("shop_id", "shop1");
+    expect(eqActive).toHaveBeenCalledWith("active", true);
   });
 });
 
@@ -101,7 +103,7 @@ describe("request screen", () => {
     mockPush.mockReset();
     mockParams = { packageId: "p1" };
     mockRpc.mockResolvedValue({ data: catalogue, error: null });
-    mockFrom.mockReturnValue({ select: jest.fn().mockReturnValue({ eq: jest.fn().mockResolvedValue({ data: structure, error: null }) }) });
+    mockFrom.mockReturnValue({ select: jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({ eq: jest.fn().mockResolvedValue({ data: structure, error: null }) }) }) });
   });
 
   it("starts with the services of the package only, then the professionals that do the chosen one", async () => {
@@ -136,9 +138,12 @@ describe("package screen", () => {
         items: [{ booked: 0, completed: 0, item_id: "i2", quantity: 2, remaining: 2, service_id: "sB", service_name: "Coloração" }] },
       error: null,
     });
-    await render(React.createElement(wrap, null, React.createElement(CustomerPackageScreen)));
+    const queryClient = client();
+    await render(React.createElement(QueryClientProvider, { client: queryClient }, React.createElement(CustomerPackageScreen)));
 
     expect(await screen.findByTestId("package-book-item-sB")).toBeTruthy();
+    expect(mockRpc).toHaveBeenCalledWith("get_customer_package", { p_as_customer: true, target_id: "cp1" });
+    expect(queryClient.getQueryData(["package-detail", "customer", "cp1"])).toBeDefined();
     expect(screen.queryByTestId("detail-paid")).toBeNull();
     await fireEvent.press(screen.getByTestId("package-book-item-sB"));
     expect(mockPush).toHaveBeenCalledWith("/me/package-book?id=cp1&serviceId=sB");

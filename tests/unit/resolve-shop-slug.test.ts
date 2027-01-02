@@ -1,4 +1,4 @@
-import { isUnderBaseDomain, resolveCurrentSlug, resolveShopSlug, shopUrl, validShopSlug } from "../../src/features/shops/resolve-slug";
+import { isUnderBaseDomain, resolveCurrentSlug, resolveShopSlug, shopUrl, validShopSlug, withShopPath } from "../../src/features/shops/resolve-slug";
 
 describe("resolveShopSlug", () => {
   it.each([
@@ -95,5 +95,17 @@ describe("resolveCurrentSlug", () => {
 
   it("an invalid dev slug is ignored", () => {
     expect(resolveCurrentSlug({ ...base, devSlug: "WWW", host: "zenc-dev.example.workers.dev" })).toBeNull();
+  });
+});
+
+describe("a path of the panel opened at another address", () => {
+  const dev = { hostname: "zenc-dev.example.workers.dev", port: "", protocol: "https:" };
+
+  it("goes to the own business with its query, on a subdomain and on the shared dev address", () => {
+    expect(withShopPath("/agenda", "?shop=other&date=2027-01-05")).toBe("/agenda?date=2027-01-05");
+    expect(withShopPath("/agenda", "?shop=other")).toBe("/agenda");
+    expect(shopUrl("alfa", "zencpro.app", { hostname: "beta.zencpro.app", port: "", protocol: "https:" }, "/agenda?date=2027-01-05")).toBe("https://alfa.zencpro.app/agenda?date=2027-01-05");
+    expect(shopUrl("alfa", "zencpro.app", dev, "/agenda?date=2027-01-05")).toBe("https://zenc-dev.example.workers.dev/agenda?date=2027-01-05&shop=alfa");
+    expect(shopUrl("alfa", "zencpro.app", dev, "/agenda")).toBe("https://zenc-dev.example.workers.dev/agenda?shop=alfa");
   });
 });

@@ -29,10 +29,10 @@ export function PackageDetailScreen({ bookPath, role }: { bookPath: string; role
   const queryClient = useQueryClient();
   const { supabase } = useSupabaseSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", id] });
+  const detail = useQuery({ enabled: Boolean(id), queryFn: () => getCustomerPackage(supabase, id ?? ""), queryKey: ["package-detail", "staff", id] });
   const [feedback, setFeedback] = useState<{ message: string; variant: "error" | "success" } | null>(null);
   const refresh = (customerId?: string | null) => {
-    void queryClient.invalidateQueries({ queryKey: ["package-detail", id] });
+    void queryClient.invalidateQueries({ queryKey: ["package-detail", "staff", id] });
     void queryClient.invalidateQueries({ queryKey: ["owner-sold-packages"] });
     invalidateAgendaEffects(queryClient, customerId);
   };

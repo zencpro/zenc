@@ -23,6 +23,7 @@ import { listShopServiceOfferings, summarizeServicePrice } from "../services/ser
 import { useBack } from "../../lib/navigation/use-back";
 import { useRefresh } from "../../lib/use-refresh";
 import { useSupabaseSession } from "../../providers/AppProviders";
+import { useMyWorkPlace } from "./my-shop";
 import { SelfBookingOffNotice } from "./SelfBookingOff";
 import { shopPhotoUrl } from "./shop-photos";
 import { useShopInfo } from "./use-shop-info";
@@ -33,6 +34,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
   const params = useLocalSearchParams<{ service?: string | string[] }>();
   const back = useBack();
   const { supabase } = useSupabaseSession();
+  const myProId = useMyWorkPlace().data?.professionalId ?? null;
   const { hours, shop } = useShopInfo();
   const shopId = shop?.id ?? "";
   const rawService = Array.isArray(params.service) ? params.service[0] : params.service;
@@ -185,7 +187,7 @@ export function ShopProfileView({ mode }: { mode: "visitor" | "business" }) {
                     key={professional.id}
                     name={professional.name}
                     onPress={
-                      canBook
+                      canBook && professional.id !== myProId
                         ? () => router.push(`/book/category?shopId=${encodeURIComponent(shop.id)}&professionalId=${encodeURIComponent(professional.id)}` as never)
                         : undefined
                     }
