@@ -118,6 +118,27 @@ describe("useBack", () => {
     expect(mockDismissTo).not.toHaveBeenCalled();
   });
 
+  it("leaves the first step of a booking by switching to the home tab: nothing in the booking's stack can be popped to it", async () => {
+    mockRole = "customer";
+    mockSegments = ["(customer)", "(tabs)", "book", "professional"];
+    const { result } = await renderHook(() => useBack());
+
+    result.current();
+
+    expect(mockNavigate).toHaveBeenCalledWith("/home");
+    expect(mockDismissTo).not.toHaveBeenCalled();
+  });
+
+  it("still pops from one step of a booking to the one before", async () => {
+    mockRole = "customer";
+    mockSegments = ["(customer)", "(tabs)", "book", "category"];
+    const { result } = await renderHook(() => useBack());
+
+    result.current();
+
+    expect(mockDismissTo).toHaveBeenCalledWith(expect.stringMatching(/^\/book\/professional/));
+  });
+
   it("keeps /business returning to /home on another business", async () => {
     mockRole = "owner";
     mockMySlug = "alfa";

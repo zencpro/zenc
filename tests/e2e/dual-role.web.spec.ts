@@ -281,7 +281,11 @@ test.describe("dual-role hub and entry points", () => {
     await expect(page).toHaveURL(/\/book\/professional/);
     await expect(active(page, `professional-card-${OTHER_PRO_ID}`)).toBeVisible();
 
-    await page.goto(`${OWN_SHOP_URL}settings`);
+    await active(page, "back").click();
+    await expect(page).toHaveURL(/\/home$/);
+    await active(page, "back").click();
+    await expect(page).toHaveURL(/\/settings$/);
+
     await active(page, "menu-book-for-me").click();
     await page.getByTestId("menu-book-elsewhere").click();
     await expect(page).toHaveURL(HUB_URL);

@@ -34,7 +34,10 @@ export function useParentHref() {
   const folder = (segments as string[])[1] ?? "";
   const sameStack = STACK_FOLDERS.has(folder) && href?.split(/[/?]/)[1] === folder;
 
-  return { group: segments[0] as string | undefined, href, ownPanel, pattern, sameStack };
+  // The first step of a booking goes to the home tab: a tab is switched to, never popped to.
+  const otherTab = (segments as string[])[1] === "(tabs)" && href === "/home";
+
+  return { group: segments[0] as string | undefined, href, otherTab, ownPanel, pattern, sameStack };
 }
 
 // Back always goes to the screen's fixed parent, never through the history: after a notification or a tab hop the
@@ -44,13 +47,13 @@ export function useParentHref() {
 // so those pop back to the one already there.
 export function useBack() {
   const router = useRouter();
-  const { group, href, ownPanel, pattern, sameStack } = useParentHref();
+  const { group, href, otherTab, ownPanel, pattern, sameStack } = useParentHref();
 
   return () => {
     if (href) {
       const leavingCustomerToPanel = Boolean(ownPanel) && group === "(customer)" && href === ownPanel;
 
-      if ((group === "(customer)" && !leavingCustomerToPanel) || group === "(auth)" || sameStack) router.dismissTo(href as never);
+      if ((group === "(customer)" && !leavingCustomerToPanel && !otherTab) || group === "(auth)" || sameStack) router.dismissTo(href as never);
       else router.navigate(href as never);
 
       return;
