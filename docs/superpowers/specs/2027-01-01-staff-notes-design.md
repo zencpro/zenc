@@ -20,4 +20,5 @@ What a customer wrote is still theirs to read. The professional's private note a
 1. A customer does not get a staff note by reading the table, cancelling, moving or exporting; nor `anon`, nor another business.
 2. The owner and the professional see every note in the agenda as before, the old ones included.
 3. A customer still reads the note they wrote.
-4. The grants of the three functions are as before, and the old app keeps working.
+4. A staff note keeps the limit of 500 characters.
+5. The grants of the three functions are as before, and the old app keeps working.

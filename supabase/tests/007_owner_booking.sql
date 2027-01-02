@@ -71,8 +71,8 @@ values (
 );
 
 reset role;
-select set_config('task8.first_appointment', (select id::text from public.appointments where notes = 'First'), false);
-select set_config('task8.second_appointment', (select id::text from public.appointments where notes = 'Second'), false);
+select set_config('task8.first_appointment', (select appointment_id::text from public.appointment_staff_notes where note = 'First'), false);
+select set_config('task8.second_appointment', (select appointment_id::text from public.appointment_staff_notes where note = 'Second'), false);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '70000000-0000-0000-0000-000000000002', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
