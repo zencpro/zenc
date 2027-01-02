@@ -203,7 +203,7 @@ test.describe("dual-role hub and entry points", () => {
     await expect(card).toContainText(/dono/i);
 
     await card.click();
-    await expect(page).toHaveURL(new RegExp(`^${OWN_SHOP_URL.replace(/\./g, "\\.")}`));
+    await expect(page).toHaveURL((url) => url.href.startsWith(OWN_SHOP_URL));
   });
 
   test("owner without a colleague: Agendar para mim opens the hub", async ({ page }) => {
