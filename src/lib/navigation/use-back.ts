@@ -10,14 +10,14 @@ import { HISTORY_ROUTES, parentOf, routePattern } from "./parents";
 const STACK_FOLDERS = new Set(["clients", "my-profile", "owner-profile"]);
 
 // Panel tab that owns the back button when signed-in staff browse their own business's customer side.
-function useOwnCustomerPanel(): "/agenda" | "/my-agenda" | null {
+function useOwnCustomerPanel(): "/settings" | "/my-profile" | null {
   const segments = useSegments();
   const { profile } = useSupabaseSession();
   const atOwnShop = useAtOwnShop();
 
   if (segments[0] !== "(customer)" || !atOwnShop) return null;
-  if (profile?.role === "owner") return "/agenda";
-  if (profile?.role === "professional") return "/my-agenda";
+  if (profile?.role === "owner") return "/settings";
+  if (profile?.role === "professional") return "/my-profile";
 
   return null;
 }
@@ -48,7 +48,7 @@ export function useBack() {
 
   return () => {
     if (href) {
-      const leavingCustomerToPanel = Boolean(ownPanel) && group === "(customer)" && (href === ownPanel || pattern === "/business");
+      const leavingCustomerToPanel = Boolean(ownPanel) && group === "(customer)" && href === ownPanel;
 
       if ((group === "(customer)" && !leavingCustomerToPanel) || group === "(auth)" || sameStack) router.dismissTo(href as never);
       else router.navigate(href as never);

@@ -144,22 +144,22 @@ describe("hub /me parents when there is no shop", () => {
 
 describe("own business customer side parents (contract 6, D2)", () => {
   it.each([
-    ["/business", { hasShop: true, ownPanel: "/agenda" }, "/settings"],
-    ["/business", { hasShop: true, ownPanel: "/my-agenda" }, "/my-profile"],
+    ["/business", { hasShop: true, ownPanel: "/settings" }, "/settings"],
+    ["/home", { hasShop: true, ownPanel: "/settings" }, "/settings"],
+    ["/appointments", { hasShop: true, ownPanel: "/settings" }, "/settings"],
+    ["/profile", { hasShop: true, ownPanel: "/settings" }, "/settings"],
+    ["/book", { hasShop: true, ownPanel: "/settings" }, "/settings"],
+    ["/business", { hasShop: true, ownPanel: "/my-profile" }, "/my-profile"],
+    ["/home", { hasShop: true, ownPanel: "/my-profile" }, "/my-profile"],
+    ["/appointments", { hasShop: true, ownPanel: "/my-profile" }, "/my-profile"],
+    ["/profile", { hasShop: true, ownPanel: "/my-profile" }, "/my-profile"],
+    ["/book", { hasShop: true, ownPanel: "/my-profile" }, "/my-profile"],
     ["/business", { hasShop: true, ownPanel: null }, "/home"],
-    ["/home", { hasShop: true, ownPanel: "/agenda" }, "/agenda"],
-    ["/appointments", { hasShop: true, ownPanel: "/agenda" }, "/agenda"],
-    ["/profile", { hasShop: true, ownPanel: "/agenda" }, "/agenda"],
-    ["/book", { hasShop: true, ownPanel: "/agenda" }, "/agenda"],
-    ["/home", { hasShop: true, ownPanel: "/my-agenda" }, "/my-agenda"],
-    ["/appointments", { hasShop: true, ownPanel: "/my-agenda" }, "/my-agenda"],
-    ["/profile", { hasShop: true, ownPanel: "/my-agenda" }, "/my-agenda"],
-    ["/book", { hasShop: true, ownPanel: "/my-agenda" }, "/my-agenda"],
     ["/home", { hasShop: true, ownPanel: null }, null],
     ["/appointments", { hasShop: true, ownPanel: null }, null],
     ["/profile", { hasShop: true, ownPanel: null }, null],
     ["/book", { hasShop: true, ownPanel: null }, null],
-    ["/me/account", { hasShop: true, ownPanel: "/my-agenda" }, "/profile"],
+    ["/me/account", { hasShop: true, ownPanel: "/my-profile" }, "/profile"],
     ["/me/account", { hasShop: false, ownPanel: null }, "/me"],
   ] as const)("%s with %j -> %s", (pattern, options, expected) => {
     expect(parentOf(pattern, {}, options as never)).toBe(expected);
@@ -168,6 +168,6 @@ describe("own business customer side parents (contract 6, D2)", () => {
   it("keeps booking step parents when viewing own shop as a customer", () => {
     const params = { localDate: "2026-11-02", professionalId: "b1", professionalServiceId: "bs1", shopId: "s1" };
 
-    expect(parentOf("/book/review", params, { hasShop: true, ownPanel: "/agenda" })).toBe("/book/time?shopId=s1&professionalId=b1&professionalServiceId=bs1&localDate=2026-11-02");
+    expect(parentOf("/book/review", params, { hasShop: true, ownPanel: "/settings" })).toBe("/book/time?shopId=s1&professionalId=b1&professionalServiceId=bs1&localDate=2026-11-02");
   });
 });

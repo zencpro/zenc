@@ -102,8 +102,11 @@ describe("useBack", () => {
     expect(mockDismissTo).not.toHaveBeenCalled();
   });
 
-  it("sends staff on own customer tab back to their panel", async () => {
-    mockRole = "owner";
+  it.each([
+    ["owner", "/settings"],
+    ["professional", "/my-profile"],
+  ])("sends %s on own customer tab back to %s, where the shortcuts live", async (role, expected) => {
+    mockRole = role;
     mockMySlug = "alfa";
     mockShopSlug = "alfa";
     mockSegments = ["(customer)", "(tabs)", "home"];
@@ -111,7 +114,8 @@ describe("useBack", () => {
 
     result.current();
 
-    expect(mockNavigate).toHaveBeenCalledWith("/agenda");
+    expect(mockNavigate).toHaveBeenCalledWith(expected);
+    expect(mockDismissTo).not.toHaveBeenCalled();
   });
 
   it("keeps /business returning to /home on another business", async () => {
