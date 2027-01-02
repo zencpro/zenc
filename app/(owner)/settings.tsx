@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { BriefcaseBusiness, CalendarPlus, Info, Lock, Settings, ShieldCheck, Store, User } from "lucide-react-native";
+import { BriefcaseBusiness, Info, Lock, Settings, ShieldCheck, Store, User } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
@@ -13,8 +13,7 @@ import { Toggle } from "../../src/components/ui/Toggle";
 import { useMyProfile } from "../../src/features/account/use-my-profile";
 import { useOwnerAsProfessional } from "../../src/features/professionals/owner/use-owner-as-professional";
 import { useSetupPending } from "../../src/features/setup/use-setup-pending";
-import { canLeaveBusiness } from "../../src/features/shops/can-leave-business";
-import { useOpenHub } from "../../src/features/shops/use-open-hub";
+import { useBookForMe } from "../../src/features/shops/use-book-for-me";
 import { errorMessage } from "../../src/i18n/errors";
 import { useColors } from "../../src/lib/design/theme/ThemeProvider";
 import { useSupabaseSession } from "../../src/providers/AppProviders";
@@ -25,7 +24,7 @@ export default function OwnerSettingsScreen() {
   const colors = useColors();
   const { t } = useTranslation();
   const router = useRouter();
-  const openHub = useOpenHub();
+  const bookForMe = useBookForMe();
   const setupPending = useSetupPending();
   const { profile: sessionProfile, session } = useSupabaseSession();
   const profile = useMyProfile();
@@ -34,8 +33,8 @@ export default function OwnerSettingsScreen() {
   const [copied, setCopied] = useState(false);
   const name = profile.data?.nickname || profile.data?.fullName || sessionProfile?.fullName || t("owner.settings.ownerFallback");
   const topItems: MenuRowItem[] = [
-    ...(canLeaveBusiness() ? [{ icon: CalendarPlus, key: "book-for-me", label: t("staffMenu.bookForMe"), onPress: openHub }] : []),
-    ...(!setupPending ? [{ icon: Store, key: "view-my-business", label: t("staffMenu.viewMyBusiness"), onPress: () => router.push("/business" as never) }] : []),
+    ...(bookForMe.item ? [bookForMe.item] : []),
+    ...(!setupPending ? [{ icon: Store, key: "view-my-business", label: t("staffMenu.viewMyBusiness"), onPress: () => router.push("/home") }] : []),
   ];
 
   return (
@@ -93,6 +92,7 @@ export default function OwnerSettingsScreen() {
           </View>
         </View>
       </ScrollView>
+      {bookForMe.popup}
     </TabScreen>
   );
 }

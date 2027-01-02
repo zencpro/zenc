@@ -386,7 +386,7 @@ export const es: DeepStringRecord<typeof en> = {
     serviceHint: "Una cita suelta.",
     title: "¿Qué agendar?",
   },
-  staffMenu: { bookForMe: "Reservar para mí", viewMyBusiness: "Ver mi negocio" },
+  staffMenu: { bookForMe: "Reservar para mí", elsewhere: "En otro negocio", elsewhereHint: "Buscar en la página de Zenc", hereHint: "Donde trabajas", viewMyBusiness: "Ver mi negocio", whereTitle: "¿Dónde quieres reservar?" },
   staffBook: {
     addProfessionals: "Gestionar profesionales",
     askForServices: "Pide al responsable del establecimiento que te asigne tus servicios.",

@@ -206,7 +206,7 @@ test.describe("dual-role hub and entry points", () => {
     await expect(page).toHaveURL(new RegExp(`^${OWN_SHOP_URL.replace(/\./g, "\\.")}`));
   });
 
-  test("owner Agendar para mim on Conta opens the hub", async ({ page }) => {
+  test("owner without a colleague: Agendar para mim opens the hub", async ({ page }) => {
     await signInAs(page, OWNER_ID, "owner@example.test");
     await page.route("**/rest/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -225,7 +225,7 @@ test.describe("dual-role hub and entry points", () => {
     await expect(page.getByTestId("hub-search-box")).toBeVisible();
   });
 
-  test("owner Ver meu estabelecimento opens the public page whose arrow returns to Conta", async ({ page }) => {
+  test("owner Ver meu estabelecimento opens the customer's home, and the arrow returns to Conta", async ({ page }) => {
     await signInAs(page, OWNER_ID, "owner@example.test");
     await page.route("**/rest/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -240,14 +240,75 @@ test.describe("dual-role hub and entry points", () => {
 
     await page.goto(`${OWN_SHOP_URL}settings`);
     await active(page, "menu-view-my-business").click();
-    await expect(page).toHaveURL(/\/business/);
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.locator('[role="heading"]:not([aria-hidden="true"] *)').first()).toContainText("Liv");
+    await expect(active(page, "tab-home")).toBeVisible();
+    await expect(active(page, "tab-manage")).toHaveCount(0);
+
+    await active(page, "back").click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(active(page, "tab-manage")).toBeVisible();
+
+    for (const path of ["appointments", "profile"]) {
+      await page.goto(`${OWN_SHOP_URL}${path}`);
+      await active(page, "back").click();
+      await expect(page).toHaveURL(/\/settings$/);
+    }
+  });
+
+  test("owner with a colleague: Agendar para mim asks where", async ({ page }) => {
+    await signInAs(page, OWNER_ID, "owner@example.test");
+    await page.route("**/rest/v1/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+
+      if (path.endsWith("/rpc/get_current_profile")) return await json(route, [{ full_name: "Olivia Owner", nickname: "Liv", role: "owner", user_id: OWNER_ID }]);
+      if (path.endsWith("/rpc/list_hub_shops")) return await json(route, HUB_SHOPS);
+      if (path.endsWith("/rpc/list_owner_professionals")) return await json(route, []);
+      if (path.endsWith("/professionals")) return await json(route, [{ active: true, archived_at: null, avatar_url: null, id: OTHER_PRO_ID, name: "Bruno Colleague", shop_id: OWN_SHOP_ID }]);
+      if (path.endsWith("/services")) return await json(route, [{ active: true, archived_at: null, description: null, duration_minutes: 30, id: SERVICE_ID, is_standard: false, name: "Corte", price_cents: 5000, price_on_request: false, shop_id: OWN_SHOP_ID }]);
+      if (path.endsWith("/rpc/count_unread_notifications")) return await json(route, 0);
+      return await json(route, []);
+    });
+
+    await page.goto(`${OWN_SHOP_URL}settings`);
+    await active(page, "menu-book-for-me").click();
+    await expect(page.getByTestId("menu-book-here")).toContainText(OWN_SHOP.name);
+    await page.getByTestId("book-for-me-popup-close").click();
+    await expect(page.getByTestId("book-for-me-popup")).toHaveCount(0);
+
+    await active(page, "menu-book-for-me").click();
+    await page.getByTestId("menu-book-here").click();
+    await expect(page).toHaveURL(/\/book\/professional/);
+    await expect(active(page, `professional-card-${OTHER_PRO_ID}`)).toBeVisible();
+
+    await page.goto(`${OWN_SHOP_URL}settings`);
+    await active(page, "menu-book-for-me").click();
+    await page.getByTestId("menu-book-elsewhere").click();
+    await expect(page).toHaveURL(HUB_URL);
+    await expect(page.getByTestId("hub-search-box")).toBeVisible();
+  });
+
+  test("the public page of the own business opens by its address, and its arrow returns to Conta", async ({ page }) => {
+    await signInAs(page, OWNER_ID, "owner@example.test");
+    await page.route("**/rest/v1/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+
+      if (path.endsWith("/rpc/get_current_profile")) return await json(route, [{ full_name: "Olivia Owner", nickname: "Liv", role: "owner", user_id: OWNER_ID }]);
+      if (path.endsWith("/rpc/list_owner_professionals")) return await json(route, []);
+      if (path.endsWith("/professionals")) return await json(route, [{ active: true, archived_at: null, avatar_url: null, id: OTHER_PRO_ID, name: "Bruno Colleague", shop_id: OWN_SHOP_ID }]);
+      if (path.endsWith("/services")) return await json(route, [{ active: true, archived_at: null, description: null, duration_minutes: 30, id: SERVICE_ID, is_standard: false, name: "Corte", price_cents: 5000, price_on_request: false, shop_id: OWN_SHOP_ID }]);
+      if (path.endsWith("/rpc/count_unread_notifications")) return await json(route, 0);
+      return await json(route, []);
+    });
+
+    await page.goto(`${OWN_SHOP_URL}business`);
     await expect(page.locator('[role="heading"]:not([aria-hidden="true"] *)').first()).toHaveText(OWN_SHOP.name);
 
     await active(page, "back").click();
     await expect(page).toHaveURL(/\/settings$/);
   });
 
-  test("browser Back moves cleanly between the panel and the own business public page", async ({ page }) => {
+  test("browser Back moves cleanly between the panel and the customer's home of the own business", async ({ page }) => {
     await signInAs(page, OWNER_ID, "owner@example.test");
     await page.route("**/rest/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -260,7 +321,7 @@ test.describe("dual-role hub and entry points", () => {
 
     await page.goto(`${OWN_SHOP_URL}settings`);
     await active(page, "menu-view-my-business").click();
-    await expect(page).toHaveURL(/\/business/);
+    await expect(page).toHaveURL(/\/home$/);
 
     await page.goBack();
     await expect(page).toHaveURL(/\/settings$/);
@@ -268,8 +329,9 @@ test.describe("dual-role hub and entry points", () => {
     await expect(active(page, "tab-home")).toHaveCount(0);
 
     await page.goForward();
-    await expect(page).toHaveURL(/\/business/);
-    await expect(page.locator('[role="heading"]:not([aria-hidden="true"] *)').first()).toHaveText(OWN_SHOP.name);
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(active(page, "tab-home")).toBeVisible();
+    await expect(active(page, "tab-agenda")).toHaveCount(0);
   });
 });
 
@@ -305,7 +367,7 @@ test.describe("dual-role professional at own business", () => {
   test.use({ locale: "pt-BR", myWorkPlace: OWN_PRO_WP, shop: OWN_SHOP });
   test.beforeEach(({ page }) => page.clock.setFixedTime(PINNED));
 
-  test("professional Ver meu estabelecimento shows own card non-tappable and arrow returns to Perfil", async ({ page }) => {
+  test("professional Ver meu estabelecimento opens the customer's home, and the arrow returns to Perfil", async ({ page }) => {
     await signInAs(page, PRO_USER_ID, "pro@example.test");
     await page.route("**/rest/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -324,7 +386,40 @@ test.describe("dual-role professional at own business", () => {
 
     await page.goto(`${OWN_SHOP_URL}my-profile`);
     await active(page, "menu-view-my-business").click();
-    await expect(page).toHaveURL(/\/business/);
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.locator('[role="heading"]:not([aria-hidden="true"] *)').first()).toContainText("Ana");
+    await expect(active(page, "tab-home")).toBeVisible();
+    await expect(active(page, "tab-clients")).toHaveCount(0);
+
+    await active(page, "back").click();
+    await expect(page).toHaveURL(/\/my-profile$/);
+    await expect(active(page, "tab-clients")).toBeVisible();
+
+    for (const path of ["appointments", "profile"]) {
+      await page.goto(`${OWN_SHOP_URL}${path}`);
+      await active(page, "back").click();
+      await expect(page).toHaveURL(/\/my-profile$/);
+    }
+  });
+
+  test("the public page of the own business shows own card non-tappable and arrow returns to Perfil", async ({ page }) => {
+    await signInAs(page, PRO_USER_ID, "pro@example.test");
+    await page.route("**/rest/v1/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+
+      if (path.endsWith("/rpc/get_current_profile")) return await json(route, [{ full_name: "Ana Pro", role: "professional", user_id: PRO_USER_ID }]);
+      if (path.endsWith("/rpc/get_my_professional_profile")) return await json(route, [{ id: PRO_ID, name: "Ana Pro", shop_id: OWN_SHOP_ID }]);
+      if (path.endsWith("/professionals")) {
+        return await json(route, [
+          { active: true, archived_at: null, avatar_url: null, id: PRO_ID, name: "Ana Pro", shop_id: OWN_SHOP_ID },
+          { active: true, archived_at: null, avatar_url: null, id: OTHER_PRO_ID, name: "Bruno Colleague", shop_id: OWN_SHOP_ID },
+        ]);
+      }
+      if (path.endsWith("/rpc/count_unread_notifications")) return await json(route, 0);
+      return await json(route, []);
+    });
+
+    await page.goto(`${OWN_SHOP_URL}business`);
     await expect(active(page, `visitor-professional-${PRO_ID}`)).toBeVisible();
     await expect(active(page, `visitor-professional-${PRO_ID}`)).not.toHaveAttribute("role", "button");
     await expect(active(page, `visitor-professional-${OTHER_PRO_ID}`)).toHaveAttribute("role", "button");

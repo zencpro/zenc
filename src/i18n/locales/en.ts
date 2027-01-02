@@ -387,7 +387,7 @@ export const en = {
     serviceHint: "A single appointment.",
     title: "What to book?",
   },
-  staffMenu: { bookForMe: "Book for myself", viewMyBusiness: "View my business" },
+  staffMenu: { bookForMe: "Book for myself", elsewhere: "At another business", elsewhereHint: "Search on the Zenc page", hereHint: "Where you work", viewMyBusiness: "View my business", whereTitle: "Where do you want to book?" },
   staffBook: {
     addProfessionals: "Manage professionals",
     askForServices: "Ask the person in charge of the business to assign your services.",

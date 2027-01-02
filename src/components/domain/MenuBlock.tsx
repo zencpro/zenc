@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { useColors } from "../../lib/design/theme/ThemeProvider";
 
-export type MenuRowItem = { key: string; label: string; icon: LucideIcon; onPress: () => void };
+export type MenuRowItem = { hint?: string; key: string; label: string; icon: LucideIcon; onPress: () => void };
 
 export type MenuBlockProps = { items: MenuRowItem[]; testID?: string };
 
@@ -23,7 +23,14 @@ export function MenuBlock({ items, testID }: MenuBlockProps) {
             testID={`menu-${item.key}`}
           >
             <Icon color={colors.primary[600]} size={22} />
-            <Text className="flex-1 text-base font-sans-medium text-ink">{item.label}</Text>
+            {item.hint ? (
+              <View className="flex-1 py-2">
+                <Text className="text-base font-sans-medium text-ink">{item.label}</Text>
+                <Text className="text-sm font-sans text-neutral-600">{item.hint}</Text>
+              </View>
+            ) : (
+              <Text className="flex-1 text-base font-sans-medium text-ink">{item.label}</Text>
+            )}
             <ChevronRight color={colors.neutral[400]} size={20} />
           </Pressable>
         );
