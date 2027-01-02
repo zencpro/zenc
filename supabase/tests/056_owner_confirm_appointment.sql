@@ -39,7 +39,7 @@ select set_config('request.jwt.claim.sub', 'a6000000-0000-0000-0000-000000000001
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select public.book_appointment('a6500000-0000-0000-0000-000000000001', 'a6300000-0000-0000-0000-000000000001', current_setting('t56.start')::timestamptz, 'owner', 'T56');
 reset role;
-select set_config('t56.appointment', (select id::text from public.appointments where notes = 'T56'), false);
+select set_config('t56.appointment', (select appointment_id::text from public.appointment_staff_notes where note = 'T56'), false);
 
 reset role;
 select is((select status::text from public.appointments where id = current_setting('t56.appointment')::uuid), 'scheduled', 'an owner-booked appointment starts scheduled');
