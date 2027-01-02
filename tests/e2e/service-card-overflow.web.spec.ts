@@ -73,11 +73,11 @@ function mockCatalog(page: Page, item: ServiceCase) {
       ]);
     }
     if (path.endsWith("/professional_services")) {
-      const embedded = { duration_minutes: 90, name: item.name, price_cents: item.priceCents, price_on_request: item.priceOnRequest };
+      const embedded = { active: true, duration_minutes: 90, name: item.name, price_cents: item.priceCents, price_on_request: item.priceOnRequest };
 
       return json(route, [
-        { duration_override_minutes: null, id: "33333333-3333-4333-8333-333333333331", price_override_cents: null, professional_id: PRO_1_ID, service_id: item.id, services: embedded },
-        { duration_override_minutes: null, id: "33333333-3333-4333-8333-333333333332", price_override_cents: item.priceOnRequest ? null : 150000, professional_id: PRO_2_ID, service_id: item.id, services: embedded },
+        { active: true, duration_override_minutes: null, id: "33333333-3333-4333-8333-333333333331", price_override_cents: null, professional_id: PRO_1_ID, service_id: item.id, services: embedded, professionals: { active: true, archived_at: null } },
+        { active: true, duration_override_minutes: null, id: "33333333-3333-4333-8333-333333333332", price_override_cents: item.priceOnRequest ? null : 150000, professional_id: PRO_2_ID, service_id: item.id, services: embedded, professionals: { active: true, archived_at: null } },
       ]);
     }
     if (path.endsWith("/service_categories")) return json(route, []);

@@ -11,10 +11,11 @@ import { useSupabaseSession } from "../../../src/providers/AppProviders";
 const INVALIDATE_KEYS = [["my-customers"], ["my-profile"]] as const;
 
 export default function AccountScreen() {
-  const { supabase } = useSupabaseSession();
+  const { session, supabase } = useSupabaseSession();
   const profile = useMyProfile();
   const shopId = useCurrentShop().shop?.id ?? "";
-  const customers = useQuery({ enabled: Boolean(shopId), queryFn: () => listMyCustomers(supabase, shopId), queryKey: ["my-customers", shopId] });
+  const userId = session?.user.id ?? "";
+  const customers = useQuery({ enabled: Boolean(shopId && userId), queryFn: () => listMyCustomers(supabase, shopId, userId), queryKey: ["my-customers", userId, shopId] });
   const customer = customers.data?.[0];
   // The account is the source; a shop's record only fills a phone the account does not have yet.
   const storedPhone = phoneDigits(profile.data?.phone ?? customer?.phone ?? "");

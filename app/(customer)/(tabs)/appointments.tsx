@@ -86,7 +86,7 @@ function SignedInAgendaScreen() {
   const selectDate = (date: string) => setPickedDate((current) => (current === date ? null : date));
 
   const cancel = useMutation({
-    mutationFn: (appointmentId: string) => cancelAppointment(supabase, appointmentId),
+    mutationFn: (appointmentId: string) => cancelAppointment(supabase, appointmentId, true),
     onError: (error) => setFeedback({ message: errorMessage(error, t, t("appointments.cancelError")), variant: "error" }),
     onSuccess: () => {
       setSelectedId(null);

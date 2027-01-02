@@ -1,5 +1,12 @@
 import { formatInstantInShopTime } from "../../lib/dates/shop-time";
-import type { InboxKind } from "./inbox-api";
+import { isWorkPath } from "../shops/work-path";
+import type { InboxKind, NotificationAudience } from "./inbox-api";
+
+export function routeAudience(groupOrPath: string): NotificationAudience {
+  if (groupOrPath === "(owner)" || groupOrPath === "(professional)" || isWorkPath(groupOrPath)) return "work";
+
+  return "personal";
+}
 
 type Role = "professional" | "customer" | "owner";
 type Target = { appointmentId: string | null; startsAt: string };

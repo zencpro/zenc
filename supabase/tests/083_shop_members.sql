@@ -90,9 +90,10 @@ select throws_ok($$ select public.create_shop('T83 third', 't83-c', '7b900000-00
 select lives_ok($$ select public.create_shop('T83 third', 't83-c', '7b900000-0000-0000-0000-000000000006') $$, 'a free account can');
 select is((select count(*)::int from public.shop_members where user_id = pg_temp.u(6)), 1, 'and becomes its partner');
 
------------------------------------------------------------------- their notices carry the business
+------------------------------------------------------------------ their notices without a shop stay unscoped
 insert into public.notifications (user_id, kind, params, event_key) values (pg_temp.u(5), 'payout_due', '{}', 't83-notice');
-select is((select shop_id from public.notifications where event_key = 't83-notice'), '7ba00000-0000-0000-0000-000000000001'::uuid, 'a partner''s notice belongs to their business');
+select is((select shop_id from public.notifications where event_key = 't83-notice'), null::uuid, 'a partner''s notice without a shop stays unscoped');
+select is((select audience from public.notifications where event_key = 't83-notice'), 'work', 'and is classified as work');
 
 ------------------------------------------------------------------ what goes to "the owner" goes to every partner
 insert into public.services (id, shop_id, name, duration_minutes, price_cents) values ('7bd00000-0000-0000-0000-000000000001', '7ba00000-0000-0000-0000-000000000001', 'Cut', 30, 10000);

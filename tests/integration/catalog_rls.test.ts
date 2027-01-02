@@ -17,6 +17,7 @@ import { resolveEffectiveService } from "../../src/features/services/api";
 function createOrderBuilder<Row>(rows: Row[]) {
   return {
     eq: jest.fn().mockReturnThis(),
+    is: jest.fn().mockReturnThis(),
     order: jest.fn().mockResolvedValue({ data: rows, error: null }),
     select: jest.fn().mockReturnThis(),
   };
@@ -62,6 +63,8 @@ describe("task 3 catalog and customer helpers", () => {
       "id, shop_id, name, active, archived_at, avatar_url",
     );
     expect(builder.eq).toHaveBeenCalledWith("shop_id", "shop-1");
+    expect(builder.eq).toHaveBeenCalledWith("active", true);
+    expect(builder.is).toHaveBeenCalledWith("archived_at", null);
     expect(builder.order).toHaveBeenCalledWith("name", { ascending: true });
   });
 

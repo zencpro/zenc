@@ -5,7 +5,7 @@ describe("getOwnerShopId", () => {
     const rpc = jest.fn().mockResolvedValue({ data: [{ shop_id: "shop-b", slug: "beta" }], error: null });
 
     await expect(getOwnerShopId({ rpc } as never)).resolves.toBe("shop-b");
-    expect(rpc).toHaveBeenCalledWith("get_my_shop");
+    expect(rpc).toHaveBeenCalledWith("get_my_work_place");
   });
 
   it("returns null when the owner has no shop yet", async () => {

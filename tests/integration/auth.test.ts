@@ -57,14 +57,14 @@ describe("auth session routing", () => {
     ).toBe("/");
   });
 
-  it("redirects owners away from customer booking routes", () => {
+  it("allows owners on customer booking routes (0.1)", () => {
     expect(
       getRedirect({
         role: "owner",
         segments: ["(customer)", "book"],
         session: createSession(),
       }),
-    ).toBe("/");
+    ).toBeNull();
   });
 
   it("keeps customers on customer booking routes", () => {
@@ -87,7 +87,7 @@ describe("auth session routing", () => {
     expect(getRedirect({ role: "customer", segments: ["reset-password"], session: createSession() })).toBeNull();
   });
 
-  it("redirects a signed-in user whose profile role is unknown away from role groups", () => {
-    expect(getRedirect({ role: null, segments: ["(customer)", "home"], session: createSession() })).toBe("/");
+  it("allows a signed-in user whose profile role is unknown on customer routes", () => {
+    expect(getRedirect({ role: null, segments: ["(customer)", "home"], session: createSession() })).toBeNull();
   });
 });

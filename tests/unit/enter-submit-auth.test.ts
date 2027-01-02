@@ -42,6 +42,9 @@ jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
   useCurrentShop: () => ({ shop: mockShop, status: mockShopStatus }),
   useOptionalCurrentShop: () => ({ shop: mockShop, status: mockShopStatus }),
 }));
+jest.mock("../../src/features/shops/my-shop", () => ({
+  useMyWorkPlace: () => ({ data: null, isError: false }),
+}));
 jest.mock("../../src/features/auth/recovery", () => ({
   hasRecovery: () => true,
   isInvite: () => false,

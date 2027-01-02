@@ -131,7 +131,7 @@ test("a customer requests a package from Profile > Packages and it waits for the
   await page.getByTestId("package-book-confirm").click();
 
   await expect(page).toHaveURL(/\/me\/package\?id=/);
-  expect(state.books).toEqual([{ target_customer_package_id: CP1, target_notes: null, target_professional_service_id: "bs2", target_starts_at: slotStart.toISOString() }]);
+  expect(state.books).toEqual([{ p_as_customer: true, target_customer_package_id: CP1, target_notes: null, target_professional_service_id: "bs2", target_starts_at: slotStart.toISOString() }]);
 });
 
 test("a package past its validity shows the expiry message and goes back to the times", async ({ page }) => {

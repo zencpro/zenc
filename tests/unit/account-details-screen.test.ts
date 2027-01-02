@@ -7,7 +7,7 @@ import React from "react";
 import CustomerAccountScreen from "../../app/(customer)/me/account";
 import OwnerAccountScreen from "../../app/(owner)/owner-profile/account";
 import ProfessionalAccountScreen from "../../app/(professional)/my-profile/account";
-import { changeEmail, updateMyProfile, updateMyStaffProfile, uploadMyAvatar } from "../../src/features/account/api";
+import { changeEmail, updateMyProfile, uploadMyAvatar } from "../../src/features/account/api";
 import { AccountDetailsScreen } from "../../src/features/account/AccountDetailsScreen";
 import type { AccountDetailsProps, AccountDraft } from "../../src/features/account/AccountDetailsScreen";
 import { listMyCustomers } from "../../src/features/customers/api";
@@ -35,9 +35,9 @@ jest.mock("../../src/features/shops/CurrentShopProvider", () => ({
 }));
 jest.mock("../../src/features/account/use-my-profile", () => ({ useMyProfile: () => mockProfileState }));
 jest.mock("../../src/features/account/api", () => ({
+  ...jest.requireActual("../../src/features/account/api"),
   changeEmail: jest.fn(),
   updateMyProfile: jest.fn(),
-  updateMyStaffProfile: jest.fn(),
   uploadMyAvatar: jest.fn(),
 }));
 jest.mock("../../src/features/professionals/api", () => ({
@@ -129,7 +129,6 @@ describe("AccountDetailsScreen and role account adapters", () => {
       shopId: "shop1",
     });
     jest.mocked(listMyCustomers).mockResolvedValue([]);
-    jest.mocked(updateMyStaffProfile).mockResolvedValue(undefined);
     jest.mocked(updateMyProfessionalProfile).mockResolvedValue(undefined);
     jest.mocked(updateMyProfile).mockResolvedValue(undefined);
     jest.mocked(uploadMyAvatar).mockResolvedValue("u1/avatar-1.jpg");
@@ -298,7 +297,7 @@ describe("AccountDetailsScreen and role account adapters", () => {
     expect(json.indexOf("profile-fields-card")).toBeLessThan(json.indexOf("account-email-card"));
   });
 
-  it("owner save disables when fullName is blank and invalidates my-profile only", async () => {
+  it("owner save disables when fullName is blank, saves via updateMyProfile, and invalidates profile and claimed-record keys", async () => {
     const client = makeClient();
     const invalidateSpy = jest.spyOn(client, "invalidateQueries");
     const view = await render(wrap(React.createElement(OwnerAccountScreen), client));
@@ -308,14 +307,16 @@ describe("AccountDetailsScreen and role account adapters", () => {
 
     await fireEvent.changeText(view.getByTestId("owner-full-name"), "Olivia Owner");
     await fireEvent.changeText(view.getByTestId("owner-nickname"), "Liv");
+    await fireEvent.changeText(view.getByTestId("owner-phone"), "11977776666");
     await fireEvent.press(view.getByTestId("owner-save"));
 
-    await waitFor(() => expect(updateMyStaffProfile).toHaveBeenCalledWith(mockSupabase, { fullName: "Olivia Owner", nickname: "Liv" }));
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-profile"] }));
-    expect(invalidateSpy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(updateMyProfile).toHaveBeenCalledWith(mockSupabase, { fullName: "Olivia Owner", nickname: "Liv", phone: "11977776666" }));
+    for (const key of ["my-profile", "my-appointments", "my-packages", "my-recurrence-requests", "my-customers", "notifications", "notifications-unread"]) {
+      await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [key] }));
+    }
   });
 
-  it("professional name is read-only and save sends server avatarUrl plus typed bio", async () => {
+  it("professional name is read-only and editing only bio skips updateMyProfile", async () => {
     const client = makeClient();
     const invalidateSpy = jest.spyOn(client, "invalidateQueries");
     const view = await render(wrap(React.createElement(ProfessionalAccountScreen), client));
@@ -330,8 +331,78 @@ describe("AccountDetailsScreen and role account adapters", () => {
       avatarUrl: "https://cdn.example.com/pro.jpg",
       bio: "Nova bio",
     }));
+    expect(updateMyProfile).not.toHaveBeenCalled();
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-professional-profile"] }));
-    expect(invalidateSpy).toHaveBeenCalledTimes(1);
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["my-profile"] });
+  });
+
+  it("professional phone change calls updateMyProfile with account name before updateMyProfessionalProfile", async () => {
+    const order: string[] = [];
+    jest.mocked(updateMyProfile).mockImplementationOnce(async () => { order.push("profile"); });
+    jest.mocked(updateMyProfessionalProfile).mockImplementationOnce(async () => { order.push("professional"); });
+    const view = await render(wrap(React.createElement(ProfessionalAccountScreen)));
+
+    await waitFor(() => expect(view.getByTestId("professional-phone").props.value).toBe("(11) 98888-7777"));
+    await fireEvent.changeText(view.getByTestId("professional-phone"), "11966665555");
+    await fireEvent.press(view.getByTestId("professional-save"));
+
+    await waitFor(() => expect(updateMyProfile).toHaveBeenCalledWith(mockSupabase, {
+      fullName: "Ana Souza",
+      nickname: "Ana",
+      phone: "11966665555",
+    }));
+    await waitFor(() => expect(order).toEqual(["profile", "professional"]));
+  });
+
+  it("professional aborts bio update when updateMyProfile fails with PHONE_TAKEN", async () => {
+    const client = makeClient();
+    const invalidateSpy = jest.spyOn(client, "invalidateQueries");
+    jest.mocked(updateMyProfile).mockRejectedValueOnce(new Error("PHONE_TAKEN"));
+    const view = await render(wrap(React.createElement(ProfessionalAccountScreen), client));
+
+    await waitFor(() => expect(view.getByTestId("professional-phone").props.value).toBe("(11) 98888-7777"));
+    await fireEvent.changeText(view.getByTestId("professional-bio"), "Bio nova");
+    await fireEvent.changeText(view.getByTestId("professional-phone"), "11955554444");
+    await fireEvent.press(view.getByTestId("professional-save"));
+
+    await waitFor(() => expect(updateMyProfile).toHaveBeenCalledTimes(1));
+    expect(updateMyProfessionalProfile).not.toHaveBeenCalled();
+    expect(invalidateSpy).not.toHaveBeenCalled();
+  });
+
+  it("professional still invalidates profile and claimed-record keys when updateMyProfile succeeds and bio update fails", async () => {
+    const client = makeClient();
+    const invalidateSpy = jest.spyOn(client, "invalidateQueries");
+    jest.mocked(updateMyProfessionalProfile).mockRejectedValueOnce(new Error("bio failed"));
+    const view = await render(wrap(React.createElement(ProfessionalAccountScreen), client));
+
+    await waitFor(() => expect(view.getByTestId("professional-phone").props.value).toBe("(11) 98888-7777"));
+    await fireEvent.changeText(view.getByTestId("professional-phone"), "11955554444");
+    await fireEvent.press(view.getByTestId("professional-save"));
+
+    await waitFor(() => expect(updateMyProfessionalProfile).toHaveBeenCalledTimes(1));
+    for (const key of ["my-profile", "my-appointments", "my-packages", "my-recurrence-requests", "my-customers", "notifications", "notifications-unread"]) {
+      await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [key] }));
+    }
+  });
+
+  it.each([
+    ["owner", "owner-phone", "owner-save"],
+    ["professional", "professional-phone", "professional-save"],
+    ["customer", "profile-phone", "profile-save"],
+  ] as const)("renders private phone hint only for staff and blocks invalid phone (%s)", async (role, phoneId, saveId) => {
+    const onSave = jest.fn().mockResolvedValue(undefined);
+    const prefix = role === "customer" ? "profile" : role;
+    const view = await render(wrap(React.createElement(AccountDetailsScreen, baseProps({ onSave, role, stored: { bio: "Bio", fullName: "Ana", nickname: "A", phone: "11988887777" }, testPrefix: prefix }))));
+
+    expect(view.getByTestId(phoneId)).toBeTruthy();
+    if (role === "customer") expect(view.queryByText(i18n.t("profile.account.phonePrivateHint"))).toBeNull();
+    else expect(view.getByText(i18n.t("profile.account.phonePrivateHint"))).toBeTruthy();
+
+    await fireEvent.changeText(view.getByTestId(phoneId), "810000");
+    await fireEvent.press(view.getByTestId(saveId));
+    expect(view.getByText(i18n.t("auth.validation.phone"))).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("professional avatar upload calls onAvatarUploaded with server bio and invalidates both keys", async () => {

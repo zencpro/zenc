@@ -2,14 +2,16 @@ import type { Session } from "@supabase/supabase-js";
 
 import type { AppRole } from "./types";
 
-type ResolveAuthRedirectInput = {
+export type ResolveAuthRedirectInput = {
   // False on the bare domain (no shop slug), where "/" renders the public hub. Defaults to true (a shop host).
   hasShop?: boolean;
   // They signed in from the invite screen: return there instead of the home.
   inviteEntry?: boolean;
+  // True when a staff member is at their own shop's address. Defaults to true for callers that do not check multi-shop.
+  isOwnShop?: boolean;
   // An owner whose business is not open yet is kept on the setup checklist instead of the panel.
   ownerSetupPending?: boolean;
-  // A customer returning from login with a pending booking choice goes straight back to review.
+  // A user returning from login with a pending booking choice goes straight back to review.
   pendingBookingHref?: string | null;
   // A legal document the user has not accepted in its current version: the app is blocked behind /accept-terms.
   pendingLegal?: boolean;
@@ -20,6 +22,8 @@ type ResolveAuthRedirectInput = {
   // page is loaded again (the login's way to the hub does that on the web).
   // ponytail: in the native app that way out comes back here; clear the flag there when the app is published.
   sessionEnded?: boolean;
+  // True when get_my_work_place failed (offline): never kick staff out of their panel.
+  workPlaceError?: boolean;
 };
 
 // Readable without a session (and by anyone signed in): the legal documents and the password-reset landing.
@@ -57,6 +61,7 @@ const GROUP_ROLE: Record<string, AppRole> = {
 export function resolveAuthRedirect({
   hasShop = true,
   inviteEntry = false,
+  isOwnShop = true,
   ownerSetupPending = false,
   pendingBookingHref = null,
   pendingLegal = false,
@@ -64,6 +69,7 @@ export function resolveAuthRedirect({
   segments,
   session,
   sessionEnded = false,
+  workPlaceError = false,
 }: ResolveAuthRedirectInput) {
   if (segments[0] && PUBLIC_SEGMENTS.has(segments[0])) {
     return null;
@@ -82,9 +88,8 @@ export function resolveAuthRedirect({
     return group === "(auth)" || isVisitorAllowed(segments) ? null : LOGIN_ROUTE;
   }
 
-  // A stored review counts as soon as someone signs in, before the profile has loaded (staff never get one: see app/_layout).
-  const isStaff = profileRole === "owner" || profileRole === "professional";
-  const pendingReview = !isStaff && pendingBookingHref ? pendingBookingHref : null;
+  // A stored review counts as soon as someone signs in, for every role.
+  const pendingReview = pendingBookingHref ?? null;
 
   if (segments[0] === "accept-terms") {
     return pendingLegal ? null : pendingReview ?? HOME_ROUTE;
@@ -101,11 +106,31 @@ export function resolveAuthRedirect({
     return HOME_ROUTE;
   }
 
-  if (profileRole === "owner" && group === "(owner)") {
-    const screen = segments[segments.length - 1];
+  if (group === "(customer)") {
+    return null;
+  }
 
-    if (ownerSetupPending && OWNER_PANEL_ROOTS.has(screen)) return "/setup";
-    if (!ownerSetupPending && screen === "setup") return "/agenda";
+  if (group === "(owner)") {
+    if (profileRole === "owner" && (isOwnShop || workPlaceError)) {
+      if (isOwnShop) {
+        const screen = segments[segments.length - 1];
+
+        if (ownerSetupPending && OWNER_PANEL_ROOTS.has(screen)) return "/setup";
+        if (!ownerSetupPending && screen === "setup") return "/agenda";
+      }
+
+      return null;
+    }
+
+    return profileRole === "professional" && isOwnShop ? PROFESSIONAL_HOME_ROUTE : HOME_ROUTE;
+  }
+
+  if (group === "(professional)") {
+    if (profileRole === "professional" && (isOwnShop || workPlaceError)) {
+      return null;
+    }
+
+    return HOME_ROUTE;
   }
 
   const requiredRole = group ? GROUP_ROLE[group] : undefined;
@@ -114,6 +139,5 @@ export function resolveAuthRedirect({
     return null;
   }
 
-  // "/" is also an owner route, so a professional sent there from an owner screen would stay stuck in the owner group.
-  return profileRole === "professional" ? PROFESSIONAL_HOME_ROUTE : HOME_ROUTE;
+  return HOME_ROUTE;
 }

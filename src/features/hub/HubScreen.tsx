@@ -20,12 +20,14 @@ import type { ShopCategoryKey } from "../directory/categories";
 import { RecordsFoundNotice } from "../notifications/RecordsFoundNotice";
 import { shopBaseDomain } from "../shops/host";
 import { itemActionUrl } from "../shops/item-address";
+import { useMyWorkPlace } from "../shops/my-shop";
 import { HUB_STALE_TIME_MS, listHubShops, listMyRecentShops } from "./api";
 import { HubFooter } from "./HubFooter";
 import { HubRecentCard } from "./HubRecentCard";
 import { HubSearchOverlay } from "./HubSearchOverlay";
 import { HubShopCard } from "./HubShopCard";
 import { HubSignInButton } from "./HubSignInButton";
+import { MyWorkCard } from "./MyWorkCard";
 import { buildSearchIndex, hasActiveSearchQuery, searchShops } from "./search";
 import { buildHubCategories, orderRecentShops, saoPauloDateKey, shuffleShopsForDay } from "./shuffle";
 import type { HubShop } from "./types";
@@ -47,8 +49,9 @@ export function HubScreen() {
   const isDesktop = width >= DESKTOP_BREAKPOINT;
   const numColumns = isDesktop ? 3 : 1;
   const { profile, session, supabase } = useSupabaseSession();
-  const isCustomer = Boolean(session) && profile?.role === "customer";
+  const isSignedIn = Boolean(session);
   const myProfile = useMyProfile();
+  const workPlace = useMyWorkPlace();
   const [selectedCategory, setSelectedCategory] = useState<ShopCategoryKey | "all">("all");
   const [query, setQuery] = useState("");
   const [dateKey] = useState(() => saoPauloDateKey());
@@ -59,7 +62,7 @@ export function HubScreen() {
     staleTime: HUB_STALE_TIME_MS,
   });
   const recentQuery = useQuery({
-    enabled: isCustomer,
+    enabled: isSignedIn,
     queryFn: () => listMyRecentShops(supabase),
     queryKey: ["hub-recent-shops", profile?.userId],
     staleTime: HUB_STALE_TIME_MS,
@@ -180,7 +183,8 @@ export function HubScreen() {
 
   const chipsAndRecents = (
     <View className="mx-auto w-full max-w-[1120px] gap-5 px-5 pb-3 pt-2">
-      {isCustomer ? (
+      {workPlace.data ? <MyWorkCard workPlace={workPlace.data} /> : null}
+      {isSignedIn ? (
         <>
           <PhoneTakenNotice />
           <RecordsFoundNotice target="/me" />
@@ -212,7 +216,7 @@ export function HubScreen() {
         })}
       </ScrollView>
 
-      {isCustomer && recentShops.length > 0 ? (
+      {isSignedIn && recentShops.length > 0 ? (
         <View className="gap-2" testID="hub-recents">
           <Text accessibilityRole="header" className="text-lg font-display-semibold text-ink">{t("hub.recents")}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>

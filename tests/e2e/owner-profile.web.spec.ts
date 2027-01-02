@@ -50,7 +50,7 @@ async function mockOwnerRest(page: Page, state: OwnerState) {
       return json(route, state.linked ? [{ active: state.active ?? true, archived_at: null, commission_percent: "0.00", compensation_type: "commission", id: myProfessionalId, name: "Liv", shop_id: shop, user_id: ownerId }] : []);
     }
     if (path.endsWith("/rpc/get_professional_account_status")) return json(route, true);
-    if (path.endsWith("/rpc/update_my_staff_profile")) {
+    if (path.endsWith("/rpc/update_my_profile")) {
       state.calls.profile = route.request().postDataJSON();
 
       return json(route, null);
@@ -122,7 +122,7 @@ test("My details edits name and nickname with Save right below the fields", asyn
   expect(save && sendLink && save.y < sendLink.y).toBe(true);
 
   await page.getByTestId("owner-save").click();
-  await expect.poll(() => calls.profile).toEqual({ p_full_name: "Olivia O. Owner", p_nickname: "Liv" });
+  await expect.poll(() => calls.profile).toEqual({ p_full_name: "Olivia O. Owner", p_nickname: "Liv", p_phone: null });
 });
 
 test("security opens the password screen and privacy explains the owner account", async ({ page }) => {

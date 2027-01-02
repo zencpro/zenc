@@ -3,7 +3,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
-import { claimMyRecords } from "../../src/features/account/api";
+import { CLAIM_RECORDS_KEYS, claimMyRecords } from "../../src/features/account/api";
 import { HUB_PANEL_WIDTH, isHubAccountPanel } from "../../src/features/hub/account-panel";
 import { HubScreen } from "../../src/features/hub/HubScreen";
 import { usePushRegistration } from "../../src/features/notifications/use-push-registration";
@@ -25,15 +25,15 @@ export default function CustomerLayout() {
   const queryClient = useQueryClient();
 
   // No record is created here: a business gets one at the first booking, package or plan request.
-  usePushRegistration(profile?.role === "customer");
+  usePushRegistration(Boolean(profile));
 
   // Once per sign-in, in the background: it never holds the screens, and a failure only means the history joins next time.
   useQuery({
-    enabled: profile?.role === "customer",
+    enabled: Boolean(profile),
     queryFn: async () => {
       // Records joined: what is already on screen is read again.
       if ((await claimMyRecords(supabase)) > 0) {
-        for (const key of ["my-appointments", "my-packages", "my-recurrence-requests", "my-customers", "notifications", "notifications-unread"]) {
+        for (const key of CLAIM_RECORDS_KEYS) {
           void queryClient.invalidateQueries({ queryKey: [key] });
         }
       }

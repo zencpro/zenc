@@ -42,12 +42,13 @@ const found = (data: unknown) => ({ data, error: null });
 const failed = (error: unknown) => ({ data: null, error });
 
 describe("listing services", () => {
-  it("reads the shop's services by name and maps the rows", async () => {
+  it("reads the shop's active services by name and maps the rows", async () => {
     const { calls, client, from } = fakeClient(found([serviceRow]));
 
     await expect(listPublicServices(client, SHOP)).resolves.toEqual([service]);
     expect(from).toHaveBeenCalledWith("services");
     expect(calls).toContainEqual(["eq", "shop_id", SHOP]);
+    expect(calls).toContainEqual(["eq", "active", true]);
     expect(calls).toContainEqual(["order", "name", { ascending: true }]);
     expect(calls.find(([name]) => name === "select")?.[1]).toContain("price_on_request");
   });
@@ -75,11 +76,12 @@ describe("listing services", () => {
     await expect(listPublicServices(fakeClient(failed(error)).client, SHOP)).rejects.toBe(error);
   });
 
-  it("the owner's list is the same query", async () => {
+  it("the owner's list includes inactive services", async () => {
     const { calls, client } = fakeClient(found([serviceRow]));
 
     await expect(listOwnerServices(client, SHOP)).resolves.toEqual([service]);
     expect(calls).toContainEqual(["eq", "shop_id", SHOP]);
+    expect(calls).not.toContainEqual(["eq", "active", true]);
   });
 });
 

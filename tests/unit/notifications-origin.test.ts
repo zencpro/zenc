@@ -180,7 +180,7 @@ describe("NotificationsScreen band, icon, and back origin", () => {
   });
 
   it("renders BandScreen without bell or Entrar and uses Trash2 for clear-all", async () => {
-    const view = await render(wrap(React.createElement(NotificationsScreen)));
+    const view = await render(wrap(React.createElement(NotificationsScreen, { audience: "work", role: "owner" })));
     await waitFor(() => expect(view.getByTestId("notifications-clear")).toBeTruthy());
 
     expect(view.getByTestId("shop-hub-band")).toBeTruthy();
@@ -195,12 +195,12 @@ describe("NotificationsScreen band, icon, and back origin", () => {
   it("pads bottom inset for customer only and never pads top", async () => {
     mockProfile = { role: "customer", userId: "u1" };
     mockPathname = "/notifications";
-    await render(wrap(React.createElement(NotificationsScreen)));
+    await render(wrap(React.createElement(NotificationsScreen, { audience: "personal", role: "customer" })));
     expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["left", "right", "bottom"]);
 
     mockProfile = { role: "owner", userId: "u1" };
     mockPathname = "/owner-notifications";
-    await render(wrap(React.createElement(NotificationsScreen)));
+    await render(wrap(React.createElement(NotificationsScreen, { audience: "work", role: "owner" })));
     expect(mockScreenEdges[mockScreenEdges.length - 1]).toEqual(["left", "right"]);
   });
 
@@ -209,7 +209,7 @@ describe("NotificationsScreen band, icon, and back origin", () => {
     mockLocalParams = { from: "/book/date?shopId=s1" };
     mockCanGoBack.mockReturnValue(true);
 
-    const view = await render(wrap(React.createElement(NotificationsScreen)));
+    const view = await render(wrap(React.createElement(NotificationsScreen, { audience: "personal", role: "customer" })));
     await fireEvent.press(view.getByTestId("back"));
 
     expect(mockBack).toHaveBeenCalledTimes(1);
@@ -221,7 +221,7 @@ describe("NotificationsScreen band, icon, and back origin", () => {
     mockLocalParams = { from: "/book/date?shopId=s1" };
     mockCanGoBack.mockReturnValue(false);
 
-    const view = await render(wrap(React.createElement(NotificationsScreen)));
+    const view = await render(wrap(React.createElement(NotificationsScreen, { audience: "personal", role: "customer" })));
     await fireEvent.press(view.getByTestId("back"));
 
     expect(mockDismissTo).toHaveBeenCalledWith("/book/date?shopId=s1");
@@ -242,7 +242,7 @@ describe("NotificationsScreen band, icon, and back origin", () => {
     mockProfile = { role: "owner", userId: "u1" };
     mockPathname = "/owner-notifications";
     mockLocalParams = { from: "/package-sell" };
-    const notifView = await render(wrap(React.createElement(NotificationsScreen)));
+    const notifView = await render(wrap(React.createElement(NotificationsScreen, { audience: "work", role: "owner" })));
 
     await fireEvent.press(notifView.getByTestId("back"));
     expect(mockNavigate).toHaveBeenCalledWith("/package-sell");
@@ -264,7 +264,7 @@ describe("NotificationsScreen band, icon, and back origin", () => {
     mockProfile = { role: "professional", userId: "u1" };
     mockLocalParams = { from: "/earnings" };
 
-    await render(wrap(React.createElement(NotificationsScreen)));
+    await render(wrap(React.createElement(NotificationsScreen, { audience: "work", role: "professional" })));
     await act(async () => { expect(hwBack.press()).toBe(true); });
 
     expect(mockNavigate).toHaveBeenCalledWith("/earnings");
@@ -274,7 +274,7 @@ describe("NotificationsScreen band, icon, and back origin", () => {
     "falls back to fixed parent when from is %s",
     async (raw) => {
       mockLocalParams = raw ? { from: raw } : {};
-      const view = await render(wrap(React.createElement(NotificationsScreen)));
+      const view = await render(wrap(React.createElement(NotificationsScreen, { audience: "work", role: "owner" })));
 
       await fireEvent.press(view.getByTestId("back"));
 

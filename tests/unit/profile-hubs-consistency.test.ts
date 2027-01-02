@@ -30,4 +30,18 @@ describe("profile hubs", () => {
     expect(source.indexOf("<InstallPrompt />")).toBeGreaterThan(-1);
     expect(source.indexOf("<InstallPrompt />")).toBeLessThan(source.indexOf("<Avatar"));
   });
+
+  it("staff hubs put book-for-me and view-my-business above account", () => {
+    const owner = read("app/(owner)/settings.tsx");
+    const pro = read("app/(professional)/my-profile/index.tsx");
+
+    for (const source of [owner, pro]) {
+      expect(source).toContain("useBookForMe()");
+      expect(source).toContain("{bookForMe.popup}");
+      expect(source).toContain('icon: Store, key: "view-my-business"');
+      expect(source.indexOf("[bookForMe.item]")).toBeLessThan(source.indexOf('key: "account"'));
+      expect(source.indexOf('key: "view-my-business"')).toBeLessThan(source.indexOf('key: "account"'));
+    }
+    expect(owner).toContain("!setupPending");
+  });
 });

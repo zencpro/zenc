@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 import OwnerProfessionalProfileScreen from "../../app/(owner)/professional-profile";
-import { inviteProfessional } from "../../src/features/professionals/api";
+import { inviteProfessional, setProfessionalActive } from "../../src/features/professionals/api";
 import { useOwnerProfessionals } from "../../src/features/professionals/owner/use-owner-professionals";
 import i18n from "../../src/i18n";
 import { DomainError } from "../../src/lib/errors/domain-errors";
@@ -82,5 +82,22 @@ describe("owner professional profile, resending the invite", () => {
     await waitFor(() => expect(view.getByTestId("professional-invite-status")).toHaveTextContent("Muitos e-mails enviados agora. Tente de novo em alguns minutos."));
     expect(i18n.getFixedT("en")("errors.codes.PROFESSIONAL_INVITE_RATE_LIMITED")).toMatch(/Too many emails/);
     expect(i18n.getFixedT("es")("errors.codes.PROFESSIONAL_INVITE_RATE_LIMITED")).toMatch(/Demasiados correos/);
+  });
+
+  it("invalidates work-place and public catalog keys when deactivating or activating a professional", async () => {
+    jest.mocked(setProfessionalActive).mockResolvedValue({} as never);
+    jest.mocked(useOwnerProfessionals).mockReturnValue({
+      professionals: { data: { list: [{ ...professional, active: false, userId: null }], signedIn: {} }, error: null, isLoading: false },
+    } as never);
+    const client = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 }, queries: { gcTime: 0, retry: false } } });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    const view = await render(React.createElement(QueryClientProvider, { client }, React.createElement(OwnerProfessionalProfileScreen)));
+
+    await fireEvent.press(view.getByTestId("professional-toggle"));
+
+    await waitFor(() => expect(setProfessionalActive).toHaveBeenCalledWith(expect.anything(), "p1", true));
+    for (const key of ["owner-professionals", "my-work-place", "public-professionals", "public-service-offerings", "customer-booking-choices"]) {
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] }));
+    }
   });
 });

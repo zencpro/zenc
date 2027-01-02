@@ -60,7 +60,7 @@ describe("services API", () => {
 
   it("lists services with the flag (false when the column is missing)", async () => {
     const rows = [{ active: true, archived_at: null, description: null, duration_minutes: 30, id: "a", is_standard: false, name: "A", price_cents: 4000, shop_id: shopId }];
-    const supabase = { from: () => ({ select: () => ({ eq: () => ({ order: () => Promise.resolve({ data: rows, error: null }) }) }) }) };
+    const supabase = { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ order: () => Promise.resolve({ data: rows, error: null }) }) }) }) }) };
 
     expect((await listPublicServices(supabase as never, shopId))[0]).toMatchObject({ priceCents: 4000, priceOnRequest: false });
   });
@@ -90,7 +90,7 @@ describe("useProfessionalServices", () => {
       { duration_override_minutes: null, id: "ps2", price_override_cents: null, services: { duration_minutes: 30, name: "Corte", price_cents: 4000, price_on_request: false } },
     ];
 
-    mockFrom.mockReturnValue({ select: () => ({ eq: () => ({ order: () => Promise.resolve({ data: rows, error: null }) }) }) });
+    mockFrom.mockReturnValue({ select: () => ({ eq: () => ({ eq: () => ({ order: () => Promise.resolve({ data: rows, error: null }) }) }) }) });
     const { result } = await renderHook(() => useProfessionalServices("b1"), { wrapper: wrap });
 
     await waitFor(() => expect(result.current.data).toBeDefined());

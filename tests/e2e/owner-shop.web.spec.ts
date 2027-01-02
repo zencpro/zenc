@@ -155,8 +155,11 @@ test("a day's hours can be copied to every other day or to Monday-Friday", async
 
 test("the owner closes the shop on a picked date after confirming, for every active professional", async ({ page }) => {
   const calls: Record<string, unknown> = { deletes: [], inserts: [] };
-  const target = new Date(Date.now() + 40 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  // Mid-month: on the 1st the calendar has no past day to show as disabled.
+  const today = new Date("2026-10-15T15:00:00Z");
+  const target = "2026-11-24";
 
+  await page.clock.setFixedTime(today);
   await signInAsOwner(page);
   await mockOwnerRest(page, calls);
 

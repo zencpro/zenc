@@ -64,6 +64,7 @@ export type DomainErrorCode =
   | "PACKAGE_FORBIDDEN"
   | "PACKAGE_REQUEST_DUPLICATE"
   | "BOOKING_WINDOW_CLOSED"
+  | "SELF_BOOKING_NOT_ALLOWED"
   | "SELF_BOOKING_OFF"
   | "TEAM_OTHER_BUSINESS"
   | "TEAM_ALREADY_MEMBER"
@@ -249,6 +250,8 @@ export function toDomainError(error: { code?: string; details?: string | null; m
       return new DomainError("SERVICE_PRICE_LOCKED", "This service is in a plan or package and cannot have its price on request.");
     case "P0053":
       return new DomainError("BOOKING_WINDOW_CLOSED", "This date is not open for booking yet.");
+    case "P0073":
+      return new DomainError("SELF_BOOKING_NOT_ALLOWED", "Nobody books with themself.");
     case "P0057":
       return new DomainError("SELF_BOOKING_OFF", "The business makes the bookings.");
     case "P0060":
