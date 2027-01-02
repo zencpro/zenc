@@ -237,8 +237,8 @@ describe("AppBand and TabScreen", () => {
   });
 
   it.each([
-    ["owner", "/agenda"],
-    ["professional", "/my-agenda"],
+    ["owner", "/settings"],
+    ["professional", "/my-profile"],
   ] as const)("%s on own customer tab shows back arrow returning to panel and HubLogo on web", async (role, panelHref) => {
     mockProfile = { role, userId: `${role}-1` };
     mockSession = { user: { id: `${role}-1` } };

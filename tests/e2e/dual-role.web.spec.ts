@@ -256,42 +256,6 @@ test.describe("dual-role hub and entry points", () => {
     }
   });
 
-  test("owner with a colleague: Agendar para mim asks where", async ({ page }) => {
-    await signInAs(page, OWNER_ID, "owner@example.test");
-    await page.route("**/rest/v1/**", async (route) => {
-      const path = new URL(route.request().url()).pathname;
-
-      if (path.endsWith("/rpc/get_current_profile")) return await json(route, [{ full_name: "Olivia Owner", nickname: "Liv", role: "owner", user_id: OWNER_ID }]);
-      if (path.endsWith("/rpc/list_hub_shops")) return await json(route, HUB_SHOPS);
-      if (path.endsWith("/rpc/list_owner_professionals")) return await json(route, []);
-      if (path.endsWith("/professionals")) return await json(route, [{ active: true, archived_at: null, avatar_url: null, id: OTHER_PRO_ID, name: "Bruno Colleague", shop_id: OWN_SHOP_ID }]);
-      if (path.endsWith("/services")) return await json(route, [{ active: true, archived_at: null, description: null, duration_minutes: 30, id: SERVICE_ID, is_standard: false, name: "Corte", price_cents: 5000, price_on_request: false, shop_id: OWN_SHOP_ID }]);
-      if (path.endsWith("/rpc/count_unread_notifications")) return await json(route, 0);
-      return await json(route, []);
-    });
-
-    await page.goto(`${OWN_SHOP_URL}settings`);
-    await active(page, "menu-book-for-me").click();
-    await expect(page.getByTestId("menu-book-here")).toContainText(OWN_SHOP.name);
-    await page.getByTestId("book-for-me-popup-close").click();
-    await expect(page.getByTestId("book-for-me-popup")).toHaveCount(0);
-
-    await active(page, "menu-book-for-me").click();
-    await page.getByTestId("menu-book-here").click();
-    await expect(page).toHaveURL(/\/book\/professional/);
-    await expect(active(page, `professional-card-${OTHER_PRO_ID}`)).toBeVisible();
-
-    await active(page, "back").click();
-    await expect(page).toHaveURL(/\/home$/);
-    await active(page, "back").click();
-    await expect(page).toHaveURL(/\/settings$/);
-
-    await active(page, "menu-book-for-me").click();
-    await page.getByTestId("menu-book-elsewhere").click();
-    await expect(page).toHaveURL(HUB_URL);
-    await expect(page.getByTestId("hub-search-box")).toBeVisible();
-  });
-
   test("the public page of the own business opens by its address, and its arrow returns to the home, then Conta", async ({ page }) => {
     await signInAs(page, OWNER_ID, "owner@example.test");
     await page.route("**/rest/v1/**", async (route) => {
@@ -338,6 +302,47 @@ test.describe("dual-role hub and entry points", () => {
     await expect(page).toHaveURL(/\/home$/);
     await expect(active(page, "tab-home")).toBeVisible();
     await expect(active(page, "tab-agenda")).toHaveCount(0);
+  });
+});
+
+// The clock runs here: tabs slide with it, and with the time stopped the next tab never arrives.
+test.describe("dual-role booking for oneself", () => {
+  test.use({ locale: "pt-BR", myWorkPlace: OWN_OWNER_WP, shop: OWN_SHOP });
+
+  test("owner with a colleague: Agendar para mim asks where", async ({ page }) => {
+    await signInAs(page, OWNER_ID, "owner@example.test");
+    await page.route("**/rest/v1/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+
+      if (path.endsWith("/rpc/get_current_profile")) return await json(route, [{ full_name: "Olivia Owner", nickname: "Liv", role: "owner", user_id: OWNER_ID }]);
+      if (path.endsWith("/rpc/list_hub_shops")) return await json(route, HUB_SHOPS);
+      if (path.endsWith("/rpc/list_owner_professionals")) return await json(route, []);
+      if (path.endsWith("/professionals")) return await json(route, [{ active: true, archived_at: null, avatar_url: null, id: OTHER_PRO_ID, name: "Bruno Colleague", shop_id: OWN_SHOP_ID }]);
+      if (path.endsWith("/services")) return await json(route, [{ active: true, archived_at: null, description: null, duration_minutes: 30, id: SERVICE_ID, is_standard: false, name: "Corte", price_cents: 5000, price_on_request: false, shop_id: OWN_SHOP_ID }]);
+      if (path.endsWith("/rpc/count_unread_notifications")) return await json(route, 0);
+      return await json(route, []);
+    });
+
+    await page.goto(`${OWN_SHOP_URL}settings`);
+    await active(page, "menu-book-for-me").click();
+    await expect(page.getByTestId("menu-book-here")).toContainText(OWN_SHOP.name);
+    await page.getByTestId("book-for-me-popup-close").click();
+    await expect(page.getByTestId("book-for-me-popup")).toHaveCount(0);
+
+    await active(page, "menu-book-for-me").click();
+    await page.getByTestId("menu-book-here").click();
+    await expect(page).toHaveURL(/\/book\/professional/);
+    await expect(active(page, `professional-card-${OTHER_PRO_ID}`)).toBeVisible();
+
+    await active(page, "back").click();
+    await expect(page).toHaveURL(/\/home$/);
+    await active(page, "back").click();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    await active(page, "menu-book-for-me").click();
+    await page.getByTestId("menu-book-elsewhere").click();
+    await expect(page).toHaveURL(HUB_URL);
+    await expect(page.getByTestId("hub-search-box")).toBeVisible();
   });
 });
 
