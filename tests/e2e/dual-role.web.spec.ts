@@ -292,7 +292,7 @@ test.describe("dual-role hub and entry points", () => {
     await expect(page.getByTestId("hub-search-box")).toBeVisible();
   });
 
-  test("the public page of the own business opens by its address, and its arrow returns to Conta", async ({ page }) => {
+  test("the public page of the own business opens by its address, and its arrow returns to the home, then Conta", async ({ page }) => {
     await signInAs(page, OWNER_ID, "owner@example.test");
     await page.route("**/rest/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -308,6 +308,8 @@ test.describe("dual-role hub and entry points", () => {
     await page.goto(`${OWN_SHOP_URL}business`);
     await expect(page.locator('[role="heading"]:not([aria-hidden="true"] *)').first()).toHaveText(OWN_SHOP.name);
 
+    await active(page, "back").click();
+    await expect(page).toHaveURL(/\/home$/);
     await active(page, "back").click();
     await expect(page).toHaveURL(/\/settings$/);
   });
@@ -406,7 +408,7 @@ test.describe("dual-role professional at own business", () => {
     }
   });
 
-  test("the public page of the own business shows own card non-tappable and arrow returns to Perfil", async ({ page }) => {
+  test("the public page of the own business shows own card non-tappable and its arrow returns to the home, then Perfil", async ({ page }) => {
     await signInAs(page, PRO_USER_ID, "pro@example.test");
     await page.route("**/rest/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -428,6 +430,8 @@ test.describe("dual-role professional at own business", () => {
     await expect(active(page, `visitor-professional-${PRO_ID}`)).not.toHaveAttribute("role", "button");
     await expect(active(page, `visitor-professional-${OTHER_PRO_ID}`)).toHaveAttribute("role", "button");
 
+    await active(page, "back").click();
+    await expect(page).toHaveURL(/\/home$/);
     await active(page, "back").click();
     await expect(page).toHaveURL(/\/my-profile$/);
   });

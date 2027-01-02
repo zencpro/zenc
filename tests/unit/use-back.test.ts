@@ -76,8 +76,8 @@ describe("useBack", () => {
     expect(mockDismissTo).not.toHaveBeenCalled();
   });
 
-  it("sends owner on own /business back to /settings (D2)", async () => {
-    mockRole = "owner";
+  it.each(["owner", "professional"])("sends %s on own /business back to the customer's home, which opened it", async (role) => {
+    mockRole = role;
     mockMySlug = "alfa";
     mockShopSlug = "alfa";
     mockSegments = ["(customer)", "business"];
@@ -85,21 +85,8 @@ describe("useBack", () => {
 
     result.current();
 
-    expect(mockNavigate).toHaveBeenCalledWith("/settings");
-    expect(mockDismissTo).not.toHaveBeenCalled();
-  });
-
-  it("sends professional on own /business back to /my-profile (D2)", async () => {
-    mockRole = "professional";
-    mockMySlug = "alfa";
-    mockShopSlug = "alfa";
-    mockSegments = ["(customer)", "business"];
-    const { result } = await renderHook(() => useBack());
-
-    result.current();
-
-    expect(mockNavigate).toHaveBeenCalledWith("/my-profile");
-    expect(mockDismissTo).not.toHaveBeenCalled();
+    expect(mockDismissTo).toHaveBeenCalledWith("/home");
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it.each([

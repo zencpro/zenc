@@ -21,9 +21,9 @@ Changes rule 0.3 and ruling D2 of `2026-12-31-dual-role-design.md`, after the us
 The row pushes `/home`. Shown when it is shown today (owner: not while the setup is pending).
 
 ### The arrow (replaces D2)
-At the own business, the arrow of `/business` and of the four customer tabs (`/home`, `/book`, `/appointments`, `/profile`) goes to `/settings` or `/my-profile`. Today the four tabs go to `/agenda` or `/my-agenda`. One destination for all: the tab where both shortcuts live. Android's Back follows the same map.
+At the own business, the arrow of the four customer tabs (`/home`, `/book`, `/appointments`, `/profile`) goes to `/settings` or `/my-profile`, the tab where both shortcuts live. Before, they went to `/agenda` or `/my-agenda`. The arrow of `/business` goes to `/home`, as for any customer: found while building, `/home` has a link "Ver página do estabelecimento" and is now the way there. Android's Back follows the same map.
 
-Unchanged: the steps of a booking go back one step, and the first step goes to `/home`, as for any customer; the "Meu trabalho" row still opens the agenda; at another business nothing changes.
+Unchanged: the steps of a booking go back one step, and the first step goes to `/home`, as for any customer (found while building: that arrow did nothing, because another tab cannot be popped to; fixed); the "Meu trabalho" row still opens the agenda; at another business nothing changes.
 
 ### Agendar para mim
 "Can book here" is true when all of these hold:
@@ -49,7 +49,7 @@ Unknown on the web shows the window because both ways are safe: the booking scre
 | `staffMenu.elsewhere` | Em outro estabelecimento | At another business | En otro negocio |
 | `staffMenu.elsewhereHint` | Procurar na página da Zenc | Search on the Zenc page | Buscar en la página de Zenc |
 
-The first row's title is **the name of the business alone**. The mock-up said "No Seed Shop teste", which breaks with other names ("No Barbearia do Zé"); "Onde você trabalha" below it replaces "Com um colega seu". **To be confirmed by the user.**
+The first row's title is **the name of the business alone**. The mock-up said "No Seed Shop teste", which breaks with other names ("No Barbearia do Zé"); "Onde você trabalha" below it replaces "Com um colega seu". Confirmed by the user on 2027-01-01.
 
 ## 3. Out of scope
 The customer's home itself, the visitor's page, the hub, the database, the notifications.

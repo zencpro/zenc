@@ -144,12 +144,12 @@ describe("hub /me parents when there is no shop", () => {
 
 describe("own business customer side parents (contract 6, D2)", () => {
   it.each([
-    ["/business", { hasShop: true, ownPanel: "/settings" }, "/settings"],
+    ["/business", { hasShop: true, ownPanel: "/settings" }, "/home"],
     ["/home", { hasShop: true, ownPanel: "/settings" }, "/settings"],
     ["/appointments", { hasShop: true, ownPanel: "/settings" }, "/settings"],
     ["/profile", { hasShop: true, ownPanel: "/settings" }, "/settings"],
     ["/book", { hasShop: true, ownPanel: "/settings" }, "/settings"],
-    ["/business", { hasShop: true, ownPanel: "/my-profile" }, "/my-profile"],
+    ["/business", { hasShop: true, ownPanel: "/my-profile" }, "/home"],
     ["/home", { hasShop: true, ownPanel: "/my-profile" }, "/my-profile"],
     ["/appointments", { hasShop: true, ownPanel: "/my-profile" }, "/my-profile"],
     ["/profile", { hasShop: true, ownPanel: "/my-profile" }, "/my-profile"],

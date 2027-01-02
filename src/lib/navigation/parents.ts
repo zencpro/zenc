@@ -158,7 +158,7 @@ export function parentOf(pattern: string, params: RouteParams = {}, options: Par
     if (HUB_ME_ROOTS.has(pattern)) return "/me";
   }
 
-  if (options.ownPanel && (pattern === "/business" || CUSTOMER_TAB_ROOTS.has(pattern))) return options.ownPanel;
+  if (options.ownPanel && CUSTOMER_TAB_ROOTS.has(pattern)) return options.ownPanel;
 
   const parent = ROUTE_PARENTS[pattern];
 
